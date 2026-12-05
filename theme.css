@@ -447,6 +447,10 @@ body.theme-dark .bar>span{background:var(--accent)}
   /* كثافة أعلى في الجداول: حشو وخط أصغر، والخلايا سطر واحد إلا لو الصفحة سمحت باللف */
   table th,table td{padding:6px 6px !important;vertical-align:middle}
   table th{font-size:11px}
+  /* خلايا الأزرار تفضل خلية جدول عادية (flex عليها كان بيكسر ارتفاع الصف ويسب شريط أبيض) */
+  table td.row-actions{display:table-cell !important;white-space:nowrap}
+  table td.row-actions button{margin-inline-start:4px;vertical-align:middle}
+  table td.row-actions button:first-child{margin-inline-start:0}
   .panel{padding:14px 16px}
   h1{font-size:22px;margin-bottom:14px}
 }
