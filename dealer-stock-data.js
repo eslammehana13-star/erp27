@@ -4,10 +4,13 @@
  * (سجل عدّ: سطر لكل صنف في كل عدّ، وآخر عدّ للصنف هو اللي بيتحسب).
  * القاعدة: عدّ واحد للصنف في اليوم الواحد (لو عدّيت نفس الصنف تاني في نفس اليوم، الجديد بيحل محل القديم).
  */
-import { localDay, localToday, getAll, STORAGE_KEYS, getDealerSellThrough, productCodeAndDesc, productFamily, isProductHidden } from './erp-data-layer.js';
+import { localDay, localToday, getAll, getSetting, STORAGE_KEYS, getDealerSellThrough, productCodeAndDesc, productFamily, isProductHidden } from './erp-data-layer.js';
  
 export const NET = 1.14; // أسعار اللست شاملة الضريبة، والقيمة هنا صافي ÷1.14
 const KEY = STORAGE_KEYS.DEALER_STOCK;
+// تصفير مخزون التجار: أي عدّ قبل علامة التصفير مش بيتحسب (السجل بيفضل موجود للتاريخ)
+const dealerClearedAt = () => { const r = getSetting('dealerStockReset', null); return r && r.clearedAt ? r.clearedAt : null; };
+const liveRecs = () => { const c = dealerClearedAt(); return getAll(KEY).filter((r) => !c || (r.createdAt || r.date) > c); };
 const dayOf = (d) => localDay(d);
 const todayStr = () => localToday();
 export const ageDays = (d) => (d ? Math.max(0, Math.floor((Date.now() - new Date(dayOf(d)).getTime()) / 86400000)) : null);
@@ -30,7 +33,7 @@ function writeAll(list) {
 export function getDealerStockRows(customerId, { staleDays = 30, sinceDays = 365 } = {}) {
   const from = localDay(new Date(Date.now() - sinceDays * 86400000));
   const pMap = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
-  const recs = getAll(KEY).filter((r) => r.customerId === customerId).sort((a, b) => new Date(b.date) - new Date(a.date));
+  const recs = liveRecs().filter((r) => r.customerId === customerId).sort((a, b) => new Date(b.date) - new Date(a.date));
   const latest = new Map(), prev = new Map();
   recs.forEach((r) => {
     const l = latest.get(r.productId);
@@ -55,7 +58,7 @@ export function getDealerStockRows(customerId, { staleDays = 30, sinceDays = 365
  
 /** ملخص كل التجار: عدد الأصناف المعدودة، القطع، القيمة (صافي)، آخر عدّ وعمره، أصناف رصيدها التقديري صفر، أصناف بتتباع ومفيش عدّ ليها */
 export function getStockOverview({ staleDays = 30 } = {}) {
-  const withCounts = new Set(getAll(KEY).map((r) => r.customerId));
+  const withCounts = new Set(liveRecs().map((r) => r.customerId));
   return getAll(STORAGE_KEYS.CUSTOMERS).map((c) => {
     if (!withCounts.has(c.id)) return { customer: c, hasCount: false, items: 0, units: 0, valueNet: 0, lastDate: null, daysSince: null, zeroItems: 0, uncountedSelling: 0, stale: false };
     const rows = getDealerStockRows(c.id, { staleDays }), counted = rows.filter((r) => r.count !== null);

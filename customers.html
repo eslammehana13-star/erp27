@@ -213,6 +213,15 @@
     </div>
   </div>
   <div class="card">
+    <h2>📦 تصفير مخزون التجار (الكميات اللي عندهم)</h2>
+    <p class="muted">بيصفّر أرقام المخزون اللي اتعدّت عند التجار لحد ما تعدّهم تاني. قايمة التجار والمنتجات ومخزون الشركة (ATP) والفواتير والأرصدة ما بتتلمسش — السجل محفوظ وبيتحط علامة وقت بس، والزرار بينزّل نسخة احتياطية الأول. مستقل تمامًا عن تصفير المديونيات.</p>
+    <div id="dealerZeroInfo" class="muted" style="margin:6px 0;font-size:13px;"></div>
+    <div class="row">
+      <button type="button" id="btnZeroDealerStock" class="danger">📦 تصفير مخزون التجار</button>
+      <button type="button" id="btnZeroDealerUndo" class="secondary">↩️ تراجع عن تصفير المخزون</button>
+    </div>
+  </div>
+  <div class="card">
     <h2>📥 استيراد تجار من إكسل</h2>
     <p class="muted">انسخ من إكسل (سطر لكل تاجر) والصق. الأعمدة بالترتيب: الاسم ← الكود ← التصنيف ← الهاتف (سيبه فاضي) ← الرصيد الافتتاحي ← حد الائتمان ← نسبة الخصم %. المكرر بيتخطى.</p>
     <textarea id="bulkCustomers" rows="5" style="width:100%;font-family:monospace;font-size:13px;"></textarea>
@@ -232,7 +241,8 @@ import {
   recordReceipt, updateCheckDelivery, markCheckCleared, markCheckBounced, getChecksDueSoon, getChecksOverdue, getCookerCreditOrders,
   getCustomerStatementDetailed, productCodeAndDesc, localDay, getCashLegacyPreview, applyCashSettlement, deleteRecord, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup,
   zeroCustomerBalances, undoCustomerZero, getCustomerZeroInfo,
-} from './erp-data-layer.js?v=czero1';
+  resetDealerStock, undoDealerStockReset, getDealerStockResetInfo,
+} from './erp-data-layer.js?v=czero2';
 import { readXlsx } from './xlsx-reader.js';
 import { buildXlsxMulti } from './xlsx-writer.js';
 
@@ -267,6 +277,25 @@ $('btnZeroUndo').addEventListener('click', () => {
   refresh();
   alert(r ? `تم الرجوع ✅\nرجّعنا ${r.restored} عميل وشيلنا ${r.removed} قيد تصفير.` : 'مفيش تصفير ترجعه.');
 });
+$('btnZeroDealerStock').addEventListener('click', () => {
+  const info = getDealerStockResetInfo();
+  const cleared = info ? info.clearedAt : null;
+  const rows = getAll(STORAGE_KEYS.DEALER_STOCK).filter((r) => !cleared || r.date > cleared);
+  if (!rows.length) return alert('مفيش أرقام مخزون مسجّلة عند التجار — كلها صفر بالفعل.');
+  if (!confirm(`تصفير مخزون التجار؟\n\n${rows.length} سطر لـ ${new Set(rows.map((r) => r.customerId)).size} تاجر.\n\nقايمة التجار والمنتجات ومخزون الشركة (ATP) والفواتير والأرصدة ما بتتلمسش. هننزّل نسخة احتياطية الأول.`)) return;
+  if ((prompt('اكتب كلمة "تصفير" للتأكيد النهائي:') || '').trim() !== 'تصفير') return alert('اتلغى — ما اتغيرش حاجة.');
+  downloadBackup();
+  const r = resetDealerStock();
+  refresh();
+  alert(`تم ✅\nاتصفّر مخزون ${r.dealers} تاجر (${r.rows} سطر).\nالسجل محفوظ وتقدر ترجّع بزرار «تراجع».`);
+});
+$('btnZeroDealerUndo').addEventListener('click', () => {
+  if (!getDealerStockResetInfo()) return alert('مفيش تصفير مخزون شغّال ترجعه.');
+  if (!confirm('ترجّع أرقام مخزون التجار زي ما كانت قبل التصفير؟\n\nملاحظة: الأصناف اللي اتعملها عدّ جديد بعد التصفير هتفضل بالعدّ الجديد — التراجع بيرجّع بس اللي ما اتعدّش تاني.')) return;
+  const r = undoDealerStockReset();
+  refresh();
+  alert(r ? `تم الرجوع ✅\nرجّعنا ${r.rows} سطر لـ ${r.dealers} تاجر.` : 'مفيش تصفير ترجعه.');
+});
 $('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b));
@@ -274,13 +303,19 @@ $('tabs').addEventListener('click', (e) => {
 });
 function openTab(id) { document.querySelector(`#tabs [data-tab="${id}"]`).click(); }
 
+function paintDealerZero() {
+  const i = getDealerStockResetInfo();
+  $('dealerZeroInfo').innerHTML = i
+    ? `مخزون التجار مصفّر من <b>${esc(String(i.clearedAt).slice(0, 10))}</b> — ${i.rows} سطر لـ ${i.dealers} تاجر (${fmt(i.qty)} قطعة). عدّهم من جديد أو اضغط «تراجع».`
+    : 'مفيش تصفير شغّال — أرقام مخزون التجار من آخر عدّ مسجّل.';
+}
 function paintZeroInfo() {
   const i = getCustomerZeroInfo();
   $('zeroInfo').innerHTML = i
     ? `آخر تصفير: <b>${esc(i.date)}</b> — ${i.count} عميل (عليهم ${fmt(i.debit)} / ليهم ${fmt(i.credit)}). تقدر ترجّع بزرار «تراجع».`
     : 'مفيش تصفير شغّال — الأرصدة محسوبة من الرصيد الافتتاحي والفواتير والسندات.';
 }
-function refresh() { renderKpis(); renderAlerts(); renderCustomers(); renderCollect(); renderPick(); renderAging(); renderCashLegacy(); paintZeroInfo(); }
+function refresh() { renderKpis(); renderAlerts(); renderCustomers(); renderCollect(); renderPick(); renderAging(); renderCashLegacy(); paintZeroInfo(); paintDealerZero(); }
 
 // ---------- مؤشرات وتنبيهات ----------
 function renderKpis() {

@@ -1084,8 +1084,36 @@ function importDealerStock(customerId, text) {
 }
 
 /** آخر كمية مسجّلة لكل صنف عند تاجر معيّن */
+/** وقت آخر تصفير لمخزون التجار. null = مفيش تصفير. */
+function getDealerStockClearedAt() {
+  const r = getSetting('dealerStockReset', null);
+  return r && r.clearedAt ? r.clearedAt : null;
+}
+function getDealerStockResetInfo() {
+  return getSetting('dealerStockReset', null);
+}
+function resetDealerStock() {
+  const cleared = getDealerStockClearedAt();
+  // الفلتر على وقت التسجيل مش تاريخ العدّ: عدّ متأخر التسجيل بتاريخ قديم لازم يظهر بعد التصفير
+  const rows = getAll(STORAGE_KEYS.DEALER_STOCK).filter((r) => !cleared || (r.createdAt || r.date) > cleared);
+  const dealers = new Set(rows.map((r) => r.customerId)).size;
+  const qty = rows.reduce((a, r) => a + (Number(r.qty) || 0), 0);
+  const now = new Date().toISOString();
+  setSetting('dealerStockReset', { clearedAt: now, rows: rows.length, dealers, qty });
+  logAudit('', 'تصفير مخزون التجار', rows.length + ' سطر لـ ' + dealers + ' تاجر (' + qty + ' قطعة) — السجل محفوظ');
+  return { clearedAt: now, rows: rows.length, dealers, qty };
+}
+function undoDealerStockReset() {
+  const info = getSetting('dealerStockReset', null);
+  if (!info) return null;
+  setSetting('dealerStockReset', null);
+  logAudit('', 'تراجع عن تصفير مخزون التجار', info.rows + ' سطر لـ ' + info.dealers + ' تاجر');
+  return { rows: info.rows, dealers: info.dealers };
+}
+
 function getDealerStock(customerId) {
-  const recs = getAll(STORAGE_KEYS.DEALER_STOCK).filter((r) => r.customerId === customerId);
+  const cleared = getDealerStockClearedAt();
+  const recs = getAll(STORAGE_KEYS.DEALER_STOCK).filter((r) => r.customerId === customerId && (!cleared || (r.createdAt || r.date) > cleared));
   const latest = new Map();
   recs.forEach((r) => {
     const cur = latest.get(r.productId);
@@ -3943,6 +3971,7 @@ export {
   getAnalyticsDateBasis, setAnalyticsDateBasis, setAnalyticsRange, productCodeAndDesc,
   // المحقق لشهر قديم + مزامنة الساب
   zeroCustomerBalances, undoCustomerZero, getCustomerZeroInfo,
+  resetDealerStock, undoDealerStockReset, getDealerStockResetInfo, getDealerStockClearedAt,
   getAchievedOnlyKpis, KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis, isPeriodApproximate, getKpiDetailsFor, previewSapSync, applySapSync,
   buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
   resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpClearedAt, getAtpWatchlist, getAtpBatch, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows, atpRemainingMismatch,
