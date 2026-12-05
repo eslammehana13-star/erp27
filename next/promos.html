@@ -108,7 +108,7 @@ function renderList() {
   const list = loadPromoList(), cnt = (s) => list.filter((p) => p.status === s).length;
   $('kpis').innerHTML = [['عروض نشطة', cnt('نشط')], ['قادمة', cnt('قادم')], ['منتهية', cnt('منتهي')]].map(([l, v]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div></div>`).join('');
   $('listEmpty').style.display = list.length ? 'none' : 'block';
-  $('listBody').innerHTML = list.map((p) => `<tr><td dir="ltr"><b>${esc(p.sku)}</b>${p.label ? ` <span class="muted">${esc(p.label)}</span>` : ''}</td><td>${f2(p.rrp)}</td><td><b>${f2(p.promo)}</b></td><td>${p.discountPct === null ? '-' : p.discountPct + '%'}</td><td>${esc(p.from)}</td><td>${esc(p.to || 'مفتوح')}</td><td><span class="badge ${BADGE[p.status]}">${p.status}</span></td><td><button type="button" class="danger" data-del="${esc(p.id)}">حذف</button></td></tr>`).join('');
+  $('listBody').innerHTML = list.map((p) => `<tr><td dir="ltr"><b>${esc(p.sku)}</b>${p.label ? ` <span class="muted">${esc(p.label)}</span>` : ''}</td><td>${f2(p.rrp)}</td><td><b>${f2(p.promo)}</b></td><td>${p.discountPct === null ? '-' : p.discountPct + '%'}</td><td>${esc(p.from)}</td><td>${esc(p.to || 'مفتوح')}</td><td><span class="badge ${BADGE[p.status]}">${p.status}</span></td><td><a href="price-protection.html?p=${esc(p.id)}" style="text-decoration:none;"><button type="button" class="secondary">🛡 حماية السعر</button></a> <button type="button" class="danger" data-del="${esc(p.id)}">حذف</button></td></tr>`).join('');
 }
 $('listBody').addEventListener('click', (e) => { const b = e.target.closest('[data-del]'); if (!b) return; if (!confirm('تأكيد حذف العرض ده؟')) return; deletePromo(b.dataset.del); refresh(); });
 

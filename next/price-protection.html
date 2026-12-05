@@ -108,7 +108,8 @@ const delivered = getDeliveredLines();
 const returns = getDeliveredReturns();
 const sellout = getSelloutEffective();
 
-const state = { promoId: promos[0] ? promos[0].id : null, rule: 'diff', value: 100 };
+const wantId = new URLSearchParams(location.search).get('p');
+const state = { promoId: (wantId && promos.some((x) => x.id === wantId)) ? wantId : (promos[0] ? promos[0].id : null), rule: 'diff', value: 100 };
 // مطالبات التجار (في النسخة النهائية بتتحفظ في بيانات النظام — هنا في المعاينة بس في الذاكرة)
 const claimsByPromo = {};
 const claims = new Proxy({}, {
