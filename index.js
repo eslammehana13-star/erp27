@@ -2,7 +2,7 @@ import {
   localToday, getAll, STORAGE_KEYS, DIVISIONS, getFactRows, getMonthlyScorecard, getAllCustomerBalances,
   getDealerTargetsOverview, getDealerTargetProgress, getOverCreditLimitCustomers, getAtpWatchlist, getAtpAgeDays,
   getOrdersNeedingRenewal, getDeferredOrders, getChecksDueSoon, getChecksOverdue, getCookerCreditOrders,
-  getDaysSinceLastBackup, getSelloutAnalysis, getSelloutDetail,
+  getDaysSinceLastBackup, getSelloutAnalysis, getSelloutDetail, getSetting, setSetting,
 } from './erp-data-layer.js';
 
 const VAT = 14; // مبيعات الشهر صافي ÷1.14 (قسم 2 في erp27.md)
@@ -62,6 +62,59 @@ export function loadHome(period) {
   add('backup', 'نسخة احتياطية', 'warn', bk === null ? ['لسه معملتش نسخة احتياطية خالص'] : bk >= 7 ? [`آخر نسخة من ${bk} يوم`] : []);
 
   return { period, year, sales, active, score: sc.kpis.length ? sc.overallScore : null, debt, slabs, slabTotal: ov.length, divs, top, atp, atpAge: getAtpAgeDays(), tiles };
+}
+
+// ============================================================
+// «أرقامي»: شريط مختصر جاهز في أي وقت (الشهر الحالي + النمو)
+// المقارنة بتعتمد على بيانات البرنامج الأول، ولو مفيش تاريخ بيستخدم أرقام
+// الشهور القديمة اللي المستخدم يدخلها بنفسه (settings.myNumbersBaseline).
+// ============================================================
+const prevMonthKey = (period) => {
+  const y = Number(period.slice(0, 4)), m = Number(period.slice(5, 7));
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+};
+
+export function getBaselineSales() {
+  const b = getSetting('myNumbersBaseline');
+  return b && typeof b === 'object' ? b : {};
+}
+
+/** يحفظ رقم مبيعات شهر قديم (YYYY-MM) كأساس للمقارنة */
+export function saveBaselineSales(monthKey, value) {
+  if (!/^\d{4}-\d{2}$/.test(String(monthKey || ''))) throw new Error('اختار شهر صحيح');
+  const v = Number(value);
+  if (!Number.isFinite(v) || v < 0) throw new Error('اكتب رقم مبيعات صحيح');
+  const all = { ...getBaselineSales(), [monthKey]: Math.round(v * 100) / 100 };
+  setSetting('myNumbersBaseline', all);
+  return all;
+}
+
+/** أرقامي لشهر: مبيعات الشهر + النمو (نفس الشهر السنة اللي فاتت + الشهر اللي فات) + مديونية + أوردرات + نواقص ATP */
+export function loadMyNumbers(period) {
+  const rows = getFactRows({ basis: 'delivery', vatRate: VAT });
+  const byMonth = new Map();
+  rows.forEach((r) => { const m = String(r.date || '').slice(0, 7); byMonth.set(m, (byMonth.get(m) || 0) + r.net); });
+  const cur = rd(byMonth.get(period) || 0);
+  const baseline = getBaselineSales();
+  const pick = (key) => (byMonth.has(key) ? rd(byMonth.get(key)) : (typeof baseline[key] === 'number' ? baseline[key] : null));
+  const pct = (base) => (base && base > 0 ? Math.round(((cur - base) / base) * 1000) / 10 : null);
+  const pm = prevMonthKey(period), ly = `${Number(period.slice(0, 4)) - 1}-${period.slice(5, 7)}`;
+  const pmV = pick(pm), lyV = pick(ly);
+
+  const bal = getAllCustomerBalances(), customers = getAll(STORAGE_KEYS.CUSTOMERS);
+  const debt = rd(customers.reduce((s, c) => s + Math.max(bal[c.id] || 0, 0), 0));
+  const orders = getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => !o.voided && String(o.date || '').slice(0, 7) === period);
+  const confirmed = orders.filter((o) => o.status === 'confirmed').length;
+  const pending = orders.filter((o) => (o.status || 'unconfirmed') === 'unconfirmed').length;
+  const w = getAtpWatchlist();
+
+  return {
+    period, sales: cur,
+    prevMonth: { key: pm, value: pmV, pct: pct(pmV) },
+    lastYear: { key: ly, value: lyV, pct: pct(lyV) },
+    debt, confirmed, pending, atpShort: w.negatives.length,
+    hasBaseline: Object.keys(baseline).length > 0,
+  };
 }
 
 /** ← { sheets, fileName } تقرير الشهر (Excel) */

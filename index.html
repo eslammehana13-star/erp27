@@ -42,6 +42,22 @@
   </div>
 </div>
 
+<div class="card" id="myNumbersCard">
+  <div class="row" style="justify-content:space-between;margin:0 0 8px;">
+    <h2 style="margin:0;">📊 أرقامي</h2>
+    <button type="button" id="btnBaseline">➕ إدخال مبيعات شهر قديم</button>
+  </div>
+  <div class="kpis" id="myNumTiles" style="margin-bottom:0;"></div>
+  <div id="baselineBox" style="display:none;margin-top:10px;">
+    <div class="row">
+      <span class="muted">الشهر</span><input type="month" id="bl_month">
+      <span class="muted">مبيعات الشهر (صافي)</span><input type="number" id="bl_value" min="0" step="0.01" style="max-width:180px;">
+      <button type="button" id="btnBlSave">💾 حفظ</button>
+    </div>
+    <p class="muted" style="margin:0;">بيتستخدم للمقارنة بس لما مفيش تاريخ في البرنامج للشهر ده.</p>
+  </div>
+</div>
+
 <div class="kpis" id="kpis"></div>
 
 <div class="card">
@@ -81,7 +97,7 @@
 <script type="module">
 import { esc, initStorage, downloadBackup } from './erp-data-layer.js';
 import { buildXlsxMulti } from './xlsx-writer.js';
-import { loadHome, buildMonthReport, loadSellout, loadSelloutDealer, buildSelloutReport } from './index.js';
+import { loadHome, buildMonthReport, loadSellout, loadSelloutDealer, buildSelloutReport, loadMyNumbers, saveBaselineSales } from './index.js';
 initStorage();
 
 const $ = (id) => document.getElementById(id);
@@ -90,9 +106,42 @@ const now = new Date();
 $('f_month').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 let D = null, openTile = null, soSel = null;
 
+function renderMyNumbers(period) {
+  const M = loadMyNumbers(period);
+  const chip = (g) => (g.pct === null
+    ? `<span class="muted">مفيش أساس للمقارنة${g.value === null ? '' : ` (كان ${fmt(g.value)})`}</span>`
+    : `<span class="${g.pct >= 0 ? 'good' : 'bad'}">${g.pct >= 0 ? '▲' : '▼'} ${Math.abs(g.pct)}%</span> <span class="muted">عن ${fmt(g.value)}</span>`);
+  const tile = (label, value, sub) => `<div class="kpi"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
+  $('myNumTiles').innerHTML = [
+    tile('مبيعات الشهر (صافي)', fmt(M.sales), `مقابل نفس الشهر السنة اللي فاتت: ${chip(M.lastYear)}`),
+    tile('النمو عن الشهر اللي فات', M.prevMonth.pct === null ? '—' : `${M.prevMonth.pct >= 0 ? '+' : ''}${M.prevMonth.pct}%`, chip(M.prevMonth)),
+    tile('مديونية التجار', fmt(M.debt), 'إجمالي الأرصدة المدينة (شامل الضريبة)'),
+    tile('أوردرات الشهر', `${M.confirmed} مؤكد`, `${M.pending} معلق (غير مؤكد)`),
+    tile('نواقص ATP', M.atpShort, M.atpShort ? 'أصناف متجاوزة — التفاصيل في «تجاوز ATP» تحت' : 'مفيش أصناف متجاوزة'),
+  ].join('');
+}
+
+$('btnBaseline').addEventListener('click', () => {
+  const box = $('baselineBox');
+  box.style.display = box.style.display === 'none' ? 'block' : 'none';
+  if (!$('bl_month').value) $('bl_month').value = $('f_month').value;
+});
+
+$('btnBlSave').addEventListener('click', () => {
+  try {
+    saveBaselineSales($('bl_month').value, $('bl_value').value);
+    alert('اتحفظ ✅ — المقارنة هتستخدمه لو مفيش تاريخ للشهر ده');
+    $('bl_value').value = '';
+    render();
+  } catch (e) {
+    alert('⚠ ' + e.message);
+  }
+});
+
 function render() {
   const period = $('f_month').value || $('f_month').defaultValue;
   D = loadHome(period);
+  renderMyNumbers(period);
   const s = D.slabs;
   $('kpis').innerHTML = [
     ['مبيعات الشهر (صافي ÷1.14)', fmt(D.sales), ''],
