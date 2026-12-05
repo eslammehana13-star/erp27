@@ -1019,6 +1019,22 @@ function importStockStatus(text) {
     if (rem < 0) res.negative.push({ sku: p.sku, name: p.name, remaining: rem });
   });
   if (!fresh.length) return res;
+  // ملخص للعرض بعد الاستيراد (مش بيوقف الشغل): جديد / اتغيّر / زي ما هو / اختفى من الملف
+  const before = getAll(STORAGE_KEYS.STOCK_STATUS);
+  const prevRows = new Map();
+  if (prevBatch && prevBatch.date) before.forEach((s) => { if (s.date === prevBatch.date) prevRows.set(s.productId, s); });
+  const everSeen = new Set(before.map((s) => s.productId));
+  const freshIds = new Set(fresh.map((f) => f.productId));
+  let newCount = 0, changedCount = 0, sameCount = 0;
+  fresh.forEach((f) => {
+    if (!everSeen.has(f.productId)) { newCount++; return; }
+    const prev = prevRows.get(f.productId);
+    const same = prev && Number(prev.atp) === Number(f.atp) && Number(prev.incoming) === Number(f.incoming) && Number(prev.orders) === Number(f.orders) && Number(prev.remaining) === Number(f.remaining);
+    if (same) sameCount++; else changedCount++;
+  });
+  const prodById = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((x) => [x.id, x]));
+  const goneIds = [...prevRows.keys()].filter((id) => !freshIds.has(id));
+  res.summary = { new: newCount, changed: changedCount, unchanged: sameCount, disappeared: goneIds.length, disappearedSkus: goneIds.map((id) => (prodById.get(id) || {}).sku).filter(Boolean).slice(0, 12) };
   // كتابة واحدة للملف كله (بدل كتابة سطر سطر)، ومع الحفاظ على حجم السجل: لكل صنف بنسيب آخر تحديثين بس (الجديد واللي قبله للمقارنة).
   // البرنامج بيقرا آخر تحديث لكل صنف بس، فالتاريخ الأقدم ما بيتستخدمش في أي صفحة، وسيبه كان بيملّي التخزين (المتصفح حده حوالي 5 ميجا).
   const all = getAll(STORAGE_KEYS.STOCK_STATUS).concat(fresh);

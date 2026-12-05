@@ -102,6 +102,11 @@
     <p class="muted" style="margin-top:8px;">انسخ الأعمدة بالترتيب: PXX ← VIB (كود الموديل) ← Type ← Incoming ← ATP ← Orders ← Remaining Qty، والصق هنا. المطابقة بكود الموديل مع عمود "الكود" عندك.</p>
     <textarea id="updAtp" rows="5" style="width:100%;font-family:monospace;font-size:13px;"></textarea>
     <button type="button" id="btnAtp" style="margin-top:8px;">🔄 تحديث ATP</button>
+    <div id="atpSummaryBox" style="display:none;margin-top:10px;">
+      <details class="sec" open><summary>📋 ملخص آخر استيراد ATP</summary>
+        <div id="atpSummaryBody" style="font-size:13.5px;line-height:1.8;padding-top:8px;"></div>
+      </details>
+    </div>
     <div id="missingBox" style="display:none;margin-top:10px;">
       <p class="bad" style="margin:0 0 6px;">في أكواد في الملف مش موجودة في المنتجات. اكتب سعر كل صنف جنبه (سطر لكل كود: الكود ثم السعر)، والكود اللي مش عايز تضيفه سيبه من غير سعر.</p>
       <textarea id="missingCodes" rows="6" style="width:100%;font-family:monospace;font-size:13px;"></textarea>
@@ -319,22 +324,29 @@ $('btnUpd').addEventListener('click', () => {
   box.value = ''; refresh(); alert(msg);
 });
 let lastAtpText = '';
+function atpSummary(lines) {
+  $('atpSummaryBody').innerHTML = lines.filter(Boolean).join('<br>');
+  $('atpSummaryBox').style.display = 'block';
+  $('atpSummaryBox').scrollIntoView({ block: 'nearest' });
+}
 $('btnAtp').addEventListener('click', () => {
-  const box = $('updAtp'); if (!box.value.trim()) { alert('الصق الملف الأول'); return; }
+  const box = $('updAtp');
+  if (!box.value.trim()) { atpSummary(['<span class="bad">الصق ملف ATP الأول في الخانة فوق.</span>']); return; }
   const text = box.value; lastAtpText = text;
   const r = importStockStatus(text); box.value = ''; refresh();
-  let msg = `تم تحديث ${r.updated} صنف ✅`;
-  if (r.prevCount && r.updated < r.prevCount) msg += `\nℹ الملف ده فيه ${r.updated} صنف، واللي قبله كان ${r.prevCount} — ${r.prevCount - r.updated} صنف مش في الملف الجديد فمش بيتحسبوا في المتاح (لو ده مش مقصود، يبقى اللصق كان ناقص).`;
-  if (r.negative.length) msg += `\n🔴 ${r.negative.length} صنف Backorder: ${r.negative.slice(0, 8).map((n) => `${n.sku} (${n.remaining})`).join('، ')}`;
-  if (r.mismatch.length) msg += `\n⚠ ${r.mismatch.length} صنف الـ Remaining بتاعهم في الداشبورد مش مساوي ATP − Orders: ${r.mismatch.slice(0, 6).map((m) => `${m.sku} (${m.imported} مقابل ${m.calc})`).join('، ')} — البرنامج بيعرض رقم الداشبورد زي ما هو.`;
+  const s = r.summary || {};
+  const lines = [`<b>تم تحديث ${r.updated} صنف ✅</b> — جديد ${s.new || 0}، اتغيّر ${s.changed || 0}، زي ما هو ${s.unchanged || 0}${s.disappeared ? `، <span class="bad">اختفى من الملف ${s.disappeared}</span>${s.disappearedSkus && s.disappearedSkus.length ? ` (${esc(s.disappearedSkus.join('، '))})` : ''}` : ''}`];
+  if (r.prevCount && r.updated < r.prevCount) lines.push(`<span class="bad">ℹ الملف ده فيه ${r.updated} صنف واللي قبله كان ${r.prevCount} — لو اللصق كان ناقص، الأصناف الناقصة مش هتتحسب في المتاح.</span>`);
+  if (r.negative.length) lines.push(`🔴 Backorder ${r.negative.length} صنف: ${esc(r.negative.slice(0, 8).map((n) => `${n.sku} (${n.remaining})`).join('، '))}`);
+  if (r.mismatch.length) lines.push(`⚠ ${r.mismatch.length} صنف الـ Remaining في الداشبورد مش مساوي ATP − Orders: ${esc(r.mismatch.slice(0, 6).map((m) => `${m.sku} (${m.imported} مقابل ${m.calc})`).join('، '))} — البرنامج بيعرض رقم الداشبورد زي ما هو.`);
   if (r.notFound.length) {
     $('missingCodes').value = r.missingRows.map((x) => `${x.sku}\t`).join('\n');
     $('missingBox').style.display = 'block';
-    msg += `\n⚠ ${r.notFound.length} كود في الملف مش موجود في المنتجات: ${r.notFound.slice(0, 8).join('، ')}${r.notFound.length > 8 ? ` و${r.notFound.length - 8} كمان` : ''}\nكتبتلك الأكواد تحت في نفس التبويب — اكتب سعر كل واحد واضغط «إضافة الأكواد دي كمنتجات».`;
+    lines.push(`⚠ <b>${r.notFound.length} كود مش موجود في المنتجات</b> — الأكواد تحت في نفس التبويب، اكتب سعر كل واحد واضغط «إضافة الأكواد دي كمنتجات».`);
   } else {
     $('missingBox').style.display = 'none'; $('missingCodes').value = '';
   }
-  alert(msg);
+  atpSummary(lines);
 });
 $('btnAddMissing').addEventListener('click', () => {
   const rows = $('missingCodes').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
@@ -345,10 +357,10 @@ $('btnAddMissing').addEventListener('click', () => {
   if (add.added && lastAtpText) importStockStatus(lastAtpText);
   refresh();
   $('missingBox').style.display = 'none'; $('missingCodes').value = '';
-  let msg = `اتضاف ${add.added} منتج بالسعر المكتوب ✅`;
-  if (add.noPrice.length) msg += `\nاتساب من غير إضافة (مفيش سعر): ${add.noPrice.slice(0, 10).join('، ')}`;
-  if (add.existing.length) msg += `\nموجود بالفعل في القايمة: ${add.existing.slice(0, 10).join('، ')}`;
-  alert(msg);
+  const lines = [`اتضاف ${add.added} منتج بالسعر المكتوب ✅`];
+  if (add.noPrice.length) lines.push(`اتساب من غير إضافة (مفيش سعر): ${esc(add.noPrice.slice(0, 10).join('، '))}`);
+  if (add.existing.length) lines.push(`موجود بالفعل في القايمة: ${esc(add.existing.slice(0, 10).join('، '))}`);
+  atpSummary(lines);
 });
 function renderFamList() { $('p_div').innerHTML = DIVISIONS.map((d) => `<option>${esc(d)}</option>`).join(''); $('famList').innerHTML = [...new Set(getAll(STORAGE_KEYS.PRODUCTS).filter(isClassified).map((p) => productSubPath(p.category)).filter(Boolean))].map((f) => `<option value="${esc(f)}">`).join(''); }
 $('productForm').addEventListener('submit', (e) => {
