@@ -50,7 +50,7 @@
 </nav>
 
 <h1>🛡 حماية السعر</h1>
-<p class="hint">لكل تاجر ولكل صنف في عرض: الكمية اللي كان حاملها وقت بداية العرض، واللي باعها في فترة العرض، والمستحق = الأقل بينهم. كده محدش يقدر يطالب بأكتر من اللي كان عنده فعلاً.</p>
+<p class="hint">لكل تاجر ولكل صنف في عرض: مخزونه أول يوم العرض، ومطالبته، والمستحق = الأقل بينهم. كده محدش يقدر يطالب بأكتر من اللي كان عنده فعلاً.</p>
 
 <div class="rule" id="ruleBox">قاعدة الحساب: فرق السعر (سعر قبل العرض − سعر العرض) لكل قطعة مستحقة. <span class="muted">لو القاعدة عندك مختلفة (نسبة أو مبلغ ثابت) غيّرها من فوق.</span></div>
 
@@ -82,8 +82,9 @@
   <ol class="muted" style="font-size:13px; line-height:1.9; padding-inline-start:18px;">
     <li>«الكمية وقت البدء» = آخر جرد للتاجر قبل تاريخ بداية العرض + اللي استلمه بعد الجرد − اللي باعه بعد الجرد وقبل البداية.</li>
     <li>«اتباع في البرومو» = كل سيل أوت مسجّل للصنف ده عند التاجر ده من بداية العرض لآخرها.</li>
-    <li>«المستحق» = الأقل بين الاتنين، لأن التاجر ما يقدرش يطالب بأكتر من اللي كان عنده أصلاً.</li>
-    <li>لو مفيش جرد قبل بداية العرض، الصف بيتعلّم «ناقص جرد» وبيتستبعد من الإجمالي لحد ما تعمل جرد.</li>
+    <li>«مطالبة التاجر» بتتكتب بإيدك. لو سيبتها فاضية بنحسب على اللي اتباع فعلاً في البرومو.</li>
+    <li>«المستحق» = الأقل بين مخزونه أول يوم العرض والمطالبة، لأن التاجر ما يقدرش يطالب بأكتر من اللي كان عنده أصلاً.</li>
+    <li>لو مفيش جرد قبل بداية العرض أو الجرد قديم، الصف بيتعلّم وبيتستبعد من الإجمالي لحد ما يتعمل جرد.</li>
   </ol>
 </div>
 
@@ -108,6 +109,13 @@ const returns = getDeliveredReturns();
 const sellout = getSelloutEffective();
 
 const state = { promoId: promos[0] ? promos[0].id : null, rule: 'diff', value: 100 };
+// مطالبات التجار (في النسخة النهائية بتتحفظ في بيانات النظام — هنا في المعاينة بس في الذاكرة)
+const claimsByPromo = {};
+const claims = new Proxy({}, {
+  get: (_, k) => (claimsByPromo[state.promoId] || {})[k],
+  set: (_, k, v) => { (claimsByPromo[state.promoId] = claimsByPromo[state.promoId] || {})[k] = v; return true; }
+});
+const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
 
 function unitRate(p) {
   const diff = Math.max((Number(p.rrp) || 0) - (Number(p.promo) || 0), 0);
@@ -151,13 +159,26 @@ function compute() {
       }
     }
 
-    const eligible = heldAtStart === null ? null : Math.max(0, Math.min(heldAtStart, soldDuring));
+    const claimedRaw = claims[c.id];
+    const claimed = claimedRaw === undefined || claimedRaw === null || claimedRaw === '' ? null : Math.max(0, Number(claimedRaw) || 0);
+    const demand = claimed === null ? soldDuring : claimed; // لو التاجر ما طالبش برقم، بنفترض اللي اتباع
+    const eligible = heldAtStart === null ? null : Math.max(0, Math.min(heldAtStart, demand));
     const rate = unitRate(p);
     const comp = eligible === null ? null : eligible * rate;
-    const over = heldAtStart !== null && soldDuring > heldAtStart;
+    const flags = [];
+    if (heldAtStart === null) flags.push({ cls: 'warn', txt: basis === 'جرد بعد البداية' ? 'الجرد بعد بداية العرض' : 'ناقص جرد قبل العرض' });
+    else if (count && daysBetween(count.date, p.from) > 45) flags.push({ cls: 'warn', txt: `جرد قديم (${daysBetween(count.date, p.from)} يوم قبل البداية)` });
+    if (claimed !== null && heldAtStart !== null && claimed > Math.max(0, heldAtStart)) flags.push({ cls: 'bad', txt: 'مطالبة أكبر من مخزونه' });
+    if (claimed !== null && claimed > soldDuring) flags.push({ cls: 'warn', txt: 'طالب أكتر من اللي اتباع' });
+    if (heldAtStart !== null && claimed === null && soldDuring > Math.max(0, heldAtStart)) flags.push({ cls: 'warn', txt: 'باع أكتر من مخزونه' });
+    if (eligible !== null && eligible > 0 && !flags.length) flags.push({ cls: 'ok', txt: 'سليم' });
+    if (eligible === 0) flags.push({ cls: '', txt: 'مفيش استحقاق' });
+    const sourceText = heldAtStart === null
+      ? (count ? `آخر جرد ${count.date} بعد بداية العرض` : 'مفيش جرد للصنف ده عند التاجر')
+      : `جرد ${count.date} = ${fmt(count.qty)} + استلم ${fmt(afterCountIn)} − باع ${fmt(afterCountOut)}`;
     rows.push({
       name: c.name, code: c.code || '', countDate, countQty, afterCountIn, afterCountOut,
-      heldAtStart, soldDuring, eligible, comp, basis, over
+      heldAtStart, soldDuring, claimed, eligible, comp, basis, flags, sourceText
     });
   });
 
@@ -169,7 +190,7 @@ function compute() {
     totalEligible: paid.reduce((s, r) => s + r.eligible, 0),
     dealers: paid.length,
     missingCount: rows.filter((r) => r.eligible === null).length,
-    overCount: rows.filter((r) => r.over).length,
+    overCount: rows.filter((r) => r.flags.some((f) => f.cls === 'bad')).length,
     rate: unitRate(p)
   };
 }
@@ -189,25 +210,23 @@ function render() {
     ['إجمالي التعويض المستحق', fmt(d.totalComp), `${fmt(d.dealers)} تاجر داخل الحساب`],
     ['إجمالي القطع المستحقة', fmt(d.totalEligible), 'الأقل بين اللي عنده واللي باعه'],
     ['تاجر بدون جرد قبل العرض', fmt(d.missingCount), d.missingCount ? 'مستبعدين لحد ما يتعمل جرد' : 'كله متغطي'],
-    ['باع أكتر من اللي كان عنده', fmt(d.overCount), d.overCount ? 'التعويض متحدد بالكمية اللي كان عنده' : 'مفيش تعارض']
+    ['مطالبات مرفوضة أو مبالغ فيها', fmt(d.overCount), d.overCount ? 'التعويض اتحدد بمخزونه أول يوم العرض' : 'مفيش تعارض']
   ].map(([l, v, s]) => `<div class="kpi"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div><div class="sub">${esc(s)}</div></div>`).join('');
 
   if (!d.rows.length) { wrap.innerHTML = '<p class="muted">مفيش حركة على الصنف ده عند أي تاجر في فترة العرض.</p>'; return; }
 
   wrap.innerHTML = `<table><thead><tr>
-      <th>التاجر</th><th>آخر جرد</th><th>كمية الجرد</th><th>استلم بعد الجرد</th><th>باع قبل البداية</th>
-      <th>الكمية وقت البدء</th><th>اتباع في البرومو</th><th>المستحق</th><th>التعويض</th><th>ملاحظة</th>
-    </tr></thead><tbody>${d.rows.map((r) => `<tr class="${r.eligible === null ? 'excluded' : ''}">
+      <th>التاجر</th><th>مخزونه أول يوم العرض</th><th>مصدر الرقم</th><th>مطالبة التاجر</th><th>اتباع في البرومو</th>
+      <th>المستحق</th><th>القيمة</th><th>ملاحظة</th>
+    </tr></thead><tbody>${d.rows.map((r, i) => `<tr class="${r.heldAtStart === null ? 'excluded' : ''}">
       <td class="name">${esc(r.name)}${r.code ? ` <span class="muted">(${esc(r.code)})</span>` : ''}</td>
-      <td class="muted">${esc(r.countDate || '—')}</td>
-      <td>${r.countQty === null ? '—' : fmt(r.countQty)}</td>
-      <td class="${r.afterCountIn < 0 ? 'bad' : ''}">${fmt(r.afterCountIn)}</td>
-      <td>${fmt(r.afterCountOut)}</td>
       <td><b>${r.heldAtStart === null ? '—' : fmt(Math.max(0, r.heldAtStart))}</b></td>
+      <td class="muted" style="white-space:normal; min-width:220px;">${esc(r.sourceText)}</td>
+      <td><input type="number" min="0" step="1" class="claim" data-i="${i}" value="${r.claimed === null ? '' : r.claimed}" placeholder="${fmt(r.soldDuring)}" style="width:92px; padding:5px 7px; font-size:13px;"></td>
       <td>${fmt(r.soldDuring)}</td>
-      <td>${r.eligible === null ? '—' : `<b>${fmt(r.eligible)}</b>`}</td>
+      <td><b>${r.eligible === null ? '—' : fmt(r.eligible)}</b></td>
       <td class="${r.comp ? 'ok' : 'muted'}">${r.comp === null ? '—' : f2(r.comp)}</td>
-      <td>${r.eligible === null ? '<span class="badge warn">ناقص جرد قبل العرض</span>' : r.over ? '<span class="badge warn">باع أكتر من اللي كان عنده</span>' : r.soldDuring === 0 ? '<span class="badge">مباعش في البرومو</span>' : '<span class="badge ok">سليم</span>'}</td>
+      <td>${r.flags.map((f) => `<span class="badge ${f.cls}">${esc(f.txt)}</span>`).join('')}</td>
     </tr>`).join('')}</tbody></table>
     <p class="muted" style="margin-top:8px;">العرض: ${esc(p.sku)}${p.label ? ` — ${esc(p.label)}` : ''} · من ${esc(p.from)} لـ ${esc(p.to || 'مفتوح')} · ${d.product ? 'الصنف موجود في الكتالوج' : '⚠ الكود مش في الكتالوج'}</p>`;
 }
@@ -219,6 +238,17 @@ sel.addEventListener('change', () => { state.promoId = sel.value; render(); });
 document.getElementById('ruleType').addEventListener('change', (e) => { state.rule = e.target.value; render(); });
 document.getElementById('ruleVal').addEventListener('input', (e) => { state.value = Number(e.target.value) || 0; render(); });
 document.getElementById('btnPrint').addEventListener('click', () => window.print());
+document.getElementById('detailWrap').addEventListener('change', (e) => {
+  const inp = e.target.closest('.claim');
+  if (!inp) return;
+  const d = compute();
+  const row = d && d.rows[Number(inp.dataset.i)];
+  if (!row) return;
+  const c = customers.find((x) => x.name === row.name && (x.code || '') === row.code);
+  if (!c) return;
+  claims[c.id] = inp.value === '' ? null : Number(inp.value);
+  render();
+});
 
 render();
 </script>
