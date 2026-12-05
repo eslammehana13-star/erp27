@@ -793,13 +793,9 @@ document.getElementById('saleForm').addEventListener('submit', async (e) => {
   }
   const dup = findDuplicateOrder(customerId, items);
   if (dup && !confirm(`⚠ في فاتورة #${dup.invoiceNo || '-'} لنفس العميل بنفس الأصناف والكميات من ${new Date(dup.date).toLocaleDateString('en-GB')}.\n\nمتأكد إنها مش مكررة؟ تحفظ برضه؟`)) return;
+  // الفاتورة الجديدة بتتسجل Unconfirmed: مفيش تحذير ATP ولا خصم من المتاح هنا (قرار إسلام).
+  // التحذير بيظهر وقت ما الطلبية تتعلّم Confirmed، وبيكون تحذير مش منع.
   let deferMap = null;
-  const over = checkSaleAgainstAtp(items).filter(r => r.over);
-  if (over.length) {
-    const choice = await askAtpChoice(atpOverText(over));
-    if (choice === 'cancel') return;
-    if (choice === 'split') deferMap = buildDeferMap(items, over);
-  } else if (!confirmAtp(items, null)) return;
 
   const repId = null;
   const typedDiscount = document.getElementById('s_discount').value;
@@ -916,6 +912,10 @@ function renderOrdersTable() {
       when = d.trim();
     }
     updateOrderStatus(sel.dataset.orderStatus, newStatus, when);
+    if (newStatus === 'confirmed' && ord) {
+      const over = checkSaleAgainstAtp(ord.items).filter(r => r.over);
+      if (over.length) alert('⚠ الطلبية اتحفظت Confirmed، بس فيها تجاوز للمتاح:\n' + over.map(r => `- ${r.sku || r.name}: مطلوب ${r.need}، المتاح الفعلي ${r.effective}، هيبقى ${r.after}${r.incoming ? ` (الجاي ${r.incoming})` : ''}`).join('\n') + '\n\nظبط الكميات، أو اعتبرها Backorder على الجاي.');
+    }
     refresh();
   }));
   tbody.querySelectorAll('[data-email-sent]').forEach(chk => chk.addEventListener('change', (e) => {
