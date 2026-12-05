@@ -135,7 +135,7 @@
 </div>
 
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerBalance, getCustomerAging, getDealerTargetProgress, getDeliveredLines, getFamilies, getActiveProducts, productFamily, updateCustomer, localToday, addVisitNote, getVisitNotes } from './erp-data-layer.js';
+import { esc, initStorage, getAll, getAllCustomerBalances, STORAGE_KEYS, getCustomerBalance, getCustomerAging, getDealerTargetProgress, getDeliveredLines, getFamilies, getActiveProducts, productFamily, updateCustomer, localToday, addVisitNote, getVisitNotes } from './erp-data-layer.js';
 import { getDealerStockRows } from './dealer-stock-data.js';
 
 initStorage();
@@ -353,26 +353,51 @@ function renderType(id) {
 }
 
 function renderToday() {
-  const withStock = new Set(getAll(STORAGE_KEYS.DEALER_STOCK).map((r) => r.customerId));
+  // نسخة سريعة: تجميع واحد على مستوى كل التجار بدل ما نحسب مخزون كل تاجر بالتفصيل
+  const balances = getAllCustomerBalances();
+  const stock = getAll(STORAGE_KEYS.DEALER_STOCK);
+  const latest = new Map(); // customerId|productId -> أحدث عدّ
+  stock.forEach((r) => {
+    const k = `${r.customerId}|${r.productId}`;
+    const prev = latest.get(k);
+    if (!prev || String(r.date || '') > String(prev.date || '')) latest.set(k, r);
+  });
+  const zeroBy = new Map(), lastDateBy = new Map();
+  latest.forEach((r) => {
+    if (!(Number(r.qty) > 0)) zeroBy.set(r.customerId, (zeroBy.get(r.customerId) || 0) + 1);
+    const d = String(r.date || '').slice(0, 10);
+    if (d && (!lastDateBy.has(r.customerId) || d > lastDateBy.get(r.customerId))) lastDateBy.set(r.customerId, d);
+  });
+  const allFams = getFamilies();
+  const carriedBy = new Map();
+  getDeliveredLines().forEach((l) => {
+    if (!carriedBy.has(l.customerId)) carriedBy.set(l.customerId, new Set());
+    carriedBy.get(l.customerId).add(productFamily(l.category));
+  });
+  const withStock = new Set(stock.map((r) => r.customerId));
   const withOrders = new Set(getAll(STORAGE_KEYS.SALES_ORDERS).map((o) => o.customerId));
+
   const list = getAll(STORAGE_KEYS.CUSTOMERS)
     .filter((c) => withStock.has(c.id) || withOrders.has(c.id))
     .map((c) => {
-      const st = dealerStatus(c.id);
+      const balance = Number(balances[c.id]) || 0;
+      const limit = Number(c.creditLimit) || 0;
+      const overLimit = balance > 0 && limit > 0 && balance > limit;
+      const zeroItems = zeroBy.get(c.id) || 0;
+      const lastDate = lastDateBy.get(c.id) || null;
+      const age = lastDate ? Math.floor((Date.now() - new Date(lastDate).getTime()) / 86400000) : null;
+      const carried = carriedBy.get(c.id) || new Set();
+      const missing = (c.dealerType || '') === 'spread' ? allFams.filter((f) => !carried.has(f)).length : 0;
       const reasons = [];
       let score = 0;
-      if (st.overdue > 0) { score += 4; reasons.push(`مديونية متأخرة ${fmt(st.overdue)}`); }
-      else if (st.overLimit) { score += 3; reasons.push('فوق الحد الائتماني'); }
-      else if (st.balance > 0) { score += 1; reasons.push(`عليه ${fmt(st.balance)}`); }
-      if (st.needCount > 0) { score += 3; reasons.push(`${st.needCount} ${st.needCount === 1 ? 'صنف محتاج' : 'أصناف محتاجة'} بضاعة`); }
-      if (st.coverMonths !== null && st.coverMonths < 1) { score += 2; reasons.push('بيبيع أسرع من المخزون'); }
-      if (st.coverMonths !== null && st.coverMonths > 3) { score += 2; reasons.push(`بضاعة قاعدة ${st.coverMonths.toFixed(1)} شهر`); }
-      if (!st.counted) { score += 1; reasons.push('مفيش عدّ حديث'); }
-      if ((c.dealerType || '') === 'spread') {
-        const missing = getFamilies().filter((f) => !carriedFamilies(c.id).has(f)).length;
-        if (missing) { score += 2; reasons.push(`${missing} ${missing === 1 ? 'عائلة ناقصة' : 'عائلات ناقصة'}`); }
-      }
-      return { c, st, score, reasons };
+      if (overLimit) { score += 5; reasons.push('فوق الحد الائتماني'); }
+      else if (balance > 0) { score += 2; reasons.push(`عليه ${fmt(balance)}`); }
+      if (zeroItems > 0) { score += 3; reasons.push(`${zeroItems} ${zeroItems === 1 ? 'صنف خلص' : 'أصناف خلصت'}`); }
+      if (missing > 0) { score += 2; reasons.push(`${missing} ${missing === 1 ? 'عائلة ناقصة' : 'عائلات ناقصة'}`); }
+      if (age === null) { score += 1; reasons.push('مفيش عدّ'); }
+      else if (age > 30) { score += 1; reasons.push(`آخر عدّ ${age} يوم`); }
+      const goal = overLimit || balance > 0 ? '💰 تحصيل' : zeroItems > 0 ? '🛒 أوردر' : missing > 0 ? '📤 تحريك سيل أوت' : '👋 متابعة';
+      return { c, score, reasons, goal };
     })
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score)
@@ -383,7 +408,7 @@ function renderToday() {
     <td>${esc(x.c.name || '')}${x.c.code ? ` <span class="muted" dir="ltr">${esc(x.c.code)}</span>` : ''}</td>
     <td>${x.c.dealerType === 'big' ? 'كبير' : x.c.dealerType === 'spread' ? 'انتشار' : '—'}</td>
     <td class="muted">${esc(x.reasons.join(' · '))}</td>
-    <td><b>${esc(x.st.goal)}</b></td>
+    <td><b>${esc(x.goal)}</b></td>
     <td><button type="button" class="secondary" data-open-dealer="${esc(x.c.id)}">افتح</button></td>
   </tr>`).join('');
 }
