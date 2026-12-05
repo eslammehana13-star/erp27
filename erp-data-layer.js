@@ -3246,17 +3246,23 @@ function getAtpWatchlist({ watchMax = 2 } = {}) {
   const active = getActiveOrders();
   const ordersFor = (pid) => active.flatMap((o) => o.items.filter((it) => it.productId === pid && it.status !== 'delivered')
     .map((it) => ({ orderId: o.id, customerId: o.customerId, invoiceNo: o.invoiceNo, orderNumber: o.orderNumber, customerName: cMap.get(o.customerId) || '(محذوف)', qty: it.qty })));
-  const negatives = [], watch = [];
+  const negatives = [], covered = [], watch = [];
   map.forEach((a, pid) => {
     const p = pMap.get(pid);
     if (!p || isProductHidden(p)) return;
     const row = { productId: pid, sku: p.sku || '', name: p.name, remaining: a.remaining, effective: a.effective, pending: a.pending, unbooked: a.unbooked, incoming: a.incoming, fs90: isFS90Product(p, a.pxxGroup) };
-    if (a.effective < 0 || a.remaining < 0) negatives.push({ ...row, orders: ordersFor(pid) });
-    else if (a.effective <= watchMax) watch.push(row);
+    if (a.effective < 0 || a.remaining < 0) {
+      // العجز الحقيقي = الناقص بعد كل الحجوزات. لو الجاي المتوقع يغطيه يبقى متغطي مش تجاوز (قاعدة إسلام: السالب مسموح لو متغطي بجاي قريب).
+      const shortfall = Math.max(-a.effective, 0) || Math.max(-a.remaining, 0);
+      const cover = a.incoming || 0;
+      if (cover > 0 && cover >= shortfall) covered.push({ ...row, shortfall, cover });
+      else negatives.push({ ...row, orders: ordersFor(pid), shortfall });
+    } else if (a.effective <= watchMax) watch.push(row);
   });
   negatives.sort((x, y) => Number(y.fs90) - Number(x.fs90) || x.effective - y.effective);
+  covered.sort((x, y) => Number(y.fs90) - Number(x.fs90) || x.effective - y.effective);
   watch.sort((x, y) => Number(y.fs90) - Number(x.fs90) || x.effective - y.effective);
-  return { ageDays: getAtpAgeDays(), negatives, watch, productsWithAtp: map.size };
+  return { ageDays: getAtpAgeDays(), negatives, covered, watch, productsWithAtp: map.size };
 }
 
 // ------------------------------------------------------------
