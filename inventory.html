@@ -180,7 +180,7 @@ function refresh() { renderStrip(); renderOver(); renderItems(); renderTree(); r
 // ---------- الشريط العلوي ----------
 function backorderValue(w) {
   const pm = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
-  return w.negatives.reduce((s, r) => s + Math.max(-r.effective, 0) * ((pm.get(r.productId) || {}).basePrice || 0) / NET, 0);
+  return w.negatives.filter((r) => !r.coveredByIncoming).reduce((s, r) => s + Math.max(-r.effective, 0) * ((pm.get(r.productId) || {}).basePrice || 0) / NET, 0);
 }
 function renderStrip() {
   const w = getAtpWatchlist(), age = getAtpAgeDays(), map = buildAtpMap();
@@ -188,7 +188,7 @@ function renderStrip() {
   const k = (l, v, cls = '') => `<div class="kpi"><div class="label">${l}</div><div class="value ${cls}">${v}</div></div>`;
   $('strip').innerHTML = k('أصناف في تجاوز', w.negatives.length, w.negatives.length ? 'bad' : '') + k('قريب من النفاد', w.watch.length)
     + k('عمر ملف ATP', age === null ? 'لسه ما اتحدّثش' : age === 0 ? 'النهارده' : `${age} يوم`, age === null || age >= 2 ? 'bad' : '')
-    + k('قيمة العجز (صافي)', fmt(backorderValue(w))) + k('متغطي بالجاي', (w.covered || []).length) + k('مطلوب لسه ما اتحجزش (قطع)', fmt(unbooked));
+    + k('قيمة العجز (صافي)', fmt(backorderValue(w))) + k('متغطي بالجاي', w.coveredCount || 0) + k('مطلوب لسه ما اتحجزش (قطع)', fmt(unbooked));
 }
 
 // ---------- التجاوزات ----------
@@ -198,13 +198,12 @@ function renderOver() {
   const age = w.ageDays >= 2 ? `<p class="bad">⚠ آخر تحديث ATP من ${w.ageDays} يوم — حدّثه قبل ما تعتمد على الأرقام.</p>` : '';
   const tag = (r) => `${r.fs90 ? '<span class="fs90">FS90</span> ' : ''}<span class="code">${esc(r.sku || r.name)}</span>`;
   const pm = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
-  const cov = w.covered && w.covered.length ? `<p class="muted" style="margin-top:16px;">✅ ${w.covered.length} صنف عجزه متغطي بالجاي المتوقع — مش بيتحسب في التجاوزات:</p><table class="cards"><thead><tr><th>الصنف</th><th>الساب (Remaining)</th><th>المتاح الفعلي</th><th>الجاي</th><th>العجز</th><th>التغطية</th></tr></thead><tbody>${w.covered.map((r) => `<tr><td data-label="الصنف">${tag(r)}<span class="desc">${esc((pm.get(r.productId) || {}).name || '')}</span></td><td data-label="الساب">${r.remaining}</td><td data-label="المتاح الفعلي" class="${r.effective < 0 ? 'warn' : ''}">${r.effective}</td><td data-label="الجاي">${r.incoming}</td><td data-label="العجز">${r.shortfall}</td><td data-label="التغطية">متغطي بالكامل</td></tr>`).join('')}</tbody></table>` : '';
   if (ov === 'item') {
-    box.innerHTML = age + (w.negatives.length ? `<table class="cards"><thead><tr><th>الصنف</th><th>الساب (Remaining)</th><th>المتاح الفعلي</th><th>الجاي</th><th>العجز</th><th>قيمة العجز</th><th>لسه ما اتحجزش</th><th>التجار المنتظرين</th></tr></thead><tbody>${w.negatives.map((r) => {
+    box.innerHTML = age + (w.negatives.length ? `<table class="cards"><thead><tr><th>الصنف</th><th>الساب (Remaining)</th><th>المتاح الفعلي</th><th>الجاي</th><th>العجز (الجاي جنبه)</th><th>قيمة العجز</th><th>لسه ما اتحجزش</th><th>التجار المنتظرين</th></tr></thead><tbody>${w.negatives.map((r) => {
       const p = pm.get(r.productId), sh = Math.max(-r.effective, 0);
-      return `<tr><td data-label="الصنف">${tag(r)}<span class="desc">${esc(p ? short(p).desc : '')}</span></td><td data-label="الساب" class="${r.remaining < 0 ? 'bad' : ''}">${r.remaining}</td><td data-label="المتاح الفعلي" class="bad">${r.effective}${r.pending ? ` <span class="hint">(−${r.pending} حجز بعد الملف)</span>` : ''}</td><td data-label="الجاي">${r.incoming || 0}</td><td data-label="العجز">${sh}</td><td data-label="قيمة العجز">${fmt(sh * ((p || {}).basePrice || 0) / NET)}</td><td data-label="لسه ما اتحجزش">${r.unbooked || 0}</td>
+      return `<tr><td data-label="الصنف">${tag(r)}<span class="desc">${esc(p ? short(p).desc : '')}</span></td><td data-label="الساب" class="${r.remaining < 0 ? 'bad' : ''}">${r.remaining}</td><td data-label="المتاح الفعلي" class="bad">${r.effective}${r.pending ? ` <span class="hint">(−${r.pending} حجز بعد الملف)</span>` : ''}</td><td data-label="الجاي">${r.incoming || 0}</td><td data-label="العجز">${sh}${r.coveredByIncoming ? ` <span class="badge fine">متغطي بالجاي</span>` : ''}</td><td data-label="قيمة العجز">${fmt(sh * ((p || {}).basePrice || 0) / NET)}</td><td data-label="لسه ما اتحجزش">${r.unbooked || 0}</td>
         <td data-label="التجار" style="white-space:normal;font-size:12.5px;">${r.orders.map((o) => `${esc(o.customerName)} (${o.qty})`).join('، ') || '<span class="muted">مفيش طلبية شغالة (التجاوز من قبل الملف)</span>'}</td></tr>`;
-    }).join('')}</tbody></table>` : '<p class="ok">✅ مفيش أصناف في تجاوز.</p>') + cov;
+    }).join('')}</tbody></table>` : '<p class="ok">✅ مفيش أصناف في تجاوز.</p>');
   } else if (ov === 'dealer') {
     const g = new Map();
     w.negatives.forEach((r) => r.orders.forEach((o) => { const k = o.customerId || o.customerName, d = g.get(k) || { name: o.customerName, qty: 0, items: new Set(), lines: [] }; d.qty += o.qty; d.items.add(r.sku); d.lines.push(`${r.sku}${r.fs90 ? '🔥' : ''} ×${o.qty}${o.orderNumber ? ' (طلبية ' + o.orderNumber + ')' : ` (فاتورة #${o.invoiceNo || '-'})`}`); g.set(k, d); }));

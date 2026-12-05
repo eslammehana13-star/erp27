@@ -3252,17 +3252,17 @@ function getAtpWatchlist({ watchMax = 2 } = {}) {
     if (!p || isProductHidden(p)) return;
     const row = { productId: pid, sku: p.sku || '', name: p.name, remaining: a.remaining, effective: a.effective, pending: a.pending, unbooked: a.unbooked, incoming: a.incoming, fs90: isFS90Product(p, a.pxxGroup) };
     if (a.effective < 0 || a.remaining < 0) {
-      // العجز الحقيقي = الناقص بعد كل الحجوزات. لو الجاي المتوقع يغطيه يبقى متغطي مش تجاوز (قاعدة إسلام: السالب مسموح لو متغطي بجاي قريب).
+      // العجز = الناقص بعد كل الحجوزات، وبيتعرض جنبه الجاي. لو الجاي يغطيه بيتعلّم «متغطي بالجاي» (قاعدة إسلام).
       const shortfall = Math.max(-a.effective, 0) || Math.max(-a.remaining, 0);
       const cover = a.incoming || 0;
-      if (cover > 0 && cover >= shortfall) covered.push({ ...row, shortfall, cover });
-      else negatives.push({ ...row, orders: ordersFor(pid), shortfall });
+      const coveredByIncoming = cover > 0 && cover >= shortfall;
+      if (coveredByIncoming) covered.push(pid);
+      negatives.push({ ...row, orders: ordersFor(pid), shortfall, cover, coveredByIncoming });
     } else if (a.effective <= watchMax) watch.push(row);
   });
-  negatives.sort((x, y) => Number(y.fs90) - Number(x.fs90) || x.effective - y.effective);
-  covered.sort((x, y) => Number(y.fs90) - Number(x.fs90) || x.effective - y.effective);
+  negatives.sort((x, y) => Number(x.coveredByIncoming) - Number(y.coveredByIncoming) || Number(y.fs90) - Number(x.fs90) || x.effective - y.effective);
   watch.sort((x, y) => Number(y.fs90) - Number(x.fs90) || x.effective - y.effective);
-  return { ageDays: getAtpAgeDays(), negatives, covered, watch, productsWithAtp: map.size };
+  return { ageDays: getAtpAgeDays(), negatives, coveredCount: covered.length, watch, productsWithAtp: map.size };
 }
 
 // ------------------------------------------------------------
