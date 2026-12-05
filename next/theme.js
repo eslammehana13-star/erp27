@@ -100,8 +100,16 @@ if (location.protocol === 'file:') {
     };
     const isErp = (k) => String(k).startsWith('erp_');
     const set = Storage.prototype.setItem, rem = Storage.prototype.removeItem;
-    Storage.prototype.setItem = function (k, v) { if (isErp(k)) { note(); return; } return set.call(this, k, v); };
-    Storage.prototype.removeItem = function (k) { if (isErp(k)) { note(); return; } return rem.call(this, k); };
+    let blockedSinceAlert = false;
+    Storage.prototype.setItem = function (k, v) { if (isErp(k)) { blockedSinceAlert = true; note(); return; } return set.call(this, k, v); };
+    Storage.prototype.removeItem = function (k) { if (isErp(k)) { blockedSinceAlert = true; note(); return; } return rem.call(this, k); };
+    // أي رسالة «تم الحفظ» من الصفحة لازم تقول الحقيقة في المعاينة
+    const origAlert = window.alert.bind(window);
+    window.alert = function (m) {
+      const msg = blockedSinceAlert ? '🧪 معاينة — التعديل مش اتحفظ (النسخة دي للعرض بس).\n\n' + m : m;
+      blockedSinceAlert = false;
+      return origAlert(msg);
+    };
 
     document.addEventListener('DOMContentLoaded', () => {
       const bar = document.createElement('div');
@@ -134,7 +142,10 @@ if (location.protocol === 'file:') {
         ['sellout.html', '📤 سيل أوت'],
       ]],
       ['التحليل والأرقام', [
+        ['analysis.html', '🔎 نقاط الضعف'],
+        ['price-protection.html', '🛡 حماية السعر'],
         ['dealer-targets.html', '🎯 تارجت التجار'],
+        ['present.html', '📊 عرض سريع'],
       ]],
     ];
     const NAV = NAV_GROUPS.flatMap(([, items]) => items).filter(([h]) => !HIDDEN.includes(h));
@@ -160,7 +171,10 @@ if (location.protocol === 'file:') {
       'visit.html': '🧭',
       'checks.html': '🧾',
       'sellout.html': '📤',
-      'supply.html': '🚚'
+      'supply.html': '🚚',
+      'analysis.html': '🔎',
+      'price-protection.html': '🛡',
+      'present.html': '📊'
     };
 
     function decorateLink(a, href, label) {

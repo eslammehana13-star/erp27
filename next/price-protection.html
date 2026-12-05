@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حماية السعر</title>
+<style>
+  :root { --bg:#F4F5F6; --card:#fff; --text:#1B1F23; --muted:#5F6A73; --primary:#111; --danger:#C8102E; --ok:#1B8A5A; --border:#DDE1E4; --warn:#7A5A19; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 6px; }
+  .hint { font-size: 12.5px; color: var(--muted); margin: 0 0 12px; }
+  .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); overflow-x: auto; }
+  .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; flex: 1; min-width: 150px; }
+  .kpi .label { font-size: 12px; color: var(--muted); }
+  .kpi .value { font-size: 20px; font-weight: 700; }
+  .kpi .sub { font-size: 12px; color: var(--muted); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 8px; }
+  .f { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); flex: 1; min-width: 140px; }
+  input, select { font-family: inherit; padding: 8px 10px; font-size: 14px; background: #fff; color: var(--text); border: 1px solid var(--border); border-radius: 8px; }
+  button { font-family: inherit; padding: 8px 14px; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; background: var(--primary); color: #fff; }
+  button.secondary { background: #EEF0F2; color: var(--text); }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13.5px; }
+  th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-size: 12px; color: var(--muted); }
+  td.name { white-space: normal; min-width: 190px; }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .bad { color: var(--danger); font-weight: 700; }
+  .ok { color: var(--ok); font-weight: 700; }
+  .warn { color: var(--warn); font-weight: 700; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; background: #EEF0F2; }
+  .badge.bad { background: #FDE8EA; color: var(--danger); }
+  .badge.warn { background: #FFF4D6; color: var(--warn); }
+  .badge.ok { background: #E8F6EF; color: var(--ok); }
+  tr.excluded td { opacity: .6; }
+  .rule { background: #FFFBF0; border: 1px solid #EBD6A6; border-radius: 10px; padding: 10px 12px; font-size: 13px; color: #5A4416; margin-bottom: 12px; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<nav>
+  <a href="index.html">🏠 الرئيسية</a>
+  <a href="promos.html">🏷 العروض</a>
+  <a href="price-protection.html" class="active">🛡 حماية السعر</a>
+</nav>
+
+<h1>🛡 حماية السعر</h1>
+<p class="hint">لكل تاجر ولكل صنف في عرض: الكمية اللي كان حاملها وقت بداية العرض، واللي باعها في فترة العرض، والمستحق = الأقل بينهم. كده محدش يقدر يطالب بأكتر من اللي كان عنده فعلاً.</p>
+
+<div class="rule" id="ruleBox">قاعدة الحساب: فرق السعر (سعر قبل العرض − سعر العرض) لكل قطعة مستحقة. <span class="muted">لو القاعدة عندك مختلفة (نسبة أو مبلغ ثابت) غيّرها من فوق.</span></div>
+
+<div class="card">
+  <div class="row">
+    <label class="f" style="min-width:260px;">العرض<select id="promoPick"></select></label>
+    <label class="f" style="max-width:200px;">طريقة التعويض
+      <select id="ruleType">
+        <option value="diff">فرق السعر لكل قطعة</option>
+        <option value="pct">نسبة من فرق السعر</option>
+        <option value="fixed">مبلغ ثابت لكل قطعة</option>
+      </select>
+    </label>
+    <label class="f" style="max-width:140px;" id="ruleValWrap">القيمة<input type="number" id="ruleVal" min="0" step="0.5" value="100"></label>
+    <button type="button" class="secondary" id="btnPrint">🖨 طباعة</button>
+  </div>
+  <p class="muted" id="emptyHint" style="display:none;">مفيش عروض مسجّلة. ضيف عرض من صفحة العروض الأول (كود الصنف، من، إلى، سعر قبل، سعر العرض).</p>
+</div>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="card">
+  <h2>التفصيل تاجر بتاجر</h2>
+  <div id="detailWrap"></div>
+</div>
+
+<div class="card">
+  <h2>ليه الرقم ده؟ (طريقة الحساب)</h2>
+  <ol class="muted" style="font-size:13px; line-height:1.9; padding-inline-start:18px;">
+    <li>«الكمية وقت البدء» = آخر جرد للتاجر قبل تاريخ بداية العرض + اللي استلمه بعد الجرد − اللي باعه بعد الجرد وقبل البداية.</li>
+    <li>«اتباع في البرومو» = كل سيل أوت مسجّل للصنف ده عند التاجر ده من بداية العرض لآخرها.</li>
+    <li>«المستحق» = الأقل بين الاتنين، لأن التاجر ما يقدرش يطالب بأكتر من اللي كان عنده أصلاً.</li>
+    <li>لو مفيش جرد قبل بداية العرض، الصف بيتعلّم «ناقص جرد» وبيتستبعد من الإجمالي لحد ما تعمل جرد.</li>
+  </ol>
+</div>
+
+<script type="module">
+import {
+  STORAGE_KEYS, getAll, esc, getPromos, getDealerStock, getDeliveredLines,
+  getDeliveredReturns, getSelloutEffective, localToday
+} from './erp-data-layer.js';
+
+const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const f2 = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const norm = (s) => String(s || '').trim().toLowerCase();
+const today = localToday();
+
+const promos = getPromos().slice().sort((a, b) => String(b.from).localeCompare(String(a.from)));
+const products = getAll(STORAGE_KEYS.PRODUCTS);
+const bySku = new Map(products.filter((p) => p.sku).map((p) => [norm(p.sku), p]));
+const customers = getAll(STORAGE_KEYS.CUSTOMERS);
+const byCode = new Map(customers.filter((c) => c.code).map((c) => [norm(c.code), c]));
+const delivered = getDeliveredLines();
+const returns = getDeliveredReturns();
+const sellout = getSelloutEffective();
+
+const state = { promoId: promos[0] ? promos[0].id : null, rule: 'diff', value: 100 };
+
+function unitRate(p) {
+  const diff = Math.max((Number(p.rrp) || 0) - (Number(p.promo) || 0), 0);
+  if (state.rule === 'pct') return diff * (Math.max(0, Number(state.value) || 0) / 100);
+  if (state.rule === 'fixed') return Math.max(0, Number(state.value) || 0);
+  return diff;
+}
+
+function compute() {
+  const p = promos.find((x) => x.id === state.promoId);
+  if (!p) return null;
+  const to = p.to || today;
+  const product = bySku.get(norm(p.sku)) || null;
+  const pid = product ? product.id : null;
+
+  const rows = [];
+  customers.forEach((c) => {
+    const key = norm(c.code);
+    // سيل أوت التاجر للصنف ده في فترة العرض
+    const soldDuring = sellout.filter((o) => norm(o.cc) === key && norm(o.code) === norm(p.sku) && o.date >= p.from && o.date <= to)
+      .reduce((s, o) => s + (Number(o.qty) || 0), 0);
+    // آخر جرد قبل بداية العرض
+    const count = pid ? getDealerStock(c.id).find((r) => r.productId === pid) : null;
+    const inStockNow = pid ? getDealerStock(c.id).some((r) => r.productId === pid) : false;
+    if (!soldDuring && !count && !inStockNow) return;
+
+    let heldAtStart = null, basis = 'مفيش جرد', countDate = count ? count.date : null, countQty = count ? count.qty : null;
+    let afterCountIn = 0, afterCountOut = 0;
+    if (count && pid) {
+      if (count.date <= p.from) {
+        afterCountIn = delivered.filter((l) => l.customerId === c.id && l.productId === pid && l.date > count.date && l.date <= p.from)
+          .reduce((s, l) => s + l.qty, 0)
+          - returns.filter((l) => l.customerId === c.id && l.productId === pid && l.date > count.date && l.date <= p.from)
+            .reduce((s, l) => s + l.qty, 0);
+        afterCountOut = sellout.filter((o) => norm(o.cc) === key && norm(o.code) === norm(p.sku) && o.date > count.date && o.date <= p.from)
+          .reduce((s, o) => s + (Number(o.qty) || 0), 0);
+        heldAtStart = (Number(count.qty) || 0) + afterCountIn - afterCountOut;
+        basis = 'جرد';
+      } else {
+        basis = 'جرد بعد البداية';
+      }
+    }
+
+    const eligible = heldAtStart === null ? null : Math.max(0, Math.min(heldAtStart, soldDuring));
+    const rate = unitRate(p);
+    const comp = eligible === null ? null : eligible * rate;
+    const over = heldAtStart !== null && soldDuring > heldAtStart;
+    rows.push({
+      name: c.name, code: c.code || '', countDate, countQty, afterCountIn, afterCountOut,
+      heldAtStart, soldDuring, eligible, comp, basis, over
+    });
+  });
+
+  rows.sort((a, b) => (b.comp || 0) - (a.comp || 0) || b.soldDuring - a.soldDuring);
+  const paid = rows.filter((r) => r.comp !== null);
+  return {
+    promo: p, to, product, rows,
+    totalComp: paid.reduce((s, r) => s + r.comp, 0),
+    totalEligible: paid.reduce((s, r) => s + r.eligible, 0),
+    dealers: paid.length,
+    missingCount: rows.filter((r) => r.eligible === null).length,
+    overCount: rows.filter((r) => r.over).length,
+    rate: unitRate(p)
+  };
+}
+
+function render() {
+  const d = compute();
+  const wrap = document.getElementById('detailWrap');
+  const kpis = document.getElementById('kpis');
+  document.getElementById('emptyHint').style.display = promos.length ? 'none' : 'block';
+  document.getElementById('ruleValWrap').style.display = state.rule === 'diff' ? 'none' : 'flex';
+  if (!d) { wrap.innerHTML = '<p class="muted">اختار عرض من فوق.</p>'; kpis.innerHTML = ''; return; }
+
+  const p = d.promo;
+  document.getElementById('ruleBox').innerHTML = `قاعدة الحساب الحالية: <b>${state.rule === 'diff' ? `فرق السعر ${f2((Number(p.rrp) || 0) - (Number(p.promo) || 0))} لكل قطعة` : state.rule === 'pct' ? `${state.value}% من فرق السعر = ${f2(d.rate)} لكل قطعة` : `${f2(d.rate)} لكل قطعة`}</b> · سعر قبل ${f2(p.rrp)} · سعر العرض ${f2(p.promo)} <span class="muted">(قاعدة الحساب قابلة للتغيير لما تتأكد من المستخدم)</span>`;
+
+  kpis.innerHTML = [
+    ['إجمالي التعويض المستحق', fmt(d.totalComp), `${fmt(d.dealers)} تاجر داخل الحساب`],
+    ['إجمالي القطع المستحقة', fmt(d.totalEligible), 'الأقل بين اللي عنده واللي باعه'],
+    ['تاجر بدون جرد قبل العرض', fmt(d.missingCount), d.missingCount ? 'مستبعدين لحد ما يتعمل جرد' : 'كله متغطي'],
+    ['باع أكتر من اللي كان عنده', fmt(d.overCount), d.overCount ? 'التعويض متحدد بالكمية اللي كان عنده' : 'مفيش تعارض']
+  ].map(([l, v, s]) => `<div class="kpi"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div><div class="sub">${esc(s)}</div></div>`).join('');
+
+  if (!d.rows.length) { wrap.innerHTML = '<p class="muted">مفيش حركة على الصنف ده عند أي تاجر في فترة العرض.</p>'; return; }
+
+  wrap.innerHTML = `<table><thead><tr>
+      <th>التاجر</th><th>آخر جرد</th><th>كمية الجرد</th><th>استلم بعد الجرد</th><th>باع قبل البداية</th>
+      <th>الكمية وقت البدء</th><th>اتباع في البرومو</th><th>المستحق</th><th>التعويض</th><th>ملاحظة</th>
+    </tr></thead><tbody>${d.rows.map((r) => `<tr class="${r.eligible === null ? 'excluded' : ''}">
+      <td class="name">${esc(r.name)}${r.code ? ` <span class="muted">(${esc(r.code)})</span>` : ''}</td>
+      <td class="muted">${esc(r.countDate || '—')}</td>
+      <td>${r.countQty === null ? '—' : fmt(r.countQty)}</td>
+      <td class="${r.afterCountIn < 0 ? 'bad' : ''}">${fmt(r.afterCountIn)}</td>
+      <td>${fmt(r.afterCountOut)}</td>
+      <td><b>${r.heldAtStart === null ? '—' : fmt(Math.max(0, r.heldAtStart))}</b></td>
+      <td>${fmt(r.soldDuring)}</td>
+      <td>${r.eligible === null ? '—' : `<b>${fmt(r.eligible)}</b>`}</td>
+      <td class="${r.comp ? 'ok' : 'muted'}">${r.comp === null ? '—' : f2(r.comp)}</td>
+      <td>${r.eligible === null ? '<span class="badge warn">ناقص جرد قبل العرض</span>' : r.over ? '<span class="badge warn">باع أكتر من اللي كان عنده</span>' : r.soldDuring === 0 ? '<span class="badge">مباعش في البرومو</span>' : '<span class="badge ok">سليم</span>'}</td>
+    </tr>`).join('')}</tbody></table>
+    <p class="muted" style="margin-top:8px;">العرض: ${esc(p.sku)}${p.label ? ` — ${esc(p.label)}` : ''} · من ${esc(p.from)} لـ ${esc(p.to || 'مفتوح')} · ${d.product ? 'الصنف موجود في الكتالوج' : '⚠ الكود مش في الكتالوج'}</p>`;
+}
+
+const sel = document.getElementById('promoPick');
+sel.innerHTML = promos.length ? promos.map((p) => `<option value="${esc(p.id)}">${esc(p.sku)}${p.label ? ' — ' + esc(p.label) : ''} · ${esc(p.from)} ← ${esc(p.to || 'مفتوح')}</option>`).join('') : '<option value="">مفيش عروض</option>';
+sel.value = state.promoId || '';
+sel.addEventListener('change', () => { state.promoId = sel.value; render(); });
+document.getElementById('ruleType').addEventListener('change', (e) => { state.rule = e.target.value; render(); });
+document.getElementById('ruleVal').addEventListener('input', (e) => { state.value = Number(e.target.value) || 0; render(); });
+document.getElementById('btnPrint').addEventListener('click', () => window.print());
+
+render();
+</script>
+</body>
+</html>
