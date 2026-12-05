@@ -287,6 +287,7 @@ function renderItems() {
       <td data-label="ATP">${a ? (r.st.atp ?? '-') : '-'}</td><td data-label="الجاي">${a ? (r.st.incoming ?? '-') : '-'}</td><td data-label="محجوز (الساب)">${a ? (r.st.orders ?? '-') : '-'}</td>
       <td data-label="المتاح الفعلي" class="${cls === 'over' ? 'bad' : ''}">${a ? `<b>${r.eff}</b>${a.pending ? ` <span class="hint">(الساب ${a.remaining})</span>` : ''}${mm ? ` <span class="hint bad" title="الداشبورد ${mm.imported} — المحسوب ATP − Orders = ${mm.calc}">⚠ فرق</span>` : ''}` : '-'}</td>
       <td data-label="تغطية (يوم)">${(() => {
+        if (!r.a) return '<span class="muted">—</span>';
         const rt = coverRate(p.id), eff = Number(r.eff) || 0;
         if (!(rt > 0)) return '<span class="muted">—</span>';
         const d = Math.round(eff / rt);
