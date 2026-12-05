@@ -31,8 +31,8 @@
   .fs90 { background: #FDE8EA; color: var(--danger); font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 8px; }
   .code { font-weight: 700; direction: ltr; display: inline-block; }
   @media (min-width:1100px){
-    #itemsTable td.row-actions{ white-space: nowrap !important; }
-    #itemsTable td.row-actions button{ padding: 4px 6px; min-height: 26px; font-size: 11.5px; }
+    #itemsTable td.row-actions{ white-space: nowrap !important; flex-direction: row !important; gap: 4px; }
+    #itemsTable td.row-actions button{ padding: 2px 6px; min-height: 26px; font-size: 13px; }
   }
   .desc { display: block; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
   .row-actions { display: flex; gap: 4px; flex-wrap: wrap; } .row-actions button { padding: 4px 9px; font-size: 12px; }
@@ -277,7 +277,7 @@ function renderItems() {
       <td data-label="لسه ما اتحجزش">${a ? (a.unbooked || 0) : '-'}</td>
       <td data-label="الحالة"><span class="badge ${cls}">${lbl}</span></td>
       <td data-label="آخر تحديث" class="muted">${r.date ? new Date(r.date).toLocaleDateString('en-GB') : '-'}</td>
-      <td class="row-actions"><button class="secondary" data-edit="${esc(p.id)}">تعديل</button><button class="danger" data-del="${esc(p.id)}">حذف</button></td></tr>`;
+      <td class="row-actions"><button class="secondary" data-edit="${esc(p.id)}" title="تعديل" aria-label="تعديل">✏️</button><button class="danger" data-del="${esc(p.id)}" title="حذف" aria-label="حذف">🗑</button></td></tr>`;
   }).join('');
 }
 ['q', 'flt', 'srt', 'showArchived'].forEach((i) => $(i).addEventListener('input', renderItems));
