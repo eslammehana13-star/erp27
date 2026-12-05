@@ -204,6 +204,15 @@
 <!-- ================= أدوات ================= -->
 <div class="panel" id="t_tools">
   <div class="card">
+    <h2>🧹 تصفير مديونيات العملاء (عليهم وليهم)</h2>
+    <p class="muted">بيصفّر رصيد كل العملاء — اللي عليهم واللي ليهم — قبل ما تحمّل الأرصدة من إكسل. قايمة العملاء والمنتجات والفواتير والسندات والشيكات ما بتتمسحش: بيتحط الرصيد الافتتاحي صفر ويتسجّل قيد تصفير لكل عميل، والزرار بينزّل نسخة احتياطية الأول. بعد التصفير حمّل الأرصدة من صفحة الفواتير (تثبيت الأرصدة الافتتاحية) والرصيد هيطلع بالظبط زي الشيت.</p>
+    <div id="zeroInfo" class="muted" style="margin:6px 0;font-size:13px;"></div>
+    <div class="row">
+      <button type="button" id="btnZeroDebts" class="danger">🧹 تصفير المديونيات (عليهم وليهم)</button>
+      <button type="button" id="btnZeroUndo" class="secondary">↩️ تراجع عن التصفير</button>
+    </div>
+  </div>
+  <div class="card">
     <h2>📥 استيراد تجار من إكسل</h2>
     <p class="muted">انسخ من إكسل (سطر لكل تاجر) والصق. الأعمدة بالترتيب: الاسم ← الكود ← التصنيف ← الهاتف (سيبه فاضي) ← الرصيد الافتتاحي ← حد الائتمان ← نسبة الخصم %. المكرر بيتخطى.</p>
     <textarea id="bulkCustomers" rows="5" style="width:100%;font-family:monospace;font-size:13px;"></textarea>
@@ -222,6 +231,7 @@ import {
   getAllCustomerBalances, getCustomerBalance, getOverCreditLimitCustomers, getAgingReport, customerPayType,
   recordReceipt, updateCheckDelivery, markCheckCleared, markCheckBounced, getChecksDueSoon, getChecksOverdue, getCookerCreditOrders,
   getCustomerStatementDetailed, productCodeAndDesc, localDay, getCashLegacyPreview, applyCashSettlement, deleteRecord, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup,
+  zeroCustomerBalances, undoCustomerZero, getCustomerZeroInfo,
 } from './erp-data-layer.js';
 import { readXlsx } from './xlsx-reader.js';
 import { buildXlsxMulti } from './xlsx-writer.js';
@@ -236,6 +246,27 @@ const FIELD_LABEL = { payType: 'النوع', openingBalance: 'الرصيد ال�
 let editingId = null;
 
 // ---------- تبويبات ----------
+$('btnZeroDebts').addEventListener('click', () => {
+  const bal = getAllCustomerBalances();
+  const vals = Object.values(bal);
+  const debit = vals.filter((v) => v > 0.004), credit = vals.filter((v) => v < -0.004);
+  const sumDebit = debit.reduce((a, b) => a + b, 0), sumCredit = credit.reduce((a, b) => a + b, 0);
+  if (!debit.length && !credit.length) return alert('كل الأرصدة صفر — مفيش حاجة تتصفّر.');
+  if (!confirm(`تصفير مديونيات كل العملاء؟\n\nعليهم: ${debit.length} عميل بإجمالي ${fmt(sumDebit)}\nليهم: ${credit.length} عميل بإجمالي ${fmt(Math.abs(sumCredit))}\n\nقايمة العملاء والمنتجات والفواتير والسندات والشيكات ما بتتمسحش. هننزّل نسخة احتياطية الأول، وتقدر ترجّع بزرار «تراجع».`)) return;
+  if ((prompt('اكتب كلمة "تصفير" للتأكيد النهائي:') || '').trim() !== 'تصفير') return alert('اتلغى — ما اتغيرش حاجة.');
+  downloadBackup();
+  const r = zeroCustomerBalances();
+  refresh();
+  alert(`تم ✅\nاتصفّر رصيد ${r.count} عميل.\nعليهم: ${fmt(r.debit)}\nليهم: ${fmt(r.credit)}\nروح لصفحة الفواتير وحمّل الأرصدة من إكسل.`);
+});
+$('btnZeroUndo').addEventListener('click', () => {
+  if (!getCustomerZeroInfo()) return alert('مفيش تصفير شغّال ترجعه.');
+  if (!confirm('ترجّع الأرصدة زي ما كانت قبل التصفير؟ قيود التصفير هتتشال والأرصدة الافتتاحية هترجع.')) return;
+  const r = undoCustomerZero();
+  if (r && r.blocked) return alert(`مش هينفع ترجع: ${r.changed} عميل اتغيّر رصيده الافتتاحي بعد التصفير (غالباً تحميل أرصدة جديد). التراجع هيدمّر الأرصدة الجديدة، فمرفوض. لو عايز تصفّر تاني، اضغط زرار التصفير.');
+  refresh();
+  alert(r ? `تم الرجوع ✅\nرجّعنا ${r.restored} عميل وشيلنا ${r.removed} قيد تصفير.` : 'مفيش تصفير ترجعه.');
+});
 $('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b));
@@ -243,7 +274,13 @@ $('tabs').addEventListener('click', (e) => {
 });
 function openTab(id) { document.querySelector(`#tabs [data-tab="${id}"]`).click(); }
 
-function refresh() { renderKpis(); renderAlerts(); renderCustomers(); renderCollect(); renderPick(); renderAging(); renderCashLegacy(); }
+function paintZeroInfo() {
+  const i = getCustomerZeroInfo();
+  $('zeroInfo').innerHTML = i
+    ? `آخر تصفير: <b>${esc(i.date)}</b> — ${i.count} عميل (عليهم ${fmt(i.debit)} / ليهم ${fmt(i.credit)}). تقدر ترجّع بزرار «تراجع».`
+    : 'مفيش تصفير شغّال — الأرصدة محسوبة من الرصيد الافتتاحي والفواتير والسندات.';
+}
+function refresh() { renderKpis(); renderAlerts(); renderCustomers(); renderCollect(); renderPick(); renderAging(); renderCashLegacy(); paintZeroInfo(); }
 
 // ---------- مؤشرات وتنبيهات ----------
 function renderKpis() {

@@ -1308,6 +1308,70 @@ function importLedgerAdjustments(text) {
   return res;
 }
 
+/**
+ * تصفير مديونيات العملاء — الطرفين: اللي عليهم واللي ليهم.
+ * مفيش حذف لأي فاتورة أو سند أو شيك أو عميل. لكل عميل بيتحط الرصيد الافتتاحي صفر
+ * وبيتسجّل قيد تصفير بالفرق، فالمحصلة بتبقى صفر — وأي رصيد جديد يتحمّل بعد كده
+ * (تثبيت الأرصدة الافتتاحية من صفحة الفواتير) بيظهر بالظبط زي الشيت.
+ * قابل للتراجع بـ undoCustomerZero().
+ */
+function zeroCustomerBalances() {
+  const customers = getAll(STORAGE_KEYS.CUSTOMERS);
+  const balances = computeBalances(null, null);
+  const batchId = `zero_${Date.now()}`;
+  const day = localDay(new Date());
+  const prev = [];
+  let debit = 0, credit = 0, count = 0;
+  customers.forEach((c) => {
+    const bal = Math.round((balances.get(c.id) || 0) * 100) / 100;
+    const ob = Number(c.openingBalance) || 0;
+    if (Math.abs(ob) < 0.01 && Math.abs(bal) < 0.01) return; // مفيش حاجة تتصفّر
+    const adj = Math.round((ob - bal) * 100) / 100;
+    prev.push({ customerId: c.id, openingBalance: ob, openingBalanceDate: c.openingBalanceDate || null });
+    updateRecord(STORAGE_KEYS.CUSTOMERS, c.id, { openingBalance: 0 });
+    // قيد بمبلغ صفر مالوش لازمة — الافتتاحي لوحده كفاية
+    if (Math.abs(adj) >= 0.01) addRecord(STORAGE_KEYS.LEDGER_ADJUSTMENTS, {
+      customerId: c.id, date: day, docType: 'تصفير مديونيات قبل تحميل الأرصدة',
+      amount: adj, note: 'قيد تصفير — الفواتير والسندات زي ما هي',
+      docNumber: `SOA-OPEN-ZERO-${batchId}`, zeroResetBatch: batchId,
+    });
+    if (bal > 0) debit += bal; else credit += -bal;
+    count++;
+  });
+  const info = { batchId, date: day, count, debit: Math.round(debit * 100) / 100, credit: Math.round(credit * 100) / 100, prev };
+  setSetting('customerZeroReset', info);
+  logAudit('', 'تصفير مديونيات العملاء', `${count} عميل — عليهم ${info.debit} / ليهم ${info.credit}`);
+  return { batchId, count, debit: info.debit, credit: info.credit };
+}
+
+/** بيانات آخر تصفير للعرض والتراجع */
+function getCustomerZeroInfo() {
+  return getSetting('customerZeroReset', null);
+}
+
+/** تراجع عن التصفير: بيرجّع الأرصدة الافتتاحية ويشيل قيود التصفير. */
+function undoCustomerZero() {
+  const info = getSetting('customerZeroReset', null);
+  if (!info) return null;
+  // لو اتحمّلت أرصدة جديدة بعد التصفير، التراجع هيدمّرها ويرجّع القديمة — بنرفض التراجع كله.
+  const byId = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c]));
+  const changed = (info.prev || []).filter((p) => {
+    const c = byId.get(p.customerId);
+    if (!c) return true;
+    const sameOpening = Math.abs((Number(c.openingBalance) || 0) - 0) < 0.004;
+    const sameDate = (c.openingBalanceDate || null) === (p.openingBalanceDate || null);
+    return !(sameOpening && sameDate);
+  }).length;
+  if (changed) return { blocked: true, changed };
+  const all = getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS);
+  const keep = all.filter((a) => a.zeroResetBatch !== info.batchId);
+  saveAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS, keep);
+  (info.prev || []).forEach((p) => updateRecord(STORAGE_KEYS.CUSTOMERS, p.customerId, { openingBalance: p.openingBalance }));
+  setSetting('customerZeroReset', null);
+  logAudit('', 'تراجع عن تصفير المديونيات', `${info.count} عميل`);
+  return { restored: (info.prev || []).length, removed: all.length - keep.length };
+}
+
 /** تثبيت الرصيد الافتتاحي لمجموعة عملاء دفعة واحدة. الأعمدة: كود العميل | الرصيد الافتتاحي | بتاريخ (YYYY-MM-DD) */
 function importOpeningBalances(text) {
   const customers = getAll(STORAGE_KEYS.CUSTOMERS);
@@ -3878,6 +3942,7 @@ export {
   DEALER_SLAB_NAMES, distributeEvenly, distributeCount, getDealerTarget, saveDealerTarget, setDealerFocus, deleteDealerTarget, getDealerAchieved, getDealerTargetProgress, getDealerTargetsOverview,
   getAnalyticsDateBasis, setAnalyticsDateBasis, setAnalyticsRange, productCodeAndDesc,
   // المحقق لشهر قديم + مزامنة الساب
+  zeroCustomerBalances, undoCustomerZero, getCustomerZeroInfo,
   getAchievedOnlyKpis, KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis, isPeriodApproximate, getKpiDetailsFor, previewSapSync, applySapSync,
   buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
   resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpClearedAt, getAtpWatchlist, getAtpBatch, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows, atpRemainingMismatch,
