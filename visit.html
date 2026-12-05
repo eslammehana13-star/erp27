@@ -77,6 +77,16 @@
 </div>
 
 <div class="card">
+  <h2>👥 مين تزوره النهاردة</h2>
+  <p class="muted">مرتّبين حسب الحاجة: مديونية متأخرة، مخزون ناقص، بيع بطيء، ونواقص الانتشار. دوس «افتح» عشان تشوف شاشة الزيارة.</p>
+  <table id="todayTable">
+    <thead><tr><th>التاجر</th><th>النوع</th><th>سبب الزيارة</th><th>هدف الزيارة</th><th></th></tr></thead>
+    <tbody id="todayBody"></tbody>
+  </table>
+  <p class="muted" id="todayEmpty" style="display:none">مفيش تجار محتاجين زيارة دلوقتي 🎉</p>
+</div>
+
+<div class="card">
   <h2>🎯 حالة الزيارة</h2>
   <div class="status-grid" id="statusGrid"></div>
   <div class="goal" id="goalBox"></div>
@@ -256,7 +266,8 @@ function dealerStatus(id) {
   else if (!counted.length) { goal = '📋 عدّ مخزون'; why = 'مفيش عدّ حديث — اعمل عدّ قبل أي قرار'; }
   else { goal = '👋 متابعة عادية'; why = 'المخزون والبيع والحساب في وضع طبيعي'; }
 
-  return { stockTone, stockValue, stockSub, sellTone, sellValue, sellSub, debtTone, debtValue, debtSub, goal, why };
+  return { stockTone, stockValue, stockSub, sellTone, sellValue, sellSub, debtTone, debtValue, debtSub, goal, why,
+    balance, overdue, overLimit, needCount: need.length, coverMonths, counted: counted.length };
 }
 
 function renderStatus(id) {
@@ -328,7 +339,54 @@ function renderType(id) {
   body.innerHTML = '<p class="muted">حدّد نوع التاجر من فوق: «تاجر كبير» لو الشغل عليه بالحجم والتارجت، أو «تاجر انتشار» لو بيفرّش الموديلات والعائلات.</p>';
 }
 
+function renderToday() {
+  const withStock = new Set(getAll(STORAGE_KEYS.DEALER_STOCK).map((r) => r.customerId));
+  const withOrders = new Set(getAll(STORAGE_KEYS.SALES_ORDERS).map((o) => o.customerId));
+  const list = getAll(STORAGE_KEYS.CUSTOMERS)
+    .filter((c) => withStock.has(c.id) || withOrders.has(c.id))
+    .map((c) => {
+      const st = dealerStatus(c.id);
+      const reasons = [];
+      let score = 0;
+      if (st.overdue > 0) { score += 4; reasons.push(`مديونية متأخرة ${fmt(st.overdue)}`); }
+      else if (st.overLimit) { score += 3; reasons.push('فوق الحد الائتماني'); }
+      else if (st.balance > 0) { score += 1; reasons.push(`عليه ${fmt(st.balance)}`); }
+      if (st.needCount > 0) { score += 3; reasons.push(`${st.needCount} صنف محتاج بضاعة`); }
+      if (st.coverMonths !== null && st.coverMonths < 1) { score += 2; reasons.push('بيبيع أسرع من المخزون'); }
+      if (st.coverMonths !== null && st.coverMonths > 3) { score += 2; reasons.push(`بضاعة قاعدة ${st.coverMonths.toFixed(1)} شهر`); }
+      if (!st.counted) { score += 1; reasons.push('مفيش عدّ حديث'); }
+      if ((c.dealerType || '') === 'spread') {
+        const missing = getFamilies().filter((f) => !carriedFamilies(c.id).has(f)).length;
+        if (missing) { score += 2; reasons.push(`${missing} عائلة ناقصة`); }
+      }
+      return { c, st, score, reasons };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 12);
+
+  $('todayEmpty').style.display = list.length ? 'none' : 'block';
+  $('todayBody').innerHTML = list.map((x) => `<tr>
+    <td>${esc(x.c.name || '')}${x.c.code ? ` <span class="muted" dir="ltr">${esc(x.c.code)}</span>` : ''}</td>
+    <td>${x.c.dealerType === 'big' ? 'كبير' : x.c.dealerType === 'spread' ? 'انتشار' : '—'}</td>
+    <td class="muted">${esc(x.reasons.join(' · '))}</td>
+    <td><b>${esc(x.st.goal)}</b></td>
+    <td><button type="button" class="secondary" data-open-dealer="${esc(x.c.id)}">افتح</button></td>
+  </tr>`).join('');
+}
+
+$('todayBody').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-open-dealer]');
+  if (!b) return;
+  dealerId = b.dataset.openDealer;
+  $('dealerPick').value = dealerId;
+  history.replaceState(null, '', `visit.html?c=${encodeURIComponent(dealerId)}`);
+  refresh();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
 function refresh() {
+  renderToday();
   renderStatus(dealerId);
   renderType(dealerId);
   renderKpis(dealerId);
