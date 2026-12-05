@@ -244,7 +244,7 @@ function dealerStatus(id) {
 
   let stockTone = 'warn', stockValue = 'مفيش عدّ', stockSub = 'اعمل عدّ عشان تعرف المخزون';
   if (!id) { stockValue = 'اختار تاجر'; }
-  else if (need.length) { stockTone = 'bad'; stockValue = 'ناقص'; stockSub = `${need.length} صنف خلص أو قرب يخلص`; }
+  else if (need.length) { stockTone = 'bad'; stockValue = 'ناقص'; stockSub = `${need.length} ${need.length === 1 ? 'صنف خلص' : 'أصناف خلصت'} أو قربت تخلص`; }
   else if (counted.length) { stockTone = 'ok'; stockValue = 'كويس'; stockSub = `${counted.length} صنف متعدّل ومخزونهم موجود`; }
 
   let sellTone = 'warn', sellValue = 'مش معروف', sellSub = 'محتاج عدّ + سيل أوت';
@@ -260,7 +260,7 @@ function dealerStatus(id) {
 
   let goal, why;
   if (balance > 0 && (overdue > 0 || overLimit)) { goal = '💰 تحصيل'; why = overLimit ? 'الرصيد فوق الحد الائتماني — لمّ الفلوس قبل أي أوردر جديد' : `عليه ${fmt(overdue)} متأخر أكثر من 30 يوم`; }
-  else if (need.length || (coverMonths !== null && coverMonths < 1)) { goal = '🛒 أوردر'; why = need.length ? `${need.length} صنف محتاج بضاعة عنده` : 'بيبيع أسرع من المخزون اللي عنده'; }
+  else if (need.length || (coverMonths !== null && coverMonths < 1)) { goal = '🛒 أوردر'; why = need.length ? `${need.length} ${need.length === 1 ? 'صنف محتاج' : 'أصناف محتاجة'} بضاعة عنده` : 'بيبيع أسرع من المخزون اللي عنده'; }
   else if (coverMonths !== null && coverMonths > 3) { goal = '📤 تحريك سيل أوت'; why = `بضاعة قاعدة ${coverMonths.toFixed(1)} شهر — رتّب عرض أو نقل بضاعة`; }
   else if (balance > 0) { goal = '💰 تحصيل'; why = `عليه ${fmt(balance)} جوّه المدة — اتفق على موعد السداد`; }
   else if (!counted.length) { goal = '📋 عدّ مخزون'; why = 'مفيش عدّ حديث — اعمل عدّ قبل أي قرار'; }
@@ -324,7 +324,8 @@ function renderType(id) {
     const missing = all.filter((f) => !carried.has(f));
     const prods = getActiveProducts();
     const missingProds = prods.filter((pr) => missing.includes(productFamily(pr.category)));
-    const head = `<p class="muted">بياخد ${carried.size} عائلة من ${all.length}${missing.length ? ` — ناقصه ${missing.length} عائلة (${missingProds.length} موديل)` : ' — بياخد كل العائلات ✅'}</p>`;
+    const famWord = (n) => (n === 1 ? 'عائلة' : 'عائلات'), modWord = (n) => (n === 1 ? 'موديل' : 'موديلات');
+    const head = `<p class="muted">بياخد ${carried.size} ${famWord(carried.size)} من ${all.length}${missing.length ? ` — ناقصه ${missing.length} ${famWord(missing.length)} (${missingProds.length} ${modWord(missingProds.length)})` : ' — بياخد كل العائلات ✅'}</p>`;
     if (!missing.length) { body.innerHTML = head; return; }
     const rows = missing.slice(0, 12).map((f) => {
       const famProds = missingProds.filter((pr) => productFamily(pr.category) === f);
@@ -351,13 +352,13 @@ function renderToday() {
       if (st.overdue > 0) { score += 4; reasons.push(`مديونية متأخرة ${fmt(st.overdue)}`); }
       else if (st.overLimit) { score += 3; reasons.push('فوق الحد الائتماني'); }
       else if (st.balance > 0) { score += 1; reasons.push(`عليه ${fmt(st.balance)}`); }
-      if (st.needCount > 0) { score += 3; reasons.push(`${st.needCount} صنف محتاج بضاعة`); }
+      if (st.needCount > 0) { score += 3; reasons.push(`${st.needCount} ${st.needCount === 1 ? 'صنف محتاج' : 'أصناف محتاجة'} بضاعة`); }
       if (st.coverMonths !== null && st.coverMonths < 1) { score += 2; reasons.push('بيبيع أسرع من المخزون'); }
       if (st.coverMonths !== null && st.coverMonths > 3) { score += 2; reasons.push(`بضاعة قاعدة ${st.coverMonths.toFixed(1)} شهر`); }
       if (!st.counted) { score += 1; reasons.push('مفيش عدّ حديث'); }
       if ((c.dealerType || '') === 'spread') {
         const missing = getFamilies().filter((f) => !carriedFamilies(c.id).has(f)).length;
-        if (missing) { score += 2; reasons.push(`${missing} عائلة ناقصة`); }
+        if (missing) { score += 2; reasons.push(`${missing} ${missing === 1 ? 'عائلة ناقصة' : 'عائلات ناقصة'}`); }
       }
       return { c, st, score, reasons };
     })
