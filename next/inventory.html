@@ -290,6 +290,7 @@ function renderItems() {
         if (!r.a) return '<span class="muted">—</span>';
         const rt = coverRate(p.id), eff = Number(r.eff) || 0;
         if (!(rt > 0)) return '<span class="muted">—</span>';
+        if (eff <= 0) return '<b class="bad">نفد</b>';
         const d = Math.round(eff / rt);
         return `<b class="${d <= 7 ? 'bad' : d <= 14 ? 'warn' : ''}">${d}</b>`;
       })()}</td>
