@@ -296,13 +296,13 @@ function renderType(id) {
     const slab = p.focus.slab;
     const k = (l, v, cls) => `<div class="kpi"><div class="label">${l}</div><div class="value ${cls || ''}">${v}</div></div>`;
     body.innerHTML = `<div class="kpis">${[
-      k('المحقق من أول السنة', fmt(a)),
+      k('المحقق من أول السنة (Sell-in)', fmt(a)),
       slab ? k('تارجت الـSlab (' + slab.name + ')', fmt(slab.annual)) : k('تارجت الـSlab', '—'),
       slab && slab.pctYtd !== null ? k('نسبة التحقيق (حتى الشهر)', slab.pctYtd + '%', slab.pctYtd >= 100 ? 'ok' : 'bad') : '',
       slab ? k('الباقي على الـSlab', fmt(slab.remaining), slab.remaining > 0 ? 'bad' : 'ok') : '',
       slab && slab.requiredPerMonth !== null ? k('المطلوب شهريًا', fmt(slab.requiredPerMonth)) : '',
     ].join('')}</div>
-    <p class="muted">المعدل الشهري الحالي ${fmt(p.runRate)}${slab && slab.requiredPerMonth ? ` — ${p.runRate >= slab.requiredPerMonth ? 'ماشي في السكة ✅' : 'أقل من المطلوب ⚠'}` : ''}${p.cookers.annual ? ` — بوتاجازات: ${fmt(p.cookers.achieved)} من ${fmt(p.cookers.annual)}` : ''}</p>`;
+    <p class="muted">التارجت محسوب على المسلَّم للتاجر (Sell-in) مش على السيل أوت. المعدل الشهري الحالي ${fmt(p.runRate)}${slab && slab.requiredPerMonth ? ` — ${p.runRate >= slab.requiredPerMonth ? 'ماشي في السكة ✅' : 'أقل من المطلوب ⚠'}` : ''}${p.cookers.annual ? ` — بوتاجازات: ${fmt(p.cookers.achieved)} من ${fmt(p.cookers.annual)}` : ''}</p>`;
     return;
   }
 
