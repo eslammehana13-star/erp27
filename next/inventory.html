@@ -79,6 +79,15 @@
 
 <!-- ============ الأصناف ============ -->
 <div class="panel" id="t_items">
+  <div class="card" id="orderTodayCard" style="display:none;">
+    <h2>🛒 أوردر النهاردة</h2>
+    <p class="muted">أصناف نفدت أو تغطيتها أسبوع أو أقل. الكمية المقترحة بتغطي ٣٠ يوم على متوسط بيعك في آخر ٦٠ يوم.</p>
+    <div id="orderTodayBody"></div>
+    <div class="row" style="margin-top:10px;">
+      <button type="button" id="btnCopyOrder">📋 نسخ الأوردر (كود + كمية)</button>
+      <span class="muted" id="orderMsg"></span>
+    </div>
+  </div>
   <div class="card">
     <div class="row">
       <input type="search" id="q" placeholder="🔍 دور بالكود أو الاسم أو التصنيف..." style="flex:1;min-width:200px;">
@@ -190,7 +199,30 @@ $('ovTabs').addEventListener('click', (e) => { const b = e.target.closest('[data
 function latestStatus() { return getLatestAtpPerProduct(); }
 const short = (p) => { const cd = productCodeAndDesc(p); return { code: cd.code || p.sku || '-', desc: cd.desc }; };
 
-function refresh() { renderStrip(); renderOver(); renderItems(); renderTree(); renderCls(); renderFamList(); paintAtpReset(); }
+function refresh() { renderStrip(); renderOver(); renderItems(); renderOrderToday(); renderTree(); renderCls(); renderFamList(); paintAtpReset(); }
+
+let ORDER_TODAY = [];
+function renderOrderToday() {
+  const card = document.getElementById('orderTodayCard'), box = document.getElementById('orderTodayBody');
+  if (!card || !box) return;
+  ORDER_TODAY = itemData().map((r) => {
+    const rt = coverRate(r.p.id), eff = Number(r.eff) || 0;
+    if (!r.a || !(rt > 0)) return null;
+    const days = eff > 0 ? eff / rt : 0;
+    if (eff > 0 && days > 7) return null;
+    return { code: r.code || r.p.sku || '', desc: r.desc || r.p.name, eff, days: Math.round(days), qty: Math.max(1, Math.ceil(rt * 30 - eff)) };
+  }).filter(Boolean).sort((a, b) => a.days - b.days);
+  card.style.display = ORDER_TODAY.length ? 'block' : 'none';
+  box.innerHTML = `<table class="cards"><thead><tr><th>الكود</th><th>الصنف</th><th>المتاح</th><th>تغطية (يوم)</th><th>الكمية المقترحة</th></tr></thead><tbody>${
+    ORDER_TODAY.map((x) => `<tr><td data-label="الكود"><span class="code">${esc(x.code)}</span></td><td data-label="الصنف">${esc(x.desc)}</td><td data-label="المتاح" class="${x.eff <= 0 ? 'bad' : ''}">${x.eff}</td><td data-label="التغطية" class="${x.days <= 7 ? 'bad' : ''}">${x.eff <= 0 ? 'نفد' : x.days}</td><td data-label="المقترح"><b>${x.qty}</b></td></tr>`).join('')
+  }</tbody></table>`;
+}
+document.getElementById('btnCopyOrder').addEventListener('click', async () => {
+  if (!ORDER_TODAY.length) { document.getElementById('orderMsg').textContent = 'مفيش أصناف محتاجة أوردر'; return; }
+  const text = ORDER_TODAY.map((x) => `${x.code}\t${x.qty}`).join('\n');
+  try { await navigator.clipboard.writeText(text); document.getElementById('orderMsg').textContent = `اتنسخ ${ORDER_TODAY.length} صنف ✅`; }
+  catch (e) { document.getElementById('orderMsg').textContent = 'المتصفح منع النسخ'; }
+});
 
 // ---------- الشريط العلوي ----------
 function backorderValue(w) {
