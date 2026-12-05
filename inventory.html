@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>المخزون</title>
+<style>
+  :root { --bg:#F4F5F6; --card:#fff; --text:#1B1F23; --muted:#5F6A73; --primary:#111; --danger:#C8102E; --ok:#1B8A5A; --border:#DDE1E4; --warn-border:#D99100; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+  h1 { font-size: 22px; margin: 0 0 12px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); overflow-x: auto; }
+  .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kpi { padding: 10px 14px; flex: 1; min-width: 130px; }
+  .kpi .label { font-size: 12px; } .kpi .value { font-size: 20px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .panel { display: none; } .panel.on { display: block; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  .f { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); flex: 1; min-width: 120px; }
+  .f input, .f select { font-size: 14px; padding: 8px 10px; width: 100%; color: var(--text); }
+  input, select, textarea { padding: 8px 10px; font-size: 14px; background: #fff; color: var(--text); }
+  button { padding: 8px 14px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13.5px; }
+  th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--border); }
+  th { font-size: 12.5px; position: sticky; top: 0; }
+  .muted { color: var(--muted); font-size: 12.5px; } .hint { font-size: 12px; color: var(--muted); }
+  .bad { color: var(--danger); font-weight: 700; } .ok { color: var(--ok); font-weight: 700; } .warn { color: #8A5A00; font-weight: 700; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; }
+  .badge.over { background: #FDE8EA; color: var(--danger); } .badge.low { background: #FFF4D6; color: #7A5A19; } .badge.fine { background: #E8F6EF; color: var(--ok); } .badge.none { background: #EEE; color: #555; }
+  .fs90 { background: #FDE8EA; color: var(--danger); font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 8px; }
+  .code { font-weight: 700; direction: ltr; display: inline-block; }
+  .desc { display: block; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
+  .row-actions { display: flex; gap: 4px; flex-wrap: wrap; } .row-actions button { padding: 4px 9px; font-size: 12px; }
+  details.sec { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; background: #fff; }
+  details.sec > summary { cursor: pointer; font-weight: 700; }
+  details.dangerzone { border-color: var(--danger); }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
+  @media (max-width: 720px) {
+    table.cards thead { display: none; }
+    table.cards, table.cards tbody, table.cards tr, table.cards td { display: block; width: 100%; }
+    table.cards tr { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; padding: 6px 8px; }
+    table.cards td { border: none; padding: 3px 4px; display: flex; justify-content: space-between; gap: 10px; }
+    table.cards td::before { content: attr(data-label); color: var(--muted); font-size: 12px; flex: none; }
+    .desc { max-width: 190px; }
+  }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<nav><a href="index.html">🏠 الرئيسية</a><a href="inventory.html" class="active">📦 المخزون</a></nav>
+
+<h1>📦 المخزون</h1>
+<div class="kpis" id="strip"></div>
+
+<div class="tabs" id="tabs">
+  <button type="button" class="secondary fbtn on" data-tab="t_over">🚨 التجاوزات</button>
+  <button type="button" class="secondary fbtn" data-tab="t_items">📋 الأصناف</button>
+  <button type="button" class="secondary fbtn" data-tab="t_tools">🛠 الأدوات</button>
+</div>
+
+<!-- ============ التجاوزات ============ -->
+<div class="panel on" id="t_over">
+  <div class="tabs" id="ovTabs">
+    <button type="button" class="secondary fbtn on" data-ov="item">حسب الصنف</button>
+    <button type="button" class="secondary fbtn" data-ov="dealer">حسب التاجر</button>
+    <button type="button" class="secondary fbtn" data-ov="watch">قريب من النفاد</button>
+    <button type="button" class="secondary fbtn" data-ov="pending">أصناف عليها طلب معلّق</button>
+  </div>
+  <div class="card" id="ovBody"></div>
+</div>
+
+<!-- ============ الأصناف ============ -->
+<div class="panel" id="t_items">
+  <div class="card">
+    <div class="row">
+      <input type="search" id="q" placeholder="🔍 دور بالكود أو الاسم أو التصنيف..." style="flex:1;min-width:200px;">
+      <select id="flt"><option value="all">كل الأصناف</option><option value="over">التجاوزات بس</option><option value="low">قريب من النفاد</option><option value="noatp">بدون ATP</option></select>
+      <select id="srt"><option value="crit">الأحرج أول</option><option value="name">بالكود</option><option value="atp">ATP تصاعدي</option></select>
+      <label class="muted"><input type="checkbox" id="showArchived"> المؤرشفة</label>
+      <button type="button" class="secondary" id="btnExport">⬇ Excel</button>
+    </div>
+    <table id="itemsTable" class="cards">
+      <thead><tr><th>الصنف</th><th>التصنيف</th><th>السعر</th><th>ATP</th><th>الجاي</th><th>محجوز (الساب)</th><th>المتاح الفعلي</th><th>لسه ما اتحجزش</th><th>الحالة</th><th>آخر تحديث</th><th></th></tr></thead>
+      <tbody id="itemsBody"></tbody>
+    </table>
+    <p class="muted" id="itemsEmpty" style="display:none">لا توجد أصناف مطابقة.</p>
+  </div>
+</div>
+
+<!-- ============ الأدوات ============ -->
+<div class="panel" id="t_tools">
+  <details class="sec" open><summary>🔄 تحديث قايمة الأسعار الشهرية</summary>
+    <p class="muted" style="margin-top:8px;">الصق القايمة الجديدة كاملة (مع صف العناوين). الموجود بيتحدّث سعره ووصفه وتصنيفه، والجديد بيتضاف، والمؤرشف المطابق بيرجع نشط. الأرصدة والفواتير القديمة ما بتتغيرش.</p>
+    <textarea id="updPrices" rows="5" style="width:100%;font-family:monospace;font-size:13px;"></textarea>
+    <label class="muted" style="display:flex;gap:6px;align-items:center;margin-top:6px;"><input type="checkbox" id="optSync"> مزامنة الكتالوج: أي منتج (له كود) مش في القايمة دي يتأرشف ويختفي من الفواتير (بيفضل في التحليل)</label>
+    <label class="muted" style="display:flex;gap:6px;align-items:center;margin-top:6px;"><input type="checkbox" id="optOld"> قايمة قديمة (سنة فاتت): سمّي وصنّف المنتجات المؤرشفة بس، من غير ما تلمس الكتالوج الحالي</label>
+    <button type="button" id="btnUpd" style="margin-top:8px;">🔄 تحديث الأسعار</button>
+  </details>
+  <details class="sec"><summary>📥 تحديث ATP (ملف الساب كل يومين)</summary>
+    <p class="muted" style="margin-top:8px;">انسخ الأعمدة بالترتيب: PXX ← VIB (كود الموديل) ← Type ← Incoming ← ATP ← Orders ← Remaining Qty، والصق هنا. المطابقة بكود الموديل مع عمود "الكود" عندك.</p>
+    <textarea id="updAtp" rows="5" style="width:100%;font-family:monospace;font-size:13px;"></textarea>
+    <button type="button" id="btnAtp" style="margin-top:8px;">🔄 تحديث ATP</button>
+  </details>
+  <details class="sec"><summary>➕ إضافة منتج جديد (قبل ما ييجي في القايمة)</summary>
+    <form id="productForm" class="row" style="margin-top:10px;">
+      <label class="f">اسم المنتج<input type="text" id="p_name" required></label>
+      <label class="f">الكود (SKU)<input type="text" id="p_sku"></label>
+      <label class="f">القسم<select id="p_div"></select></label>
+      <label class="f">الفاميلي<input type="text" id="p_fam" list="famList" placeholder="مثلاً: ثلاجات أو بيلت إن > مسطح"></label>
+      <label class="f">السعر (شامل الضريبة)<input type="number" id="p_price" min="0" step="0.01" value="0"></label>
+      <label class="f">الوصف<input type="text" id="p_desc"></label>
+      <button type="submit">إضافة</button>
+    </form>
+    <datalist id="famList"></datalist>
+  </details>
+  <details class="sec"><summary>🗂 التصنيف (القسم ← الفاميلي)</summary>
+    <p class="muted" style="margin-top:8px;">الأقسام: بوتاجازات / MDA / SDA. التصنيف ده هو اللي بيتحسب عليه التارجت والتحليل.</p>
+    <div id="treeBox"></div>
+    <button type="button" id="btnAuto" style="margin-top:6px;">🪄 إعادة تصنيف تلقائي حسب الشجرة</button>
+    <p class="hint">بيوزّع المنتجات (النشطة والمؤرشفة) من الاسم والوصف. اللي مش قادر يحدده بيتعرضلك تصنفه يدوي.</p>
+    <h3 style="font-size:14px;margin:12px 0 6px;">تصنيف يدوي</h3>
+    <label class="muted"><input type="checkbox" id="clsAll"> عرض كل المنتجات (مش بس غير المصنفة)</label>
+    <div style="overflow-x:auto;"><table><thead><tr><th>الكود</th><th>المنتج</th><th>الحالة</th><th>القسم</th><th>الفاميلي</th></tr></thead><tbody id="clsBody"></tbody></table></div>
+    <button type="button" id="btnClsSave" style="margin-top:8px;">💾 حفظ التصنيفات المعدّلة</button>
+  </details>
+  <details class="sec dangerzone"><summary style="color:var(--danger);">🧨 مسح وإعادة ضبط (خطر)</summary>
+    <p class="muted" style="margin-top:8px;">كل زرار هنا بينزّل <b>نسخة احتياطية تلقائياً</b> قبل ما ينفّذ. لو عايز تمسح التاريخي وتعيد استيراده، امسحه <b>الأول</b> قبل مسح قايمة الأسعار.</p>
+    <div class="row">
+      <button type="button" class="danger" id="btnWipeCat">🗑 مسح قايمة الأسعار الحالية</button>
+      <button type="button" class="danger" id="btnWipeHist">🗑 مسح البيانات التاريخية المستوردة</button>
+    </div>
+    <p class="hint">مسح القايمة: اللي اتباع قبل كده بيتأرشف (للتحليل بس)، واللي ما اتباعش بيتمسح نهائياً. مسح التاريخي: بيمسح الأوردرات التاريخية وحركات الكشف المستوردة والمنتجات التلقائية، وفواتيرك اليدوية ما بتتأثرش.</p>
+  </details>
+</div>
+
+<script type="module">
+import {
+  esc, initStorage, getAll, STORAGE_KEYS, addProduct, updateRecord, deleteRecord, isProductUsed, isProductHidden,
+  importProducts, syncCatalogToList, importStockStatus, getAtpWatchlist, buildAtpMap, getAtpAgeDays, getSupplyAnalysis,
+  DIVISIONS, productDivision, productSubPath, isClassified, setProductClassification, getCategoryTree, applyAutoClassification,
+  archiveOrDeleteCatalog, clearHistoricalImports, clearAllManualOffers, productCodeAndDesc, downloadBackup, getSetting, setSetting,
+} from './erp-data-layer.js';
+import { buildXlsxMulti } from './xlsx-writer.js';
+
+initStorage();
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => (Math.round(Number(n) || 0)).toLocaleString('en-US');
+const NET = 1.14;
+let ov = 'item', editingId = null;
+
+// ---------- العروض اليدوية القديمة: تتمسح بموافقتك (العروض بقت مجدولة من صفحة العروض) ----------
+(function offersCleanup() {
+  const n = getAll(STORAGE_KEYS.PRODUCTS).filter((p) => p.offerPrice !== null && p.offerPrice !== undefined).length;
+  if (!n || sessionStorage.getItem('offersAsked')) return;
+  sessionStorage.setItem('offersAsked', '1');
+  if (confirm(`فيه ${n} صنف عليه عرض يدوي قديم. العروض دلوقتي بتتحدد من صفحة العروض بتواريخ. أمسح العروض اليدوية القديمة (السعر هيرجع للمجدول أو الأساسي)؟`)) { clearAllManualOffers(); alert(`تم مسح ${n} عرض يدوي ✅`); }
+})();
+
+// ---------- تبويبات ----------
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b)); document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab)); });
+$('ovTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ov]'); if (!b) return; ov = b.dataset.ov; document.querySelectorAll('#ovTabs .fbtn').forEach((x) => x.classList.toggle('on', x === b)); renderOver(); });
+
+function latestStatus() { const m = new Map(); getAll(STORAGE_KEYS.STOCK_STATUS).forEach((s) => { const c = m.get(s.productId); if (!c || s.date > c.date) m.set(s.productId, s); }); return m; }
+const short = (p) => { const cd = productCodeAndDesc(p); return { code: cd.code || p.sku || '-', desc: cd.desc }; };
+
+function refresh() { renderStrip(); renderOver(); renderItems(); renderTree(); renderCls(); renderFamList(); }
+
+// ---------- الشريط العلوي ----------
+function backorderValue(w) {
+  const pm = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
+  return w.negatives.reduce((s, r) => s + Math.max(-r.effective, 0) * ((pm.get(r.productId) || {}).basePrice || 0) / NET, 0);
+}
+function renderStrip() {
+  const w = getAtpWatchlist(), age = getAtpAgeDays(), map = buildAtpMap();
+  let unbooked = 0; map.forEach((a) => { unbooked += a.unbooked || 0; });
+  const k = (l, v, cls = '') => `<div class="kpi"><div class="label">${l}</div><div class="value ${cls}">${v}</div></div>`;
+  $('strip').innerHTML = k('أصناف في تجاوز', w.negatives.length, w.negatives.length ? 'bad' : '') + k('قريب من النفاد', w.watch.length)
+    + k('عمر ملف ATP', age === null ? 'لسه ما اتحدّثش' : age === 0 ? 'النهارده' : `${age} يوم`, age === null || age >= 2 ? 'bad' : '')
+    + k('قيمة العجز (صافي)', fmt(backorderValue(w))) + k('مطلوب لسه ما اتحجزش (قطع)', fmt(unbooked));
+}
+
+// ---------- التجاوزات ----------
+function renderOver() {
+  const w = getAtpWatchlist(), box = $('ovBody');
+  if (!w.productsWithAtp) { box.innerHTML = '<p class="muted">لسه ماستوردتش ملف ATP. من تبويب الأدوات ← تحديث ATP.</p>'; return; }
+  const age = w.ageDays >= 2 ? `<p class="bad">⚠ آخر تحديث ATP من ${w.ageDays} يوم — حدّثه قبل ما تعتمد على الأرقام.</p>` : '';
+  const tag = (r) => `${r.fs90 ? '<span class="fs90">FS90</span> ' : ''}<span class="code">${esc(r.sku || r.name)}</span>`;
+  const pm = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
+  if (ov === 'item') {
+    box.innerHTML = age + (w.negatives.length ? `<table class="cards"><thead><tr><th>الصنف</th><th>الساب (Remaining)</th><th>المتاح الفعلي</th><th>الجاي</th><th>العجز</th><th>قيمة العجز</th><th>لسه ما اتحجزش</th><th>التجار المنتظرين</th></tr></thead><tbody>${w.negatives.map((r) => {
+      const p = pm.get(r.productId), sh = Math.max(-r.effective, 0);
+      return `<tr><td data-label="الصنف">${tag(r)}<span class="desc">${esc(p ? short(p).desc : '')}</span></td><td data-label="الساب" class="${r.remaining < 0 ? 'bad' : ''}">${r.remaining}</td><td data-label="المتاح الفعلي" class="bad">${r.effective}${r.pending ? ` <span class="hint">(−${r.pending} حجز بعد الملف)</span>` : ''}</td><td data-label="الجاي">${r.incoming || 0}</td><td data-label="العجز">${sh}</td><td data-label="قيمة العجز">${fmt(sh * ((p || {}).basePrice || 0) / NET)}</td><td data-label="لسه ما اتحجزش">${r.unbooked || 0}</td>
+        <td data-label="التجار" style="white-space:normal;font-size:12.5px;">${r.orders.map((o) => `${esc(o.customerName)} (${o.qty})`).join('، ') || '<span class="muted">مفيش طلبية شغالة (التجاوز من قبل الملف)</span>'}</td></tr>`;
+    }).join('')}</tbody></table>` : '<p class="ok">✅ مفيش أصناف في تجاوز.</p>');
+  } else if (ov === 'dealer') {
+    const g = new Map();
+    w.negatives.forEach((r) => r.orders.forEach((o) => { const k = o.customerId || o.customerName, d = g.get(k) || { name: o.customerName, qty: 0, items: new Set(), lines: [] }; d.qty += o.qty; d.items.add(r.sku); d.lines.push(`${r.sku}${r.fs90 ? '🔥' : ''} ×${o.qty}${o.orderNumber ? ' (طلبية ' + o.orderNumber + ')' : ` (فاتورة #${o.invoiceNo || '-'})`}`); g.set(k, d); }));
+    const list = [...g.values()].sort((a, b) => b.qty - a.qty);
+    box.innerHTML = age + (list.length ? `<p class="muted">الكميات دي هي <b>كميات التاجر في الأصناف المتجاوزة</b> (مش بالضرورة كلها عجز).</p><table class="cards"><thead><tr><th>التاجر</th><th>أصناف متجاوزة</th><th>إجمالي كمياته فيها</th><th>التفاصيل</th></tr></thead><tbody>${list.map((d) => `<tr><td data-label="التاجر"><b>${esc(d.name)}</b></td><td data-label="أصناف">${d.items.size}</td><td data-label="كمياته">${d.qty}</td><td data-label="التفاصيل" style="white-space:normal;font-size:12.5px;" dir="ltr">${d.lines.map(esc).join(' · ')}</td></tr>`).join('')}</tbody></table>` : '<p class="ok">✅ مفيش تاجر عنده طلبات في أصناف متجاوزة.</p>');
+  } else if (ov === 'watch') {
+    box.innerHTML = age + (w.watch.length ? `<table class="cards"><thead><tr><th>الصنف</th><th>المتاح الفعلي</th><th>الساب</th><th>الجاي</th></tr></thead><tbody>${w.watch.map((r) => `<tr><td data-label="الصنف">${tag(r)}</td><td data-label="المتاح" class="warn">${r.effective}</td><td data-label="الساب">${r.remaining}</td><td data-label="الجاي">${r.incoming || 0}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">مفيش أصناف قريبة من النفاد (المتاح 2 أو أقل).</p>');
+  } else {
+    const y = new Date().getFullYear(), sup = getSupplyAnalysis({ from: `${y}-01-01`, to: `${y}-12-31` });
+    box.innerHTML = `<p class="muted">أصناف عليها طلبات <b>مؤجَّلة أو مفتوحة (غير مسلَّمة)</b> في ${y}، صافي ÷1.14.</p>` + (sup.products.length ? `<table class="cards"><thead><tr><th>الصنف</th><th>الكمية المعلّقة</th><th>القيمة (صافي)</th><th>عدد التجار</th></tr></thead><tbody>${sup.products.map((x) => `<tr><td data-label="الصنف"><span class="code">${x.fs90 ? '🔥 ' : ''}${esc(x.sku || x.name)}</span></td><td data-label="الكمية">${x.qty}</td><td data-label="القيمة">${fmt(x.net)}</td><td data-label="التجار">${x.dealers}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">مفيش طلبات معلّقة.</p>');
+  }
+}
+
+// ---------- الأصناف ----------
+function statusOf(eff, hasAtp) { return !hasAtp ? ['none', 'بدون ATP'] : eff < 0 ? ['over', 'تجاوز'] : eff <= 2 ? ['low', 'قريب من النفاد'] : ['fine', 'تمام']; }
+function itemData() {
+  const map = buildAtpMap(), last = latestStatus(), showArch = $('showArchived').checked;
+  return getAll(STORAGE_KEYS.PRODUCTS).filter((p) => showArch || !isProductHidden(p)).map((p) => {
+    const a = map.get(p.id), st = last.get(p.id), hasAtp = !!a, eff = hasAtp ? a.effective : null;
+    return { p, ...short(p), st, a, hasAtp, eff, status: statusOf(eff, hasAtp), date: st ? st.date : '' };
+  });
+}
+function filtered() {
+  const q = $('q').value.trim().toLowerCase(), f = $('flt').value, s = $('srt').value;
+  let rows = itemData().filter((r) => (!q || `${r.code} ${r.desc} ${r.p.name} ${r.p.category || ''}`.toLowerCase().includes(q)) && (f === 'all' || (f === 'over' && r.status[0] === 'over') || (f === 'low' && r.status[0] === 'low') || (f === 'noatp' && !r.hasAtp)));
+  const crit = (r) => (r.hasAtp ? r.eff : 1e9);
+  if (s === 'crit') rows.sort((a, b) => crit(a) - crit(b) || a.code.localeCompare(b.code));
+  else if (s === 'atp') rows.sort((a, b) => ((a.a && a.a.atp) ?? 1e9) - ((b.a && b.a.atp) ?? 1e9));
+  else rows.sort((a, b) => a.code.localeCompare(b.code));
+  return rows;
+}
+const famsOf = (div) => [...new Set(getAll(STORAGE_KEYS.PRODUCTS).filter((p) => isClassified(p) && productDivision(p.category) === div).map((p) => productSubPath(p.category)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
+function famOpts(div, cur) { const l = famsOf(div); if (cur && !l.includes(cur)) l.push(cur); return `<option value="">— بدون فاميلي —</option>${l.map((f) => `<option value="${esc(f)}" ${f === cur ? 'selected' : ''}>${esc(f)}</option>`).join('')}<option value="__new">➕ فاميلي جديدة…</option>`; }
+
+function renderItems() {
+  const rows = filtered();
+  $('itemsEmpty').style.display = rows.length ? 'none' : 'block';
+  $('itemsBody').innerHTML = rows.map((r) => {
+    const p = r.p;
+    if (editingId === p.id) {
+      const div = productDivision(p.category), fam = productSubPath(p.category);
+      return `<tr data-id="${esc(p.id)}"><td colspan="11"><div class="row">
+        <label class="f">الاسم<input class="e-name" value="${esc(p.name)}"></label>
+        <label class="f">الكود<input class="e-sku" value="${esc(p.sku || '')}"></label>
+        <label class="f">القسم<select class="e-div">${DIVISIONS.map((d) => `<option ${d === div ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
+        <label class="f">الفاميلي<select class="e-fam">${famOpts(div, fam)}</select></label>
+        <label class="f">السعر<input type="number" class="e-price" min="0" step="0.01" value="${p.basePrice}"></label>
+        <div class="row-actions"><button data-save="${esc(p.id)}">حفظ</button><button class="secondary" data-cancel="1">إلغاء</button></div></div></td></tr>`;
+    }
+    const a = r.a, [cls, lbl] = r.status, cat = p.category ? `${esc(productDivision(p.category))}${productSubPath(p.category) ? ' › ' + esc(productSubPath(p.category)) : ''}` : '-';
+    const hasOffer = p.offerPrice !== null && p.offerPrice !== undefined;
+    return `<tr>
+      <td data-label="الصنف"><span class="code">${esc(r.code)}</span>${isProductHidden(p) ? ' <span class="hint">(مؤرشف)</span>' : ''}<span class="desc" title="${esc(r.desc)}">${esc(r.desc)}</span></td>
+      <td data-label="التصنيف">${cat}</td>
+      <td data-label="السعر">${fmt(hasOffer ? p.offerPrice : p.basePrice)}${hasOffer ? ` <span class="hint">(عرض يدوي، الأصلي ${fmt(p.basePrice)})</span>` : ''}</td>
+      <td data-label="ATP">${a ? (r.st.atp ?? '-') : '-'}</td><td data-label="الجاي">${a ? (r.st.incoming ?? '-') : '-'}</td><td data-label="محجوز (الساب)">${a ? (r.st.orders ?? '-') : '-'}</td>
+      <td data-label="المتاح الفعلي" class="${cls === 'over' ? 'bad' : ''}">${a ? `<b>${r.eff}</b>${a.pending ? ` <span class="hint">(الساب ${a.remaining})</span>` : ''}` : '-'}</td>
+      <td data-label="لسه ما اتحجزش">${a ? (a.unbooked || 0) : '-'}</td>
+      <td data-label="الحالة"><span class="badge ${cls}">${lbl}</span></td>
+      <td data-label="آخر تحديث" class="muted">${r.date ? new Date(r.date).toLocaleDateString('en-GB') : '-'}</td>
+      <td class="row-actions"><button class="secondary" data-edit="${esc(p.id)}">تعديل</button><button class="danger" data-del="${esc(p.id)}">حذف</button></td></tr>`;
+  }).join('');
+}
+['q', 'flt', 'srt', 'showArchived'].forEach((i) => $(i).addEventListener('input', renderItems));
+$('itemsBody').addEventListener('change', (e) => {
+  const row = e.target.closest('tr'); if (!row) return;
+  if (e.target.classList.contains('e-div')) row.querySelector('.e-fam').innerHTML = famOpts(e.target.value, '');
+  if (e.target.classList.contains('e-fam') && e.target.value === '__new') {
+    const n = (prompt('اسم الفاميلي الجديدة (أو مسار زي: بيلت إن > مسطح):') || '').trim();
+    if (!n) { e.target.value = ''; return; }
+    e.target.insertAdjacentHTML('afterbegin', `<option value="${esc(n)}">${esc(n)}</option>`); e.target.value = n;
+  }
+});
+$('itemsBody').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.edit) { editingId = b.dataset.edit; renderItems(); }
+  else if (b.dataset.cancel) { editingId = null; renderItems(); }
+  else if (b.dataset.save) {
+    const row = b.closest('tr'), id = b.dataset.save, p = getAll(STORAGE_KEYS.PRODUCTS).find((x) => x.id === id); if (!p) return;
+    const q = (s) => row.querySelector(s);
+    updateRecord(STORAGE_KEYS.PRODUCTS, id, { name: q('.e-name').value.trim() || p.name, sku: q('.e-sku').value.trim(), basePrice: Number(q('.e-price').value) || 0 });
+    const div = q('.e-div').value, fam = q('.e-fam').value === '__new' ? '' : q('.e-fam').value;
+    if (productDivision(p.category) !== div || productSubPath(p.category) !== fam.replace(/\s*[>›]\s*/g, ' > ')) setProductClassification(id, div, fam);
+    editingId = null; refresh();
+  } else if (b.dataset.del) {
+    const id = b.dataset.del;
+    if (isProductUsed(id)) { alert('مينفعش تحذف المنتج ده — مستخدم في فواتير أو مرتجعات قديمة، وحذفه هيخليه يختفي من التقارير. لو عايز توقفه، شيله من قايمة الأسعار وارفعها بخانة المزامنة.'); return; }
+    if (confirm('تأكيد حذف المنتج؟')) { deleteRecord(STORAGE_KEYS.PRODUCTS, id); refresh(); }
+  }
+});
+
+$('btnExport').addEventListener('click', () => {
+  const rows = filtered(), age = getAtpAgeDays();
+  const head = [['المخزون: الأصناف'], ['تاريخ السحب', new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)], ['عمر ملف ATP', age === null ? 'لسه ما اتحدّثش' : `${age} يوم`], ['السعر', 'شامل الضريبة (سعر اللست)'], []];
+  const data = [...head, ['الكود', 'الوصف', 'القسم', 'الفاميلي', 'السعر', 'ATP', 'الجاي', 'محجوز (الساب)', 'Remaining (الساب)', 'حجز بعد الملف', 'المتاح الفعلي', 'لسه ما اتحجزش', 'الحالة']];
+  rows.forEach((r) => data.push([r.code, r.desc, productDivision(r.p.category), productSubPath(r.p.category), r.p.basePrice, r.a ? (r.st.atp ?? '') : '', r.a ? (r.st.incoming ?? '') : '', r.a ? (r.st.orders ?? '') : '', r.a ? r.a.remaining : '', r.a ? r.a.pending : '', r.a ? r.eff : '', r.a ? r.a.unbooked : '', r.status[1]]));
+  const blob = buildXlsxMulti([{ name: 'الأصناف', rows: data, headerRow: head.length, moneyCols: [4], widths: [18, 50, 12, 20, 12, 8, 8, 12, 14, 12, 12, 14, 14] }]);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `مخزون-${new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  alert(`تم سحب ${rows.length} صنف ✅`);
+});
+
+// ---------- أدوات ----------
+$('btnUpd').addEventListener('click', () => {
+  const box = $('updPrices'); if (!box.value.trim()) { alert('الصق القايمة الأول'); return; }
+  const old = $('optOld').checked, sync = $('optSync').checked;
+  if (sync && !old && !confirm('المزامنة هتأرشف أي منتج (له كود) مش في القايمة دي، ويختفي من قوايم الفواتير (بيفضل في التحليل). تكمل؟')) return;
+  if (old) {
+    const r = importProducts(box.value, { update: true, archivedOnly: true }); box.value = ''; refresh();
+    const left = getAll(STORAGE_KEYS.PRODUCTS).filter((p) => p.historicalImport);
+    alert(`تم تسمية وتصنيف ${r.updated} منتج مؤرشف ✅\nمنتجات حالية اتخطّت: ${r.skippedCurrent}\nأكواد مش موجودة: ${r.notInSystem}\n${left.length ? `لسه ${left.length} منتج مؤرشف من غير اسم حقيقي` : '🎉 كل المؤرشفة اتسمّت.'}`);
+    return;
+  }
+  let msg;
+  if (sync) { const r = syncCatalogToList(box.value, { refresh: true }); msg = `تمت المزامنة ✅\nمنتجات في القايمة: ${r.inListCount}\nاتأرشفت (مش في القايمة): ${r.hidden}\nرجعت نشطة: ${r.restored}\nاتحدّث: ${r.updated}${r.added ? `\nجديدة: ${r.added}` : ''}`; }
+  else { const r = importProducts(box.value, { update: true }); msg = `تم تحديث ${r.updated} منتج (${r.priceChanges.length} اتغيّر سعره) وإضافة ${r.added} منتج جديد ✅`;
+    if (r.withOffer.length) msg += `\n⚠ ${r.withOffer.length} منتج عليه عرض يدوي لسه سعره زي ما هو: ${r.withOffer.slice(0, 8).join('، ')}`;
+    if (r.missing.length) msg += `\nℹ ${r.missing.length} منتج عندك مش في القايمة الجديدة (يمكن اتوقف): ${r.missing.slice(0, 8).join('، ')}`; }
+  box.value = ''; refresh(); alert(msg);
+});
+$('btnAtp').addEventListener('click', () => {
+  const box = $('updAtp'); if (!box.value.trim()) { alert('الصق الملف الأول'); return; }
+  const r = importStockStatus(box.value); box.value = ''; refresh();
+  let msg = `تم تحديث ${r.updated} صنف ✅`;
+  if (r.negative.length) msg += `\n🔴 ${r.negative.length} صنف Backorder: ${r.negative.slice(0, 8).map((n) => `${n.sku} (${n.remaining})`).join('، ')}`;
+  if (r.notFound.length) msg += `\n⚠ ${r.notFound.length} كود مش موجود عندك: ${r.notFound.slice(0, 8).join('، ')}`;
+  alert(msg);
+});
+function renderFamList() { $('p_div').innerHTML = DIVISIONS.map((d) => `<option>${esc(d)}</option>`).join(''); $('famList').innerHTML = [...new Set(getAll(STORAGE_KEYS.PRODUCTS).filter(isClassified).map((p) => productSubPath(p.category)).filter(Boolean))].map((f) => `<option value="${esc(f)}">`).join(''); }
+$('productForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const sku = $('p_sku').value.trim();
+  if (sku && getAll(STORAGE_KEYS.PRODUCTS).some((p) => (p.sku || '').trim().toLowerCase() === sku.toLowerCase())) { alert('الكود ده موجود قبل كده'); return; }
+  const p = addProduct({ name: $('p_name').value.trim(), sku, basePrice: Number($('p_price').value) || 0, description: $('p_desc').value.trim() });
+  if (p) setProductClassification(p.id, $('p_div').value, $('p_fam').value.trim());
+  e.target.reset(); refresh(); alert('تم إضافة المنتج ✅');
+});
+function renderTree() {
+  const tree = getCategoryTree(), all = getAll(STORAGE_KEYS.PRODUCTS);
+  const node = (n, d) => `<details ${d === 0 ? 'open' : ''} style="margin:2px 0 2px ${d * 18}px;"><summary style="cursor:pointer;${d === 0 ? 'font-weight:700;' : ''}">${esc(n.name)} <span class="muted">(${n.count})</span></summary>${n.children.map((c) => node(c, d + 1)).join('')}${n.products.length ? `<div class="muted" style="padding-inline-start:${(d + 1) * 18}px;font-size:12px;">${n.products.slice(0, 40).map((p) => esc(p.sku || p.name)).join('، ')}${n.products.length > 40 ? '...' : ''}</div>` : ''}</details>`;
+  $('treeBox').innerHTML = (tree.length ? tree.map((n) => node(n, 0)).join('') : '<p class="muted">لا توجد منتجات نشطة.</p>') + `<p class="muted">مؤرشفة (للتحليل بس): ${all.filter(isProductHidden).length} | غير مصنفة: ${all.filter((p) => !isClassified(p)).length}</p>`;
+}
+$('btnAuto').addEventListener('click', () => {
+  if (!confirm('تأكيد إعادة التصنيف التلقائي لكل المنتجات؟ الفواتير والمبيعات ما بتتأثرش، بس بيتغيّر قسم/فاميلي المنتجات.')) return;
+  const r = applyAutoClassification(); refresh();
+  alert(`تم ✅\nاتغيّر تصنيف: ${r.changed}\nمن غير تغيير: ${r.unchanged}${r.unresolved.length ? `\n⚠ مش قادر أحدد (${r.unresolved.length}) — صنّفهم يدوي: ${r.unresolved.slice(0, 12).join('، ')}` : ''}`);
+});
+function renderCls() {
+  const all = getAll(STORAGE_KEYS.PRODUCTS), showAll = $('clsAll').checked;
+  const rows = (showAll ? all : all.filter((p) => !isClassified(p))).slice().sort((a, b) => (a.sku || a.name).localeCompare(b.sku || b.name));
+  $('clsBody').innerHTML = rows.map((p) => { const div = productDivision(p.category), fam = isClassified(p) ? productSubPath(p.category) : '';
+    return `<tr data-id="${esc(p.id)}"><td>${esc(p.sku || '-')}</td><td>${esc(p.name)}</td><td class="muted">${isProductHidden(p) ? 'مؤرشف' : 'نشط'}</td>
+      <td><select class="cls-div"><option value="">—</option>${DIVISIONS.map((d) => `<option ${d === div ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></td>
+      <td><select class="cls-fam">${famOpts(isClassified(p) ? div : DIVISIONS[1], fam)}</select></td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">كل المنتجات مصنفة ✅</td></tr>';
+}
+$('clsAll').addEventListener('change', renderCls);
+$('clsBody').addEventListener('change', (e) => {
+  const row = e.target.closest('tr'); if (!row) return;
+  if (e.target.classList.contains('cls-div') && e.target.value) row.querySelector('.cls-fam').innerHTML = famOpts(e.target.value, '');
+  if (e.target.classList.contains('cls-fam') && e.target.value === '__new') { const n = (prompt('اسم الفاميلي الجديدة:') || '').trim(); if (!n) { e.target.value = ''; return; } e.target.insertAdjacentHTML('afterbegin', `<option value="${esc(n)}">${esc(n)}</option>`); e.target.value = n; }
+});
+$('btnClsSave').addEventListener('click', () => {
+  let n = 0;
+  $('clsBody').querySelectorAll('tr[data-id]').forEach((tr) => {
+    const div = tr.querySelector('.cls-div').value; if (!div) return;
+    const fam = tr.querySelector('.cls-fam').value === '__new' ? '' : tr.querySelector('.cls-fam').value;
+    const p = getAll(STORAGE_KEYS.PRODUCTS).find((x) => x.id === tr.dataset.id);
+    if (p && (productDivision(p.category) !== div || productSubPath(p.category) !== fam.replace(/\s*[>›]\s*/g, ' > '))) { setProductClassification(p.id, div, fam); n++; }
+  });
+  refresh(); alert(n ? `تم حفظ تصنيف ${n} منتج ✅` : 'مفيش تعديلات — اختار القسم لكل منتج الأول.');
+});
+$('btnWipeCat').addEventListener('click', () => {
+  if (!confirm('تأكيد مسح قايمة الأسعار الحالية؟ اللي اتباع بيتأرشف (للتحليل بس) واللي ما اتباعش بيتمسح نهائياً. هننزّل نسخة احتياطية الأول.')) return;
+  downloadBackup(); const r = archiveOrDeleteCatalog(); refresh();
+  alert(`تم ✅\nاتأرشف (للتحليل بس): ${r.archived}\nاتمسح نهائياً: ${r.deleted}\nدلوقتي حمّل قايمة الأسعار الجديدة.`);
+});
+$('btnWipeHist').addEventListener('click', () => {
+  if (!confirm('تأكيد مسح كل البيانات التاريخية المستوردة (الأوردرات وحركات الكشف والمنتجات التلقائية)؟ فواتيرك اليدوية ما بتتأثرش. هننزّل نسخة احتياطية الأول.')) return;
+  downloadBackup(); const r = clearHistoricalImports(); refresh();
+  alert(`تم المسح ✅\nطلبيات: ${r.removedOrders}\nحركات كشف: ${r.removedAdj}\nمنتجات تلقائية: ${r.removedProd}\nأرصدة اتصفّرت: ${r.resetBalances}`);
+});
+
+refresh();
+</script>
+</body>
+</html>
