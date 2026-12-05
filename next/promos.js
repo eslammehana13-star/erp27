@@ -10,7 +10,12 @@ export function loadPromoPerformance() {
   return getPromoPerformance({ vatRate: VAT }).map((p) => {
     const to = p.to || today();
     const total = sales.filter((r) => r.date >= p.from && r.date <= to).reduce((s, r) => s + r.net, 0);
-    return { ...p, totalNet: rd(total), share: total > 0 ? Math.round((p.net / total) * 1000) / 10 : null };
+    // التجار اللي اشتروا الصنف أكتر من مرة في فترة العرض — مقياس إن العرض بيعمل تكرار مش بيعة واحدة
+    const perDealer = new Map();
+    sales.filter((r) => String(r.sku || '').toLowerCase() === String(p.sku || '').toLowerCase() && r.date >= p.from && r.date <= to)
+      .forEach((r) => perDealer.set(r.customerId, (perDealer.get(r.customerId) || 0) + 1));
+    const repeat = [...perDealer.values()].filter((n) => n > 1).length;
+    return { ...p, totalNet: rd(total), share: total > 0 ? Math.round((p.net / total) * 1000) / 10 : null, repeat, dealersBought: perDealer.size };
   });
 }
 

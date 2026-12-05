@@ -72,7 +72,7 @@
   <div class="card">
     <h2>📈 أداء العروض</h2>
     <p class="muted">كمية وقيمة الطلبيات (بتاريخ الطلب) في فترة كل عرض مقابل نفس المدة قبله. القيمة صافي ÷1.14 بعد خصم التاجر. "% من المبيعات" = قيمة الصنف في العرض ÷ إجمالي مبيعات نفس الفترة.</p>
-    <table><thead><tr><th>الكود</th><th>الفترة</th><th>الحالة</th><th>أيام</th><th>كمية العرض</th><th>كمية قبله</th><th>الزيادة</th><th>قيمة (صافي)</th><th>% من المبيعات</th><th>تجار</th><th>الخصم</th></tr></thead><tbody id="perfBody"></tbody></table>
+    <table><thead><tr><th>الكود</th><th>الفترة</th><th>الحالة</th><th>أيام</th><th>كمية العرض</th><th>كمية قبله</th><th>الزيادة</th><th>قيمة (صافي)</th><th>% من المبيعات</th><th>تجار</th><th>مكررين</th><th>الخصم</th></tr></thead><tbody id="perfBody"></tbody></table>
     <p class="muted" id="perfEmpty" style="display:none">لا توجد عروض.</p>
   </div>
 </div>
@@ -130,7 +130,7 @@ $('btnAdd').addEventListener('click', () => {
 function renderPerf() {
   const rows = loadPromoPerformance();
   $('perfEmpty').style.display = rows.length ? 'none' : 'block';
-  $('perfBody').innerHTML = rows.map((p) => `<tr><td dir="ltr"><b>${esc(p.sku)}</b></td><td>${esc(p.from)} ← ${esc(p.to || 'مفتوح')}</td><td><span class="badge ${BADGE[p.status]}">${p.status}</span></td><td>${p.days}</td><td><b>${fmt(p.qty)}</b></td><td>${fmt(p.prevQty)}</td><td class="${p.uplift === null ? '' : p.uplift >= 0 ? 'good' : 'bad'}">${p.uplift === null ? '-' : (p.uplift >= 0 ? '▲ ' : '▼ ') + Math.abs(p.uplift) + '%'}</td><td>${fmt(p.net)}</td><td>${p.share === null ? '-' : p.share + '%'}</td><td>${p.dealers}</td><td>${p.discountPct === null ? '-' : p.discountPct + '%'}</td></tr>`).join('');
+  $('perfBody').innerHTML = rows.map((p) => `<tr><td dir="ltr"><b>${esc(p.sku)}</b></td><td>${esc(p.from)} ← ${esc(p.to || 'مفتوح')}</td><td><span class="badge ${BADGE[p.status]}">${p.status}</span></td><td>${p.days}</td><td><b>${fmt(p.qty)}</b></td><td>${fmt(p.prevQty)}</td><td class="${p.uplift === null ? '' : p.uplift >= 0 ? 'good' : 'bad'}">${p.uplift === null ? '-' : (p.uplift >= 0 ? '▲ ' : '▼ ') + Math.abs(p.uplift) + '%'}</td><td>${fmt(p.net)}</td><td>${p.share === null ? '-' : p.share + '%'}</td><td>${p.dealers}</td><td title="تاجر اشترى الصنف أكتر من مرة في فترة العرض">${p.repeat === undefined ? '-' : p.repeat}</td><td>${p.discountPct === null ? '-' : p.discountPct + '%'}</td></tr>`).join('');
 }
 
 // ---------- تطبيق على أوردرات الشهر ----------
