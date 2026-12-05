@@ -32,6 +32,11 @@
 <body>
 <nav><a href="index.html" class="active">🏠 الرئيسية</a></nav>
 
+<div class="card" id="todayCard">
+  <h2>📌 النهاردة — ٣ حاجات بس</h2>
+  <div id="todayList" class="muted">بيتحسب…</div>
+</div>
+
 <div class="card">
   <div class="row" style="margin:0;justify-content:space-between;">
     <h1 style="margin:0;border:none;">أهلاً، إسلام مهنا 👋</h1>
@@ -207,6 +212,32 @@ $('btnReport').addEventListener('click', () => {
   alert(`تم سحب تقرير الشهر ✅ (${r.sheets.length} شيت)`);
 });
 render();
+</script>
+
+<script type="module">
+import { esc, getAgingReport, getActiveOrders, getPromos, localToday } from './erp-data-layer.js';
+const fmt = (n) => (Math.round(Number(n) || 0)).toLocaleString('en-US');
+const today = localToday();
+const items = [];
+try {
+  const ag = getAgingReport().map((r) => ({
+    name: r.customer.name, id: r.customer.id,
+    overdue: (r.aging.buckets.d31_60 || 0) + (r.aging.buckets.d61_90 || 0) + (r.aging.buckets.d90plus || 0)
+  })).filter((x) => x.overdue > 0.5).sort((a, b) => b.overdue - a.overdue);
+  const totalOverdue = ag.reduce((s, x) => s + x.overdue, 0);
+  if (ag.length) items.push({ icon: '💸', title: `متأخر أكتر من ٣٠ يوم: ${fmt(totalOverdue)}`, sub: `أكبر واحد: ${ag[0].name} — ${fmt(ag[0].overdue)}`, href: 'customers.html' });
+  else items.push({ icon: '✅', title: 'مفيش متأخرات أكتر من ٣٠ يوم', sub: 'كله جوّه المدة', href: 'customers.html' });
+  const pend = getActiveOrders().filter((o) => o.status === 'confirmed');
+  if (pend.length) items.push({ icon: '📦', title: `أوردرات مؤكدة مستنية تسليم: ${fmt(pend.length)}`, sub: `بقيمة ${fmt(pend.reduce((s, o) => s + (Number(o.total) || 0), 0))}`, href: 'invoices.html' });
+  const promos = getPromos().filter((x) => x.from <= today && (!x.to || x.to >= today));
+  if (promos.length) items.push({ icon: '🏷', title: `عروض شغالة النهاردة: ${fmt(promos.length)}`, sub: promos.slice(0, 3).map((x) => x.sku).join(' · '), href: 'promos.html' });
+} catch (e) { items.push({ icon: '⚠', title: 'مش قادر أحسب الحاجات النهاردة', sub: String(e.message || e), href: '#' }); }
+const box = document.getElementById('todayList');
+box.className = '';
+box.innerHTML = items.slice(0, 3).map((x) => `<a href="${x.href}" style="display:flex;gap:10px;align-items:center;text-decoration:none;color:inherit;border-bottom:1px solid var(--border);padding:9px 0;">
+  <span style="font-size:20px;">${x.icon}</span>
+  <span style="flex:1;"><b style="font-size:15px;">${esc(x.title)}</b><br><span class="muted">${esc(x.sub)}</span></span>
+  <span class="muted">›</span></a>`).join('');
 </script>
 </body>
 </html>
