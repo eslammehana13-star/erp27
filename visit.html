@@ -63,6 +63,13 @@
 <div class="card">
   <div class="row">
     <label class="f" style="min-width:280px;">التاجر<select id="dealerPick"></select></label>
+    <label class="f" style="max-width:170px;">نوع التاجر
+      <select id="dealerType">
+        <option value="">مش محدد</option>
+        <option value="big">تاجر كبير (حجم)</option>
+        <option value="spread">تاجر انتشار (توزيع)</option>
+      </select>
+    </label>
     <label class="f" style="max-width:180px;">تاريخ الزيارة<input type="date" id="visitDate"></label>
     <button type="button" class="secondary" id="btnPrint">🖨 طباعة ورقة الزيارة</button>
   </div>
@@ -73,6 +80,11 @@
   <h2>🎯 حالة الزيارة</h2>
   <div class="status-grid" id="statusGrid"></div>
   <div class="goal" id="goalBox"></div>
+</div>
+
+<div class="card" id="typeCard">
+  <h2 id="typeTitle">📊 تفاصيل حسب نوع التاجر</h2>
+  <div id="typeBody"></div>
 </div>
 
 <div class="kpis" id="kpis"></div>
@@ -113,7 +125,7 @@
 </div>
 
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerBalance, getCustomerAging, localToday, addVisitNote, getVisitNotes } from './erp-data-layer.js';
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerBalance, getCustomerAging, getDealerTargetProgress, getDeliveredLines, getFamilies, getActiveProducts, productFamily, updateCustomer, localToday, addVisitNote, getVisitNotes } from './erp-data-layer.js';
 import { getDealerStockRows } from './dealer-stock-data.js';
 
 initStorage();
@@ -258,13 +270,83 @@ function renderStatus(id) {
   $('goalBox').innerHTML = `هدف الزيارة المقترح: ${st.goal}<span class="why">${st.why}</span>`;
 }
 
+function dealerTypeOf(id) {
+  const c = getAll(STORAGE_KEYS.CUSTOMERS).find((x) => x.id === id);
+  return (c && c.dealerType) || '';
+}
+
+function carriedFamilies(id) {
+  const fams = new Set();
+  getDeliveredLines().filter((l) => l.customerId === id).forEach((l) => fams.add(productFamily(l.category)));
+  return fams;
+}
+
+function renderType(id) {
+  const type = dealerTypeOf(id);
+  $('dealerType').value = type;
+  const body = $('typeBody');
+  if (!id) { $('typeTitle').textContent = '📊 تفاصيل حسب نوع التاجر'; body.innerHTML = '<p class="muted">اختار تاجر.</p>'; return; }
+
+  if (type === 'big') {
+    $('typeTitle').textContent = '📊 تاجر كبير — الحجم مقابل التارجت';
+    const year = Number($('visitDate').value.slice(0, 4)) || new Date().getFullYear();
+    const p = getDealerTargetProgress(id, year);
+    if (!p.hasTargets) { body.innerHTML = `<p class="muted">مفيش تارجت محدد للتاجر ده في ${year} — حدده من صفحة «تارجت التجار» عشان تشوف الحجم مقابل المستهدف.</p>`; return; }
+    const a = p.achieved.total || 0;
+    const slab = p.focus.slab;
+    const k = (l, v, cls) => `<div class="kpi"><div class="label">${l}</div><div class="value ${cls || ''}">${v}</div></div>`;
+    body.innerHTML = `<div class="kpis">${[
+      k('المحقق من أول السنة', fmt(a)),
+      slab ? k('تارجت الـSlab (' + slab.name + ')', fmt(slab.annual)) : k('تارجت الـSlab', '—'),
+      slab && slab.pctYtd !== null ? k('نسبة التحقيق (حتى الشهر)', slab.pctYtd + '%', slab.pctYtd >= 100 ? 'ok' : 'bad') : '',
+      slab ? k('الباقي على الـSlab', fmt(slab.remaining), slab.remaining > 0 ? 'bad' : 'ok') : '',
+      slab && slab.requiredPerMonth !== null ? k('المطلوب شهريًا', fmt(slab.requiredPerMonth)) : '',
+    ].join('')}</div>
+    <p class="muted">المعدل الشهري الحالي ${fmt(p.runRate)}${slab && slab.requiredPerMonth ? ` — ${p.runRate >= slab.requiredPerMonth ? 'ماشي في السكة ✅' : 'أقل من المطلوب ⚠'}` : ''}${p.cookers.annual ? ` — بوتاجازات: ${fmt(p.cookers.achieved)} من ${fmt(p.cookers.annual)}` : ''}</p>`;
+    return;
+  }
+
+  if (type === 'spread') {
+    $('typeTitle').textContent = '🧩 تاجر انتشار — العائلات والموديلات الناقصة';
+    const all = getFamilies();
+    const carried = carriedFamilies(id);
+    const missing = all.filter((f) => !carried.has(f));
+    const prods = getActiveProducts();
+    const missingProds = prods.filter((pr) => missing.includes(productFamily(pr.category)));
+    const head = `<p class="muted">بياخد ${carried.size} عائلة من ${all.length}${missing.length ? ` — ناقصه ${missing.length} عائلة (${missingProds.length} موديل)` : ' — بياخد كل العائلات ✅'}</p>`;
+    if (!missing.length) { body.innerHTML = head; return; }
+    const rows = missing.slice(0, 12).map((f) => {
+      const famProds = missingProds.filter((pr) => productFamily(pr.category) === f);
+      const sample = famProds.slice(0, 4).map((pr) => esc(pr.sku || '')).filter(Boolean).join('، ');
+      return `<tr><td>${esc(f)}</td><td>${famProds.length}</td><td dir="ltr">${sample || '—'}</td></tr>`;
+    }).join('');
+    body.innerHTML = head + `<table><thead><tr><th>العائلة</th><th>موديلات</th><th>أمثلة أكواد</th></tr></thead><tbody>${rows}</tbody></table>`;
+    return;
+  }
+
+  $('typeTitle').textContent = '📊 تفاصيل حسب نوع التاجر';
+  body.innerHTML = '<p class="muted">حدّد نوع التاجر من فوق: «تاجر كبير» لو الشغل عليه بالحجم والتارجت، أو «تاجر انتشار» لو بيفرّش الموديلات والعائلات.</p>';
+}
+
 function refresh() {
   renderStatus(dealerId);
+  renderType(dealerId);
   renderKpis(dealerId);
   renderInvoices(dealerId);
   renderNeeds(dealerId);
   renderNotes(dealerId);
 }
+
+$('dealerType').addEventListener('change', () => {
+  if (!dealerId) { alert('اختار تاجر الأول'); return; }
+  const v = $('dealerType').value;
+  try {
+    updateCustomer(dealerId, { dealerType: v });
+    renderType(dealerId);
+  } catch (e) {
+    alert('⚠ ' + e.message);
+  }
+});
 
 $('dealerPick').addEventListener('change', () => {
   dealerId = $('dealerPick').value;
