@@ -997,7 +997,7 @@ function addStockStatusUpdate({ productId, atp = null, incoming = null, orders =
 function importStockStatus(text) {
   const products = getAll(STORAGE_KEYS.PRODUCTS);
   const byCode = new Map(products.filter((p) => p.sku).map((p) => [p.sku.trim().toLowerCase(), p]));
-  const res = { updated: 0, notFound: [], missingRows: [], negative: [], pruned: 0, prevCount: null };
+  const res = { updated: 0, notFound: [], missingRows: [], negative: [], mismatch: [], pruned: 0, prevCount: null };
   const prevBatch = getSetting('atpLatestBatch', null);
   if (prevBatch && typeof prevBatch.count === 'number') res.prevCount = prevBatch.count;
   const now = new Date().toISOString();
@@ -1012,6 +1012,8 @@ function importStockStatus(text) {
       return;
     }
     const rem = remaining === undefined || remaining === '' ? toNum(atp) - toNum(orders) : toNum(remaining);
+    const calcRem = toNum(atp) - toNum(orders);
+    if (rem !== calcRem) res.mismatch.push({ sku: p.sku, imported: rem, calc: calcRem });
     fresh.push({ id: generateId(), createdAt: now, batch: now, productId: p.id, atp: toNum(atp), incoming: toNum(incoming), orders: toNum(orders), remaining: rem, pxxGroup: pxxGroup || '', note: '', date: now });
     res.updated++;
     if (rem < 0) res.negative.push({ sku: p.sku, name: p.name, remaining: rem });
@@ -3132,23 +3134,26 @@ function getLatestAtpPerProduct() {
  * بتفضل في قايمة المنتجات بعلامة «مش في آخر ملف»، ومش بتدخل في التجاوزات ولا المتاح الفعلي.
  */
 function getAtpDroppedProductIds() {
-  const batch = getAtpBatch(), older = new Set(), inBatch = new Set();
-  getAll(STORAGE_KEYS.STOCK_STATUS).forEach((s) => {
-    if (batch && s.date < batch.date) older.add(s.productId); else inBatch.add(s.productId);
-  });
-  return new Set([...older].filter((id) => !inBatch.has(id)));
+  const live = getLatestAtpPerProduct();
+  const seen = new Set(getAll(STORAGE_KEYS.STOCK_STATUS).map((s) => s.productId));
+  return new Set([...seen].filter((id) => !live.has(id))); // ليه سجل، ومش داخل في المتاح الحالي
 }
 
-/** إضافة أكواد من ملف ATP مش موجودة في المنتجات: الاسم = الكود، والسعر 0 لحد ما يتظبط من القايمة */
+/**
+ * إضافة أكواد من ملف ATP كمنتجات بالسعر اللي يكتبه إسلام. rows: [{sku, price}].
+ * اللي من غير سعر بيتساب (مفيش منتج بسعر 0 بيتعمل)، والموجود بالفعل بيتخطى — بنفس تطبيع الكود (trim + lowercase) اللي الاستيراد بيستخدمه.
+ */
 function addProductsFromAtpRows(rows) {
   const existing = new Set(getAll(STORAGE_KEYS.PRODUCTS).map((p) => String(p.sku || '').trim().toLowerCase()).filter(Boolean));
-  const out = { added: 0, skipped: [] };
+  const out = { added: 0, noPrice: [], existing: [] };
   (rows || []).forEach((r) => {
     const sku = String((r && r.sku) || '').trim(), key = sku.toLowerCase();
     if (!sku) return;
-    if (existing.has(key)) { out.skipped.push(sku); return; }
-    const p = addProduct({ name: sku, sku, basePrice: 0, description: '' });
-    if (!p) { out.skipped.push(sku); return; }
+    const price = Number(r && r.price);
+    if (!(price > 0)) { out.noPrice.push(sku); return; }
+    if (existing.has(key)) { out.existing.push(sku); return; }
+    const p = addProduct({ name: sku, sku, basePrice: price, description: '' });
+    if (!p) { out.noPrice.push(sku); return; }
     existing.add(key);
     out.added++;
   });
@@ -3178,6 +3183,16 @@ function buildAtpMap() {
     map.set(pid, { remaining: st.remaining, atp: st.atp, incoming: st.incoming, orders: st.orders, pxxGroup: st.pxxGroup || '', date: st.date, pending: pend, unbooked: unbooked.get(pid) || 0, effective: st.remaining - pend });
   });
   return map;
+}
+
+/**
+ * فرق بين الـ Remaining الجاي من الداشبورد والمحسوب (ATP − Orders).
+ * الرقم المعروض دايمًا هو رقم الداشبورد؛ ده فحص بس عشان لو الاتنين مش متساويين يبان.
+ */
+function atpRemainingMismatch(st) {
+  if (!st) return null;
+  const calc = (Number(st.atp) || 0) - (Number(st.orders) || 0), imported = Number(st.remaining);
+  return imported === calc ? null : { imported, calc, diff: imported - calc };
 }
 
 /** كام يوم فات من آخر تحديث ATP (null لو لسه ما اتحدّثش خالص) */
@@ -3783,7 +3798,7 @@ export {
   getAnalyticsDateBasis, setAnalyticsDateBasis, setAnalyticsRange, productCodeAndDesc,
   // المحقق لشهر قديم + مزامنة الساب
   getAchievedOnlyKpis, KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis, isPeriodApproximate, getKpiDetailsFor, previewSapSync, applySapSync,
-  buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp, getAtpWatchlist, getAtpBatch, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows,
+  buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp, getAtpWatchlist, getAtpBatch, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows, atpRemainingMismatch,
   splitOrder, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   previewPromoPrices, applyPromoPrices,
   getFactRows, getSupplyAnalysis, getDealer360,
