@@ -444,10 +444,9 @@ body.theme-dark .bar>span{background:var(--accent)}
   html{zoom:.92}
   body{line-height:1.58}
   table{font-size:12.5px}
-  /* الجداول العريضة: الكلام بيلف بدل ما يمدد الجدول لبره الشاشة */
-  table th,table td{padding:6px 6px !important;white-space:normal !important;vertical-align:top}
+  /* كثافة أعلى في الجداول: حشو وخط أصغر، والخلايا سطر واحد إلا لو الصفحة سمحت باللف */
+  table th,table td{padding:6px 6px !important;vertical-align:middle}
   table th{font-size:11px}
-  table td:first-child,table td[dir=ltr]{overflow-wrap:anywhere}
   .panel{padding:14px 16px}
   h1{font-size:22px;margin-bottom:14px}
 }
