@@ -48,6 +48,7 @@
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
   nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
   @media (min-width: 1100px) { .card { padding: 14px 16px; } }
+  @media print { #quickCountCard, #typeCard, #todayCard { display: none !important; } }
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
@@ -99,6 +100,17 @@
 
 <div class="kpis" id="kpis"></div>
 
+<div class="card" id="quickCountCard">
+  <h2>✏️ عدّ سريع — إنت واقف عند التاجر</h2>
+  <p class="muted">الصق الكود والكمية (كود ثم Tab ثم كمية)، سطر لكل صنف. النتيجة بتظهر هنا على طول من غير أي نافذة تقف في نص الشغل.</p>
+  <textarea id="qcPaste" rows="4" style="width:100%;font-family:monospace;font-size:13px;" placeholder="EG01&#9;5&#10;EG02&#9;0"></textarea>
+  <div class="row" style="margin-top:8px;">
+    <label class="f" style="max-width:180px;">تاريخ العدّ<input type="date" id="qcDate"></label>
+    <button type="button" id="qcSave">💾 حفظ العدّ</button>
+  </div>
+  <div id="qcMsg" class="muted" style="margin-top:8px;"></div>
+</div>
+
 <div class="card">
   <h2>🧾 آخر الفواتير</h2>
   <table id="invTable">
@@ -136,7 +148,7 @@
 
 <script type="module">
 import { esc, initStorage, getAll, getAllCustomerBalances, STORAGE_KEYS, getCustomerBalance, getCustomerAging, getDealerTargetProgress, getDeliveredLines, getFamilies, getActiveProducts, productFamily, updateCustomer, localToday, addVisitNote, getVisitNotes } from './erp-data-layer.js';
-import { getDealerStockRows } from './dealer-stock-data.js';
+import { getDealerStockRows, importCountText } from './dealer-stock-data.js';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
@@ -479,6 +491,24 @@ $('btnSaveNote').addEventListener('click', () => {
   } catch (e) {
     alert('⚠ ' + e.message);
   }
+});
+
+$('qcDate').value = today;
+$('qcSave').addEventListener('click', () => {
+  const box = $('qcPaste'), msg = $('qcMsg');
+  if (!dealerId) { msg.textContent = 'اختار تاجر الأول'; return; }
+  if (!box.value.trim()) { msg.textContent = 'الصق العدّ الأول'; return; }
+  try {
+    const r = importCountText(dealerId, box.value, $('qcDate').value);
+    box.value = '';
+    rowsCache.clear();
+    refresh();
+    let out = `اتحفظ عدّ ${r.saved} صنف ✅`;
+    if (r.replaced) out += ` · ${r.replaced} اتستبدل (كان متعدّ نفس اليوم)`;
+    if (r.notFound.length) out += ` · ⚠ ${r.notFound.length} كود مش موجود: ${r.notFound.slice(0, 8).join('، ')}`;
+    if (r.bad.length) out += ` · ⚠ ${r.bad.length} سطر مش مفهوم`;
+    msg.textContent = out;
+  } catch (e) { msg.textContent = '⚠ ' + (e.message || e); }
 });
 
 $('btnPrint').addEventListener('click', () => window.print());
