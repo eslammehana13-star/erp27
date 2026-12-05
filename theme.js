@@ -96,6 +96,7 @@ if (location.protocol === 'file:') {
       ['manager.html', '📈 لوحة المدير'],
       ['promos.html', '🏷 العروض'],
       ['dealer-stock.html', '🏬 مخزون التجار'],
+      ['visit.html', '🧭 زيارة تاجر'],
       ['checks.html', '🧾 الشيكات'],
       ['sellout.html', '📤 سيل أوت'],
       ['supply.html', '🚚 الإمداد']
@@ -119,6 +120,7 @@ if (location.protocol === 'file:') {
       'manager.html': '📈',
       'promos.html': '🏷️',
       'dealer-stock.html': '🏬',
+      'visit.html': '🧭',
       'checks.html': '🧾',
       'sellout.html': '📤',
       'supply.html': '🚚'

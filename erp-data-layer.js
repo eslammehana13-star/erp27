@@ -30,6 +30,7 @@ const STORAGE_KEYS = {
   REPS: 'erp_sales_reps',
   STOCK_STATUS: 'erp_stock_status_log',
   DEALER_STOCK: 'erp_dealer_stock',
+  VISIT_NOTES: 'erp_visit_notes', // ملاحظات زيارات التجار
   LEDGER_ADJUSTMENTS: 'erp_ledger_adjustments',
   DEALER_TARGETS: 'erp_dealer_targets', // تارجت التجار (Slabs + بوتاجاز)
   SELLOUT: 'erp_sellout', // سيل أوت البروموترز (عمليات add/void من شيت البروموتر)
@@ -3929,6 +3930,22 @@ function importBackup(jsonData) {
 // التصدير (Exports)
 // ------------------------------------------------------------
 
+/** ملاحظات زيارات التجار — نص حر بعد الزيارة، الأحدث الأول */
+function getVisitNotes(customerId) {
+  return getAll(STORAGE_KEYS.VISIT_NOTES)
+    .filter((n) => !customerId || n.customerId === customerId)
+    .sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')));
+}
+
+/** يحفظ ملاحظة زيارة لتاجر. بيرمي خطأ لو النص فاضي أو المساحة ممتلئة */
+function addVisitNote(customerId, text, date) {
+  const body = String(text || '').trim();
+  if (!body) throw new Error('اكتب ملاحظة الأول');
+  const rec = addRecord(STORAGE_KEYS.VISIT_NOTES, { customerId, text: body, date: /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date : localToday() });
+  if (!rec) throw new Error('تعذّر الحفظ — المساحة ممتلئة على الأرجح. اعمل نسخة احتياطية.');
+  return rec;
+}
+
 export {
   STORAGE_KEYS,
   initStorage, localDay, localToday, syncCashSettlement, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
@@ -3972,6 +3989,7 @@ export {
   // المحقق لشهر قديم + مزامنة الساب
   zeroCustomerBalances, undoCustomerZero, getCustomerZeroInfo,
   resetDealerStock, undoDealerStockReset, getDealerStockResetInfo, getDealerStockClearedAt,
+  getVisitNotes, addVisitNote,
   getAchievedOnlyKpis, KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis, isPeriodApproximate, getKpiDetailsFor, previewSapSync, applySapSync,
   buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
   resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpClearedAt, getAtpWatchlist, getAtpBatch, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows, atpRemainingMismatch,

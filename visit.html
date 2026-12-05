@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>زيارة تاجر</title>
+<style>
+  :root { --bg:#F4F5F6; --card:#fff; --text:#1B1F23; --muted:#5F6A73; --primary:#111; --danger:#C8102E; --ok:#1B8A5A; --border:#DDE1E4; --warn:#7A5A19; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+  h1 { font-size: 22px; margin: 0 0 12px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); overflow-x: auto; }
+  .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; flex: 1; min-width: 140px; }
+  .kpi .label { font-size: 12px; color: var(--muted); }
+  .kpi .value { font-size: 20px; font-weight: 700; }
+  .kpi .sub { font-size: 12px; color: var(--muted); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 8px; }
+  .f { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); flex: 1; min-width: 140px; }
+  input, select, textarea { font-family: inherit; padding: 8px 10px; font-size: 14px; background: #fff; color: var(--text); border: 1px solid var(--border); border-radius: 8px; }
+  button { font-family: inherit; padding: 8px 14px; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; background: var(--primary); color: #fff; }
+  button.secondary { background: #EEF0F2; color: var(--text); }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13.5px; }
+  th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-size: 12px; color: var(--muted); }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .bad { color: var(--danger); font-weight: 700; }
+  .ok { color: var(--ok); font-weight: 700; }
+  .warn { color: var(--warn); font-weight: 700; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; background: #EEF0F2; }
+  .badge.zero, .badge.est_zero { background: #FDE8EA; color: var(--danger); }
+  .badge.uncounted_selling { background: #FFF4D6; color: var(--warn); }
+  .note { border-bottom: 1px solid var(--border); padding: 8px 0; }
+  .note:last-child { border-bottom: none; }
+  .note .d { font-size: 12px; color: var(--muted); }
+  #emptyHint { display: none; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
+  @media (min-width: 1100px) { .card { padding: 14px 16px; } }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<nav>
+  <a href="index.html">🏠 الرئيسية</a>
+  <a href="visit.html" class="active">🧭 زيارة تاجر</a>
+</nav>
+
+<h1>🧭 زيارة تاجر</h1>
+
+<div class="card">
+  <div class="row">
+    <label class="f" style="min-width:280px;">التاجر<select id="dealerPick"></select></label>
+    <label class="f" style="max-width:180px;">تاريخ الزيارة<input type="date" id="visitDate"></label>
+    <button type="button" class="secondary" id="btnPrint">🖨 طباعة ورقة الزيارة</button>
+  </div>
+  <p class="muted" id="emptyHint">مفيش تجار مسجلين. ضيفهم من صفحة العملاء الأول.</p>
+</div>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="card">
+  <h2>🧾 آخر الفواتير</h2>
+  <table id="invTable">
+    <thead><tr><th>التاريخ</th><th>رقم الفاتورة</th><th>رقم الطلبية</th><th>الحالة</th><th>أصناف</th><th>الإجمالي</th></tr></thead>
+    <tbody id="invBody"></tbody>
+  </table>
+  <p class="muted" id="invEmpty" style="display:none">مفيش فواتير للتاجر ده.</p>
+</div>
+
+<div class="card">
+  <h2>🛒 أصناف محتاجة أوردر</h2>
+  <p class="muted">الأصناف اللي مخزونها التقديري عند التاجر صفر أو خلصت، أو بتتباع عنده ومفيش لها عدّ. الكمية المقترحة = متوسط السيل أوت الشهري (آخر سنة) بحد أدنى 1، وبتتعدّل قبل النسخ.</p>
+  <table id="needTable">
+    <thead><tr><th>الكود</th><th>الصنف</th><th>آخر عدّ</th><th>مخزون تقديري</th><th>سيل أوت (سنة)</th><th>الكمية المقترحة</th></tr></thead>
+    <tbody id="needBody"></tbody>
+  </table>
+  <p class="muted" id="needEmpty" style="display:none">مفيش أصناف محتاجة أوردر للتاجر ده 🎉</p>
+  <div class="row" style="margin-top:10px;">
+    <button type="button" class="secondary" id="btnCopyList">📋 نسخ القايمة (كود + كمية)</button>
+    <a href="invoices.html" style="text-decoration:none;"><button type="button">➕ فاتورة جديدة</button></a>
+  </div>
+</div>
+
+<div class="card">
+  <h2>📝 ملاحظة بعد الزيارة</h2>
+  <div class="row">
+    <label class="f" style="min-width:100%;">اللي اتفق عليه في الزيارة<textarea id="noteText" rows="3" placeholder="مثال: طلب 20 بوتاجاز 5 شعلة، طلب تأجيل تحصيل شيك 30 يوم، ركّب بانر العرض..."></textarea></label>
+  </div>
+  <div class="row">
+    <label class="f" style="max-width:180px;">التاريخ<input type="date" id="noteDate"></label>
+    <button type="button" id="btnSaveNote">💾 حفظ الملاحظة</button>
+  </div>
+  <div id="notesList" style="margin-top:10px;"></div>
+</div>
+
+<script type="module">
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerBalance, localToday, addVisitNote, getVisitNotes } from './erp-data-layer.js';
+import { getDealerStockRows } from './dealer-stock-data.js';
+
+initStorage();
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
+const dayOf = (d) => String(d || '').slice(0, 10);
+const STATUS_LABEL = { unconfirmed: 'غير مؤكد', confirmed: 'مؤكد', release: 'Release', delivered: 'متسلّم' };
+const today = localToday();
+$('visitDate').value = today;
+$('noteDate').value = today;
+
+const params = new URLSearchParams(location.search);
+let dealerId = params.get('c') || '';
+
+function dealers() {
+  return getAll(STORAGE_KEYS.CUSTOMERS).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar'));
+}
+
+function renderPick() {
+  const list = dealers();
+  $('dealerPick').innerHTML = list.length
+    ? list.map((c) => `<option value="${esc(c.id)}">${esc(c.name || '')}${c.code ? ' (' + esc(c.code) + ')' : ''}</option>`).join('')
+    : '<option value="">مفيش تجار</option>';
+  $('emptyHint').style.display = list.length ? 'none' : 'block';
+  if (dealerId && list.some((c) => c.id === dealerId)) $('dealerPick').value = dealerId;
+  else dealerId = $('dealerPick').value || '';
+}
+
+function dealerOrders(id) {
+  return getAll(STORAGE_KEYS.SALES_ORDERS)
+    .filter((o) => o.customerId === id)
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+}
+
+function renderKpis(id) {
+  const balance = getCustomerBalance(id);
+  const orders = dealerOrders(id);
+  const last = orders[0];
+  const rows = id ? getDealerStockRows(id) : [];
+  const counted = rows.filter((r) => r.count !== null);
+  const lastCount = counted.reduce((m, r) => (!m || dayOf(r.countDate) > m ? dayOf(r.countDate) : m), null);
+  const age = lastCount ? Math.max(0, Math.floor((Date.now() - new Date(lastCount).getTime()) / 86400000)) : null;
+  const need = rows.filter((r) => ['zero', 'est_zero', 'uncounted_selling'].includes(r.status));
+  const k = (label, value, sub, cls) => `<div class="kpi"><div class="label">${label}</div><div class="value ${cls || ''}">${value}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
+  $('kpis').innerHTML = [
+    k('الرصيد الحالي', fmt(balance), balance > 0 ? 'عليه فلوس' : balance < 0 ? 'ليه فلوس' : 'مسدد', balance > 0 ? 'bad' : balance < 0 ? 'ok' : ''),
+    k('آخر عدّ مخزون', lastCount || 'لسه', age === null ? 'مفيش عدّ' : `عمره ${age} يوم`, age !== null && age > 30 ? 'bad' : ''),
+    k('أصناف محتاجة أوردر', need.length, need.length ? 'شوف القايمة تحت' : 'تمام', need.length ? 'bad' : 'ok'),
+    k('آخر فاتورة', last ? fmt(last.total) : '—', last ? `${dayOf(last.date)} — ${STATUS_LABEL[last.status] || last.status || ''}` : 'مفيش فواتير'),
+  ].join('');
+}
+
+function renderInvoices(id) {
+  const orders = dealerOrders(id).slice(0, 6);
+  $('invEmpty').style.display = orders.length ? 'none' : 'block';
+  $('invBody').innerHTML = orders.map((o) => `<tr>
+    <td>${dayOf(o.date)}</td>
+    <td dir="ltr">${esc(o.invoiceNo || '—')}</td>
+    <td dir="ltr">${esc(o.orderNumber || '—')}</td>
+    <td><span class="badge">${esc(STATUS_LABEL[o.status] || o.status || '—')}</span></td>
+    <td>${(o.items || []).length}</td>
+    <td>${fmt(o.total)}</td>
+  </tr>`).join('');
+}
+
+let needRows = [];
+function renderNeeds(id) {
+  needRows = (id ? getDealerStockRows(id) : []).filter((r) => ['zero', 'est_zero', 'uncounted_selling'].includes(r.status));
+  $('needEmpty').style.display = needRows.length ? 'none' : 'block';
+  $('needBody').innerHTML = needRows.map((r, i) => {
+    const suggested = Math.max(1, Math.round((Number(r.sellOut) || 0) / 12));
+    return `<tr>
+      <td dir="ltr">${esc(r.code || '—')}</td>
+      <td>${esc(r.desc || '')}</td>
+      <td>${r.countDate ? dayOf(r.countDate) : 'مفيش عدّ'}</td>
+      <td class="${r.est !== null && r.est <= 0 ? 'bad' : ''}">${r.est === null ? '—' : fmt(r.est)}</td>
+      <td>${fmt(r.sellOut)}</td>
+      <td><input type="number" min="1" step="1" data-qty="${i}" value="${suggested}" style="max-width:90px;"></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderNotes(id) {
+  const notes = id ? getVisitNotes(id).slice(0, 6) : [];
+  $('notesList').innerHTML = notes.length
+    ? notes.map((n) => `<div class="note"><div class="d">${dayOf(n.date || n.createdAt)}</div><div>${esc(n.text || '')}</div></div>`).join('')
+    : '<p class="muted">مفيش ملاحظات مسجلة للتاجر ده.</p>';
+}
+
+function refresh() {
+  renderKpis(dealerId);
+  renderInvoices(dealerId);
+  renderNeeds(dealerId);
+  renderNotes(dealerId);
+}
+
+$('dealerPick').addEventListener('change', () => {
+  dealerId = $('dealerPick').value;
+  history.replaceState(null, '', `visit.html?c=${encodeURIComponent(dealerId)}`);
+  refresh();
+});
+
+$('btnCopyList').addEventListener('click', async () => {
+  if (!needRows.length) { alert('مفيش أصناف محتاجة أوردر'); return; }
+  const lines = needRows.map((r, i) => {
+    const inp = document.querySelector(`[data-qty="${i}"]`);
+    const qty = Math.max(1, Number(inp && inp.value) || 1);
+    return `${r.code || ''}\t${qty}`;
+  });
+  const text = lines.join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    alert(`اتنسخت ${lines.length} صنف (كود + كمية) ✅\nالصقها في تبويب اللصق في صفحة الفواتير.`);
+  } catch (e) {
+    alert('المتصفح منع النسخ — القايمة:\n' + text);
+  }
+});
+
+$('btnSaveNote').addEventListener('click', () => {
+  if (!dealerId) { alert('اختار تاجر الأول'); return; }
+  const text = $('noteText').value;
+  if (!text.trim()) { alert('اكتب الملاحظة الأول'); return; }
+  try {
+    addVisitNote(dealerId, text, $('noteDate').value);
+    $('noteText').value = '';
+    renderNotes(dealerId);
+    alert('اتحفظت الملاحظة ✅');
+  } catch (e) {
+    alert('⚠ ' + e.message);
+  }
+});
+
+$('btnPrint').addEventListener('click', () => window.print());
+
+renderPick();
+refresh();
+</script>
+</body>
+</html>

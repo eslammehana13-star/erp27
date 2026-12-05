@@ -215,10 +215,11 @@ function renderAll() {
     <td data-label="آخر عدّ">${x.lastDate ? esc(x.lastDate) : '-'}</td><td data-label="عمر العدّ">${ageTxt(x.daysSince, sd)}</td>
     <td data-label="أصناف">${x.items || '-'}</td><td data-label="قطع">${x.hasCount ? fmt(x.units) : '-'}</td><td data-label="القيمة (صافي)">${x.hasCount ? fmt(x.valueNet) : '-'}</td>
     <td data-label="رصيدها صفر" class="${x.zeroItems ? 'bad' : ''}">${x.hasCount ? x.zeroItems : '-'}</td><td data-label="بتتباع ومفيش عدّ" class="${x.uncountedSelling ? 'warn' : ''}">${x.hasCount ? x.uncountedSelling : '-'}</td>
-    <td class="row-actions"><button class="secondary" data-open="${esc(x.customer.id)}">فتح</button></td></tr>`).join('');
+    <td class="row-actions"><button class="secondary" data-open="${esc(x.customer.id)}">فتح</button><button class="secondary" data-visit="${esc(x.customer.id)}" title="شاشة الزيارة: الرصيد والفواتير والمخزون" aria-label="شاشة الزيارة">🧭 زيارة</button></td></tr>`).join('');
 }
 $('allFlt').addEventListener('change', renderAll);
 $('allBody').addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (!b) return; selectDealer(b.dataset.open); openTab('t_one'); });
+$('allBody').addEventListener('click', (e) => { const v = e.target.closest('[data-visit]'); if (!v) return; location.href = `visit.html?c=${encodeURIComponent(v.dataset.visit)}`; });
  
 // ---------- تاجر معيّن ----------
 function renderOne() {
