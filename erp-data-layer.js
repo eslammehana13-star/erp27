@@ -1359,7 +1359,11 @@ function updateOrderStatus(orderId, status, deliveredAt = null) {
   // Delivered: الأصناف اللي لسه مش مسلَّمة بتتختم بتاريخ النهارده (والمسلَّمة قبل كده بتحتفظ بتاريخها).
   // أي حالة تانية: بيتشال تاريخ التسليم من كل الأصناف، فبتتشال من التارجت والمحقق.
   const items = order.items.map((it) => (status === 'delivered' && it.status === 'delivered' ? it : applyDeliveryStamp(it, status, deliveredAt)));
-  const r = updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, { status, items });
+  // أول مرة الطلبية تتعلّم Confirmed بنختم وقتها: منه بيتحسب الخصم من المتاح بعد آخر ملف ATP (قاعدة 12/13).
+  const patch = { status, items };
+  if (status === 'unconfirmed') patch.confirmedAt = null;
+  else if (!order.confirmedAt) patch.confirmedAt = new Date().toISOString();
+  const r = updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, patch);
   if (r) syncCashSettlement(orderId);
   return r;
 }
@@ -3182,13 +3186,14 @@ function buildAtpMap() {
   const pending = new Map(), unbooked = new Map();
   getAll(STORAGE_KEYS.SALES_ORDERS).forEach((o) => {
     if (o.voided || o.historicalImport || o.sapSynced || o.deferred || !o.createdAt) return;
-    // الطلبية اللي اتحجزت على الساب قبل ملف الـ ATP متحسوبة فيه أصلاً. اللي لسه من غير رقم طلبية (مش على الساب) أو اتحجزت بعد الملف = محسوبة عليك
-    const bookedAt = o.orderNumber ? (o.bookedAt || o.orderNumberUpdatedAt || o.createdAt) : null;
+    // قاعدة 12/13: أي طلبية اتأكدت (Confirmed) بعد تاريخ آخر ملف ATP بتتخصم من المتاح فوراً، والملف الجاي هو الحقيقة.
+    // اللي اتأكدت قبل الملف مفترض إن الداشبورد حاسبها، واللي لسه Unconfirmed بيظهر في عمود «لسه ما اتحجزش» ومش بيتخصم.
+    const confirmedAt = o.confirmedAt || (o.status && o.status !== 'unconfirmed' ? (o.orderNumberUpdatedAt || o.createdAt) : null);
     o.items.forEach((it) => {
       const st = latest.get(it.productId);
       if (!st) return;
-      const counts = !!bookedAt && bookedAt > st.date; // بيتخصم بس لو ليه رقم طلبية واتحجز بعد تاريخ الملف
-      if (!bookedAt && it.status !== 'delivered') unbooked.set(it.productId, (unbooked.get(it.productId) || 0) + it.qty); // لسه ما اتحجزش: بيظهر منفصل ومش بيتخصم
+      const counts = !!confirmedAt && confirmedAt > st.date;
+      if (!confirmedAt && it.status !== 'delivered') unbooked.set(it.productId, (unbooked.get(it.productId) || 0) + it.qty);
       if (counts) pending.set(it.productId, (pending.get(it.productId) || 0) + it.qty);
     });
   });
