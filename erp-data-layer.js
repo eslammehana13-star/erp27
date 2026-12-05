@@ -3188,12 +3188,16 @@ function buildAtpMap() {
     if (o.voided || o.historicalImport || o.sapSynced || o.deferred || !o.createdAt) return;
     // قاعدة 12/13: أي طلبية اتأكدت (Confirmed) بعد تاريخ آخر ملف ATP بتتخصم من المتاح فوراً، والملف الجاي هو الحقيقة.
     // اللي اتأكدت قبل الملف مفترض إن الداشبورد حاسبها، واللي لسه Unconfirmed بيظهر في عمود «لسه ما اتحجزش» ومش بيتخصم.
-    const confirmedAt = o.confirmedAt || (o.status && o.status !== 'unconfirmed' ? (o.orderNumberUpdatedAt || o.createdAt) : null);
+    // بوابة الحالة الأول: أي طلبية لسه Unconfirmed مبتتخصمش مهما كان فيها ختم قديم.
+    // وقت الحسم = الأكبر بين وقت التأكيد ووقت الحجز على الساب، عشان الطلبية المؤجلة اللي اتحجزت بعد الملف تتخصم.
+    const stamp = o.status === 'unconfirmed' ? null : (o.confirmedAt || o.bookedAt || o.orderNumberUpdatedAt || o.createdAt);
+    const bookedAt = o.bookedAt || null;
+    const basis = stamp && bookedAt && bookedAt > stamp ? bookedAt : stamp;
     o.items.forEach((it) => {
       const st = latest.get(it.productId);
       if (!st) return;
-      const counts = !!confirmedAt && confirmedAt > st.date;
-      if (!confirmedAt && it.status !== 'delivered') unbooked.set(it.productId, (unbooked.get(it.productId) || 0) + it.qty);
+      const counts = !!basis && basis > st.date;
+      if (!basis && it.status !== 'delivered') unbooked.set(it.productId, (unbooked.get(it.productId) || 0) + it.qty);
       if (counts) pending.set(it.productId, (pending.get(it.productId) || 0) + it.qty);
     });
   });
