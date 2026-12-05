@@ -171,6 +171,7 @@
       <button type="submit">حفظ الفاتورة</button>
     </div>
   </form>
+  <div id="sapPrompt"></div>
 </div>
 
 <details class="card" id="ccCard"><summary style="cursor:pointer; font-weight:700; color:var(--primary-dark);">🔥 ائتمان بوتاجاز لعميل كاش</summary>
@@ -826,7 +827,36 @@ document.getElementById('saleForm').addEventListener('submit', async (e) => {
   document.getElementById('s_customer').selectedIndex = 0;
   document.getElementById('s_discount').value = '';
   refresh();
+  if (saved && saved.id) showSapPrompt(saved, cust);
 });
+
+/** بعد الحفظ: سؤال واحد — اتحجزت على الساب؟ الرقم هو اللي بيحرّك خصم ATP وعدّاد الـ٥ أيام */
+function showSapPrompt(order, cust) {
+  const host = document.getElementById('sapPrompt');
+  if (!host) return;
+  const total = Math.round(Number(order.total) || 0).toLocaleString('en-US');
+  host.innerHTML = `<div style="margin-top:12px;border:1px solid #D99100;background:#FFFBF0;border-radius:10px;padding:12px;">
+    <div style="font-weight:700;margin-bottom:6px;">✅ اتحفظت فاتورة ${cust ? esc(cust.name) : ''} بقيمة ${total}</div>
+    <div class="row" style="margin:0;">
+      <label class="f" style="max-width:240px;">اتحجزت على الساب؟ اكتب رقم الطلبية
+        <input type="text" id="sapNo" placeholder="مثال: 4500123456" autocomplete="off">
+      </label>
+      <button type="button" id="sapSave">حفظ الرقم</button>
+      <button type="button" class="secondary" id="sapSkip">بعدين</button>
+    </div>
+    <p class="hint" style="margin:6px 0 0;">لو سيبتها فاضية، الفاتورة هتفضل من غير رقم ساب ومش هتتخصم من المتاح.</p>
+  </div>`;
+  const done = () => { host.innerHTML = ''; };
+  document.getElementById('sapSkip').addEventListener('click', done);
+  document.getElementById('sapSave').addEventListener('click', () => {
+    const val = document.getElementById('sapNo').value.trim();
+    if (!val) { document.getElementById('sapNo').focus(); return; }
+    try { updateOrderNumber(order.id, val); alert('اتحفظ رقم الساب: ' + val); } catch (e) { alert('⚠ ' + (e.message || e)); }
+    done(); refresh();
+  });
+  const inp = document.getElementById('sapNo');
+  if (inp) inp.focus();
+}
 
 let ordFilter = 'all';
 document.getElementById('ordFilters').addEventListener('click', (e) => {
