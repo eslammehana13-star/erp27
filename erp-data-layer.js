@@ -1000,7 +1000,10 @@ function importStockStatus(text) {
   const res = { updated: 0, notFound: [], missingRows: [], negative: [], mismatch: [], pruned: 0, prevCount: null };
   const prevBatch = getSetting('atpLatestBatch', null);
   if (prevBatch && typeof prevBatch.count === 'number') res.prevCount = prevBatch.count;
-  const now = new Date().toISOString();
+  let now = new Date().toISOString();
+  // أي ملف بيتحمّل بعد «بدء شهر جديد» لازم يبقى تاريخه بعد علامة التصفير، وإلا صفوفه هتتشال مع القديمة.
+  const clearedStamp = getAtpClearedAt();
+  if (clearedStamp && now <= clearedStamp) now = new Date(new Date(clearedStamp).getTime() + 1).toISOString();
   const fresh = [];
   parseRows(text).forEach(([pxxGroup, vib, type, incoming, atp, orders, remaining]) => {
     if (!vib || vib.trim().toLowerCase() === 'vib') return; // تخطي صف العناوين
@@ -1020,7 +1023,8 @@ function importStockStatus(text) {
   });
   if (!fresh.length) return res;
   // ملخص للعرض بعد الاستيراد (مش بيوقف الشغل): جديد / اتغيّر / زي ما هو / اختفى من الملف
-  const before = getAll(STORAGE_KEYS.STOCK_STATUS);
+  const cleared = getAtpClearedAt();
+  const before = getAll(STORAGE_KEYS.STOCK_STATUS).filter((s) => !cleared || s.date > cleared);
   const prevRows = new Map();
   if (prevBatch && prevBatch.date) before.forEach((s) => { if (s.date === prevBatch.date) prevRows.set(s.productId, s); });
   const everSeen = new Set(before.map((s) => s.productId));
@@ -3139,9 +3143,55 @@ function getAtpBatch() {
 }
 
 /** آخر تحديث لكل صنف، من آخر دفعة استيراد بس — اللي مش في آخر ملف مابيظهرش كإن ليه ATP */
+/** وقت آخر «بدء شهر جديد» للمخزون (تصفير المتاح والجاي). null = مفيش تصفير. */
+function getAtpClearedAt() {
+  const r = getSetting('atpReset', null);
+  return r && r.clearedAt ? r.clearedAt : null;
+}
+
+/** بيانات آخر تصفير (للعرض والتراجع) */
+function getAtpResetInfo() {
+  return getSetting('atpReset', null);
+}
+
+/**
+ * بدء شهر جديد للمخزون: المتاح والجاي بيبقوا صفر وكل الأصناف «مش في آخر ملف»،
+ * لحد ما يتستورد ملف ATP الجديد. السجل ما بيتمسحش — بنحط علامة وقت بس، فكل الصفوف
+ * القديمة بتتشال من العرض والملف الجديد (تاريخه بعد العلامة) بيبقى هو الفعّال.
+ * قابل للتراجع بـ undoAtpReset().
+ */
+function resetAtpIncoming() {
+  const live = getLatestAtpPerProduct();
+  const count = live.size;
+  const now = new Date().toISOString();
+  // تصفير تاني قبل أي استيراد جديد: بنحافظ على prevBatch الأصلي، عشان التراجع يرجّع الشهر اللي قبله فعلًا.
+  const prev = getSetting('atpReset', null);
+  const batch = getSetting('atpLatestBatch', null);
+  const noImportSince = prev && !(batch && batch.date && batch.date > prev.clearedAt);
+  const prevBatch = noImportSince ? (prev.prevBatch || null) : batch;
+  setSetting('atpReset', { clearedAt: now, count, prevBatch });
+  setSetting('atpLatestBatch', null);
+  logAudit('', 'بدء شهر جديد للمخزون', `اتصفّر المتاح والجاي لـ ${count} صنف (السجل محفوظ — قابل للتراجع)`);
+  return { clearedAt: now, count };
+}
+
+/** تراجع عن التصفير: بيرجّع المتاح والجاي زي ما كانوا قبل «بدء شهر جديد». */
+function undoAtpReset({ force = false } = {}) {
+  const r = getSetting('atpReset', null);
+  if (!r) return null;
+  // لو اتحمّل ملف جديد بعد التصفير، التراجع هيرجّع صفوف الشهر القديم للأصناف اللي سقطت من الملف الجديد.
+  const batch = getSetting('atpLatestBatch', null);
+  if (!force && batch && batch.date && batch.date > r.clearedAt) return { blocked: true, batchDate: batch.date, clearedAt: r.clearedAt };
+  setSetting('atpLatestBatch', r.prevBatch || null);
+  setSetting('atpReset', null);
+  logAudit('', 'تراجع عن بدء شهر جديد', `رجّع المتاح والجاي لـ ${r.count} صنف`);
+  return { count: r.count, restoredAt: r.clearedAt };
+}
+
 function getLatestAtpPerProduct() {
-  const batch = getAtpBatch(), latest = new Map();
+  const batch = getAtpBatch(), cleared = getAtpClearedAt(), latest = new Map();
   getAll(STORAGE_KEYS.STOCK_STATUS).forEach((s) => {
+    if (cleared && s.date <= cleared) return; // اتشال ببدء شهر جديد
     if (batch && s.date < batch.date) return; // سطر من ملف قديم
     const c = latest.get(s.productId);
     if (!c || s.date > c.date) latest.set(s.productId, s);
@@ -3222,7 +3272,7 @@ function atpRemainingMismatch(st) {
 
 /** كام يوم فات من آخر تحديث ATP (null لو لسه ما اتحدّثش خالص) */
 function getAtpAgeDays() {
-  const last = getAll(STORAGE_KEYS.STOCK_STATUS).reduce((m, s) => (s.date > m ? s.date : m), '');
+  const last = [...getLatestAtpPerProduct().values()].reduce((m, s) => (s.date > m ? s.date : m), '');
   return last ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000) : null;
 }
 
@@ -3829,7 +3879,8 @@ export {
   getAnalyticsDateBasis, setAnalyticsDateBasis, setAnalyticsRange, productCodeAndDesc,
   // المحقق لشهر قديم + مزامنة الساب
   getAchievedOnlyKpis, KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis, isPeriodApproximate, getKpiDetailsFor, previewSapSync, applySapSync,
-  buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp, getAtpWatchlist, getAtpBatch, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows, atpRemainingMismatch,
+  buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
+  resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpClearedAt, getAtpWatchlist, getAtpBatch, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows, atpRemainingMismatch,
   splitOrder, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   previewPromoPrices, applyPromoPrices,
   getFactRows, getSupplyAnalysis, getDealer360,

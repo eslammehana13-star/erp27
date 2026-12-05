@@ -435,3 +435,16 @@ body.theme-dark .bar>span{background:var(--accent)}
   body{padding:18px;padding-inline-start:calc(var(--sidebar-width) + 20px)}
   body.nav-collapsed{padding-inline-start:calc(var(--sidebar-mini-width) + 20px)}
 }
+/* =========================================================
+   Desktop-only density: slightly smaller scale so a laptop
+   screen shows the whole page with less scrolling.
+   Phones/tablets keep their sizes.
+   ========================================================= */
+@media (min-width: 1100px) and (pointer: fine){
+  html{zoom:.92}
+  body{line-height:1.58}
+  table{font-size:13px}
+  table th,table td{padding:6px 8px}
+  .panel{padding:14px 16px}
+  h1{font-size:22px;margin-bottom:14px}
+}

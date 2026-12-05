@@ -135,6 +135,14 @@
     <div style="overflow-x:auto;"><table><thead><tr><th>الكود</th><th>المنتج</th><th>الحالة</th><th>القسم</th><th>الفاميلي</th></tr></thead><tbody id="clsBody"></tbody></table></div>
     <button type="button" id="btnClsSave" style="margin-top:8px;">💾 حفظ التصنيفات المعدّلة</button>
   </details>
+  <details class="sec"><summary>🔄 بدء شهر جديد (تصفير المتاح والجاي)</summary>
+    <p class="muted" style="margin-top:8px;">بيصفّر المتاح والجاي اللي على الشاشة (آخر ملف ATP) وكل الأصناف تظهر «مش في آخر ملف»، لحد ما تستورد ملف الشهر الجديد. السجل مش بيتمسح، الزرار بينزّل نسخة احتياطية الأول، وتقدر ترجّع اللي كان زي ما هو في أي وقت.</p>
+    <div id="atpResetInfo" class="muted" style="margin:6px 0;font-size:13px;"></div>
+    <div class="row">
+      <button type="button" id="btnAtpReset" class="danger">🔄 بدء شهر جديد وتصفير المتاح</button>
+      <button type="button" id="btnAtpResetUndo" class="secondary">↩️ تراجع (رجّع المتاح زي ما كان)</button>
+    </div>
+  </details>
   <details class="sec dangerzone"><summary style="color:var(--danger);">🧨 مسح وإعادة ضبط (خطر)</summary>
     <p class="muted" style="margin-top:8px;">كل زرار هنا بينزّل <b>نسخة احتياطية تلقائياً</b> قبل ما ينفّذ. لو عايز تمسح التاريخي وتعيد استيراده، امسحه <b>الأول</b> قبل مسح قايمة الأسعار.</p>
     <div class="row">
@@ -151,6 +159,7 @@ import {
   importProducts, syncCatalogToList, importStockStatus, getAtpWatchlist, buildAtpMap, getAtpAgeDays, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows, atpRemainingMismatch, getSupplyAnalysis,
   DIVISIONS, productDivision, productSubPath, isClassified, setProductClassification, getCategoryTree, applyAutoClassification,
   archiveOrDeleteCatalog, clearHistoricalImports, clearAllManualOffers, productCodeAndDesc, downloadBackup, getSetting, setSetting,
+  resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpBatch,
 } from './erp-data-layer.js';
 import { buildXlsxMulti } from './xlsx-writer.js';
 
@@ -175,7 +184,7 @@ $('ovTabs').addEventListener('click', (e) => { const b = e.target.closest('[data
 function latestStatus() { return getLatestAtpPerProduct(); }
 const short = (p) => { const cd = productCodeAndDesc(p); return { code: cd.code || p.sku || '-', desc: cd.desc }; };
 
-function refresh() { renderStrip(); renderOver(); renderItems(); renderTree(); renderCls(); renderFamList(); }
+function refresh() { renderStrip(); renderOver(); renderItems(); renderTree(); renderCls(); renderFamList(); paintAtpReset(); }
 
 // ---------- الشريط العلوي ----------
 function backorderValue(w) {
@@ -409,6 +418,32 @@ $('btnWipeCat').addEventListener('click', () => {
   if (!confirm('تأكيد مسح قايمة الأسعار الحالية؟ اللي اتباع بيتأرشف (للتحليل بس) واللي ما اتباعش بيتمسح نهائياً. هننزّل نسخة احتياطية الأول.')) return;
   downloadBackup(); const r = archiveOrDeleteCatalog(); refresh();
   alert(`تم ✅\nاتأرشف (للتحليل بس): ${r.archived}\nاتمسح نهائياً: ${r.deleted}\nدلوقتي حمّل قايمة الأسعار الجديدة.`);
+});
+function paintAtpReset() {
+  const r = getAtpResetInfo();
+  $('atpResetInfo').innerHTML = r
+    ? `المتاح والجاي مصفّرين من <b>${esc(new Date(r.clearedAt).toLocaleString('ar-EG'))}</b> (${r.count} صنف). استورد ملف ATP الجديد لما ييجي، أو اضغط «تراجع» لرجوع اللي كان.`
+    : 'المتاح والجاي من آخر ملف ATP مستورد — مفيش تصفير شغّال.';
+}
+$('btnAtpReset').addEventListener('click', () => {
+  if (!confirm('تأكيد بدء شهر جديد؟ المتاح والجاي هيبقوا صفر وكل الأصناف هتظهر «مش في آخر ملف»، لحد ما تستورد ملف ATP الجديد. هننزّل نسخة احتياطية الأول، والسجل مش بيتمسح — وتقدر ترجّع بزرار «تراجع».')) return;
+  downloadBackup();
+  const r = resetAtpIncoming();
+  refresh();
+  alert(`تم ✅\nاتصفّر المتاح والجاي لـ ${r.count} صنف.\nالسجل محفوظ، ولو عايز ترجّع اضغط «تراجع».`);
+});
+$('btnAtpResetUndo').addEventListener('click', () => {
+  const info = getAtpResetInfo();
+  if (!info) return alert('مفيش تصفير شغّال ترجعه.');
+  let force = false;
+  if (getAtpBatch() && getAtpBatch().date > info.clearedAt) {
+    if (!confirm('تحذير: في ملف ATP جديد اتحمّل بعد التصفير. لو رجعت، الأصناف اللي سقطت من الملف الجديد هترجع بقيمها القديمة. ترجّع برضه؟')) return;
+    force = true;
+  } else if (!confirm('ترجّع المتاح والجاي زي ما كانوا قبل التصفير؟')) return;
+  const r = undoAtpReset({ force });
+  if (r && r.blocked) return alert('مش هينفع ترجع: في ملف أحدث من التصفير.');
+  refresh();
+  alert(r ? `تم الرجوع ✅\nالمتاح والجاي رجعوا زي ما كانوا (${r.count} صنف).` : 'مفيش تصفير ترجعه.');
 });
 $('btnWipeHist').addEventListener('click', () => {
   if (!confirm('تأكيد مسح كل البيانات التاريخية المستوردة (الأوردرات وحركات الكشف والمنتجات التلقائية)؟ فواتيرك اليدوية ما بتتأثرش. هننزّل نسخة احتياطية الأول.')) return;
