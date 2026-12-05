@@ -54,11 +54,12 @@
   .row-actions { display: flex; gap: 6px; }
   .inv-cust { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
   .inv-cust .inv-line { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-  .inv-cust .inv-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .inv-cust .inv-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
   .inv-cust .inv-code { font-size: 11px; color: var(--muted, #6b7280); }
   .inv-meta { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
   .inv-meta .toggle-items { padding: 1px 6px; font-size: 11px; min-height: 20px; }
   .inv-meta .offer-badge { font-size: 10.5px; padding: 1px 6px; margin: 0; }
+  #ordersTable th:nth-child(6), #ordersTable td:nth-child(6) { width: 44px; padding-inline: 2px !important; }
   #ordersTable td.row-actions { white-space: nowrap; }
   #ordersTable td.row-actions button { padding: 3px 7px; font-size: 13px; min-height: 26px; }
   .order-number-cell { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
