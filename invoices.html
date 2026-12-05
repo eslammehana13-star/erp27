@@ -887,11 +887,11 @@ function renderOrdersTable() {
             </div>
             <div class="inv-line">
               <span class="inv-name" title="${esc(customer?.name || '')}">${esc(customer?.name || '(محذوف)')}</span>
-              ${o.cookerCredit ? `<span class="cc-badge">🔥${o.creditDays ? ' ' + o.creditDays + 'ي' : ''}${o.creditSettled ? ' مسدد' : ''}</span>` : ''}${o.deferred ? `<span class="offer-badge">⏳ مؤجّل${o.deferredFromInvoice ? ' #' + esc(o.deferredFromInvoice) : ''}</span>` : ''}
               ${customer?.code ? `<span class="inv-code" dir="ltr">${esc(customer.code)}</span><button class="secondary" data-copy-phone="${esc(customer.code)}" style="padding:0 4px; font-size:10.5px; min-height:18px;" title="نسخ كود العميل" aria-label="نسخ كود العميل">📋</button>` : ''}
             </div>
             <div class="inv-meta">
               <button class="toggle-items" data-toggle="${o.id}">📋 الأصناف (${o.items.length})</button>${unconfirmedBadge}
+              ${o.cookerCredit ? `<span class="cc-badge">🔥${o.creditDays ? ' ' + o.creditDays + 'ي' : ''}${o.creditSettled ? ' مسدد' : ''}</span>` : ''}${o.deferred ? `<span class="offer-badge">⏳ مؤجّل${o.deferredFromInvoice ? ' #' + esc(o.deferredFromInvoice) : ''}</span>` : ''}
             </div>
           </div>
         </td>
