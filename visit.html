@@ -35,6 +35,16 @@
   .note:last-child { border-bottom: none; }
   .note .d { font-size: 12px; color: var(--muted); }
   #emptyHint { display: none; }
+  .status-grid { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tile { flex: 1; min-width: 190px; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: #FAFBFC; }
+  .tile .t-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .tile .t-value { font-size: 19px; font-weight: 800; }
+  .tile .t-sub { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .tile.bad { border-color: #F3C3C9; background: #FFF6F7; }
+  .tile.warn { border-color: #EBD6A6; background: #FFFBF0; }
+  .tile.ok { border-color: #BFE3D1; background: #F5FBF8; }
+  .goal { border-radius: 12px; padding: 12px 14px; background: #111; color: #fff; font-size: 15px; font-weight: 700; }
+  .goal .why { display: block; font-size: 12.5px; font-weight: 500; color: #D6D9DC; margin-top: 4px; }
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
   nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
   @media (min-width: 1100px) { .card { padding: 14px 16px; } }
@@ -57,6 +67,12 @@
     <button type="button" class="secondary" id="btnPrint">🖨 طباعة ورقة الزيارة</button>
   </div>
   <p class="muted" id="emptyHint">مفيش تجار مسجلين. ضيفهم من صفحة العملاء الأول.</p>
+</div>
+
+<div class="card">
+  <h2>🎯 حالة الزيارة</h2>
+  <div class="status-grid" id="statusGrid"></div>
+  <div class="goal" id="goalBox"></div>
 </div>
 
 <div class="kpis" id="kpis"></div>
@@ -97,7 +113,7 @@
 </div>
 
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerBalance, localToday, addVisitNote, getVisitNotes } from './erp-data-layer.js';
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerBalance, getCustomerAging, localToday, addVisitNote, getVisitNotes } from './erp-data-layer.js';
 import { getDealerStockRows } from './dealer-stock-data.js';
 
 initStorage();
@@ -187,7 +203,63 @@ function renderNotes(id) {
     : '<p class="muted">مفيش ملاحظات مسجلة للتاجر ده.</p>';
 }
 
+function dealerStatus(id) {
+  const rows = id ? getDealerStockRows(id) : [];
+  const counted = rows.filter((r) => r.count !== null);
+  const need = rows.filter((r) => ['zero', 'est_zero', 'uncounted_selling'].includes(r.status));
+  const estTotal = rows.reduce((t, r) => t + (r.est === null ? 0 : r.est), 0);
+  const sellOutTotal = rows.reduce((t, r) => t + (Number(r.sellOut) || 0), 0);
+  const monthly = sellOutTotal / 12;
+  const coverMonths = monthly > 0 ? estTotal / monthly : null;
+
+  const balance = id ? getCustomerBalance(id) : 0;
+  const aging = id ? getCustomerAging(id) : { buckets: {} };
+  const b = aging.buckets || {};
+  const overdue = (b.d31_60 || 0) + (b.d61_90 || 0) + (b.d90plus || 0);
+  const cust = getAll(STORAGE_KEYS.CUSTOMERS).find((c) => c.id === id) || {};
+  const limit = Number(cust.creditLimit) || 0;
+  const overLimit = balance > 0 && limit > 0 && balance > limit;
+
+  let stockTone = 'warn', stockValue = 'مفيش عدّ', stockSub = 'اعمل عدّ عشان تعرف المخزون';
+  if (!id) { stockValue = 'اختار تاجر'; }
+  else if (need.length) { stockTone = 'bad'; stockValue = 'ناقص'; stockSub = `${need.length} صنف خلص أو قرب يخلص`; }
+  else if (counted.length) { stockTone = 'ok'; stockValue = 'كويس'; stockSub = `${counted.length} صنف متعدّل ومخزونهم موجود`; }
+
+  let sellTone = 'warn', sellValue = 'مش معروف', sellSub = 'محتاج عدّ + سيل أوت';
+  if (coverMonths !== null) {
+    if (coverMonths < 1) { sellTone = 'bad'; sellValue = 'سريع'; sellSub = `الغطاء أقل من شهر (${coverMonths.toFixed(1)} شهر)`; }
+    else if (coverMonths <= 3) { sellTone = 'ok'; sellValue = 'طبيعي'; sellSub = `الغطاء ${coverMonths.toFixed(1)} شهر`; }
+    else { sellTone = 'warn'; sellValue = 'بطيء'; sellSub = `الغطاء ${coverMonths.toFixed(1)} شهر — بضاعة قاعدة`; }
+  } else if (counted.length && sellOutTotal === 0) { sellTone = 'warn'; sellValue = 'واقف'; sellSub = 'مفيش سيل أوت مسجل'; }
+
+  let debtTone = 'ok', debtValue = 'مفيش مديونية', debtSub = 'الحساب مسدد';
+  if (balance > 0) { debtTone = overLimit || overdue > 0 ? 'bad' : 'warn'; debtValue = 'عليه مديونية'; debtSub = `${fmt(balance)}${overdue > 0 ? ` — متأخر ${fmt(overdue)}` : ''}${overLimit ? ' — فوق الحد الائتماني' : ''}`; }
+  else if (balance < 0) { debtTone = 'ok'; debtValue = 'ليه رصيد'; debtSub = `${fmt(-balance)} ليه`; }
+
+  let goal, why;
+  if (balance > 0 && (overdue > 0 || overLimit)) { goal = '💰 تحصيل'; why = overLimit ? 'الرصيد فوق الحد الائتماني — لمّ الفلوس قبل أي أوردر جديد' : `عليه ${fmt(overdue)} متأخر أكثر من 30 يوم`; }
+  else if (need.length || (coverMonths !== null && coverMonths < 1)) { goal = '🛒 أوردر'; why = need.length ? `${need.length} صنف محتاج بضاعة عنده` : 'بيبيع أسرع من المخزون اللي عنده'; }
+  else if (coverMonths !== null && coverMonths > 3) { goal = '📤 تحريك سيل أوت'; why = `بضاعة قاعدة ${coverMonths.toFixed(1)} شهر — رتّب عرض أو نقل بضاعة`; }
+  else if (balance > 0) { goal = '💰 تحصيل'; why = `عليه ${fmt(balance)} جوّه المدة — اتفق على موعد السداد`; }
+  else if (!counted.length) { goal = '📋 عدّ مخزون'; why = 'مفيش عدّ حديث — اعمل عدّ قبل أي قرار'; }
+  else { goal = '👋 متابعة عادية'; why = 'المخزون والبيع والحساب في وضع طبيعي'; }
+
+  return { stockTone, stockValue, stockSub, sellTone, sellValue, sellSub, debtTone, debtValue, debtSub, goal, why };
+}
+
+function renderStatus(id) {
+  const st = dealerStatus(id);
+  const tile = (label, tone, value, sub) => `<div class="tile ${tone}"><div class="t-label">${label}</div><div class="t-value">${value}</div><div class="t-sub">${sub}</div></div>`;
+  $('statusGrid').innerHTML = [
+    tile('📦 المخزون عند التاجر', st.stockTone, st.stockValue, st.stockSub),
+    tile('⚡ سرعة البيع (سيل أوت)', st.sellTone, st.sellValue, st.sellSub),
+    tile('💵 المديونية', st.debtTone, st.debtValue, st.debtSub),
+  ].join('');
+  $('goalBox').innerHTML = `هدف الزيارة المقترح: ${st.goal}<span class="why">${st.why}</span>`;
+}
+
 function refresh() {
+  renderStatus(dealerId);
   renderKpis(dealerId);
   renderInvoices(dealerId);
   renderNeeds(dealerId);
