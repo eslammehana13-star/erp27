@@ -203,7 +203,7 @@ function renderInvoices(id) {
 
 let needRows = [];
 function renderNeeds(id) {
-  needRows = (id ? getDealerStockRows(id) : []).filter((r) => ['zero', 'est_zero', 'uncounted_selling'].includes(r.status));
+  needRows = stockRows(id).filter((r) => ['zero', 'est_zero', 'uncounted_selling'].includes(r.status));
   $('needEmpty').style.display = needRows.length ? 'none' : 'block';
   $('needBody').innerHTML = needRows.map((r, i) => {
     const suggested = Math.max(1, Math.round((Number(r.sellOut) || 0) / 12));
@@ -225,12 +225,21 @@ function renderNotes(id) {
     : '<p class="muted">مفيش ملاحظات مسجلة للتاجر ده.</p>';
 }
 
+const rowsCache = new Map();
+function stockRows(id) {
+  if (!id) return [];
+  if (!rowsCache.has(id)) rowsCache.set(id, getDealerStockRows(id));
+  return rowsCache.get(id);
+}
+
 function dealerStatus(id) {
-  const rows = id ? getDealerStockRows(id) : [];
+  const rows = stockRows(id);
   const counted = rows.filter((r) => r.count !== null);
   const need = rows.filter((r) => ['zero', 'est_zero', 'uncounted_selling'].includes(r.status));
-  const estTotal = rows.reduce((t, r) => t + (r.est === null ? 0 : r.est), 0);
-  const sellOutTotal = rows.reduce((t, r) => t + (Number(r.sellOut) || 0), 0);
+  // الغطاء بيتحسب على نفس المجموعة: الأصناف اللي ليها عدّ ومخزون تقديري معروف
+  const basis = rows.filter((r) => r.est !== null);
+  const estTotal = basis.reduce((t, r) => t + r.est, 0);
+  const sellOutTotal = basis.reduce((t, r) => t + (Number(r.sellOut) || 0), 0);
   const monthly = sellOutTotal / 12;
   const coverMonths = monthly > 0 ? estTotal / monthly : null;
 
@@ -252,7 +261,7 @@ function dealerStatus(id) {
     if (coverMonths < 1) { sellTone = 'bad'; sellValue = 'سريع'; sellSub = `الغطاء أقل من شهر (${coverMonths.toFixed(1)} شهر)`; }
     else if (coverMonths <= 3) { sellTone = 'ok'; sellValue = 'طبيعي'; sellSub = `الغطاء ${coverMonths.toFixed(1)} شهر`; }
     else { sellTone = 'warn'; sellValue = 'بطيء'; sellSub = `الغطاء ${coverMonths.toFixed(1)} شهر — بضاعة قاعدة`; }
-  } else if (counted.length && sellOutTotal === 0) { sellTone = 'warn'; sellValue = 'واقف'; sellSub = 'مفيش سيل أوت مسجل'; }
+  } else if (counted.length && sellOutTotal === 0) { sellTone = 'warn'; sellValue = 'واقف'; sellSub = 'مفيش سيل أوت مسجل خالص'; }
 
   let debtTone = 'ok', debtValue = 'مفيش مديونية', debtSub = 'الحساب مسدد';
   if (balance > 0) { debtTone = overLimit || overdue > 0 ? 'bad' : 'warn'; debtValue = 'عليه مديونية'; debtSub = `${fmt(balance)}${overdue > 0 ? ` — متأخر ${fmt(overdue)}` : ''}${overLimit ? ' — فوق الحد الائتماني' : ''}`; }
@@ -261,6 +270,7 @@ function dealerStatus(id) {
   let goal, why;
   if (balance > 0 && (overdue > 0 || overLimit)) { goal = '💰 تحصيل'; why = overLimit ? 'الرصيد فوق الحد الائتماني — لمّ الفلوس قبل أي أوردر جديد' : `عليه ${fmt(overdue)} متأخر أكثر من 30 يوم`; }
   else if (need.length || (coverMonths !== null && coverMonths < 1)) { goal = '🛒 أوردر'; why = need.length ? `${need.length} ${need.length === 1 ? 'صنف محتاج' : 'أصناف محتاجة'} بضاعة عنده` : 'بيبيع أسرع من المخزون اللي عنده'; }
+  else if (counted.length && sellOutTotal === 0 && estTotal > 0) { goal = '📤 تحريك سيل أوت'; why = 'مفيش سيل أوت مسجل خالص — لازم يبدأ يتسجل أو تتحرك البضاعة القاعدة'; }
   else if (coverMonths !== null && coverMonths > 3) { goal = '📤 تحريك سيل أوت'; why = `بضاعة قاعدة ${coverMonths.toFixed(1)} شهر — رتّب عرض أو نقل بضاعة`; }
   else if (balance > 0) { goal = '💰 تحصيل'; why = `عليه ${fmt(balance)} جوّه المدة — اتفق على موعد السداد`; }
   else if (!counted.length) { goal = '📋 عدّ مخزون'; why = 'مفيش عدّ حديث — اعمل عدّ قبل أي قرار'; }
@@ -273,6 +283,8 @@ function dealerStatus(id) {
 function renderStatus(id) {
   const st = dealerStatus(id);
   const tile = (label, tone, value, sub) => `<div class="tile ${tone}"><div class="t-label">${label}</div><div class="t-value">${value}</div><div class="t-sub">${sub}</div></div>`;
+  const basisCount = stockRows(id).filter((r) => r.est !== null).length;
+  if (st.coverMonths !== null) st.sellSub += ` — على ${basisCount} صنف معاهم عدّ`;
   $('statusGrid').innerHTML = [
     tile('📦 المخزون عند التاجر', st.stockTone, st.stockValue, st.stockSub),
     tile('⚡ سرعة البيع (سيل أوت)', st.sellTone, st.sellValue, st.sellSub),
@@ -387,6 +399,7 @@ $('todayBody').addEventListener('click', (e) => {
 });
 
 function refresh() {
+  rowsCache.clear();
   renderToday();
   renderStatus(dealerId);
   renderType(dealerId);
