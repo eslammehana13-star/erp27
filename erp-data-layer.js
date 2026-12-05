@@ -997,15 +997,22 @@ function addStockStatusUpdate({ productId, atp = null, incoming = null, orders =
 function importStockStatus(text) {
   const products = getAll(STORAGE_KEYS.PRODUCTS);
   const byCode = new Map(products.filter((p) => p.sku).map((p) => [p.sku.trim().toLowerCase(), p]));
-  const res = { updated: 0, notFound: [], negative: [], pruned: 0 };
+  const res = { updated: 0, notFound: [], missingRows: [], negative: [], pruned: 0, prevCount: null };
+  const prevBatch = getSetting('atpLatestBatch', null);
+  if (prevBatch && typeof prevBatch.count === 'number') res.prevCount = prevBatch.count;
   const now = new Date().toISOString();
   const fresh = [];
   parseRows(text).forEach(([pxxGroup, vib, type, incoming, atp, orders, remaining]) => {
     if (!vib || vib.trim().toLowerCase() === 'vib') return; // تخطي صف العناوين
     const p = byCode.get(vib.trim().toLowerCase());
-    if (!p) { res.notFound.push(vib); return; }
+    if (!p) {
+      const remMissing = remaining === undefined || remaining === '' ? toNum(atp) - toNum(orders) : toNum(remaining);
+      res.notFound.push(vib);
+      res.missingRows.push({ sku: String(vib).trim(), pxxGroup: pxxGroup || '', atp: toNum(atp), incoming: toNum(incoming), orders: toNum(orders), remaining: remMissing });
+      return;
+    }
     const rem = remaining === undefined || remaining === '' ? toNum(atp) - toNum(orders) : toNum(remaining);
-    fresh.push({ id: generateId(), createdAt: now, productId: p.id, atp: toNum(atp), incoming: toNum(incoming), orders: toNum(orders), remaining: rem, pxxGroup: pxxGroup || '', note: '', date: now });
+    fresh.push({ id: generateId(), createdAt: now, batch: now, productId: p.id, atp: toNum(atp), incoming: toNum(incoming), orders: toNum(orders), remaining: rem, pxxGroup: pxxGroup || '', note: '', date: now });
     res.updated++;
     if (rem < 0) res.negative.push({ sku: p.sku, name: p.name, remaining: rem });
   });
@@ -1019,15 +1026,16 @@ function importStockStatus(text) {
   byProd.forEach((list) => { list.sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : 0)); kept.push(...list.slice(0, 2).reverse()); });
   res.pruned = all.length - kept.length;
   if (!saveAll(STORAGE_KEYS.STOCK_STATUS, kept)) throw new Error('تعذّر حفظ ملف ATP — المساحة ممتلئة على الأرجح. اعمل نسخة احتياطية وفرّغ مساحة.');
+  // آخر دفعة استيراد بقت هي المرجع: الصنف اللي مش في الملف الجديد بيتشال من صفحات ATP (سجله القديم بيفضل محفوظ للتاريخ).
+  setSetting('atpLatestBatch', { id: now, date: now, count: fresh.length });
+  res.batch = now;
   return res;
 }
 
 /** آخر تحديث مسجّل لمنتج معيّن (أو null لو لسه معملوش تحديث) */
 function getLatestStockStatus(productId) {
-  const logs = getAll(STORAGE_KEYS.STOCK_STATUS)
-    .filter((s) => s.productId === productId)
-    .sort((a, b) => new Date(b.date) - new Date(a.date));
-  return logs[0] || null;
+  // نفس قاعدة صفحات ATP: آخر ملف هو المرجع، فالصنف اللي اتشال من آخر ملف بيرجع null (وسجله القديم بيفضل في اللوج).
+  return getLatestAtpPerProduct().get(productId) || null;
 }
 
 // ------------------------------------------------------------
@@ -3093,10 +3101,63 @@ function applySapSync(diffs, { deliveryDate = null, vatRate = 14 } = {}) {
 // ------------------------------------------------------------
 const isFS90Product = (p, pxx) => !!p && (hasCat(p.category, 'بوتاجازات') || String(pxx || '').trim().toUpperCase() === 'FS90');
 
+/**
+ * آخر دفعة استيراد لملف ATP: تاريخها وعدد أصنافها.
+ * آخر ملف هو المرجع: أي صنف مش موجود فيه مالوش ATP خالص، وسجله القديم بيفضل في اللوج للتاريخ بس.
+ */
+function getAtpBatch() {
+  const stored = getSetting('atpLatestBatch', null);
+  if (stored && stored.date) return stored;
+  // توافق مع بيانات اتسجلت قبل ما نضيف علامة الدفعة: أحدث تاريخ مسجّل على أكتر من صف = آخر ملف اتستورد.
+  const counts = new Map();
+  getAll(STORAGE_KEYS.STOCK_STATUS).forEach((s) => counts.set(s.date, (counts.get(s.date) || 0) + 1));
+  let date = '', count = 0;
+  counts.forEach((n, d) => { if (n >= 2 && d > date) { date = d; count = n; } });
+  return date ? { date, count, derived: true } : null;
+}
+
+/** آخر تحديث لكل صنف، من آخر دفعة استيراد بس — اللي مش في آخر ملف مابيظهرش كإن ليه ATP */
+function getLatestAtpPerProduct() {
+  const batch = getAtpBatch(), latest = new Map();
+  getAll(STORAGE_KEYS.STOCK_STATUS).forEach((s) => {
+    if (batch && s.date < batch.date) return; // سطر من ملف قديم
+    const c = latest.get(s.productId);
+    if (!c || s.date > c.date) latest.set(s.productId, s);
+  });
+  return latest;
+}
+
+/**
+ * أصناف ليها سجل ATP قديم بس مش موجودة في آخر ملف من الشركة.
+ * بتفضل في قايمة المنتجات بعلامة «مش في آخر ملف»، ومش بتدخل في التجاوزات ولا المتاح الفعلي.
+ */
+function getAtpDroppedProductIds() {
+  const batch = getAtpBatch(), older = new Set(), inBatch = new Set();
+  getAll(STORAGE_KEYS.STOCK_STATUS).forEach((s) => {
+    if (batch && s.date < batch.date) older.add(s.productId); else inBatch.add(s.productId);
+  });
+  return new Set([...older].filter((id) => !inBatch.has(id)));
+}
+
+/** إضافة أكواد من ملف ATP مش موجودة في المنتجات: الاسم = الكود، والسعر 0 لحد ما يتظبط من القايمة */
+function addProductsFromAtpRows(rows) {
+  const existing = new Set(getAll(STORAGE_KEYS.PRODUCTS).map((p) => String(p.sku || '').trim().toLowerCase()).filter(Boolean));
+  const out = { added: 0, skipped: [] };
+  (rows || []).forEach((r) => {
+    const sku = String((r && r.sku) || '').trim(), key = sku.toLowerCase();
+    if (!sku) return;
+    if (existing.has(key)) { out.skipped.push(sku); return; }
+    const p = addProduct({ name: sku, sku, basePrice: 0, description: '' });
+    if (!p) { out.skipped.push(sku); return; }
+    existing.add(key);
+    out.added++;
+  });
+  return out;
+}
+
 /** خريطة productId ← {remaining, atp, incoming, pending, effective, date, pxxGroup} (الأصناف اللي ليها Remaining من الساب بس) */
 function buildAtpMap() {
-  const latest = new Map();
-  getAll(STORAGE_KEYS.STOCK_STATUS).forEach((s) => { const c = latest.get(s.productId); if (!c || s.date > c.date) latest.set(s.productId, s); });
+  const latest = getLatestAtpPerProduct();
   const pending = new Map(), unbooked = new Map();
   getAll(STORAGE_KEYS.SALES_ORDERS).forEach((o) => {
     if (o.voided || o.historicalImport || o.sapSynced || o.deferred || !o.createdAt) return;
@@ -3722,7 +3783,7 @@ export {
   getAnalyticsDateBasis, setAnalyticsDateBasis, setAnalyticsRange, productCodeAndDesc,
   // المحقق لشهر قديم + مزامنة الساب
   getAchievedOnlyKpis, KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis, isPeriodApproximate, getKpiDetailsFor, previewSapSync, applySapSync,
-  buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp, getAtpWatchlist,
+  buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp, getAtpWatchlist, getAtpBatch, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows,
   splitOrder, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   previewPromoPrices, applyPromoPrices,
   getFactRows, getSupplyAnalysis, getDealer360,

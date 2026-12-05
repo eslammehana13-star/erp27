@@ -27,7 +27,7 @@
   .muted { color: var(--muted); font-size: 12.5px; } .hint { font-size: 12px; color: var(--muted); }
   .bad { color: var(--danger); font-weight: 700; } .ok { color: var(--ok); font-weight: 700; } .warn { color: #8A5A00; font-weight: 700; }
   .badge { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; }
-  .badge.over { background: #FDE8EA; color: var(--danger); } .badge.low { background: #FFF4D6; color: #7A5A19; } .badge.fine { background: #E8F6EF; color: var(--ok); } .badge.none { background: #EEE; color: #555; }
+  .badge.over { background: #FDE8EA; color: var(--danger); } .badge.low { background: #FFF4D6; color: #7A5A19; } .badge.fine { background: #E8F6EF; color: var(--ok); } .badge.none { background: #EEE; color: #555; } .badge.stale { background: #E7EDF7; color: #3B5A8C; }
   .fs90 { background: #FDE8EA; color: var(--danger); font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 8px; }
   .code { font-weight: 700; direction: ltr; display: inline-block; }
   .desc { display: block; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
@@ -76,7 +76,7 @@
   <div class="card">
     <div class="row">
       <input type="search" id="q" placeholder="🔍 دور بالكود أو الاسم أو التصنيف..." style="flex:1;min-width:200px;">
-      <select id="flt"><option value="all">كل الأصناف</option><option value="over">التجاوزات بس</option><option value="low">قريب من النفاد</option><option value="noatp">بدون ATP</option></select>
+      <select id="flt"><option value="all">كل الأصناف</option><option value="over">التجاوزات بس</option><option value="low">قريب من النفاد</option><option value="noatp">بدون ATP</option><option value="stale">مش في آخر ملف</option></select>
       <select id="srt"><option value="crit">الأحرج أول</option><option value="name">بالكود</option><option value="atp">ATP تصاعدي</option></select>
       <label class="muted"><input type="checkbox" id="showArchived"> المؤرشفة</label>
       <button type="button" class="secondary" id="btnExport">⬇ Excel</button>
@@ -138,7 +138,7 @@
 <script type="module">
 import {
   esc, initStorage, getAll, STORAGE_KEYS, addProduct, updateRecord, deleteRecord, isProductUsed, isProductHidden,
-  importProducts, syncCatalogToList, importStockStatus, getAtpWatchlist, buildAtpMap, getAtpAgeDays, getSupplyAnalysis,
+  importProducts, syncCatalogToList, importStockStatus, getAtpWatchlist, buildAtpMap, getAtpAgeDays, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows, getSupplyAnalysis,
   DIVISIONS, productDivision, productSubPath, isClassified, setProductClassification, getCategoryTree, applyAutoClassification,
   archiveOrDeleteCatalog, clearHistoricalImports, clearAllManualOffers, productCodeAndDesc, downloadBackup, getSetting, setSetting,
 } from './erp-data-layer.js';
@@ -162,7 +162,7 @@ let ov = 'item', editingId = null;
 $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b)); document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab)); });
 $('ovTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ov]'); if (!b) return; ov = b.dataset.ov; document.querySelectorAll('#ovTabs .fbtn').forEach((x) => x.classList.toggle('on', x === b)); renderOver(); });
 
-function latestStatus() { const m = new Map(); getAll(STORAGE_KEYS.STOCK_STATUS).forEach((s) => { const c = m.get(s.productId); if (!c || s.date > c.date) m.set(s.productId, s); }); return m; }
+function latestStatus() { return getLatestAtpPerProduct(); }
 const short = (p) => { const cd = productCodeAndDesc(p); return { code: cd.code || p.sku || '-', desc: cd.desc }; };
 
 function refresh() { renderStrip(); renderOver(); renderItems(); renderTree(); renderCls(); renderFamList(); }
@@ -208,17 +208,17 @@ function renderOver() {
 }
 
 // ---------- الأصناف ----------
-function statusOf(eff, hasAtp) { return !hasAtp ? ['none', 'بدون ATP'] : eff < 0 ? ['over', 'تجاوز'] : eff <= 2 ? ['low', 'قريب من النفاد'] : ['fine', 'تمام']; }
+function statusOf(eff, hasAtp, dropped) { return !hasAtp ? (dropped ? ['stale', 'مش في آخر ملف'] : ['none', 'بدون ATP']) : eff < 0 ? ['over', 'تجاوز'] : eff <= 2 ? ['low', 'قريب من النفاد'] : ['fine', 'تمام']; }
 function itemData() {
-  const map = buildAtpMap(), last = latestStatus(), showArch = $('showArchived').checked;
+  const map = buildAtpMap(), last = latestStatus(), dropped = getAtpDroppedProductIds(), showArch = $('showArchived').checked;
   return getAll(STORAGE_KEYS.PRODUCTS).filter((p) => showArch || !isProductHidden(p)).map((p) => {
     const a = map.get(p.id), st = last.get(p.id), hasAtp = !!a, eff = hasAtp ? a.effective : null;
-    return { p, ...short(p), st, a, hasAtp, eff, status: statusOf(eff, hasAtp), date: st ? st.date : '' };
+    return { p, ...short(p), st, a, hasAtp, eff, status: statusOf(eff, hasAtp, dropped.has(p.id)), date: st ? st.date : '' };
   });
 }
 function filtered() {
   const q = $('q').value.trim().toLowerCase(), f = $('flt').value, s = $('srt').value;
-  let rows = itemData().filter((r) => (!q || `${r.code} ${r.desc} ${r.p.name} ${r.p.category || ''}`.toLowerCase().includes(q)) && (f === 'all' || (f === 'over' && r.status[0] === 'over') || (f === 'low' && r.status[0] === 'low') || (f === 'noatp' && !r.hasAtp)));
+  let rows = itemData().filter((r) => (!q || `${r.code} ${r.desc} ${r.p.name} ${r.p.category || ''}`.toLowerCase().includes(q)) && (f === 'all' || (f === 'over' && r.status[0] === 'over') || (f === 'low' && r.status[0] === 'low') || (f === 'stale' && r.status[0] === 'stale') || (f === 'noatp' && r.status[0] === 'none')));
   const crit = (r) => (r.hasAtp ? r.eff : 1e9);
   if (s === 'crit') rows.sort((a, b) => crit(a) - crit(b) || a.code.localeCompare(b.code));
   else if (s === 'atp') rows.sort((a, b) => ((a.a && a.a.atp) ?? 1e9) - ((b.a && b.a.atp) ?? 1e9));
@@ -315,10 +315,22 @@ $('btnUpd').addEventListener('click', () => {
 });
 $('btnAtp').addEventListener('click', () => {
   const box = $('updAtp'); if (!box.value.trim()) { alert('الصق الملف الأول'); return; }
-  const r = importStockStatus(box.value); box.value = ''; refresh();
+  const text = box.value;
+  const r = importStockStatus(text); box.value = ''; refresh();
   let msg = `تم تحديث ${r.updated} صنف ✅`;
+  if (r.prevCount && r.updated < r.prevCount) msg += `\nℹ الملف ده فيه ${r.updated} صنف، واللي قبله كان ${r.prevCount} — ${r.prevCount - r.updated} صنف مش في الملف الجديد فمش بيتحسبوا في المتاح (لو ده مش مقصود، يبقى اللصق كان ناقص).`;
   if (r.negative.length) msg += `\n🔴 ${r.negative.length} صنف Backorder: ${r.negative.slice(0, 8).map((n) => `${n.sku} (${n.remaining})`).join('، ')}`;
-  if (r.notFound.length) msg += `\n⚠ ${r.notFound.length} كود مش موجود عندك: ${r.notFound.slice(0, 8).join('، ')}`;
+  if (r.notFound.length) {
+    const names = r.notFound.slice(0, 8).join('، ') + (r.notFound.length > 8 ? ` و${r.notFound.length - 8} كمان` : '');
+    if (confirm(`⚠ ${r.notFound.length} كود في الملف مش موجود في المنتجات:\n${names}\n\nتحب تضيفهم كمنتجات جديدة؟ هيتضافوا بالكود كاسم وبسعر 0، وتظبط السعر والتصنيف من القايمة.`)) {
+      const add = addProductsFromAtpRows(r.missingRows);
+      if (add.added) importStockStatus(text); // إعادة الاستيراد عشان الأكواد الجديدة تاخد ATP من نفس الملف
+      msg += `\n✅ اتضاف ${add.added} منتج جديد${add.skipped.length ? ` (${add.skipped.length} كانوا موجودين بالفعل)` : ''} — ظبط أسعارهم من قايمة المنتجات.`;
+      refresh();
+    } else {
+      msg += `\n⚠ ${r.notFound.length} كود مش موجود عندك: ${names}`;
+    }
+  }
   alert(msg);
 });
 function renderFamList() { $('p_div').innerHTML = DIVISIONS.map((d) => `<option>${esc(d)}</option>`).join(''); $('famList').innerHTML = [...new Set(getAll(STORAGE_KEYS.PRODUCTS).filter(isClassified).map((p) => productSubPath(p.category)).filter(Boolean))].map((f) => `<option value="${esc(f)}">`).join(''); }
