@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مخزون التجار</title>
+<style>
+  :root { --bg:#F4F5F6; --card:#fff; --text:#1B1F23; --muted:#5F6A73; --primary:#111; --danger:#C8102E; --ok:#1B8A5A; --border:#DDE1E4; --warn-border:#D99100; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+  h1 { font-size: 22px; margin: 0 0 12px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); overflow-x: auto; }
+  .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kpi { padding: 10px 14px; flex: 1; min-width: 130px; }
+  .kpi .label { font-size: 12px; } .kpi .value { font-size: 20px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .panel { display: none; } .panel.on { display: block; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  .f { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); flex: 1; min-width: 120px; }
+  .f input, .f select { font-size: 14px; padding: 8px 10px; width: 100%; color: var(--text); }
+  input, select, textarea { padding: 8px 10px; font-size: 14px; background: #fff; color: var(--text); }
+  button { padding: 8px 14px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13.5px; }
+  th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--border); }
+  th { font-size: 12.5px; position: sticky; top: 0; }
+  .muted { color: var(--muted); font-size: 12.5px; } .hint { font-size: 12px; color: var(--muted); }
+  .bad { color: var(--danger); font-weight: 700; } .ok { color: var(--ok); font-weight: 700; } .warn { color: #8A5A00; font-weight: 700; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .badge.over { background: #FDE8EA; color: var(--danger); } .badge.low { background: #FFF4D6; color: #7A5A19; } .badge.fine { background: #E8F6EF; color: var(--ok); } .badge.none { background: #EEE; color: #555; }
+  .code { font-weight: 700; direction: ltr; display: inline-block; }
+  .desc { display: block; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
+  .row-actions { display: flex; gap: 4px; flex-wrap: wrap; } .row-actions button { padding: 4px 9px; font-size: 12px; }
+  .qty-in { width: 90px; }
+  details.sec { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; background: #fff; }
+  details.sec > summary { cursor: pointer; font-weight: 700; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
+  @media (max-width: 720px) {
+    table.cards thead { display: none; }
+    table.cards, table.cards tbody, table.cards tr, table.cards td { display: block; width: 100%; }
+    table.cards tr { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; padding: 6px 8px; }
+    table.cards td { border: none; padding: 3px 4px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    table.cards td::before { content: attr(data-label); color: var(--muted); font-size: 12px; flex: none; }
+    .desc { max-width: 190px; }
+  }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<nav><a href="index.html">🏠 الرئيسية</a><a href="dealer-stock.html" class="active">🏬 مخزون التجار</a></nav>
+ 
+<h1>🏬 مخزون التجار</h1>
+<p class="muted">الكمية الموجودة فعلاً عند كل تاجر من كل صنف، بتتسجل بالعدّ وقت الزيارة. المخزون التقديري = آخر عدّ + المسلَّم للتاجر بعده − سيل أوت البروموتر بعده. القيمة تقديرية بسعر اللست الحالي ÷<span id="vt">1.14</span> (صافي).</p>
+ 
+<div class="kpis" id="strip"></div>
+ 
+<div class="card">
+  <div class="row" style="margin:0;">
+    <input type="search" id="dSearch" placeholder="🔍 دور باسم أو كود التاجر..." style="flex:1;min-width:180px;">
+    <select id="dealer" style="min-width:230px;"></select>
+    <label class="muted">عدّ قديم بعد <input type="number" id="staleDays" min="1" value="30" style="width:70px;"> يوم</label>
+  </div>
+</div>
+ 
+<div class="tabs" id="tabs">
+  <button type="button" class="secondary fbtn on" data-tab="t_all">👥 كل التجار</button>
+  <button type="button" class="secondary fbtn" data-tab="t_one">🧑‍💼 تاجر معيّن</button>
+  <button type="button" class="secondary fbtn" data-tab="t_count">✏ عدّ جديد</button>
+  <button type="button" class="secondary fbtn" data-tab="t_tools">⬇ تصدير</button>
+</div>
+ 
+<!-- ============ كل التجار ============ -->
+<div class="panel on" id="t_all">
+  <div class="card">
+    <div class="row">
+      <select id="allFlt">
+        <option value="all">كل التجار</option>
+        <option value="nocount">من غير عدّ</option>
+        <option value="stale">عدّ قديم</option>
+        <option value="zero">فيه أصناف رصيدها صفر</option>
+        <option value="selling">فيه أصناف بتتباع ومفيش عدّ</option>
+      </select>
+    </div>
+    <table class="cards">
+      <thead><tr><th>التاجر</th><th>الكود</th><th>آخر عدّ</th><th>عمر العدّ</th><th>أصناف</th><th>قطع</th><th>القيمة (صافي)</th><th>رصيدها صفر</th><th>بتتباع ومفيش عدّ</th><th></th></tr></thead>
+      <tbody id="allBody"></tbody>
+    </table>
+    <p class="muted" id="allEmpty" style="display:none">لا يوجد تجار مطابقين.</p>
+  </div>
+</div>
+ 
+<!-- ============ تاجر معيّن ============ -->
+<div class="panel" id="t_one">
+  <div class="kpis" id="oneStrip"></div>
+  <div class="card">
+    <div class="row">
+      <select id="oneFlt">
+        <option value="all">كل الأصناف</option>
+        <option value="attention">محتاج انتباه</option>
+        <option value="zero">رصيد صفر</option>
+        <option value="uncounted">لسه ما اتعدّش</option>
+        <option value="counted">المعدود بس</option>
+      </select>
+      <button type="button" class="secondary" id="btnGoCount">✏ عدّ جديد للتاجر ده</button>
+    </div>
+    <table class="cards">
+      <thead><tr><th>الصنف</th><th>الفاميلي</th><th>آخر عدّ</th><th>تاريخه</th><th>العدّ السابق</th><th>التغيير</th><th>حركة بعد العدّ</th><th>مخزون تقديري</th><th>سيل إن (12 شهر)</th><th>سيل أوت (12 شهر)</th><th>الحالة</th></tr></thead>
+      <tbody id="oneBody"></tbody>
+    </table>
+    <p class="muted" id="oneEmpty" style="display:none">لا توجد أصناف مطابقة. سجّل أول عدّ من تبويب "عدّ جديد".</p>
+    <p class="hint">حركة بعد العدّ = المسلَّم للتاجر بعد العدّ ناقص سيل أوت بعده. "رصيد صفر" = فرصة توريد. "تقديري صفر" = الحسبة بتقول خلص (يمكن العدّ قديم، عدّه تاني).</p>
+  </div>
+  <details class="sec"><summary>📋 سجل العدّ</summary><div id="hist" style="margin-top:8px;"></div></details>
+</div>
+ 
+<!-- ============ عدّ جديد ============ -->
+<div class="panel" id="t_count">
+  <div class="card">
+    <h2 id="cntTitle">✏ عدّ جديد</h2>
+    <p class="muted">القايمة فيها الأصناف اللي اتعدّت أو اتورّدت أو اتباعت عند التاجر في آخر سنة. اكتب الكمية الفعلية اللي شفتها لكل صنف (الفاضي بيتخطى، وصفر معناه خلصان). لو عدّيت نفس الصنف في نفس اليوم، الجديد بيحل محل القديم.</p>
+    <div class="row">
+      <label class="f" style="max-width:170px;">تاريخ العدّ<input type="date" id="cntDate"></label>
+      <label class="muted"><input type="checkbox" id="cntNeed"> المحتاج عدّ بس</label>
+      <input type="text" id="cntAdd" list="skuList" placeholder="كود صنف تضيفه للعدّ" dir="ltr" style="min-width:170px;">
+      <button type="button" class="secondary" id="cntAddBtn">+ إضافة صنف</button>
+      <button type="button" id="cntSave" disabled>💾 حفظ العدّ (0)</button>
+    </div>
+    <datalist id="skuList"></datalist>
+    <table class="cards">
+      <thead><tr><th>الصنف</th><th>آخر عدّ</th><th>مخزون تقديري</th><th>العدّ الجديد</th></tr></thead>
+      <tbody id="cntBody"></tbody>
+    </table>
+    <p class="muted" id="cntEmpty" style="display:none">لا توجد أصناف في القايمة. ضيف صنف بالكود من فوق، أو الصق العدّ من الأسفل.</p>
+  </div>
+  <details class="sec"><summary>📥 لصق عدّ من إكسل (كود ← كمية)</summary>
+    <p class="muted" style="margin-top:8px;">انسخ عمودين من إكسل (الكود ثم الكمية) والصق، سطر لكل صنف. بيتحفظ بتاريخ العدّ اللي فوق للتاجر المختار.</p>
+    <textarea id="cntPaste" rows="5" style="width:100%;font-family:monospace;font-size:13px;" placeholder="مثال:&#10;EG01&#9;5&#10;EG02&#9;0"></textarea>
+    <button type="button" id="cntImport" style="margin-top:8px;">📥 استيراد العدّ</button>
+  </details>
+</div>
+ 
+<!-- ============ تصدير ============ -->
+<div class="panel" id="t_tools">
+  <div class="card">
+    <h2>⬇ تصدير Excel</h2>
+    <p class="muted">التاجر المختار: شيت المخزون وشيت سجل العدّ. كل التجار: شيت ملخص وشيت بكل الأصناف المعدودة.</p>
+    <div class="row">
+      <button type="button" id="btnExpOne">⬇ مخزون التاجر المختار</button>
+      <button type="button" class="secondary" id="btnExpAll">⬇ ملخص كل التجار</button>
+    </div>
+  </div>
+</div>
+ 
+<script type="module">
+import { esc, initStorage, getAll, STORAGE_KEYS, getSetting, setSetting, productCodeAndDesc } from './erp-data-layer.js';
+import { buildXlsxMulti } from './xlsx-writer.js';
+import { NET, getStockOverview, getDealerStockRows, saveCount, importCountText, getCountSessions, deleteCountSession, listProductCodes } from './dealer-stock-data.js';
+ 
+initStorage();
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const STATUS = { zero: ['over', 'صفر — فرصة توريد'], est_zero: ['over', 'تقديري صفر'], uncounted_selling: ['low', 'بيتباع ومفيش عدّ'], stale: ['low', 'عدّ قديم'], uncounted: ['none', 'لسه ما اتعدّش'], ok: ['fine', 'تمام'] };
+const badge = (s) => `<span class="badge ${STATUS[s][0]}">${STATUS[s][1]}</span>`;
+const state = { id: null, draft: {}, extra: [] };
+const k = (l, v, cls = '') => `<div class="kpi"><div class="label">${l}</div><div class="value ${cls}">${v}</div></div>`;
+const signed = (v) => (v === null || v === undefined ? '-' : v > 0 ? `+${fmt(v)}` : fmt(v));
+const staleDays = () => Math.max(1, Math.floor(Number($('staleDays').value)) || 30);
+const customers = () => getAll(STORAGE_KEYS.CUSTOMERS).slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+const ageTxt = (d, sd) => (d === null ? '<span class="bad">لسه ما اتعدّش</span>' : `<span class="${d > sd ? 'bad' : ''}">${d === 0 ? 'النهارده' : d + ' يوم'}</span>`);
+const openTab = (id) => document.querySelector(`#tabs [data-tab="${id}"]`).click();
+ 
+$('vt').textContent = NET;
+$('staleDays').value = getSetting('dealerStockStaleDays', 30);
+$('cntDate').value = today(); $('cntDate').max = today();
+ 
+// ---------- تبويبات ----------
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab));
+});
+ 
+// ---------- اختيار التاجر ----------
+function renderDealerSelect() {
+  const q = $('dSearch').value.trim().toLowerCase(), keep = state.id;
+  const list = customers().filter((c) => !q || `${c.name} ${c.code || ''}`.toLowerCase().includes(q));
+  $('dealer').innerHTML = list.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}${c.code ? ' (' + esc(c.code) + ')' : ''}</option>`).join('') || '<option value="">مفيش تاجر مطابق</option>';
+  if (keep && list.some((c) => c.id === keep)) $('dealer').value = keep;
+  const now = $('dealer').value || null;
+  if (now !== state.id) { state.id = now; state.draft = {}; state.extra = []; }
+}
+function selectDealer(id) { $('dSearch').value = ''; state.id = id; state.draft = {}; state.extra = []; renderDealerSelect(); $('dealer').value = id; state.id = id; refresh(); }
+$('dealer').addEventListener('change', (e) => { state.id = e.target.value || null; state.draft = {}; state.extra = []; renderOne(); renderCount(); });
+$('dSearch').addEventListener('input', () => { renderDealerSelect(); refresh(); });
+$('staleDays').addEventListener('change', () => { setSetting('dealerStockStaleDays', staleDays()); refresh(); });
+ 
+function refresh() { renderAll(); renderOne(); renderCount(); }
+ 
+// ---------- كل التجار ----------
+function renderAll() {
+  const sd = staleDays(), ov = getStockOverview({ staleDays: sd }), q = $('dSearch').value.trim().toLowerCase(), f = $('allFlt').value;
+  const has = ov.filter((x) => x.hasCount);
+  $('strip').innerHTML = k('تجار اتعدّ مخزونهم', has.length) + k('من غير عدّ', ov.length - has.length, ov.length - has.length ? 'bad' : '')
+    + k(`عدّ قديم (+${sd} يوم)`, has.filter((x) => x.stale).length, has.some((x) => x.stale) ? 'bad' : '') + k('إجمالي القطع', fmt(has.reduce((s, x) => s + x.units, 0)))
+    + k('قيمة تقديرية (صافي)', fmt(has.reduce((s, x) => s + x.valueNet, 0))) + k('أصناف رصيدها صفر', has.reduce((s, x) => s + x.zeroItems, 0), has.some((x) => x.zeroItems) ? 'bad' : '');
+  const rows = ov.filter((x) => (!q || `${x.customer.name} ${x.customer.code || ''}`.toLowerCase().includes(q))
+    && (f === 'all' || (f === 'nocount' && !x.hasCount) || (f === 'stale' && x.hasCount && x.stale) || (f === 'zero' && x.zeroItems > 0) || (f === 'selling' && x.uncountedSelling > 0)))
+    .sort((a, b) => (b.hasCount - a.hasCount) || ((b.daysSince ?? -1) - (a.daysSince ?? -1)) || a.customer.name.localeCompare(b.customer.name, 'ar'));
+  $('allEmpty').style.display = rows.length ? 'none' : 'block';
+  $('allBody').innerHTML = rows.map((x) => `<tr>
+    <td data-label="التاجر"><b>${esc(x.customer.name)}</b></td><td data-label="الكود" dir="ltr">${esc(x.customer.code || '-')}</td>
+    <td data-label="آخر عدّ">${x.lastDate ? esc(x.lastDate) : '-'}</td><td data-label="عمر العدّ">${ageTxt(x.daysSince, sd)}</td>
+    <td data-label="أصناف">${x.items || '-'}</td><td data-label="قطع">${x.hasCount ? fmt(x.units) : '-'}</td><td data-label="القيمة (صافي)">${x.hasCount ? fmt(x.valueNet) : '-'}</td>
+    <td data-label="رصيدها صفر" class="${x.zeroItems ? 'bad' : ''}">${x.hasCount ? x.zeroItems : '-'}</td><td data-label="بتتباع ومفيش عدّ" class="${x.uncountedSelling ? 'warn' : ''}">${x.hasCount ? x.uncountedSelling : '-'}</td>
+    <td class="row-actions"><button class="secondary" data-open="${esc(x.customer.id)}">فتح</button><button class="secondary" data-visit="${esc(x.customer.id)}" title="شاشة الزيارة: الرصيد والفواتير والمخزون" aria-label="شاشة الزيارة">🧭 زيارة</button></td></tr>`).join('');
+}
+$('allFlt').addEventListener('change', renderAll);
+$('allBody').addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (!b) return; selectDealer(b.dataset.open); openTab('t_one'); });
+$('allBody').addEventListener('click', (e) => { const v = e.target.closest('[data-visit]'); if (!v) return; location.href = `visit.html?c=${encodeURIComponent(v.dataset.visit)}`; });
+ 
+// ---------- تاجر معيّن ----------
+function renderOne() {
+  const id = state.id;
+  if (!id) { $('oneStrip').innerHTML = ''; $('oneBody').innerHTML = ''; $('oneEmpty').style.display = 'block'; $('hist').innerHTML = ''; return; }
+  const sd = staleDays(), rows = getDealerStockRows(id, { staleDays: sd }), counted = rows.filter((r) => r.count !== null);
+  const last = counted.reduce((m, r) => (!m || r.countDate > m ? r.countDate : m), null), age = last ? Math.max(0, Math.floor((Date.now() - new Date(last).getTime()) / 86400000)) : null;
+  $('oneStrip').innerHTML = k('أصناف معدودة', counted.length) + k('إجمالي القطع', fmt(counted.reduce((s, r) => s + r.count, 0))) + k('قيمة (صافي)', fmt(counted.reduce((s, r) => s + r.valueNet, 0)))
+    + k('آخر عدّ', last ? esc(last) : 'لسه', age === null || age > sd ? 'bad' : '') + k('رصيدها صفر', rows.filter((r) => r.est !== null && r.est <= 0).length, rows.some((r) => r.est !== null && r.est <= 0) ? 'bad' : '')
+    + k('بتتباع ومفيش عدّ', rows.filter((r) => r.status === 'uncounted_selling').length);
+  const f = $('oneFlt').value;
+  const list = rows.filter((r) => f === 'all' || (f === 'attention' && r.status !== 'ok' && r.status !== 'uncounted') || (f === 'zero' && (r.status === 'zero' || r.status === 'est_zero')) || (f === 'uncounted' && r.count === null) || (f === 'counted' && r.count !== null));
+  $('oneEmpty').style.display = list.length ? 'none' : 'block';
+  $('oneBody').innerHTML = list.map((r) => `<tr>
+    <td data-label="الصنف"><span class="code">${esc(r.code)}</span><span class="desc" title="${esc(r.desc)}">${esc(r.desc)}</span></td><td data-label="الفاميلي">${esc(r.family)}</td>
+    <td data-label="آخر عدّ">${r.count === null ? '-' : `<b>${fmt(r.count)}</b>`}</td><td data-label="تاريخه" class="muted">${r.countDate ? esc(r.countDate) : '-'}</td>
+    <td data-label="العدّ السابق">${r.prevCount === null ? '-' : `${fmt(r.prevCount)} <span class="hint">(${esc(r.prevDate)})</span>`}</td>
+    <td data-label="التغيير" class="${r.change > 0 ? 'ok' : r.change < 0 ? 'bad' : ''}">${signed(r.change)}</td><td data-label="حركة بعد العدّ">${signed(r.movement)}</td>
+    <td data-label="مخزون تقديري" class="${r.est !== null && r.est <= 0 ? 'bad' : ''}">${r.est === null ? '-' : `<b>${fmt(r.est)}</b>`}</td>
+    <td data-label="سيل إن (12 شهر)">${fmt(r.sellIn)}</td><td data-label="سيل أوت (12 شهر)">${fmt(r.sellOut)}</td><td data-label="الحالة">${badge(r.status)}</td></tr>`).join('');
+  renderHist();
+}
+$('oneFlt').addEventListener('change', renderOne);
+$('btnGoCount').addEventListener('click', () => openTab('t_count'));
+function renderHist() {
+  const ss = getCountSessions(state.id);
+  $('hist').innerHTML = ss.length ? `<table><thead><tr><th>تاريخ العدّ</th><th>أصناف</th><th>قطع</th><th></th></tr></thead><tbody>${ss.map((s) => `<tr><td>${esc(s.day)}</td><td>${s.items.length}</td><td>${fmt(s.units)}</td>
+    <td class="row-actions"><button class="secondary" data-det="${esc(s.day)}">تفاصيل</button><button class="danger" data-delses="${esc(s.day)}">حذف</button></td></tr>
+    <tr data-detrow="${esc(s.day)}" style="display:none"><td colspan="4" dir="ltr" style="white-space:normal;font-size:12.5px;">${s.items.map((i) => `${esc(i.code)} × ${i.qty}`).join(' · ')}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">لسه مفيش عدّ متسجل للتاجر ده.</p>';
+}
+$('hist').addEventListener('click', (e) => {
+  const d = e.target.closest('[data-det]'), x = e.target.closest('[data-delses]');
+  if (d) { const r = document.querySelector(`[data-detrow="${d.dataset.det}"]`); if (r) r.style.display = r.style.display === 'none' ? '' : 'none'; }
+  else if (x) {
+    if (!confirm(`هتمسح عدّ يوم ${x.dataset.delses} للتاجر ده نهائياً. تكمل؟`)) return;
+    const n = deleteCountSession(state.id, x.dataset.delses); alert(`تم مسح ${n} سطر عدّ ✅`); refresh();
+  }
+});
+ 
+// ---------- عدّ جديد ----------
+function countRows() {
+  const rows = getDealerStockRows(state.id, { staleDays: staleDays() }), have = new Set(rows.map((r) => r.productId));
+  const pm = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
+  state.extra.forEach((pid) => {
+    if (have.has(pid)) return;
+    const p = pm.get(pid); if (!p) return;
+    const cd = productCodeAndDesc(p);
+    rows.push({ productId: pid, code: cd.code || p.sku || '', desc: cd.desc, count: null, countDate: null, est: null, status: 'uncounted' });
+  });
+  const need = $('cntNeed').checked;
+  return rows.filter((r) => !need || r.status !== 'ok' || state.draft[r.productId] !== undefined || state.extra.includes(r.productId)).sort((a, b) => a.code.localeCompare(b.code));
+}
+function draftCount() { return Object.values(state.draft).filter((v) => v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0).length; }
+function updateSaveBtn() { const n = draftCount(), b = $('cntSave'); b.textContent = `💾 حفظ العدّ (${n})`; b.disabled = n === 0; }
+function renderCount() {
+  const c = customers().find((x) => x.id === state.id);
+  $('cntTitle').textContent = c ? `✏ عدّ جديد — ${c.name}` : '✏ عدّ جديد';
+  $('skuList').innerHTML = listProductCodes().map((s) => `<option value="${esc(s)}">`).join('');
+  if (!state.id) { $('cntBody').innerHTML = ''; $('cntEmpty').style.display = 'block'; updateSaveBtn(); return; }
+  const rows = countRows();
+  $('cntEmpty').style.display = rows.length ? 'none' : 'block';
+  $('cntBody').innerHTML = rows.map((r) => `<tr>
+    <td data-label="الصنف"><span class="code">${esc(r.code)}</span> ${badge(r.status)}<span class="desc" title="${esc(r.desc)}">${esc(r.desc)}</span></td>
+    <td data-label="آخر عدّ">${r.count === null ? '-' : `${fmt(r.count)} <span class="hint">(${esc(r.countDate)})</span>`}</td>
+    <td data-label="مخزون تقديري" class="${r.est !== null && r.est <= 0 ? 'bad' : ''}">${r.est === null ? '-' : fmt(r.est)}</td>
+    <td data-label="العدّ الجديد"><input type="number" class="qty-in" min="0" step="1" data-pid="${esc(r.productId)}" value="${state.draft[r.productId] ?? ''}" placeholder="${r.count === null ? '' : r.count}"></td></tr>`).join('');
+  updateSaveBtn();
+}
+$('cntBody').addEventListener('input', (e) => {
+  const i = e.target.closest('.qty-in'); if (!i) return;
+  if (i.value === '') delete state.draft[i.dataset.pid]; else state.draft[i.dataset.pid] = i.value;
+  updateSaveBtn();
+});
+$('cntNeed').addEventListener('change', renderCount);
+$('cntAddBtn').addEventListener('click', () => {
+  const code = $('cntAdd').value.trim().toLowerCase(); if (!code) return;
+  if (!state.id) { alert('اختار تاجر الأول'); return; }
+  const p = getAll(STORAGE_KEYS.PRODUCTS).find((x) => (x.sku || '').trim().toLowerCase() === code);
+  if (!p) { alert('⚠ الكود ده مش موجود في الأصناف'); return; }
+  if (countRows().some((r) => r.productId === p.id)) { alert('الصنف ده موجود في القايمة تحت'); }
+  else state.extra.push(p.id);
+  $('cntAdd').value = ''; renderCount();
+});
+$('cntSave').addEventListener('click', () => {
+  if (!state.id) { alert('اختار تاجر الأول'); return; }
+  const entries = Object.entries(state.draft).filter(([, v]) => v !== '').map(([productId, qty]) => ({ productId, qty }));
+  try {
+    const r = saveCount(state.id, entries, $('cntDate').value);
+    state.draft = {}; state.extra = []; refresh();
+    alert(`تم حفظ عدّ ${r.saved} صنف ✅${r.replaced ? `\n(${r.replaced} صنف اتعدّ قبل كده في نفس اليوم واتستبدل)` : ''}`);
+  } catch (err) { alert('⚠ ' + err.message); }
+});
+$('cntImport').addEventListener('click', () => {
+  const box = $('cntPaste'); if (!box.value.trim()) { alert('الصق العدّ الأول'); return; }
+  if (!state.id) { alert('اختار تاجر الأول'); return; }
+  try {
+    const r = importCountText(state.id, box.value, $('cntDate').value);
+    box.value = ''; refresh();
+    let msg = `تم استيراد عدّ ${r.saved} صنف ✅${r.replaced ? `\n${r.replaced} اتستبدل (اتعدّ في نفس اليوم)` : ''}`;
+    if (r.notFound.length) msg += `\n⚠ ${r.notFound.length} كود مش موجود: ${r.notFound.slice(0, 10).join('، ')}`;
+    if (r.bad.length) msg += `\n⚠ ${r.bad.length} سطر مش مفهوم: ${r.bad.slice(0, 5).join(' | ')}`;
+    alert(msg);
+  } catch (err) { alert('⚠ ' + err.message); }
+});
+ 
+// ---------- تصدير ----------
+function download(sheets, name, info) {
+  const blob = buildXlsxMulti(sheets), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  alert(`تم السحب ✅ (${info})`);
+}
+const ageOf = (d) => (d === null || d === undefined ? '' : d);
+$('btnExpOne').addEventListener('click', () => {
+  const c = customers().find((x) => x.id === state.id); if (!c) { alert('اختار تاجر الأول'); return; }
+  const sd = staleDays(), rows = getDealerStockRows(c.id, { staleDays: sd }), ss = getCountSessions(c.id);
+  const head = (t) => [[t, c.name], ['كود التاجر', c.code || ''], ['تاريخ السحب', today()], ['أساس القيمة', `آخر عدّ × سعر اللست ÷${NET}`], []];
+  const h1 = head('مخزون التاجر'), d1 = [...h1, ['الكود', 'الوصف', 'الفاميلي', 'آخر عدّ', 'تاريخ العدّ', 'العدّ السابق', 'تاريخ السابق', 'التغيير', 'حركة بعد العدّ', 'مخزون تقديري', 'سيل إن (12 شهر)', 'سيل أوت (12 شهر)', 'قيمة العدّ (صافي)', 'الحالة']];
+  rows.forEach((r) => d1.push([r.code, r.desc, r.family, r.count ?? '', r.countDate || '', r.prevCount ?? '', r.prevDate || '', r.change ?? '', r.movement ?? '', r.est ?? '', r.sellIn, r.sellOut, Math.round(r.valueNet * 100) / 100, STATUS[r.status][1]]));
+  d1.push(['الإجمالي', '', '', rows.reduce((s, r) => s + (r.count || 0), 0), '', '', '', '', '', '', '', '', Math.round(rows.reduce((s, r) => s + r.valueNet, 0) * 100) / 100, '']);
+  const h2 = head('سجل العدّ'), d2 = [...h2, ['تاريخ العدّ', 'الكود', 'الوصف', 'الكمية']];
+  ss.forEach((s) => s.items.forEach((i) => d2.push([s.day, i.code, i.desc, i.qty])));
+  download([
+    { name: 'المخزون', rows: d1, headerRow: h1.length, totalRow: d1.length - 1, moneyCols: [12], widths: [18, 46, 18, 10, 12, 12, 12, 10, 12, 12, 12, 12, 16, 18] },
+    { name: 'سجل العدّ', rows: d2, headerRow: h2.length, widths: [13, 18, 46, 10] },
+  ], `مخزون-${c.name}-${today()}.xlsx`, `${rows.length} صنف و${ss.length} يوم عدّ`);
+});
+$('btnExpAll').addEventListener('click', () => {
+  const sd = staleDays(), ov = getStockOverview({ staleDays: sd }).filter((x) => x.hasCount);
+  if (!ov.length) { alert('لسه مفيش عدّ متسجل لأي تاجر'); return; }
+  const head = (t) => [[t, 'كل التجار'], ['تاريخ السحب', today()], ['أساس القيمة', `آخر عدّ × سعر اللست ÷${NET}`], []];
+  const h1 = head('ملخص مخزون التجار'), d1 = [...h1, ['التاجر', 'الكود', 'آخر عدّ', 'عمر العدّ (يوم)', 'أصناف معدودة', 'إجمالي القطع', 'القيمة (صافي)', 'أصناف رصيدها صفر', 'بتتباع ومفيش عدّ', 'الحالة']];
+  ov.sort((a, b) => (b.daysSince ?? -1) - (a.daysSince ?? -1)).forEach((x) => d1.push([x.customer.name, x.customer.code || '', x.lastDate || '', ageOf(x.daysSince), x.items, x.units, Math.round(x.valueNet * 100) / 100, x.zeroItems, x.uncountedSelling, x.stale ? 'عدّ قديم' : 'تمام']));
+  d1.push(['الإجمالي', '', '', '', ov.reduce((s, x) => s + x.items, 0), ov.reduce((s, x) => s + x.units, 0), Math.round(ov.reduce((s, x) => s + x.valueNet, 0) * 100) / 100, ov.reduce((s, x) => s + x.zeroItems, 0), ov.reduce((s, x) => s + x.uncountedSelling, 0), '']);
+  const h2 = head('كل الأصناف المعدودة'), d2 = [...h2, ['التاجر', 'الكود', 'الوصف', 'الفاميلي', 'آخر عدّ', 'تاريخ العدّ', 'مخزون تقديري', 'سيل إن (12 شهر)', 'سيل أوت (12 شهر)', 'قيمة العدّ (صافي)', 'الحالة']];
+  ov.forEach((x) => getDealerStockRows(x.customer.id, { staleDays: sd }).filter((r) => r.count !== null).forEach((r) => d2.push([x.customer.name, r.code, r.desc, r.family, r.count, r.countDate, r.est ?? '', r.sellIn, r.sellOut, Math.round(r.valueNet * 100) / 100, STATUS[r.status][1]])));
+  download([
+    { name: 'ملخص التجار', rows: d1, headerRow: h1.length, totalRow: d1.length - 1, moneyCols: [6], widths: [28, 14, 13, 14, 14, 14, 16, 16, 16, 14] },
+    { name: 'كل الأصناف', rows: d2, headerRow: h2.length, moneyCols: [9], widths: [28, 18, 46, 18, 10, 12, 12, 14, 14, 16, 18] },
+  ], `مخزون-التجار-${today()}.xlsx`, `${ov.length} تاجر`);
+});
+ 
+renderDealerSelect();
+refresh();
+</script>
+</body>
+</html>
+ 

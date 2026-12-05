@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حسابات العملاء</title>
+<style>
+  :root { --bg:#F4F5F6; --card:#fff; --text:#1B1F23; --muted:#5F6A73; --primary:#111; --primary-dark:#000; --danger:#C8102E; --ok:#1B8A5A; --border:#DDE1E4; --warn-border:#D99100; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+  h1 { font-size: 22px; margin: 0 0 12px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); overflow-x: auto; }
+  .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kpi { padding: 10px 14px; flex: 1; min-width: 130px; }
+  .kpi .label { font-size: 12px; }
+  .kpi .value { font-size: 20px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .panel { display: none; }
+  .panel.on { display: block; }
+  form, .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+  .f { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); flex: 1; min-width: 120px; }
+  .f input, .f select { font-size: 14px; padding: 8px 10px; width: 100%; color: var(--text); }
+  input, select, textarea { padding: 8px 10px; font-size: 14px; background: #fff; color: var(--text); }
+  button { padding: 8px 14px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13.5px; }
+  th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-size: 12.5px; }
+  .debt { color: var(--danger); font-weight: 700; }
+  .credit { color: var(--ok); font-weight: 700; }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; }
+  .badge.cash { background: #E8F6EF; color: var(--ok); }
+  .badge.credit { background: #EEE; color: #333; }
+  .badge.holding { background: #FFF4D6; color: #7A5A19; }
+  .badge.delivered_office, .badge.deposited_bank { background: #E6E9EC; color: #222; }
+  .badge.cleared { background: #E8F6EF; color: var(--ok); }
+  .badge.bounced { background: #FDE8EA; color: var(--danger); }
+  .row-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+  .row-actions button { padding: 4px 9px; font-size: 12px; }
+  .pick { max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 6px; background: #fff; }
+  .pick label { display: flex; gap: 6px; align-items: center; padding: 3px 4px; font-size: 13px; cursor: pointer; }
+  .pick label input { width: auto; }
+  .alert { padding: 10px 12px; margin-bottom: 10px; }
+  .alert ul { margin: 6px 0 0; padding-inline-start: 18px; font-size: 13px; }
+  .hint { font-size: 12px; color: var(--muted); }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<nav>
+  <a href="index.html">🏠 الرئيسية</a>
+  <a href="customers.html" class="active">💰 العملاء</a>
+</nav>
+
+<h1>💰 حسابات العملاء</h1>
+<div id="alertsBox"></div>
+
+<div class="kpis">
+  <div class="kpi"><div class="label">إجمالي المديونيات (شامل الضريبة)</div><div class="value" id="kDebt">0</div></div>
+  <div class="kpi"><div class="label">عدد العملاء</div><div class="value" id="kCount">0</div></div>
+  <div class="kpi"><div class="label">تعدّوا الحد الائتماني</div><div class="value" id="kOver">0</div></div>
+  <div class="kpi"><div class="label">شيكات متأخرة</div><div class="value" id="kLate">0</div></div>
+</div>
+
+<div class="tabs" id="tabs">
+  <button type="button" class="secondary fbtn on" data-tab="t_cust">👥 العملاء</button>
+  <button type="button" class="secondary fbtn" data-tab="t_coll">💵 التحصيل والشيكات</button>
+  <button type="button" class="secondary fbtn" data-tab="t_stmt">📄 كشف الحساب</button>
+  <button type="button" class="secondary fbtn" data-tab="t_soa">🔄 مطابقة الساب</button>
+  <button type="button" class="secondary fbtn" data-tab="t_aging">📅 التقادم</button>
+  <button type="button" class="secondary fbtn" data-tab="t_tools">🛠 أدوات</button>
+</div>
+
+<!-- ================= العملاء ================= -->
+<div class="panel on" id="t_cust">
+  <details class="card" id="addBox">
+    <summary style="cursor:pointer;font-weight:700;">➕ إضافة عميل جديد</summary>
+    <form id="customerForm" style="margin-top:12px;">
+      <label class="f">اسم العميل<input type="text" id="c_name" required></label>
+      <label class="f">كود العميل (الساب)<input type="text" id="c_code"></label>
+      <label class="f">نوع العميل<select id="c_pay"><option value="credit">ائتمان</option><option value="cash">كاش</option></select></label>
+      <label class="f">الحد الائتماني<input type="number" id="c_limit" min="0" value="0"><span class="hint" id="c_limitHint"></span></label>
+      <label class="f">نسبة الخصم %<input type="number" id="c_discount" min="0" max="100" step="0.5" value="0"></label>
+      <label class="f">التصنيف<input type="text" id="c_category" value="عام"></label>
+      <label class="f">الرصيد الافتتاحي<input type="number" id="c_opening" value="0"></label>
+      <label class="f">تاريخ الرصيد الافتتاحي<input type="date" id="c_openingDate"></label>
+      <label class="f">أيام تحصيل الشيك<input type="number" id="c_checkDays" min="0" value="0"><span class="hint">من تاريخ التسليم (0 = بدون تنبيه)</span></label>
+      <button type="submit">إضافة</button>
+    </form>
+  </details>
+  <div class="card">
+    <div class="row" style="margin-bottom:8px;">
+      <input type="search" id="custSearch" placeholder="🔍 دور باسم أو كود..." style="flex:1;min-width:180px;">
+      <select id="custFilter"><option value="all">الكل</option><option value="debtors">المدينين</option><option value="cash">كاش</option><option value="credit">ائتمان</option><option value="over">تعدّوا الحد</option></select>
+    </div>
+    <table>
+      <thead><tr><th>العميل</th><th>الكود</th><th>النوع</th><th>الحد الائتماني</th><th>الخصم</th><th>الرصيد الحالي</th><th>إجراءات</th></tr></thead>
+      <tbody id="custBody"></tbody>
+    </table>
+    <p class="muted" id="custEmpty" style="display:none">لا يوجد عملاء مطابقين.</p>
+  </div>
+</div>
+
+<!-- ================= التحصيل والشيكات ================= -->
+<div class="panel" id="t_coll">
+  <div class="card">
+    <h2>تسجيل تحصيل (سند قبض)</h2>
+    <form id="receiptForm">
+      <label class="f" style="min-width:200px;">العميل<select id="r_customer" required></select></label>
+      <label class="f">المبلغ<input type="number" id="r_amount" min="1" step="0.01" required></label>
+      <label class="f">الطريقة<select id="r_method"><option value="cash">نقدي</option><option value="bank_transfer">تحويل بنكي</option><option value="check">شيك</option><option value="visa">فيزا / بطاقة</option></select></label>
+      <label class="f">التاريخ<input type="date" id="r_date"></label>
+      <div id="checkFields" style="display:none;gap:8px;flex-wrap:wrap;width:100%;">
+        <label class="f">رقم الشيك<input type="text" id="ck_number"></label>
+        <label class="f">البنك<input type="text" id="ck_bank"></label>
+        <label class="f">تاريخ التحصيل<input type="date" id="ck_due"></label>
+        <label class="f">الوجهة<select id="ck_deliveryType"><option value="office">تسليم بالمكتب</option><option value="bank">إيداع بالبنك</option></select></label>
+        <label class="f">تاريخ التسليم/الإيداع<input type="date" id="ck_deliveryDate"></label>
+      </div>
+      <button type="submit">تسجيل التحصيل</button>
+    </form>
+    <p class="hint" style="margin-top:6px;">الشيك بيتخصم من حساب العميل فوراً، ولو ارتد الدين بيرجع. التأخير بيتحسب من تاريخ التسليم/الإيداع + أيام التحصيل المسجلة للعميل.</p>
+  </div>
+  <div class="card">
+    <h2>الشيكات <a href="checks.html" class="muted" style="font-weight:700;">فتح صفحة الشيكات الكاملة ↗</a></h2>
+    <table>
+      <thead><tr><th>العميل</th><th>رقم الشيك</th><th>البنك</th><th>المبلغ</th><th>تاريخ التحصيل</th><th>الوجهة</th><th>تاريخ التسليم</th><th>الحالة</th><th>التأخير</th><th>إجراءات</th></tr></thead>
+      <tbody id="checksBody"></tbody>
+    </table>
+    <p class="muted" id="checksEmpty" style="display:none">لا توجد شيكات مسجّلة.</p>
+  </div>
+</div>
+
+<!-- ================= كشف الحساب ================= -->
+<div class="panel" id="t_stmt">
+  <div class="card">
+    <h2>📄 كشف حساب تفصيلي (Excel)</h2>
+    <div class="row">
+      <div style="flex:1;min-width:240px;">
+        <div class="row" style="margin-bottom:6px;">
+          <input type="search" id="stSearch" placeholder="🔍 دور على عميل..." style="flex:1;">
+          <button type="button" class="secondary" id="stAll">تحديد الكل</button>
+          <button type="button" class="secondary" id="stNone">إلغاء</button>
+        </div>
+        <div class="pick" id="stPick"></div>
+        <div class="hint" id="stCount"></div>
+      </div>
+      <div style="flex:1;min-width:240px;">
+        <div class="row">
+          <label class="f">من<input type="date" id="st_from"></label>
+          <label class="f">إلى<input type="date" id="st_to"></label>
+        </div>
+        <div class="row" style="margin:8px 0;">
+          <button type="button" class="secondary" data-q="month">الشهر الحالي</button>
+          <button type="button" class="secondary" data-q="prev">الشهر اللي فات</button>
+          <button type="button" class="secondary" data-q="year">من أول السنة</button>
+          <button type="button" class="secondary" data-q="all">كل المدة</button>
+        </div>
+        <div class="row">
+          <button type="button" id="stExport">⬇ سحب Excel</button>
+          <button type="button" class="secondary" id="stPreview">👁 معاينة</button>
+        </div>
+        <p class="hint">عميل واحد: 4 شيتات (الكشف، تفاصيل الفواتير، الشيكات، نسخة للشركة). أكتر من عميل: شيت ملخص + شيت كشف لكل عميل. الأرقام شامل الضريبة زي الفاتورة.</p>
+      </div>
+    </div>
+  </div>
+  <div class="card" id="stPrevCard" style="display:none;">
+    <h2 id="stPrevTitle"></h2>
+    <div id="stPrevSum" class="muted" style="margin-bottom:6px;"></div>
+    <table>
+      <thead><tr><th>التاريخ</th><th>نوع الحركة</th><th>رقم المستند</th><th>مدين</th><th>دائن</th><th>الرصيد</th><th>المصدر</th><th>ملاحظات</th></tr></thead>
+      <tbody id="stPrevBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ================= مطابقة الساب ================= -->
+<div class="panel" id="t_soa">
+  <div class="card">
+    <h2>🔄 مطابقة كشف الساب الشهري</h2>
+    <p class="muted">ارفع كشف الساب اللي بيجيلك أول كل شهر (xlsx: شيت لكل تاجر + Summary) وطابقه مرة في الشهر: لكل عميل هتشوف <b>مصدر الفرق</b> (خصومات الشركة اللي مش عندك، أوردرات عندك والساب ما يعرفهاش...) ورقم "غير مفسَّر" المفروض يبقى صفر. بيتقارن بحركاتك من التاريخ المحدد، وإنت اللي بتختار اللي يتطبق (بنسخة احتياطية قبلها). العملاء اللي مش عندك بيتخطوا، والفواتير اللي في الساب ومش عندك <b>ملاحظة بس</b>. الحركات الناقصة بتتضاف بنفس القيمة والاسم الأصلي عشان كشف الحساب يطابق الساب.</p>
+    <div class="row"><input type="file" id="soaFile" accept=".xlsx"><label class="f" style="max-width:170px;">المقارنة من تاريخ<input type="date" id="soaFrom"></label><button type="button" id="soaRun">🔍 قراءة ومقارنة</button><span class="muted" id="soaMsg"></span></div>
+  </div>
+  <div id="soaOut"></div>
+</div>
+
+<!-- ================= التقادم ================= -->
+<div class="panel" id="t_aging">
+  <div class="card">
+    <h2>📅 تقادم الديون</h2>
+    <p class="muted">عمر الدين من تاريخ الفاتورة (أقدم فاتورة تتسدد الأول). الأحمر = أكتر من 60 يوم.</p>
+    <table>
+      <thead><tr><th>العميل</th><th>0-30 يوم</th><th>31-60 يوم</th><th>61-90 يوم</th><th>+90 يوم</th><th>الإجمالي</th></tr></thead>
+      <tbody id="agingBody"></tbody>
+    </table>
+    <p class="muted" id="agingEmpty" style="display:none">لا توجد مديونيات قائمة.</p>
+  </div>
+</div>
+
+<!-- ================= أدوات ================= -->
+<div class="panel" id="t_tools">
+  <div class="card">
+    <h2>🧹 تصفير مديونيات العملاء (عليهم وليهم)</h2>
+    <p class="muted">بيصفّر رصيد كل العملاء — اللي عليهم واللي ليهم — قبل ما تحمّل الأرصدة من إكسل. قايمة العملاء والمنتجات والفواتير والسندات والشيكات ما بتتمسحش: بيتحط الرصيد الافتتاحي صفر ويتسجّل قيد تصفير لكل عميل، والزرار بينزّل نسخة احتياطية الأول. بعد التصفير حمّل الأرصدة من صفحة الفواتير (تثبيت الأرصدة الافتتاحية) والرصيد هيطلع بالظبط زي الشيت.</p>
+    <div id="zeroInfo" class="muted" style="margin:6px 0;font-size:13px;"></div>
+    <div class="row">
+      <button type="button" id="btnZeroDebts" class="danger">🧹 تصفير المديونيات (عليهم وليهم)</button>
+      <button type="button" id="btnZeroUndo" class="secondary">↩️ تراجع عن التصفير</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>📦 تصفير مخزون التجار (الكميات اللي عندهم)</h2>
+    <p class="muted">بيصفّر أرقام المخزون اللي اتعدّت عند التجار لحد ما تعدّهم تاني. قايمة التجار والمنتجات ومخزون الشركة (ATP) والفواتير والأرصدة ما بتتلمسش — السجل محفوظ وبيتحط علامة وقت بس، والزرار بينزّل نسخة احتياطية الأول. مستقل تمامًا عن تصفير المديونيات.</p>
+    <div id="dealerZeroInfo" class="muted" style="margin:6px 0;font-size:13px;"></div>
+    <div class="row">
+      <button type="button" id="btnZeroDealerStock" class="danger">📦 تصفير مخزون التجار</button>
+      <button type="button" id="btnZeroDealerUndo" class="secondary">↩️ تراجع عن تصفير المخزون</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>📥 استيراد تجار من إكسل</h2>
+    <p class="muted">انسخ من إكسل (سطر لكل تاجر) والصق. الأعمدة بالترتيب: الاسم ← الكود ← التصنيف ← الهاتف (سيبه فاضي) ← الرصيد الافتتاحي ← حد الائتمان ← نسبة الخصم %. المكرر بيتخطى.</p>
+    <textarea id="bulkCustomers" rows="5" style="width:100%;font-family:monospace;font-size:13px;"></textarea>
+    <button type="button" id="btnBulk" style="margin-top:8px;">📥 استيراد</button>
+  </div>
+  <div class="card">
+    <h2>💵 تسوية أوردرات الكاش المسلَّمة قبل التفعيل (مرة واحدة)</h2>
+    <p class="muted">من دلوقتي عميل الكاش بيتخصم رصيده تلقائياً لما أصناف أوردره تتسلّم (سند قبض نقدي بتاريخ التسليم). الأوردرات اللي اتسلّمت قبل كده ما اتلمستش لأن تحصيلاتها يمكن اتسجلت يدوي. هنا بتختار العملاء اللي تسويهم. <b>ما تحددش عميل سجّلت له التحصيل يدوي</b> وإلا هيتخصم مرتين (عمود "بعد التسوية" بيوضح ده، والعميل اللي هيبقى رصيده سالب مش متحدد تلقائياً).</p>
+    <div id="cashLegacyBox"></div>
+  </div>
+</div>
+
+<script type="module">
+import {
+  esc, initStorage, addCustomer, updateCustomer, getAll, STORAGE_KEYS, importCustomers,
+  getAllCustomerBalances, getCustomerBalance, getOverCreditLimitCustomers, getAgingReport, customerPayType,
+  recordReceipt, updateCheckDelivery, markCheckCleared, markCheckBounced, getChecksDueSoon, getChecksOverdue, getCookerCreditOrders,
+  getCustomerStatementDetailed, productCodeAndDesc, localDay, getCashLegacyPreview, applyCashSettlement, deleteRecord, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup,
+  zeroCustomerBalances, undoCustomerZero, getCustomerZeroInfo,
+  resetDealerStock, undoDealerStockReset, getDealerStockResetInfo,
+} from './erp-data-layer.js?v=czero2';
+import { readXlsx } from './xlsx-reader.js';
+import { buildXlsxMulti } from './xlsx-writer.js';
+
+initStorage();
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const CK_LABELS = { holding: 'في الحيازة', delivered_office: 'تم التسليم للمكتب', deposited_bank: 'تم الإيداع بالبنك', cleared: 'تم التحصيل', bounced: 'مرتد' };
+const PAY_LABEL = { cash: 'كاش', credit: 'ائتمان' };
+const FIELD_LABEL = { payType: 'النوع', openingBalance: 'الرصيد الافتتاحي', openingBalanceDate: 'تاريخ الرصيد الافتتاحي', creditLimit: 'الحد الائتماني', discountRate: 'الخصم', checkDays: 'أيام الشيك' };
+let editingId = null;
+
+// ---------- تبويبات ----------
+$('btnZeroDebts').addEventListener('click', () => {
+  const bal = getAllCustomerBalances();
+  const vals = Object.values(bal);
+  const debit = vals.filter((v) => v > 0.004), credit = vals.filter((v) => v < -0.004);
+  const sumDebit = debit.reduce((a, b) => a + b, 0), sumCredit = credit.reduce((a, b) => a + b, 0);
+  if (!debit.length && !credit.length) return alert('كل الأرصدة صفر — مفيش حاجة تتصفّر.');
+  if (!confirm(`تصفير مديونيات كل العملاء؟\n\nعليهم: ${debit.length} عميل بإجمالي ${fmt(sumDebit)}\nليهم: ${credit.length} عميل بإجمالي ${fmt(Math.abs(sumCredit))}\n\nقايمة العملاء والمنتجات والفواتير والسندات والشيكات ما بتتمسحش. هننزّل نسخة احتياطية الأول، وتقدر ترجّع بزرار «تراجع».`)) return;
+  if ((prompt('اكتب كلمة "تصفير" للتأكيد النهائي:') || '').trim() !== 'تصفير') return alert('اتلغى — ما اتغيرش حاجة.');
+  downloadBackup();
+  const r = zeroCustomerBalances();
+  refresh();
+  alert(`تم ✅\nاتصفّر رصيد ${r.count} عميل.\nعليهم: ${fmt(r.debit)}\nليهم: ${fmt(r.credit)}\nروح لصفحة الفواتير وحمّل الأرصدة من إكسل.`);
+});
+$('btnZeroUndo').addEventListener('click', () => {
+  if (!getCustomerZeroInfo()) return alert('مفيش تصفير شغّال ترجعه.');
+  if (!confirm('ترجّع الأرصدة زي ما كانت قبل التصفير؟ قيود التصفير هتتشال والأرصدة الافتتاحية هترجع.')) return;
+  const r = undoCustomerZero();
+  if (r && r.blocked) return alert(`مش هينفع ترجع: ${r.changed} عميل اتغيّر رصيده الافتتاحي بعد التصفير (غالباً تحميل أرصدة جديد). التراجع هيدمّر الأرصدة الجديدة، فمرفوض. لو عايز تصفّر تاني، اضغط زرار التصفير.`);
+  refresh();
+  alert(r ? `تم الرجوع ✅\nرجّعنا ${r.restored} عميل وشيلنا ${r.removed} قيد تصفير.` : 'مفيش تصفير ترجعه.');
+});
+$('btnZeroDealerStock').addEventListener('click', () => {
+  const info = getDealerStockResetInfo();
+  const cleared = info ? info.clearedAt : null;
+  const rows = getAll(STORAGE_KEYS.DEALER_STOCK).filter((r) => !cleared || r.date > cleared);
+  if (!rows.length) return alert('مفيش أرقام مخزون مسجّلة عند التجار — كلها صفر بالفعل.');
+  if (!confirm(`تصفير مخزون التجار؟\n\n${rows.length} سطر لـ ${new Set(rows.map((r) => r.customerId)).size} تاجر.\n\nقايمة التجار والمنتجات ومخزون الشركة (ATP) والفواتير والأرصدة ما بتتلمسش. هننزّل نسخة احتياطية الأول.`)) return;
+  if ((prompt('اكتب كلمة "تصفير" للتأكيد النهائي:') || '').trim() !== 'تصفير') return alert('اتلغى — ما اتغيرش حاجة.');
+  downloadBackup();
+  const r = resetDealerStock();
+  refresh();
+  alert(`تم ✅\nاتصفّر مخزون ${r.dealers} تاجر (${r.rows} سطر).\nالسجل محفوظ وتقدر ترجّع بزرار «تراجع».`);
+});
+$('btnZeroDealerUndo').addEventListener('click', () => {
+  if (!getDealerStockResetInfo()) return alert('مفيش تصفير مخزون شغّال ترجعه.');
+  if (!confirm('ترجّع أرقام مخزون التجار زي ما كانت قبل التصفير؟\n\nملاحظة: الأصناف اللي اتعملها عدّ جديد بعد التصفير هتفضل بالعدّ الجديد — التراجع بيرجّع بس اللي ما اتعدّش تاني.')) return;
+  const r = undoDealerStockReset();
+  refresh();
+  alert(r ? `تم الرجوع ✅\nرجّعنا ${r.rows} سطر لـ ${r.dealers} تاجر.` : 'مفيش تصفير ترجعه.');
+});
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab));
+});
+function openTab(id) { document.querySelector(`#tabs [data-tab="${id}"]`).click(); }
+
+function paintDealerZero() {
+  const i = getDealerStockResetInfo();
+  $('dealerZeroInfo').innerHTML = i
+    ? `مخزون التجار مصفّر من <b>${esc(String(i.clearedAt).slice(0, 10))}</b> — ${i.rows} سطر لـ ${i.dealers} تاجر (${fmt(i.qty)} قطعة). عدّهم من جديد أو اضغط «تراجع».`
+    : 'مفيش تصفير شغّال — أرقام مخزون التجار من آخر عدّ مسجّل.';
+}
+function paintZeroInfo() {
+  const i = getCustomerZeroInfo();
+  $('zeroInfo').innerHTML = i
+    ? `آخر تصفير: <b>${esc(i.date)}</b> — ${i.count} عميل (عليهم ${fmt(i.debit)} / ليهم ${fmt(i.credit)}). تقدر ترجّع بزرار «تراجع».`
+    : 'مفيش تصفير شغّال — الأرصدة محسوبة من الرصيد الافتتاحي والفواتير والسندات.';
+}
+function refresh() { renderKpis(); renderAlerts(); renderCustomers(); renderCollect(); renderPick(); renderAging(); renderCashLegacy(); paintZeroInfo(); paintDealerZero(); }
+
+// ---------- مؤشرات وتنبيهات ----------
+function renderKpis() {
+  const customers = getAll(STORAGE_KEYS.CUSTOMERS), bal = getAllCustomerBalances();
+  $('kDebt').textContent = fmt(customers.reduce((s, c) => s + Math.max(bal[c.id] || 0, 0), 0));
+  $('kCount').textContent = customers.length;
+  $('kOver').textContent = getOverCreditLimitCustomers().length;
+  $('kLate').textContent = getChecksOverdue().length;
+}
+function renderAlerts() {
+  const over = getOverCreditLimitCustomers(), late = getChecksOverdue(), soon = getChecksDueSoon(7), ccLate = getCookerCreditOrders().filter((x) => x.lateDays > 0);
+  let h = '';
+  if (over.length) h += `<div class="alert"><strong>🚫 عملاء تعدّوا حد الائتمان (${over.length}):</strong><ul>${over.map((c) => `<li>${esc(c.name)} — الرصيد ${fmt(c.balance)} (الحد ${fmt(c.creditLimit)})</li>`).join('')}</ul></div>`;
+  if (late.length) h += `<div class="alert danger-alert"><strong>⏰ شيكات اتأخرت عن مدة التحصيل (${late.length}):</strong><ul>${late.map((c) => `<li>${esc(c.customerName)} — شيك ${esc(c.checkNumber || '-')} بمبلغ ${fmt(c.amount)} — متأخر ${c.lateDays} يوم (المسموح ${c.allowedDays})</li>`).join('')}</ul></div>`;
+  if (ccLate.length) h += `<div class="alert danger-alert"><strong>🔥 ائتمان بوتاجاز متأخر عن السداد (${ccLate.length}):</strong><ul>${ccLate.map((x) => `<li>${esc(x.customerName)} — فاتورة #${esc(x.invoiceNo || '-')} بمبلغ ${fmt(x.total)} — استحقاق ${esc(x.due)} (متأخر ${x.lateDays} يوم)</li>`).join('')}</ul></div>`;
+  if (soon.length) h += `<div class="alert"><strong>⚠ شيكات مستحقة خلال 7 أيام (${soon.length}):</strong><ul>${soon.map((c) => `<li>${esc(custName(c.customerId))} — شيك ${esc(c.checkNumber || '-')} بمبلغ ${fmt(c.amount)} — استحقاق ${esc(c.dueDate)}</li>`).join('')}</ul></div>`;
+  $('alertsBox').innerHTML = h;
+}
+function custName(id) { return (getAll(STORAGE_KEYS.CUSTOMERS).find((c) => c.id === id) || {}).name || '(محذوف)'; }
+
+// ---------- إضافة عميل ----------
+function limitHint() { $('c_limitHint').textContent = $('c_pay').value === 'cash' ? 'للكاش الحد غير مفعّل (بيتحفظ لو رجع ائتمان)' : ''; }
+$('c_pay').addEventListener('change', limitHint); limitHint();
+$('customerForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const code = $('c_code').value.trim();
+  if (code && getAll(STORAGE_KEYS.CUSTOMERS).some((c) => (c.code || '').trim().toLowerCase() === code.toLowerCase())) { alert('الكود ده مسجّل لعميل تاني'); return; }
+  addCustomer({
+    name: $('c_name').value.trim(), code, category: $('c_category').value.trim() || 'عام', payType: $('c_pay').value,
+    creditLimit: Number($('c_limit').value) || 0, discountRate: Number($('c_discount').value) || 0,
+    openingBalance: Number($('c_opening').value) || 0, openingBalanceDate: $('c_openingDate').value || null, checkDays: Number($('c_checkDays').value) || 0,
+  });
+  e.target.reset(); limitHint(); refresh();
+  alert('تم إضافة العميل ✅');
+});
+
+// ---------- جدول العملاء ----------
+function renderCustomers() {
+  const q = $('custSearch').value.trim().toLowerCase(), flt = $('custFilter').value, bal = getAllCustomerBalances();
+  const overIds = new Set(getOverCreditLimitCustomers().map((c) => c.id));
+  let list = getAll(STORAGE_KEYS.CUSTOMERS).filter((c) => (!q || `${c.name} ${c.code || ''}`.toLowerCase().includes(q))
+    && (flt === 'all' || (flt === 'debtors' && (bal[c.id] || 0) > 0) || (flt === 'cash' && customerPayType(c) === 'cash') || (flt === 'credit' && customerPayType(c) === 'credit') || (flt === 'over' && overIds.has(c.id))));
+  list = list.slice().sort((a, b) => (bal[b.id] || 0) - (bal[a.id] || 0));
+  $('custEmpty').style.display = list.length ? 'none' : 'block';
+  $('custBody').innerHTML = list.map((c) => {
+    const b = bal[c.id] || 0, t = customerPayType(c);
+    if (editingId === c.id) {
+      const log = (c.changeLog || []).slice().reverse();
+      return `<tr data-id="${esc(c.id)}"><td colspan="7"><div class="row">
+        <label class="f">الاسم<input class="e-name" value="${esc(c.name)}"></label>
+        <label class="f">الكود<input class="e-code" value="${esc(c.code || '')}"></label>
+        <label class="f">النوع<select class="e-pay"><option value="credit" ${t === 'credit' ? 'selected' : ''}>ائتمان</option><option value="cash" ${t === 'cash' ? 'selected' : ''}>كاش</option></select></label>
+        <label class="f">الحد الائتماني<input type="number" class="e-limit" min="0" value="${c.creditLimit || 0}"></label>
+        <label class="f">الخصم %<input type="number" class="e-disc" min="0" max="100" step="0.5" value="${c.discountRate || 0}"></label>
+        <label class="f">التصنيف<input class="e-cat" value="${esc(c.category || '')}"></label>
+        <label class="f">الرصيد الافتتاحي<input type="number" class="e-open" value="${c.openingBalance || 0}"></label>
+        <label class="f">تاريخه<input type="date" class="e-opendate" value="${c.openingBalanceDate ? String(c.openingBalanceDate).slice(0, 10) : ''}"></label>
+        <label class="f">أيام تحصيل الشيك<input type="number" class="e-days" min="0" value="${c.checkDays || 0}"></label>
+        <div class="row-actions"><button data-save="${esc(c.id)}">حفظ</button><button class="secondary" data-cancel="1">إلغاء</button></div>
+      </div>${log.length ? `<details style="margin-top:6px;"><summary class="muted" style="cursor:pointer;">📜 سجل التغييرات (${log.length})</summary><ul style="font-size:12.5px;margin:4px 0 0;padding-inline-start:18px;">${log.map((l) => `<li>${new Date(l.date).toLocaleString('en-GB')} — ${esc(FIELD_LABEL[l.field] || l.field)}: ${esc(l.field === 'payType' ? (PAY_LABEL[l.from] || l.from) : l.from ?? '—')} ← ${esc(l.field === 'payType' ? (PAY_LABEL[l.to] || l.to) : l.to ?? '—')}</li>`).join('')}</ul></details>` : ''}</td></tr>`;
+    }
+    return `<tr data-id="${esc(c.id)}">
+      <td>${esc(c.name)}${c.category && c.category !== 'عام' ? ` <span class="muted">(${esc(c.category)})</span>` : ''}</td>
+      <td dir="ltr">${esc(c.code || '-')}</td>
+      <td><span class="badge ${t}">${PAY_LABEL[t]}</span></td>
+      <td>${t === 'cash' ? '<span class="muted">—</span>' : fmt(c.creditLimit)}</td>
+      <td>${c.discountRate || 0}%</td>
+      <td class="${b > 0 ? 'debt' : b < 0 ? 'credit' : ''}">${fmt(b)}${overIds.has(c.id) ? ' 🚫' : ''}</td>
+      <td class="row-actions">
+        <button class="secondary" data-stmt="${esc(c.id)}">كشف حساب</button>
+        ${b > 0 ? `<button class="secondary" data-remind="${esc(c.id)}">تذكير واتساب</button>` : ''}
+        <button class="secondary" data-edit="${esc(c.id)}">تعديل</button>
+        <button class="danger" data-del="${esc(c.id)}">حذف</button>
+      </td></tr>`;
+  }).join('');
+}
+$('custSearch').addEventListener('input', renderCustomers);
+$('custFilter').addEventListener('change', renderCustomers);
+$('custBody').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.edit) { editingId = b.dataset.edit; renderCustomers(); }
+  else if (b.dataset.cancel) { editingId = null; renderCustomers(); }
+  else if (b.dataset.save) saveCustomer(b.dataset.save, b.closest('tr'));
+  else if (b.dataset.stmt) { selectedIds = new Set([b.dataset.stmt]); renderPick(); openTab('t_stmt'); showPreview(); }
+  else if (b.dataset.remind) remind(b.dataset.remind);
+  else if (b.dataset.del) delCustomer(b.dataset.del);
+});
+function saveCustomer(id, row) {
+  const old = getAll(STORAGE_KEYS.CUSTOMERS).find((c) => c.id === id); if (!old) return;
+  const q = (s) => row.querySelector(s), payType = q('.e-pay').value, code = q('.e-code').value.trim();
+  if (code && getAll(STORAGE_KEYS.CUSTOMERS).some((c) => c.id !== id && (c.code || '').trim().toLowerCase() === code.toLowerCase())) { alert('الكود ده مسجّل لعميل تاني'); return; }
+  if (customerPayType(old) !== payType) {
+    const b = getCustomerBalance(id);
+    const msg = payType === 'cash'
+      ? `تحويل ${old.name} لـ"كاش". ${b > 0 ? `عليه رصيد ${fmt(b)} هيفضل ظاهر كمديونية قديمة.` : ''} الحد الائتماني بيتوقف (ومحفوظ). تكمل؟`
+      : `تحويل ${old.name} لـ"ائتمان". الحد الائتماني اللي هيتطبق: ${fmt(Number(q('.e-limit').value) || 0)}. تكمل؟`;
+    if (!confirm(msg)) return;
+  }
+  updateCustomer(id, {
+    name: q('.e-name').value.trim() || old.name, code, category: q('.e-cat').value.trim() || 'عام', payType,
+    creditLimit: Number(q('.e-limit').value) || 0, discountRate: Number(q('.e-disc').value) || 0,
+    openingBalance: Number(q('.e-open').value) || 0, openingBalanceDate: q('.e-opendate').value || null, checkDays: Number(q('.e-days').value) || 0,
+  });
+  editingId = null; refresh();
+}
+function delCustomer(id) {
+  if (getAll(STORAGE_KEYS.SALES_ORDERS).some((o) => o.customerId === id) || getAll(STORAGE_KEYS.RECEIPTS).some((r) => r.customerId === id)) { alert('مينفعش تحذف عميل عليه فواتير أو تحصيلات — سجلاته لازم تفضل في الحسابات.'); return; }
+  if (confirm('تأكيد حذف العميل؟')) { deleteRecord(STORAGE_KEYS.CUSTOMERS, id); refresh(); }
+}
+async function remind(id) {
+  const c = getAll(STORAGE_KEYS.CUSTOMERS).find((x) => x.id === id), b = getCustomerBalance(id);
+  const text = `السلام عليكم ${c ? c.name : ''}،\nتذكير بسيط إن عليكم مبلغ مستحق قدره ${fmt(b)} ج.م.\nممكن نتفق على ميعاد التحصيل؟\nشكراً لحضراتكم.`;
+  try { await navigator.clipboard.writeText(text); alert('تم النسخ ✅'); } catch { alert('تعذّر النسخ التلقائي، انسخ النص يدوياً:\n\n' + text); }
+}
+
+// ---------- التحصيل والشيكات ----------
+function renderCollect() {
+  const cs = getAll(STORAGE_KEYS.CUSTOMERS).slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')), keep = $('r_customer').value;
+  $('r_customer').innerHTML = cs.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}${c.code ? ' (' + esc(c.code) + ')' : ''}</option>`).join('');
+  if (keep && cs.some((c) => c.id === keep)) $('r_customer').value = keep;
+  if (!$('r_date').value) $('r_date').value = today();
+  const late = new Map(getChecksOverdue().map((c) => [c.id, c]));
+  const checks = getAll(STORAGE_KEYS.CHECKS).sort((a, b) => new Date(a.dueDate || 0) - new Date(b.dueDate || 0));
+  $('checksEmpty').style.display = checks.length ? 'none' : 'block';
+  $('checksBody').innerHTML = checks.map((c) => {
+    const lt = late.get(c.id);
+    let act = '';
+    if (c.status === 'holding') act = `<button class="secondary" data-ck="office" data-id="${esc(c.id)}">تسليم للمكتب</button><button class="secondary" data-ck="bank" data-id="${esc(c.id)}">إيداع بالبنك</button>`;
+    else if (c.status === 'delivered_office' || c.status === 'deposited_bank') act = `<button data-ck="clear" data-id="${esc(c.id)}">تحصيل</button><button class="danger" data-ck="bounce" data-id="${esc(c.id)}">ارتجاع</button>`;
+    return `<tr><td>${esc(custName(c.customerId))}</td><td>${esc(c.checkNumber || '-')}</td><td>${esc(c.bankName || '-')}</td><td>${fmt(c.amount)}</td><td>${esc(c.dueDate || '-')}</td>
+      <td>${c.deliveryType === 'bank' ? 'إيداع بالبنك' : 'تسليم بالمكتب'}</td><td>${esc(c.deliveryDate || '-')}${c.actualDeliveryDate ? ` <span class="muted">✔ ${esc(localDay(c.actualDeliveryDate))}</span>` : ''}</td>
+      <td><span class="badge ${esc(c.status)}">${esc(CK_LABELS[c.status] || c.status)}</span></td>
+      <td>${lt ? `<span class="debt">${lt.lateDays} يوم</span>` : '<span class="muted">—</span>'}</td><td class="row-actions">${act}</td></tr>`;
+  }).join('');
+}
+$('r_method').addEventListener('change', (e) => { $('checkFields').style.display = e.target.value === 'check' ? 'flex' : 'none'; });
+$('receiptForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const customerId = $('r_customer').value; if (!customerId) { alert('أضف عميل أولاً'); return; }
+  const method = $('r_method').value, date = $('r_date').value ? `${$('r_date').value}T12:00:00` : new Date().toISOString();
+  let checkDetails = null;
+  if (method === 'check') {
+    checkDetails = { checkNumber: $('ck_number').value.trim(), bankName: $('ck_bank').value.trim(), dueDate: $('ck_due').value || null, deliveryType: $('ck_deliveryType').value, deliveryDate: $('ck_deliveryDate').value || null };
+    if (!checkDetails.checkNumber || !checkDetails.dueDate) { alert('أدخل رقم الشيك وتاريخ التحصيل'); return; }
+  }
+  try { recordReceipt({ customerId, amount: Number($('r_amount').value), method, date, checkDetails }); } catch (err) { alert('⚠ ' + err.message); return; }
+  e.target.reset(); $('checkFields').style.display = 'none'; $('r_date').value = today(); refresh();
+  alert('تم تسجيل التحصيل ✅');
+});
+$('checksBody').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ck]'); if (!b) return;
+  const id = b.dataset.id;
+  if (b.dataset.ck === 'office') updateCheckDelivery(id, { status: 'delivered_office' });
+  else if (b.dataset.ck === 'bank') updateCheckDelivery(id, { status: 'deposited_bank' });
+  else if (b.dataset.ck === 'clear') { if (!confirm('تأكيد تحصيل الشيك فعلياً من البنك؟')) return; markCheckCleared(id); }
+  else if (b.dataset.ck === 'bounce') { if (!confirm('تأكيد ارتجاع الشيك؟ (هترجع قيمته مديونية على العميل)')) return; markCheckBounced(id); }
+  refresh();
+});
+
+// ---------- كشف الحساب ----------
+let selectedIds = new Set();
+function renderPick() {
+  const q = $('stSearch').value.trim().toLowerCase();
+  const cs = getAll(STORAGE_KEYS.CUSTOMERS).slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')).filter((c) => !q || `${c.name} ${c.code || ''}`.toLowerCase().includes(q));
+  $('stPick').innerHTML = cs.map((c) => `<label><input type="checkbox" data-pick="${esc(c.id)}" ${selectedIds.has(c.id) ? 'checked' : ''}> ${esc(c.name)} <span class="muted" dir="ltr">${esc(c.code || '')}</span></label>`).join('') || '<span class="muted">لا يوجد عملاء</span>';
+  $('stCount').textContent = `المحدد: ${selectedIds.size}`;
+}
+$('stSearch').addEventListener('input', renderPick);
+$('stPick').addEventListener('change', (e) => { const c = e.target.closest('[data-pick]'); if (!c) return; if (c.checked) selectedIds.add(c.dataset.pick); else selectedIds.delete(c.dataset.pick); $('stCount').textContent = `المحدد: ${selectedIds.size}`; });
+$('stAll').addEventListener('click', () => { getAll(STORAGE_KEYS.CUSTOMERS).forEach((c) => selectedIds.add(c.id)); renderPick(); });
+$('stNone').addEventListener('click', () => { selectedIds.clear(); renderPick(); });
+document.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => {
+  const d = new Date(), y = d.getFullYear(), m = d.getMonth(), p2 = (n) => String(n).padStart(2, '0'), iso = (dt) => `${dt.getFullYear()}-${p2(dt.getMonth() + 1)}-${p2(dt.getDate())}`;
+  const k = b.dataset.q;
+  if (k === 'month') { $('st_from').value = iso(new Date(y, m, 1)); $('st_to').value = iso(new Date(y, m + 1, 0)); }
+  else if (k === 'prev') { $('st_from').value = iso(new Date(y, m - 1, 1)); $('st_to').value = iso(new Date(y, m, 0)); }
+  else if (k === 'year') { $('st_from').value = `${y}-01-01`; $('st_to').value = iso(d); }
+  else { $('st_from').value = ''; $('st_to').value = ''; }
+}));
+const period = () => ({ from: $('st_from').value, to: $('st_to').value });
+const mdLabel = (n) => (n > 0 ? 'مدين' : n < 0 ? 'دائن' : '');
+
+function showPreview() {
+  if (selectedIds.size !== 1) { alert('اختار عميل واحد للمعاينة'); return; }
+  const d = getCustomerStatementDetailed([...selectedIds][0], period());
+  if (!d) return;
+  $('stPrevCard').style.display = '';
+  $('stPrevTitle').textContent = `كشف حساب: ${d.customer.name} (${d.customer.code || '-'})`;
+  $('stPrevSum').textContent = `رصيد أول المدة ${fmt(d.opening)} — مدين ${fmt(d.totals.debit)} — دائن ${fmt(d.totals.credit)} — رصيد آخر المدة ${fmt(d.closing)} ${mdLabel(d.closing)}`;
+  $('stPrevBody').innerHTML = d.rows.map((r) => `<tr><td>${esc(r.date)}</td><td>${esc(r.type)}</td><td dir="ltr">${esc(r.doc)}</td><td>${r.debit ? fmt(r.debit) : '-'}</td><td>${r.credit ? fmt(r.credit) : '-'}</td><td class="${r.balance > 0 ? 'debt' : r.balance < 0 ? 'credit' : ''}">${fmt(r.balance)}</td><td>${esc(r.source)}</td><td style="white-space:normal;min-width:220px;">${esc(r.note)}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">لا توجد حركات في المدة دي</td></tr>';
+}
+$('stPreview').addEventListener('click', showPreview);
+
+function titleBlock(d, extra) {
+  const c = d.customer;
+  return [['كشف حساب', c.name], ['كود العميل', c.code || ''], ['نوع العميل', PAY_LABEL[customerPayType(c)]], ['الفترة', `${d.from || 'من البداية'} ← ${d.to || today()}`], ['أساس الأرقام', 'شامل الضريبة (زي الفاتورة)'], ...(c.openingBalanceDate ? [['تاريخ الرصيد الافتتاحي', `${localDay(c.openingBalanceDate)} (الحركات لحد اليوم ده داخلة في الرصيد الافتتاحي)`]] : []), ...(extra || []), []];
+}
+function statementSheet(d, { company = false } = {}) {
+  const head = titleBlock(d, company ? [['نسخة للمراجعة مع الشركة', 'برقم طلبية الساب ورقم الفاتورة']] : []);
+  const hr = head.length;
+  const cols = company
+    ? ['التاريخ', 'نوع الحركة', 'رقم المستند', 'رقم طلبية الساب', 'مدين', 'دائن', 'الرصيد', 'م/د', 'ملاحظات']
+    : ['التاريخ', 'نوع الحركة', 'رقم المستند', 'مدين', 'دائن', 'الرصيد', 'م/د', 'المصدر', 'ملاحظات'];
+  const mk = (r) => company ? [r.date, r.type, r.doc, r.orderNo, r.debit || '', r.credit || '', r.balance, mdLabel(r.balance), r.note] : [r.date, r.type, r.doc, r.debit || '', r.credit || '', r.balance, mdLabel(r.balance), r.source, r.note];
+  const rows = [...head, cols];
+  rows.push(company ? [d.from || '', 'رصيد أول المدة', '', '', '', '', d.opening, mdLabel(d.opening), ''] : [d.from || '', 'رصيد أول المدة', '', '', '', d.opening, mdLabel(d.opening), '', '']);
+  d.rows.forEach((r) => rows.push(mk(r)));
+  const totalIdx = rows.length;
+  rows.push(company ? ['الإجمالي / رصيد آخر المدة', '', '', '', d.totals.debit, d.totals.credit, d.closing, mdLabel(d.closing), ''] : ['الإجمالي / رصيد آخر المدة', '', '', d.totals.debit, d.totals.credit, d.closing, mdLabel(d.closing), '', '']);
+  return { name: company ? 'نسخة للشركة' : 'الكشف', rows, headerRow: hr, totalRow: totalIdx, moneyCols: company ? [4, 5, 6] : [3, 4, 5], widths: company ? [12, 20, 16, 16, 14, 14, 14, 7, 60] : [12, 20, 16, 14, 14, 14, 7, 10, 60] };
+}
+function invoicesSheet(d) {
+  const pMap = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
+  const ST = { unconfirmed: 'Unconfirmed', confirmed: 'Confirmed', release: 'Release', delivered: 'Delivered' };
+  const rows = [['رقم الفاتورة', 'رقم الطلبية', 'تاريخ الفاتورة', 'حالة الطلبية', 'كود الصنف', 'الصنف', 'حالة الصنف', 'تاريخ التسليم', 'الكمية', 'سعر الوحدة', 'خصم %', 'الإجمالي بعد الخصم']];
+  let q = 0, v = 0;
+  d.orders.forEach((o) => o.items.forEach((it) => {
+    const cd = productCodeAndDesc(pMap.get(it.productId)), disc = o.discountRate || 0, line = Math.round(it.qty * it.unitPrice * (1 - disc / 100) * 100) / 100;
+    q += it.qty; v += line;
+    rows.push([String(o.invoiceNo || ''), String(o.orderNumber || ''), localDay(o.date), ST[o.status || 'unconfirmed'], cd.code, cd.desc, ST[it.status || 'unconfirmed'], it.status === 'delivered' ? String(it.deliveredAt || o.date).slice(0, 10) : '', it.qty, it.unitPrice, disc, line]);
+  }));
+  rows.push(['الإجمالي', '', '', '', '', '', '', '', q, '', '', Math.round(v * 100) / 100]);
+  return { name: 'تفاصيل الفواتير', rows, totalRow: rows.length - 1, moneyCols: [9, 11], widths: [12, 14, 12, 14, 16, 46, 14, 13, 9, 13, 9, 17] };
+}
+function checksSheet(d) {
+  const rows = [['رقم الشيك', 'البنك', 'المبلغ', 'تاريخ الاستلام', 'تاريخ التحصيل', 'الوجهة', 'تاريخ التسليم', 'الحالة']];
+  let t = 0;
+  d.checks.forEach((c) => { t += c.amount; rows.push([String(c.checkNumber || ''), c.bankName || '', c.amount, localDay(c.receivedDate || c.createdAt || ''), c.dueDate || '', c.deliveryType === 'bank' ? 'إيداع بالبنك' : 'تسليم بالمكتب', c.deliveryDate || '', CK_LABELS[c.status] || c.status]); });
+  rows.push(['الإجمالي', '', Math.round(t * 100) / 100, '', '', '', '', '']);
+  return { name: 'الشيكات', rows, totalRow: rows.length - 1, moneyCols: [2], widths: [14, 18, 14, 13, 13, 16, 13, 18] };
+}
+$('stExport').addEventListener('click', () => {
+  const ids = [...selectedIds]; if (!ids.length) { alert('اختار عميل واحد على الأقل'); return; }
+  const p = period(), data = ids.map((id) => getCustomerStatementDetailed(id, p)).filter(Boolean);
+  let sheets;
+  if (data.length === 1) sheets = [statementSheet(data[0]), invoicesSheet(data[0]), checksSheet(data[0]), statementSheet(data[0], { company: true })];
+  else {
+    const sum = [['العميل', 'الكود', 'النوع', 'رصيد أول المدة', 'مدين', 'دائن', 'رصيد آخر المدة', 'م/د']];
+    let tD = 0, tC = 0, tCl = 0, tO = 0;
+    data.forEach((d) => { sum.push([d.customer.name, d.customer.code || '', PAY_LABEL[customerPayType(d.customer)], d.opening, d.totals.debit, d.totals.credit, d.closing, mdLabel(d.closing)]); tO += d.opening; tD += d.totals.debit; tC += d.totals.credit; tCl += d.closing; });
+    sum.push(['الإجمالي', '', '', Math.round(tO * 100) / 100, Math.round(tD * 100) / 100, Math.round(tC * 100) / 100, Math.round(tCl * 100) / 100, '']);
+    sheets = [{ name: 'ملخص العملاء', rows: sum, totalRow: sum.length - 1, moneyCols: [3, 4, 5, 6], widths: [28, 14, 10, 16, 14, 14, 16, 8] }, ...data.map((d) => ({ ...statementSheet(d), name: d.customer.name }))];
+  }
+  const blob = buildXlsxMulti(sheets), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `كشف-حساب-${data.length === 1 ? data[0].customer.name : data.length + '-عميل'}-${p.from || 'البداية'}-${p.to || today()}.xlsx`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  alert(`تم سحب كشف ${data.length} عميل ✅`);
+});
+
+// ---------- مطابقة كشف الساب ----------
+let SOA = null, SOA_PARSED = null, SOA_ITEMS = [], soaFilter = 'diff';
+$('soaFrom').value = '2026-01-01';
+$('soaRun').addEventListener('click', async () => {
+  const f = $('soaFile').files[0]; if (!f) { alert('اختار ملف كشف الساب (xlsx) الأول'); return; }
+  $('soaMsg').textContent = '⏳ بقرا الملف...';
+  try { SOA_PARSED = parseSoaWorkbook(await readXlsx(await f.arrayBuffer())); runSoa(); $('soaMsg').textContent = ''; }
+  catch (e) { $('soaMsg').textContent = ''; alert('تعذّر قراءة الملف: ' + e.message); }
+});
+function runSoa() { SOA = previewSoaSync(SOA_PARSED, { from: $('soaFrom').value || '2026-01-01' }); renderSoa(); }
+const ST_INV = { match: ['✅ مطابقة', 'cleared'], amount_diff: ['⚠ القيمة مختلفة', 'bounced'], guess: ['🔗 نفس القيمة والتاريخ برقم مختلف', 'holding'], sap_only: ['ℹ في الساب بس (ملاحظة)', 'credit'], local_only: ['ℹ عندك بس', 'credit'] };
+function itemBox(payload, checked) { SOA_ITEMS.push(payload); return `<input type="checkbox" class="soa-chk" data-k="${SOA_ITEMS.length - 1}" ${checked ? 'checked' : ''}>`; }
+const effCls = (n) => (n > 0 ? 'debt' : n < 0 ? 'credit' : '');
+function totalsHtml(r) {
+  if (!r.explainTotals.length && !r.unexplainedTotal) return '';
+  return `<div class="card"><h2>🧭 مصدر الفروق (كل العملاء)</h2><table><thead><tr><th>المصدر</th><th>عدد</th><th>الأثر</th></tr></thead><tbody>${r.explainTotals.map((b) => `<tr><td style="white-space:normal;">${esc(b.label)}</td><td>${b.count}</td><td class="${effCls(b.total)}">${fmt(b.total)}</td></tr>`).join('')}<tr><td><b>غير مفسَّر</b></td><td></td><td class="${Math.abs(r.unexplainedTotal) > 1 ? 'debt' : ''}"><b>${fmt(r.unexplainedTotal)}</b></td></tr></tbody></table><p class="hint">الأثر موجب = الساب أعلى منك، سالب = إنت أعلى من الساب. "غير مفسَّر" لازم يبقى صفر؛ لو لأ راجع رصيد Summary في الملف.</p></div>`;
+}
+function explainHtml(x, r) {
+  const ex = x.explain, lab = new Map(ex.byCat.map((b) => [b.cat, b.label]));
+  return `<div style="margin:8px 0;"><b>🧭 مصدر الفرق (الساب ${fmt(x.sapClosing)} − رصيدك ${fmt(x.progClosing)} = ${fmt(x.closeDiff)})</b>
+    <table><thead><tr><th>المصدر</th><th>عدد</th><th>الأثر</th></tr></thead><tbody>${ex.byCat.map((b) => `<tr><td style="white-space:normal;">${esc(b.label)}</td><td>${b.count}</td><td class="${effCls(b.total)}">${fmt(b.total)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">مفيش فروق.</td></tr>'}<tr><td><b>غير مفسَّر</b></td><td></td><td class="${ex.unexplainedBad ? 'debt' : ''}"><b>${fmt(ex.unexplained)}</b></td></tr></tbody></table>
+    <details><summary class="muted" style="cursor:pointer;">تفاصيل كل بند (${ex.items.length})</summary><table><thead><tr><th>التاريخ</th><th>المصدر</th><th>البند</th><th>الأثر</th><th>الشرح</th></tr></thead><tbody>${ex.items.map((i) => `<tr><td>${esc(i.date)}</td><td style="white-space:normal;">${esc(lab.get(i.cat) || '')}</td><td style="white-space:normal;">${esc(i.label)}</td><td class="${effCls(i.effect)}">${fmt(i.effect)}</td><td style="white-space:normal;">${esc(i.detail)}</td></tr>`).join('')}</tbody></table></details>
+    ${ex.afterAsOf.length ? `<div class="hint">حركات عندك بعد تاريخ الكشف (${esc(r.asOf)}) مش محسوبة كفرق: ${ex.afterAsOf.map((a) => `${esc(a.type)} ${fmt(a.amount)}`).join('، ')}</div>` : ''}</div>`;
+}
+function exportSoa() {
+  if (!SOA) return;
+  const r = SOA, cats = r.explainTotals.map((t) => [t.cat, t.label]);
+  const allCats = ['opening', 'sap_other', 'sap_collection', 'sap_invoice', 'amount_diff', 'local_invoice', 'local_receipt', 'local_other'];
+  const LBL = { opening: 'رصيد قبل المقارنة', sap_other: 'حركات الشركة عندك ناقصة', sap_collection: 'تحصيلات في الساب بس', sap_invoice: 'فواتير في الساب بس', amount_diff: 'فرق قيمة', local_invoice: 'فواتير عندك بس', local_receipt: 'تحصيلات/شيكات عندك بس', local_other: 'مرتجعات/تسويات عندك بس' };
+  const head = [['مطابقة كشف الساب', `لحد ${r.asOf || '-'}`], ['المقارنة من', r.from], ['الأثر', 'موجب = الساب أعلى منك، سالب = إنت أعلى'], ['تاريخ السحب', today()], []];
+  const sum = [...head, ['العميل', 'الكود', 'رصيد الساب', 'رصيدك', 'الفرق', ...allCats.map((k) => LBL[k]), 'غير مفسَّر']];
+  const det = [...head, ['العميل', 'الكود', 'المصدر', 'التاريخ', 'البند', 'الأثر', 'الشرح']];
+  const aft = [...head, ['العميل', 'التاريخ', 'النوع', 'المستند', 'المبلغ']];
+  r.customers.forEach((x) => {
+    const m = new Map(x.explain.byCat.map((b) => [b.cat, b.total]));
+    sum.push([x.customer.name, x.customer.code || '', x.sapClosing, x.progClosing, x.closeDiff, ...allCats.map((k) => m.get(k) ?? ''), x.explain.unexplained]);
+    x.explain.items.forEach((i) => det.push([x.customer.name, x.customer.code || '', LBL[i.cat], i.date, i.label, i.effect, i.detail]));
+    x.explain.afterAsOf.forEach((a) => aft.push([x.customer.name, a.date, a.type, a.doc, a.amount]));
+  });
+  const un = [['الشيت', 'الكود', 'الاسم', 'الرصيد'], ...r.unmatched.map((u) => [u.sheet, u.account, u.name || '', u.balance])];
+  const sheets = [
+    { name: 'ملخص المطابقة', rows: sum, headerRow: head.length, moneyCols: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], widths: [28, 12, 14, 14, 14, 16, 16, 16, 16, 14, 18, 18, 16, 12] },
+    { name: 'تفاصيل الفروق', rows: det, headerRow: head.length, moneyCols: [5], widths: [26, 12, 26, 12, 60, 14, 50] },
+    { name: 'بعد تاريخ الكشف', rows: aft, headerRow: head.length, moneyCols: [4], widths: [26, 12, 20, 16, 14] },
+    { name: 'شيتات مش عندك', rows: un, widths: [24, 14, 28, 14], moneyCols: [3] },
+  ];
+  const blob = buildXlsxMulti(sheets), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `مطابقة-الساب-${r.asOf || today()}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  alert(`تم سحب تقرير المطابقة ✅ (${r.customers.length} عميل)`);
+}
+function renderSoa() {
+  SOA_ITEMS = [];
+  const r = SOA, out = $('soaOut');
+  let list = r.customers.filter((x) => soaFilter === 'all' || (soaFilter === 'diff' && x.hasDiff) || (soaFilter === 'add' && (x.counts.add > 0 || x.opening.adjust)));
+  const head = `<div class="card"><div class="row"><b>الملف لحد ${esc(r.asOf || '-')}</b><span class="muted">شيتات ${r.counts.sheets} — اتربطت بعملائك ${r.counts.matched} (فيها اختلاف ${r.counts.withDiff}، مطابقة ${r.counts.ok}) — عملاء عندك مش في الملف ${r.notInFile} — شيتات اتخطّت ${r.unmatched.length}</span></div>
+    <div class="row"><select id="soaFilter"><option value="diff" ${soaFilter === 'diff' ? 'selected' : ''}>اللي فيه اختلاف</option><option value="add" ${soaFilter === 'add' ? 'selected' : ''}>اللي فيه حاجة تتضاف</option><option value="all" ${soaFilter === 'all' ? 'selected' : ''}>الكل</option></select>
+    <button type="button" class="secondary" id="soaSelAll">تحديد كل الحركات الناقصة (الظاهرين)</button><button type="button" class="secondary" id="soaSelNone">إلغاء التحديد</button><button type="button" id="soaApply" disabled>✅ طبّق المحدد (0)</button><button type="button" class="secondary" id="soaExport">⬇ تقرير المطابقة (Excel)</button></div></div>`;
+  const cards = list.map((x) => {
+    const c = x.customer, o = x.opening;
+    const inv = x.invoices.filter((i) => i.status !== 'match').map((i) => {
+      const [lbl, cls] = ST_INV[i.status], s = i.sap, p = i.prog;
+      const left = s ? `الساب: فاتورة <b dir="ltr">${esc(s.ref || s.docNo)}</b> بتاريخ ${esc(s.date)} بمبلغ ${fmt(s.amount)}` : '';
+      const right = p ? `عندك: فاتورة <b dir="ltr">${esc(p.doc || '-')}</b> بتاريخ ${esc(p.date)} بمبلغ ${fmt(p.debit)}` : '';
+      return `<tr><td>${i.link ? itemBox(i.link, false) : ''}</td><td><span class="badge ${cls}">${lbl}</span></td><td style="white-space:normal;">${left}${left && right ? '<br>' : ''}${right}${i.link ? `<div class="hint">الاعتماد بيكتب رقم الساب <b dir="ltr">${esc(i.link.invoiceNo)}</b> على فاتورتك</div>` : ''}</td></tr>`;
+    }).join('');
+    const adds = x.moves.filter((m) => m.status === 'add').map((m) => `<tr><td>${itemBox(m.add, false)}</td><td>${m.sap.date ? esc(m.sap.date) : `<span class="hint">غير واضح ← ${esc(m.add.date)}</span>`}</td><td>${esc(m.sap.type)}</td><td dir="ltr">${esc(m.sap.docNo || (m.sap.manual ? 'سطر يدوي' : ''))}</td><td class="${m.sap.amount > 0 ? 'debt' : 'credit'}">${fmt(m.sap.amount)}</td><td style="white-space:normal;">${esc(m.sap.text || '')}</td></tr>`).join('');
+    const localOnly = x.moves.filter((m) => m.status === 'local_only').map((m) => `<li>${esc(m.prog.date)} — ${esc(m.prog.type)} — ${fmt(m.prog.debit - m.prog.credit)} <span class="muted">(${esc(m.prog.note || '')})</span></li>`).join('');
+    return `<details class="card" ${x.hasDiff ? 'open' : ''}><summary style="cursor:pointer;font-weight:700;">${esc(c.name)} <span class="muted" dir="ltr">${esc(c.code || '')}</span>
+      <span class="badge ${x.hasDiff ? 'holding' : 'cleared'}">${x.hasDiff ? '⚠ فيه اختلاف' : '✅ مطابق'}</span>
+      <span class="muted">رصيد الساب ${fmt(x.sapClosing)} — رصيدك ${fmt(x.progClosing)} — <b class="${Math.abs(x.closeDiff) > 1 ? 'debt' : ''}">الفرق ${fmt(x.closeDiff)}</b></span></summary>
+      <div class="row" style="margin:8px 0;"><div>رصيد أول ${esc(x.from || r.from)}: الساب <b>${fmt(o.sap)}</b> — عندك <b>${fmt(o.prog)}</b> — الفرق <b class="${Math.abs(o.diff) > 1 ? 'debt' : ''}">${fmt(o.diff)}</b></div>${o.adjust ? `<label class="hint">${itemBox(o.adjust, false)} تسوية الفرق ده كحركة بتاريخ ${esc(o.adjust.date)}</label>` : ''}</div>
+      ${explainHtml(x, r)}
+      <div class="hint">فواتير مطابقة ${x.counts.invMatch} — حركات مطابقة ${x.counts.moveMatch}</div>
+      ${inv ? `<table><thead><tr><th></th><th>الحالة</th><th>التفاصيل</th></tr></thead><tbody>${inv}</tbody></table>` : ''}
+      ${adds ? `<div class="hint" style="margin-top:8px;"><b>حركات في الساب ومش عندك (هتتضاف بنفس القيمة والاسم):</b></div><table><thead><tr><th></th><th>التاريخ</th><th>النوع</th><th>رقم المستند</th><th>المبلغ</th><th>ملاحظة الساب</th></tr></thead><tbody>${adds}</tbody></table>` : ''}
+      ${localOnly ? `<details style="margin-top:8px;"><summary class="muted" style="cursor:pointer;">حركات عندك ومش ظاهرة في الساب (تنبيه بس)</summary><ul style="font-size:12.5px;">${localOnly}</ul></details>` : ''}</details>`;
+  }).join('') || '<div class="card muted">مفيش عملاء في الفلتر ده.</div>';
+  const un = r.unmatched.length ? `<details class="card"><summary class="muted" style="cursor:pointer;">شيتات في الملف مش عندك (اتخطّت): ${r.unmatched.length}</summary><table><thead><tr><th>الشيت</th><th>الكود</th><th>الرصيد</th></tr></thead><tbody>${r.unmatched.map((u) => `<tr><td>${esc(u.sheet)}</td><td dir="ltr">${esc(u.account)}</td><td>${fmt(u.balance)}</td></tr>`).join('')}</tbody></table></details>` : '';
+  out.innerHTML = head + totalsHtml(r) + cards + un + (r.errors.length ? `<div class="alert"><ul>${r.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '');
+  $('soaFilter').addEventListener('change', (e) => { soaFilter = e.target.value; renderSoa(); });
+  $('soaSelAll').addEventListener('click', () => { out.querySelectorAll('.soa-chk').forEach((c) => { if (SOA_ITEMS[c.dataset.k].kind === 'add_movement') c.checked = true; }); soaCount(); });
+  $('soaSelNone').addEventListener('click', () => { out.querySelectorAll('.soa-chk').forEach((c) => { c.checked = false; }); soaCount(); });
+  out.querySelectorAll('.soa-chk').forEach((c) => c.addEventListener('change', soaCount));
+  $('soaApply').addEventListener('click', applySoa);
+  $('soaExport').addEventListener('click', exportSoa);
+  soaCount();
+}
+function soaCount() { const n = document.querySelectorAll('#soaOut .soa-chk:checked').length, b = $('soaApply'); if (b) { b.textContent = `✅ طبّق المحدد (${n})`; b.disabled = n === 0; } }
+function applySoa() {
+  const items = [...document.querySelectorAll('#soaOut .soa-chk:checked')].map((c) => SOA_ITEMS[c.dataset.k]);
+  if (!items.length) return;
+  if (!confirm(`هتطبّق ${items.length} تعديل. هننزّل نسخة احتياطية الأول تلقائياً. بعد الاعتماد متسجلش نفس التحصيلات تاني يدوي عشان ما تتكررش. تكمل؟`)) return;
+  downloadBackup();
+  const res = applySoaSync(items);
+  alert(`تم ✅\nحركات اتضافت: ${res.added}\nتسوية رصيد افتتاحي: ${res.openingAdjusted}\nأرقام فواتير اتربطت: ${res.linked}` + (res.skipped.length ? `\n⚠ اتخطّت:\n${res.skipped.slice(0, 8).join('\n')}` : ''));
+  refresh(); runSoa();
+}
+
+// ---------- التقادم ----------
+function renderAging() {
+  const rep = getAgingReport();
+  $('agingEmpty').style.display = rep.length ? 'none' : 'block';
+  $('agingBody').innerHTML = rep.map(({ customer, aging }) => {
+    const b = aging.buckets, t = b.d0_30 + b.d31_60 + b.d61_90 + b.d90plus;
+    return `<tr><td>${esc(customer.name)}</td><td>${fmt(b.d0_30)}</td><td>${fmt(b.d31_60)}</td><td class="${b.d61_90 > 0 ? 'debt' : ''}">${fmt(b.d61_90)}</td><td class="${b.d90plus > 0 ? 'debt' : ''}">${fmt(b.d90plus)}</td><td><b>${fmt(t)}</b></td></tr>`;
+  }).join('');
+}
+
+// ---------- تسوية أوردرات الكاش القديمة ----------
+function renderCashLegacy() {
+  const list = getCashLegacyPreview(), box = $('cashLegacyBox');
+  if (!list.length) { box.innerHTML = '<p class="muted">✅ مفيش أوردرات كاش قديمة محتاجة تسوية.</p>'; return; }
+  box.innerHTML = `<table><thead><tr><th></th><th>العميل</th><th>أوردرات</th><th>قيمة المسلَّم</th><th>رصيده الحالي</th><th>رصيده بعد التسوية</th></tr></thead><tbody>${list.map((x) => `<tr><td><input type="checkbox" class="cl-chk" value="${esc(x.customer.id)}" ${x.balanceAfter >= -0.5 ? 'checked' : ''}></td><td>${esc(x.customer.name)}</td><td>${x.orders}</td><td>${fmt(x.amount)}</td><td>${fmt(x.balance)}</td><td class="${x.balanceAfter < -0.5 ? 'credit' : ''}">${fmt(x.balanceAfter)}</td></tr>`).join('')}</tbody></table><button type="button" id="btnCashApply" style="margin-top:8px;">✅ سوّي العملاء المحددين</button>`;
+}
+$('cashLegacyBox').addEventListener('click', (e) => {
+  if (!e.target.closest('#btnCashApply')) return;
+  const ids = [...document.querySelectorAll('.cl-chk:checked')].map((c) => c.value);
+  if (!ids.length) { alert('حدد عميل واحد على الأقل'); return; }
+  if (!confirm(`هتتسجل سندات قبض نقدية تلقائية لأوردرات ${ids.length} عميل (بتاريخ تسليم كل أوردر). هننزّل نسخة احتياطية الأول تلقائياً. تكمل؟`)) return;
+  downloadBackup();
+  const r = applyCashSettlement(ids);
+  alert(`تم ✅\nعملاء: ${r.customers}\nأوردرات اتسوّت: ${r.orders}\nإجمالي التحصيل التلقائي: ${fmt(r.amount)}`);
+  refresh();
+});
+
+// ---------- أدوات ----------
+$('btnBulk').addEventListener('click', () => {
+  const box = $('bulkCustomers'); if (!box.value.trim()) { alert('الصق البيانات الأول'); return; }
+  const r = importCustomers(box.value); box.value = ''; refresh();
+  alert(`تم إضافة ${r.added} تاجر جديد ✅` + (r.coded ? `\nوإضافة كود لـ ${r.coded} تاجر موجود` : '') + (r.skipped.length ? `\nاتخطّيت ${r.skipped.length} مكرر: ${r.skipped.slice(0, 15).join('، ')}` : ''));
+});
+
+refresh();
+</script>
+</body>
+</html>
