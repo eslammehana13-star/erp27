@@ -65,7 +65,7 @@
 
 <div class="card">
   <h2>🗺 المدن — مين واقف ومين ماشي</h2>
-  <p class="hint">المدينة بتتعرّف من اسم التاجر أو الفرع. اللي مش باين منه مدينة بيتحسب «غير محدد».</p>
+  <p class="hint">المدينة بتيجي من حقل «المدينة» في سجل التاجر (صفحة العملاء ← تعديل). اللي مالوش مدينة بيتحسب «غير محدد» — مفيش تخمين من الاسم.</p>
   <div id="citiesWrap"></div>
 </div>
 
@@ -105,10 +105,12 @@ const CITIES = [
   ['المعاهد', ['المعاهد']],
   ['أخرى', []]
 ];
-const cityOf = (name) => {
-  const t = String(name || '').toLowerCase();
-  for (const [city, keys] of CITIES) if (keys.some((k) => t.includes(k))) return city;
-  return 'غير محدد';
+// المدينة من حقل صريح في سجل العميل — مفيش تخمين من الاسم
+const cityOf = (customer) => {
+  const raw = String((customer && customer.city) || '').trim();
+  if (!raw) return 'غير محدد';
+  const hit = CITIES.find(([city]) => city === raw);
+  return hit ? hit[0] : raw;
 };
 
 const state = { year: null, city: 'all' };
@@ -138,7 +140,7 @@ function build() {
   const cityAgg = new Map();
   rows.forEach((r) => {
     const c = cMap.get(r.customerId);
-    const city = cityOf(c ? (c.name + ' ' + (c.branch || '')) : r.name);
+    const city = cityOf(c);
     const x = cityAgg.get(city) || { city, dealers: 0, cur: 0, prev: 0, debt: 0, weak: 0, names: [] };
     x.dealers++; x.cur += r.curValue; x.prev += r.prevValue;
     x.debt += Math.max(Number(bal[r.customerId]) || 0, 0);
@@ -161,7 +163,7 @@ function build() {
   });
 
   // التجار
-  const dealers = rows.filter((r) => state.city === 'all' || cityOf((cMap.get(r.customerId) || {}).name || r.name) === state.city).map((r) => {
+  const dealers = rows.filter((r) => state.city === 'all' || cityOf(cMap.get(r.customerId)) === state.city).map((r) => {
     const debt = Math.max(Number(bal[r.customerId]) || 0, 0);
     const t = targets.get(r.customerId);
     const pctYtd = t && t.slabs[0] && t.slabs[0].pctYtd !== null ? t.slabs[0].pctYtd : null;
@@ -171,7 +173,7 @@ function build() {
     if (r.curValue === 0 && r.prevValue > 0) { reasons.push({ cls: 'none', txt: 'وقف عن الشراء' }); score += 4; }
     else if (r.valueGrowth !== null && r.valueGrowth < -20) { reasons.push({ cls: 'down', txt: `نازل ${pct(r.valueGrowth)}` }); score += 2.5 + Math.min(Math.abs(r.valueGrowth) / 40, 2); }
     if (pctYtd !== null && pctYtd < 60) { reasons.push({ cls: 'target', txt: `تارجت ${Math.round(pctYtd)}%` }); score += 2; }
-    return { ...r, debt, pctYtd, reasons, score, city: cityOf((cMap.get(r.customerId) || {}).name || r.name) };
+    return { ...r, debt, pctYtd, reasons, score, city: cityOf(cMap.get(r.customerId)) };
   }).filter((d) => d.reasons.length).sort((a, b) => b.score - a.score);
 
   render({ year, totCur, growth, totalDebt, cities, famsSorted, weakFams, dealers, totPrev });

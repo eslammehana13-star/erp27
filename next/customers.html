@@ -254,7 +254,7 @@ const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const CK_LABELS = { holding: 'في الحيازة', delivered_office: 'تم التسليم للمكتب', deposited_bank: 'تم الإيداع بالبنك', cleared: 'تم التحصيل', bounced: 'مرتد' };
 const PAY_LABEL = { cash: 'كاش', credit: 'ائتمان' };
-const FIELD_LABEL = { payType: 'النوع', openingBalance: 'الرصيد الافتتاحي', openingBalanceDate: 'تاريخ الرصيد الافتتاحي', creditLimit: 'الحد الائتماني', discountRate: 'الخصم', checkDays: 'أيام الشيك' };
+const FIELD_LABEL = { city: 'المدينة', payType: 'النوع', openingBalance: 'الرصيد الافتتاحي', openingBalanceDate: 'تاريخ الرصيد الافتتاحي', creditLimit: 'الحد الائتماني', discountRate: 'الخصم', checkDays: 'أيام الشيك' };
 let editingId = null;
 
 // ---------- تبويبات ----------
@@ -376,6 +376,7 @@ function renderCustomers() {
         <label class="f">النوع<select class="e-pay"><option value="credit" ${t === 'credit' ? 'selected' : ''}>ائتمان</option><option value="cash" ${t === 'cash' ? 'selected' : ''}>كاش</option></select></label>
         <label class="f">الحد الائتماني<input type="number" class="e-limit" min="0" value="${c.creditLimit || 0}"></label>
         <label class="f">الخصم %<input type="number" class="e-disc" min="0" max="100" step="0.5" value="${c.discountRate || 0}"></label>
+        <label class="f">المدينة<input class="e-city" value="${esc(c.city || '')}" placeholder="طنطا / المحلة / ..."></label>
         <label class="f">التصنيف<input class="e-cat" value="${esc(c.category || '')}"></label>
         <label class="f">الرصيد الافتتاحي<input type="number" class="e-open" value="${c.openingBalance || 0}"></label>
         <label class="f">تاريخه<input type="date" class="e-opendate" value="${c.openingBalanceDate ? String(c.openingBalanceDate).slice(0, 10) : ''}"></label>
@@ -384,7 +385,7 @@ function renderCustomers() {
       </div>${log.length ? `<details style="margin-top:6px;"><summary class="muted" style="cursor:pointer;">📜 سجل التغييرات (${log.length})</summary><ul style="font-size:12.5px;margin:4px 0 0;padding-inline-start:18px;">${log.map((l) => `<li>${new Date(l.date).toLocaleString('en-GB')} — ${esc(FIELD_LABEL[l.field] || l.field)}: ${esc(l.field === 'payType' ? (PAY_LABEL[l.from] || l.from) : l.from ?? '—')} ← ${esc(l.field === 'payType' ? (PAY_LABEL[l.to] || l.to) : l.to ?? '—')}</li>`).join('')}</ul></details>` : ''}</td></tr>`;
     }
     return `<tr data-id="${esc(c.id)}">
-      <td>${esc(c.name)}${c.category && c.category !== 'عام' ? ` <span class="muted">(${esc(c.category)})</span>` : ''}</td>
+      <td>${esc(c.name)}${c.city ? ` <span class="muted">· ${esc(c.city)}</span>` : ' <span class="muted">· مفيش مدينة</span>'}${c.category && c.category !== 'عام' ? ` <span class="muted">(${esc(c.category)})</span>` : ''}</td>
       <td dir="ltr">${esc(c.code || '-')}</td>
       <td><span class="badge ${t}">${PAY_LABEL[t]}</span></td>
       <td>${t === 'cash' ? '<span class="muted">—</span>' : fmt(c.creditLimit)}</td>
@@ -433,7 +434,7 @@ function saveCustomer(id, row) {
     if (!confirm(msg)) return;
   }
   updateCustomer(id, {
-    name: q('.e-name').value.trim() || old.name, code, category: q('.e-cat').value.trim() || 'عام', payType,
+    name: q('.e-name').value.trim() || old.name, code, city: q('.e-city').value.trim(), category: q('.e-cat').value.trim() || 'عام', payType,
     creditLimit: Number(q('.e-limit').value) || 0, discountRate: Number(q('.e-disc').value) || 0,
     openingBalance: Number(q('.e-open').value) || 0, openingBalanceDate: q('.e-opendate').value || null, checkDays: Number(q('.e-days').value) || 0,
   });
