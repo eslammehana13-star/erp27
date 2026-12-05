@@ -504,6 +504,8 @@ $('qcSave').addEventListener('click', () => {
     rowsCache.clear();
     refresh();
     let out = `اتحفظ عدّ ${r.saved} صنف ✅`;
+    const persisted = getDealerStockRows(dealerId).some((x) => x.count !== null && String(x.countDate || '').slice(0, 10) === $('qcDate').value);
+    if (r.saved && !persisted) out += ' · ⚠ دي معاينة: العدّ مش بيتحفظ في النسخة دي';
     if (r.replaced) out += ` · ${r.replaced} اتستبدل (كان متعدّ نفس اليوم)`;
     if (r.notFound.length) out += ` · ⚠ ${r.notFound.length} كود مش موجود: ${r.notFound.slice(0, 8).join('، ')}`;
     if (r.bad.length) out += ` · ⚠ ${r.bad.length} سطر مش مفهوم`;
