@@ -99,6 +99,7 @@ if (location.protocol === 'file:') {
         ['invoices.html', '📄 الفواتير'],
         ['customers.html', '💰 العملاء'],
         ['visit.html', '🧭 زيارة تاجر'],
+        ['followups.html', '📝 سجل المتابعة'],
         ['dealer-stock.html', '🏬 مخزون التجار'],
         ['inventory.html', '📦 المخزون'],
         ['checks.html', '🧾 الشيكات'],
@@ -133,6 +134,7 @@ if (location.protocol === 'file:') {
       'promos.html': '🏷️',
       'dealer-stock.html': '🏬',
       'visit.html': '🧭',
+      'followups.html': '📝',
       'checks.html': '🧾',
       'sellout.html': '📤',
       'supply.html': '🚚',
@@ -341,7 +343,7 @@ if (location.protocol === 'file:') {
       } catch (e) {}
     });
 
-    const load = () => import('./erp-data-layer.js');
+    const load = () => import('./erp-data-layer.js?v=fu1');
 
     document.getElementById('navBackup').addEventListener(
       'click',

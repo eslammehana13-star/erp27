@@ -14,7 +14,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:12px;b
 <div class="card"><div class="row"><select id="yr"></select><span class="muted">قارن بـ</span><select id="cy"></select><span class="muted">ضريبة %</span><input type="number" id="vat" value="14" min="0" readonly title="ثابتة 14% (قاعدة الأرقام في erp27)" style="width:70px"></div></div>
 <div class="card" id="s1"></div><div class="card" id="s2"></div><div class="card" id="s3"></div><div class="card" id="s4"></div><div class="card" id="s5"></div><div class="card" id="s6"></div>
 <script type="module">
-import { esc, initStorage, getFactRows, getDealerTargetsOverview, getMonthlyScorecard, getSupplyAnalysis, getSelloutAnalysis, getDealerSellThrough } from './erp-data-layer.js';
+import { esc, initStorage, getFactRows, getDealerTargetsOverview, getMonthlyScorecard, getSupplyAnalysis, getSelloutAnalysis, getDealerSellThrough } from './erp-data-layer.js?v=fu1';
 initStorage();
 const $=i=>document.getElementById(i),n=v=>Math.round(v||0).toLocaleString('en-US'),pc=(a,b)=>b>0?Math.round(a/b*1000)/10:null,sg=v=>`<span class="${v>=0?'up':'dn'}">${v>=0?'+':''}${n(v)}</span>`;
 const kp=(l,v,s='')=>`<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="label">${s}</div></div>`;

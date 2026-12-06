@@ -31,6 +31,7 @@ const STORAGE_KEYS = {
   STOCK_STATUS: 'erp_stock_status_log',
   DEALER_STOCK: 'erp_dealer_stock',
   VISIT_NOTES: 'erp_visit_notes', // ملاحظات زيارات التجار
+  FOLLOWUPS: 'erp_followups', // سجل المتابعة (زيارة/مكالمة/تحصيل/ورقة) مربوط بتاجر
   LEDGER_ADJUSTMENTS: 'erp_ledger_adjustments',
   DEALER_TARGETS: 'erp_dealer_targets', // تارجت التجار (Slabs + بوتاجاز)
   SELLOUT: 'erp_sellout', // سيل أوت البروموترز (عمليات add/void من شيت البروموتر)

@@ -99,7 +99,7 @@
 </div>
 
 <script type="module">
-import { esc, initStorage, downloadBackup } from './erp-data-layer.js';
+import { esc, initStorage, downloadBackup } from './erp-data-layer.js?v=fu1';
 import { buildXlsxMulti } from './xlsx-writer.js';
 import { loadHome, buildMonthReport, loadSellout, loadSelloutDealer, buildSelloutReport, loadMyNumbers, saveBaselineSales } from './index.js';
 initStorage();
@@ -204,7 +204,7 @@ render();
 </script>
 
 <script type="module">
-import { esc, getAgingReport, getActiveOrders, getPromos, localToday } from './erp-data-layer.js';
+import { esc, getAgingReport, getActiveOrders, getPromos, localToday } from './erp-data-layer.js?v=fu1';
 const fmt = (n) => (Math.round(Number(n) || 0)).toLocaleString('en-US');
 const today = localToday();
 const items = [];

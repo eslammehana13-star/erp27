@@ -78,6 +78,11 @@
   <p class="muted" id="emptyHint">مفيش تجار مسجلين. ضيفهم من صفحة العملاء الأول.</p>
 </div>
 
+<div class="card" id="dueCard">
+  <h2>📌 متابعات النهاردة والمتأخرة</h2>
+  <div id="dueBox"></div>
+</div>
+
 <div class="card">
   <h2>👥 مين تزوره النهاردة</h2>
   <p class="muted">مرتّبين حسب الحاجة: مديونية متأخرة، مخزون ناقص، بيع بطيء، ونواقص الانتشار. دوس «افتح» عشان تشوف شاشة الزيارة.</p>
@@ -136,20 +141,16 @@
 </div>
 
 <div class="card" id="notesCard">
-  <h2>📝 ملاحظة بعد الزيارة</h2>
-  <div class="row">
-    <label class="f" style="min-width:100%;">اللي اتفق عليه في الزيارة<textarea id="noteText" rows="3" placeholder="مثال: طلب 20 بوتاجاز 5 شعلة، طلب تأجيل تحصيل شيك 30 يوم، ركّب بانر العرض..."></textarea></label>
-  </div>
-  <div class="row">
-    <label class="f" style="max-width:180px;">التاريخ<input type="date" id="noteDate"></label>
-    <button type="button" id="btnSaveNote">💾 حفظ الملاحظة</button>
-  </div>
+  <h2>📝 سجل المتابعة والزيارة</h2>
+  <p class="muted" id="fuSummary"></p>
+  <div class="row"><button type="button" id="btnFu">➕ سجل متابعة / ملاحظة زيارة</button><a href="followups.html" class="muted" style="font-weight:700;">فتح سجل المتابعة الكامل ↗</a></div>
   <div id="notesList" style="margin-top:10px;"></div>
 </div>
 
 <script type="module">
-import { esc, initStorage, getAll, getAllCustomerBalances, STORAGE_KEYS, getCustomerBalance, getCustomerAging, getDealerTargetProgress, getDeliveredLines, getFamilies, getActiveProducts, productFamily, updateCustomer, localToday, addVisitNote, getVisitNotes } from './erp-data-layer.js';
+import { esc, initStorage, getAll, getAllCustomerBalances, STORAGE_KEYS, getCustomerBalance, getCustomerAging, getDealerTargetProgress, getDeliveredLines, getFamilies, getActiveProducts, productFamily, updateCustomer, localToday, addVisitNote, getVisitNotes } from './erp-data-layer.js?v=fu1';
 import { getDealerStockRows, importCountText } from './dealer-stock-data.js';
+import { FU_STATUS, listFollowups, dealerSummary, summaryLine, openFollowupDialog, renderDueList } from './followups.js?v=1';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
@@ -158,7 +159,6 @@ const dayOf = (d) => String(d || '').slice(0, 10);
 const STATUS_LABEL = { unconfirmed: 'غير مؤكد', confirmed: 'مؤكد', release: 'Release', delivered: 'متسلّم' };
 const today = localToday();
 $('visitDate').value = today;
-$('noteDate').value = today;
 
 const params = new URLSearchParams(location.search);
 let dealerId = params.get('c') || '';
@@ -232,10 +232,12 @@ function renderNeeds(id) {
 }
 
 function renderNotes(id) {
-  const notes = id ? getVisitNotes(id).slice(0, 6) : [];
-  $('notesList').innerHTML = notes.length
-    ? notes.map((n) => `<div class="note"><div class="d">${dayOf(n.date || n.createdAt)}</div><div>${esc(n.text || '')}</div></div>`).join('')
-    : '<p class="muted">مفيش ملاحظات مسجلة للتاجر ده.</p>';
+  $('fuSummary').innerHTML = id ? summaryLine(dealerSummary(id)) : '';
+  const fus = id ? listFollowups(id).slice(0, 8) : [];
+  const old = id ? getVisitNotes(id).slice(0, 4) : [];
+  const rows = fus.map((f) => `<div class="note"><div class="d">${dayOf(f.date)} · ${esc(f.type)} · ${esc(FU_STATUS[f.status] || f.status)}${f.nextDate ? ' · الجاية ' + esc(f.nextDate) : ''}</div><div>${esc(f.done || '-')}${f.next ? ' <b>← الجاي:</b> ' + esc(f.next) : ''}</div></div>`)
+    .concat(old.map((n) => `<div class="note"><div class="d">${dayOf(n.date || n.createdAt)} · ملاحظة زيارة قديمة</div><div>${esc(n.text || '')}</div></div>`));
+  $('notesList').innerHTML = rows.length ? rows.join('') : '<p class="muted">مفيش متابعات مسجلة للتاجر ده.</p>';
 }
 
 const rowsCache = new Map();
@@ -391,7 +393,7 @@ function renderToday() {
   const withOrders = new Set(getAll(STORAGE_KEYS.SALES_ORDERS).map((o) => o.customerId));
 
   const list = getAll(STORAGE_KEYS.CUSTOMERS)
-    .filter((c) => withStock.has(c.id) || withOrders.has(c.id))
+    .filter((c) => withStock.has(c.id) || withOrders.has(c.id) || dealerSummary(c.id).openCount > 0)
     .map((c) => {
       const balance = Number(balances[c.id]) || 0;
       const limit = Number(c.creditLimit) || 0;
@@ -409,8 +411,11 @@ function renderToday() {
       if (missing > 0) { score += 2; reasons.push(`${missing} ${missing === 1 ? 'عائلة ناقصة' : 'عائلات ناقصة'}`); }
       if (age === null) { score += 1; reasons.push('مفيش عدّ'); }
       else if (age > 30) { score += 1; reasons.push(`آخر عدّ ${age} يوم`); }
+      const fu = dealerSummary(c.id);
+      if (fu.overdue) { score += 3; reasons.push('متابعة متأخرة'); }
+      else if (fu.dueToday) { score += 1; reasons.push('متابعة النهاردة'); }
       const goal = overLimit || balance > 0 ? '💰 تحصيل' : zeroItems > 0 ? '🛒 أوردر' : missing > 0 ? '📤 تحريك سيل أوت' : '👋 متابعة';
-      return { c, score, reasons, goal };
+      return { c, score, reasons, goal, fuOverdue: fu.overdue };
     })
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score)
@@ -418,7 +423,7 @@ function renderToday() {
 
   $('todayEmpty').style.display = list.length ? 'none' : 'block';
   $('todayBody').innerHTML = list.map((x) => `<tr>
-    <td>${esc(x.c.name || '')}${x.c.code ? ` <span class="muted" dir="ltr">${esc(x.c.code)}</span>` : ''}</td>
+    <td>${esc(x.c.name || '')}${x.fuOverdue ? ' <span class="badge stop">متابعة متأخرة</span>' : ''}${x.c.code ? ` <span class="muted" dir="ltr">${esc(x.c.code)}</span>` : ''}</td>
     <td>${x.c.dealerType === 'big' ? 'كبير' : x.c.dealerType === 'spread' ? 'انتشار' : '—'}</td>
     <td class="muted">${esc(x.reasons.join(' · '))}</td>
     <td><b>${esc(x.goal)}</b></td>
@@ -438,6 +443,7 @@ $('todayBody').addEventListener('click', (e) => {
 
 function refresh() {
   rowsCache.clear();
+  renderDueList($('dueBox'), refresh);
   renderToday();
   renderStatus(dealerId);
   renderType(dealerId);
@@ -480,18 +486,9 @@ $('btnCopyList').addEventListener('click', async () => {
   }
 });
 
-$('btnSaveNote').addEventListener('click', () => {
+$('btnFu').addEventListener('click', () => {
   if (!dealerId) { alert('اختار تاجر الأول'); return; }
-  const text = $('noteText').value;
-  if (!text.trim()) { alert('اكتب الملاحظة الأول'); return; }
-  try {
-    addVisitNote(dealerId, text, $('noteDate').value);
-    $('noteText').value = '';
-    renderNotes(dealerId);
-    alert('اتحفظت الملاحظة ✅');
-  } catch (e) {
-    alert('⚠ ' + e.message);
-  }
+  openFollowupDialog(dealerId, { type: 'زيارة', onSave: refresh });
 });
 
 $('qcDate').value = today;

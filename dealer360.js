@@ -1,4 +1,4 @@
-import { esc, localDay, getDealer360, getDealerSellThrough } from './erp-data-layer.js';
+import { esc, localDay, getDealer360, getDealerSellThrough } from './erp-data-layer.js?v=fu1';
 import { getDealer360Extra } from './dealer360-data.js';
 const MON = ['يناير','فبراير','مارس','إبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const n = (v) => Math.round(v || 0).toLocaleString('en-US');

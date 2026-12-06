@@ -248,8 +248,9 @@ import {
   getCustomerStatementDetailed, productCodeAndDesc, localDay, getCashLegacyPreview, applyCashSettlement, deleteRecord, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup,
   zeroCustomerBalances, undoCustomerZero, getCustomerZeroInfo,
   resetDealerStock, undoDealerStockReset, getDealerStockResetInfo,
-} from './erp-data-layer.js?v=czero2';
+} from './erp-data-layer.js?v=fu1';
 import { readXlsx } from './xlsx-reader.js';
+import { openFollowupDialog, summaryMap, summaryLine } from './followups.js?v=1';
 import { buildXlsxMulti } from './xlsx-writer.js';
 
 initStorage();
@@ -369,6 +370,7 @@ function renderCustomers() {
   const agingMap = new Map(getAgingReport().map((r) => [r.customer.id, r.aging.buckets || {}]));
   const lateChecks = new Map();
   getChecksOverdue().forEach((k) => lateChecks.set(k.customerId, (lateChecks.get(k.customerId) || 0) + 1));
+  const fuMap = summaryMap();
   const bounced = new Set(getAll(STORAGE_KEYS.CHECKS).filter((k) => k.status === 'bounced').map((k) => k.customerId));
   let list = getAll(STORAGE_KEYS.CUSTOMERS).filter((c) => (!q || `${c.name} ${c.code || ''}`.toLowerCase().includes(q))
     && (flt === 'all' || (flt === 'debtors' && (bal[c.id] || 0) > 0) || (flt === 'cash' && customerPayType(c) === 'cash') || (flt === 'credit' && customerPayType(c) === 'credit') || (flt === 'over' && overIds.has(c.id)) || (flt === 'nocity' && !String(c.city || '').trim())));
@@ -393,7 +395,7 @@ function renderCustomers() {
       </div>${log.length ? `<details style="margin-top:6px;"><summary class="muted" style="cursor:pointer;">📜 سجل التغييرات (${log.length})</summary><ul style="font-size:12.5px;margin:4px 0 0;padding-inline-start:18px;">${log.map((l) => `<li>${new Date(l.date).toLocaleString('en-GB')} — ${esc(FIELD_LABEL[l.field] || l.field)}: ${esc(l.field === 'payType' ? (PAY_LABEL[l.from] || l.from) : l.from ?? '—')} ← ${esc(l.field === 'payType' ? (PAY_LABEL[l.to] || l.to) : l.to ?? '—')}</li>`).join('')}</ul></details>` : ''}</td></tr>`;
     }
     return `<tr data-id="${esc(c.id)}">
-      <td>${esc(c.name)}${c.category && c.category !== 'عام' ? ` <span class="muted">(${esc(c.category)})</span>` : ''}</td>
+      <td>${esc(c.name)}${c.category && c.category !== 'عام' ? ` <span class="muted">(${esc(c.category)})</span>` : ''}<div style="white-space:normal;font-size:12px;">${summaryLine(fuMap.get(c.id))}</div></td>
       <td dir="ltr">${esc(c.code || '-')}</td>
       <td><span class="badge ${t}">${PAY_LABEL[t]}</span></td>
       <td>${t === 'cash' ? '<span class="muted">—</span>' : fmt(c.creditLimit)}</td>
@@ -412,6 +414,7 @@ function renderCustomers() {
       })()}</td>
       <td class="row-actions">
         ${b > 0 ? `<button data-collect="${esc(c.id)}" data-amt="${Math.round(b)}">تحصيل</button>` : ''}
+        <button class="secondary" data-fu="${esc(c.id)}">سجل متابعة</button>
         <button class="secondary" data-stmt="${esc(c.id)}">كشف حساب</button>
         ${b > 0 ? `<button class="secondary" data-remind="${esc(c.id)}">تذكير واتساب</button>` : ''}
         <button class="secondary" data-edit="${esc(c.id)}">تعديل</button>
@@ -441,6 +444,7 @@ $('custBody').addEventListener('change', (e) => {
 $('custBody').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.collect) { openTab('t_coll'); const sel = $('r_customer'); if (sel) { sel.value = b.dataset.collect; sel.dispatchEvent(new Event('change')); } const amt = $('r_amount'); if (amt) amt.value = b.dataset.amt || ''; amt && amt.focus(); return; }
+  if (b.dataset.fu) { openFollowupDialog(b.dataset.fu, { onSave: refresh }); return; }
   if (b.dataset.edit) { editingId = b.dataset.edit; renderCustomers(); }
   else if (b.dataset.cancel) { editingId = null; renderCustomers(); }
   else if (b.dataset.save) saveCustomer(b.dataset.save, b.closest('tr'));
