@@ -98,11 +98,24 @@ if (location.protocol === 'file:') {
       clearTimeout(note._t);
       note._t = setTimeout(() => { el.style.display = 'none'; }, 2600);
     };
-    const isErp = (k) => String(k).startsWith('erp_');
-    const set = Storage.prototype.setItem, rem = Storage.prototype.removeItem;
+    // قفل كتابة صارم على مستوى التخزين نفسه: أي محاولة كتابة/حذف/تصفير في المعاينة بتتلغي،
+    // مش بس أزرار الواجهة. بيغطي المسارات اللي مش ظاهرة: التهيئة، الاستيراد، الاسترجاع، التصفير، إقفال الشهر.
+    const set = Storage.prototype.setItem, rem = Storage.prototype.removeItem, clr = Storage.prototype.clear;
     let blockedSinceAlert = false;
-    Storage.prototype.setItem = function (k, v) { if (isErp(k)) { blockedSinceAlert = true; note(); return; } return set.call(this, k, v); };
-    Storage.prototype.removeItem = function (k) { if (isErp(k)) { blockedSinceAlert = true; note(); return; } return rem.call(this, k); };
+    Storage.prototype.setItem = function (k, v) { blockedSinceAlert = true; note(); return; };
+    Storage.prototype.removeItem = function (k) { blockedSinceAlert = true; note(); return; };
+    Storage.prototype.clear = function () { blockedSinceAlert = true; note(); return; };
+    // كتابة مباشرة على الكائن نفسه (بعض المكتبات بتستخدم localStorage.key = value)
+    try {
+      const raw = window.localStorage;
+      const proxy = new Proxy(raw, {
+        get(t, prop) { const v = t[prop]; return typeof v === 'function' ? v.bind(t) : v; },
+        set() { blockedSinceAlert = true; note(); return true; },
+        deleteProperty() { blockedSinceAlert = true; note(); return true; },
+        defineProperty() { blockedSinceAlert = true; note(); return true; }
+      });
+      Object.defineProperty(window, 'localStorage', { configurable: true, get: () => proxy });
+    } catch (e) { /* لو المتصفح منع، القفل فوق شغال على Storage.prototype */ }
     // أي رسالة «تم الحفظ» من الصفحة لازم تقول الحقيقة في المعاينة
     const origAlert = window.alert.bind(window);
     window.alert = function (m) {
