@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حسابات الساب الشهرية</title>
+<style>
+  :root { --bg:#F4F5F6; --card:#fff; --text:#1B1F23; --muted:#5F6A73; --primary:#111; --danger:#C8102E; --ok:#1B8A5A; --border:#DDE1E4; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+  h1 { font-size: 22px; margin: 0 0 12px; } h2 { font-size: 16px; margin: 0 0 10px; }
+  .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13.5px; }
+  th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-size: 12.5px; } .muted { color: var(--muted); font-size: 12.5px; }
+  .bad { color: var(--danger); font-weight: 700; } .good { color: var(--ok); font-weight: 700; }
+  select { padding: 5px 8px; font-size: 13px; max-width: 260px; }
+  button { padding: 8px 14px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .num { direction: ltr; text-align: left; }
+  .tag { display:inline-block; padding:2px 9px; border-radius:10px; font-size:12px; font-weight:700; }
+  .t-code { background:#E8F6EF; color:#1B8A5A; } .t-name { background:#FFF4D6; color:#7A5A19; } .t-none { background:#EEE; color:#555; }
+</style>
+<link rel="stylesheet" href="theme.css?v=live1">
+<script src="preupdate-backup.js?v=1"></script>
+<script src="theme.js?v=live2"></script>
+</head>
+<body>
+<h1>🔄 حسابات الساب الشهرية</h1>
+<div class="card">
+  <p class="muted" style="margin:0 0 8px">اختار ملف حسابات الساب (xlsx). الملف بيتقرا على جهازك بس ومبيتبعتش ولا بيتحفظ. اللي بيتحفظ بس أرصدة وحركات العملاء اللي إنت تأكدهم.</p>
+  <input type="file" id="file" accept=".xlsx">
+  <span class="muted" id="fileInfo"></span>
+</div>
+<div class="card" id="matchCard" style="display:none">
+  <h2>١) مطابقة العملاء</h2>
+  <p class="muted" id="matchSummary"></p>
+  <table><thead><tr><th>✔</th><th>حساب الساب</th><th>اسم الساب</th><th>رصيد الساب</th><th>العميل في البرنامج</th><th>المطابقة</th></tr></thead><tbody id="matchBody"></tbody></table>
+  <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button id="btnSave">💾 احفظ المؤكَّدين فقط</button><span class="muted" id="saveInfo"></span></div>
+</div>
+<div class="card" id="checkCard" style="display:none">
+  <h2>٢) مقارنة الأرصدة: الساب مقابل البرنامج</h2>
+  <p class="muted" id="checkSummary"></p>
+  <table><thead><tr><th>العميل</th><th>رصيد الساب</th><th>رصيد البرنامج</th><th>الفرق</th><th>حركات الساب في الشهر</th></tr></thead><tbody id="checkBody"></tbody></table>
+</div>
+<script type="module">
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerBalanceAsOf } from './erp-data-layer.js?v=fu2';
+import { readXlsx } from './xlsx-reader.js';
+initStorage();
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
+const STOP = new Set(['for','home','appliances','applainces','appliance','and','his','the','trade','trading','mall','group','co','company','electronic','electronics','of','al','el','agencies','center','store','ltd','shop']);
+const digits = (v) => String(v ?? '').replace(/\D/g, '');
+const norm = (s) => String(s || '').toLowerCase().replace(/[\u00a0]/g, ' ').replace(/[^a-z0-9\u0600-\u06FF ]/g, ' ').replace(/\b(al|el)(?=[a-z])/g, '').split(/\s+/).filter((w) => w && !STOP.has(w));
+function score(a, b) {
+  const A = new Set(norm(a)), B = new Set(norm(b));
+  if (!A.size || !B.size) return 0;
+  let i = 0; A.forEach((w) => { if (B.has(w)) i++; });
+  return i / Math.min(A.size, B.size) * (i / Math.max(A.size, B.size) * 0.5 + 0.5);
+}
+let parsed = null, rowsUI = [];
+const asOfFrom = (label) => {
+  const m = /([A-Za-z]{3})[-\s]?(\d{2,4})/.exec(label || ''); if (!m) return null;
+  const mon = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[1].toLowerCase()); if (mon < 0) return null;
+  const y = m[2].length === 2 ? 2000 + Number(m[2]) : Number(m[2]);
+  const last = new Date(Date.UTC(y, mon + 1, 0)).getUTCDate();
+  return `${y}-${String(mon + 1).padStart(2, '0')}-${String(last).padStart(2, '0')}`;
+};
+const typeCode = (t) => /beg/i.test(t) ? 'B' : /invoice/i.test(t) ? 'I' : /collect/i.test(t) ? 'C' : String(t || '');
+function parse(wb) {
+  const sum = wb.sheets.find((s) => /summary/i.test(s.name)); if (!sum) throw new Error('مفيش شيت Summary في الملف');
+  const head = sum.rows.find((r) => r.some((c) => /balance as of/i.test(String(c))));
+  const label = head ? String(head.find((c) => /balance as of/i.test(String(c)))) : '';
+  const accounts = new Map();
+  sum.rows.forEach((r) => { const a = digits(r[0]); if (a.length >= 6 && typeof r[2] === 'number') accounts.set(a, { account: a, name: String(r[1] || '').replace(/\u00a0/g, ' ').trim(), balance: r[2], rows: [] }); });
+  wb.sheets.forEach((sh) => {
+    if (sh === sum) return;
+    const hi = sh.rows.findIndex((r) => String(r[0]).trim() === 'Account'); if (hi < 0) return;
+    const H = sh.rows[hi].map((h) => String(h || '').trim().toLowerCase());
+    const col = (re) => H.findIndex((h) => re.test(h));
+    const cDoc = col(/^document number/), cRef = col(/^reference/), cDD = col(/^document date/), cPD = col(/^posting date/), cTy = col(/^document type/), cAm = col(/^amount/), cTx = col(/^text/);
+    if (cAm < 0 || cTy < 0) return;
+    const body = sh.rows.slice(hi + 1);
+    const cnt = new Map(); body.forEach((r) => { const a = digits(r[0]); if (accounts.has(a)) cnt.set(a, (cnt.get(a) || 0) + 1); });
+    const main = [...cnt.entries()].sort((x, y) => y[1] - x[1])[0]; if (!main) return;
+    const acc = accounts.get(main[0]);
+    body.forEach((r) => {
+      if (typeof r[cAm] !== 'number') return;
+      const a = digits(r[0]);
+      if (a && a !== main[0]) return;
+      const ty = String(r[cTy] || '').trim();
+      if (!a && (!ty || /^(ending\s+)?balance$/i.test(ty))) return; /* صف الإجمالي مش حركة */
+      acc.rows.push({ d: String((cPD >= 0 && r[cPD]) || (cDD >= 0 && r[cDD]) || '').slice(0, 10), t: typeCode(ty), doc: String(r[cDoc] || ''), ref: String(r[cRef] || ''), a: r[cAm], x: String((cTx >= 0 && r[cTx]) || '').slice(0, 60), adj: a ? 0 : 1 });
+    });
+  });
+  return { asOf: asOfFrom(label), label, accounts: [...accounts.values()] };
+}
+function render() {
+  const custs = getAll(STORAGE_KEYS.CUSTOMERS);
+  rowsUI = parsed.accounts.map((acc) => {
+    let best = null, how = 'none';
+    const byCode = custs.find((c) => digits(c.code) && digits(c.code) === acc.account || digits(c.sapAccount) === acc.account && digits(c.sapAccount));
+    if (byCode) { best = byCode; how = 'code'; }
+    else { let bs = 0; custs.forEach((c) => { const s = score(c.name, acc.name); if (s > bs) { bs = s; best = c; } }); how = bs >= 0.6 ? 'name' : 'none'; if (how === 'none') best = null; }
+    return { acc, cust: best ? best.id : '', how, on: how === 'code' };
+  });
+  const opts = (sel) => `<option value="">— مش بتاعي / مش متأكد —</option>${custs.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map((c) => `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}${c.code ? ' (' + esc(c.code) + ')' : ''}</option>`).join('')}`;
+  $('matchBody').innerHTML = rowsUI.map((r, i) => `<tr data-i="${i}"><td><input type="checkbox" class="on" ${r.on ? 'checked' : ''}></td><td dir="ltr">${esc(r.acc.account)}</td><td>${esc(r.acc.name)}</td><td class="num">${fmt(r.acc.balance)}</td><td><select class="sel">${opts(r.cust)}</select></td><td><span class="tag ${r.how === 'code' ? 't-code' : r.how === 'name' ? 't-name' : 't-none'}">${r.how === 'code' ? 'كود' : r.how === 'name' ? 'اسم قريب — أكّد' : 'مفيش'}</span></td></tr>`).join('');
+  const n = (h) => rowsUI.filter((r) => r.how === h).length;
+  $('matchSummary').textContent = `${parsed.accounts.length} حساب في الملف (رصيد لحد ${parsed.asOf || parsed.label}). متطابق بالكود: ${n('code')}، اسم قريب محتاج تأكيدك: ${n('name')}، مفيش مطابقة: ${n('none')}. مفيش عميل بيتعمل من الملف، وغير المؤكَّد مبيتحفظش.`;
+  $('matchCard').style.display = '';
+}
+$('matchBody').addEventListener('change', (e) => {
+  const tr = e.target.closest('tr'); if (!tr) return; const r = rowsUI[Number(tr.dataset.i)];
+  if (e.target.classList.contains('sel')) { r.cust = e.target.value; tr.querySelector('.on').checked = !!r.cust; }
+});
+$('file').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { parsed = parse(await readXlsx(await f.arrayBuffer())); $('fileInfo').textContent = ' ✔ ' + f.name; render(); }
+  catch (err) { alert('⚠ ' + (err.message || err)); }
+});
+$('btnSave').addEventListener('click', () => {
+  const chosen = [...$('matchBody').querySelectorAll('tr')].map((tr) => ({ tr, r: rowsUI[Number(tr.dataset.i)] })).filter((x) => x.tr.querySelector('.on').checked && x.tr.querySelector('.sel').value);
+  if (!chosen.length) { alert('اختار عميل واحد على الأقل وعلّم عليه'); return; }
+  const ids = chosen.map((x) => x.tr.querySelector('.sel').value);
+  if (new Set(ids).size !== ids.length) { alert('⚠ في عميل مختار لأكتر من حساب. راجع الاختيارات.'); return; }
+  if (!confirm(`حفظ ${chosen.length} عميل مؤكَّد؟ (الباقي مبيتحفظش)`)) return;
+  const old = getAll(STORAGE_KEYS.SAP_STATEMENTS);
+  const keep = old.filter((o) => !ids.includes(o.customerId) && !chosen.some((x) => x.r.acc.account === o.account));
+  const add = chosen.map((x) => ({ id: 'sap_' + x.r.acc.account, customerId: x.tr.querySelector('.sel').value, account: x.r.acc.account, sapName: x.r.acc.name, asOf: parsed.asOf, balance: x.r.acc.balance, rows: x.r.acc.rows, savedAt: new Date().toISOString() }));
+  localStorage.setItem(STORAGE_KEYS.SAP_STATEMENTS, JSON.stringify([...keep, ...add]));
+  $('saveInfo').textContent = `اتحفظ ${add.length} عميل.`;
+  renderCheck();
+});
+function renderCheck() {
+  const list = getAll(STORAGE_KEYS.SAP_STATEMENTS); if (!list.length) return;
+  const names = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c.name]));
+  const body = list.map((s) => {
+    const erp = Math.round(getCustomerBalanceAsOf(s.customerId, s.asOf) * 100) / 100;
+    const diff = Math.round((s.balance - erp) * 100) / 100;
+    const from = s.asOf ? s.asOf.slice(0, 8) + '01' : '';
+    const mv = s.rows.filter((r) => r.d && r.d >= from && r.d <= s.asOf);
+    return { s, erp, diff, mv };
+  });
+  const bad = body.filter((b) => Math.abs(b.diff) >= 1).length;
+  $('checkSummary').textContent = `رصيد لحد ${list[0].asOf}. ${body.length} عميل، منهم ${bad} فيهم فرق (أكتر من جنيه). الفرق = الساب − البرنامج.`;
+  $('checkBody').innerHTML = body.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).map((b) => `<tr><td>${esc(names.get(b.s.customerId) || '(محذوف)')}</td><td class="num">${fmt(b.s.balance)}</td><td class="num">${fmt(b.erp)}</td><td class="num ${Math.abs(b.diff) >= 1 ? 'bad' : 'good'}">${fmt(b.diff)}</td><td class="muted">${b.mv.length ? b.mv.map((r) => `${r.d.slice(5)} ${r.t === 'I' ? 'فاتورة' : r.t === 'C' ? 'تحصيل' : r.t} ${fmt(r.a)}`).join(' · ').slice(0, 200) : '—'}</td></tr>`).join('');
+  $('checkCard').style.display = '';
+}
+renderCheck();
+</script>
+</body>
+</html>

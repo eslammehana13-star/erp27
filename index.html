@@ -28,7 +28,7 @@
 </style>
 <link rel="stylesheet" href="theme.css?v=live1">
 <script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live1"></script>
+<script src="theme.js?v=live2"></script>
 </head>
 <body>
 <nav><a href="index.html" class="active">🏠 الرئيسية</a></nav>
@@ -99,7 +99,7 @@
 </div>
 
 <script type="module">
-import { esc, initStorage, downloadBackup } from './erp-data-layer.js?v=fu1';
+import { esc, initStorage, downloadBackup } from './erp-data-layer.js?v=fu2';
 import { buildXlsxMulti } from './xlsx-writer.js';
 import { loadHome, buildMonthReport, loadSellout, loadSelloutDealer, buildSelloutReport, loadMyNumbers, saveBaselineSales } from './index.js';
 initStorage();
@@ -204,7 +204,7 @@ render();
 </script>
 
 <script type="module">
-import { esc, getAgingReport, getActiveOrders, getPromos, localToday } from './erp-data-layer.js?v=fu1';
+import { esc, getAgingReport, getActiveOrders, getPromos, localToday } from './erp-data-layer.js?v=fu2';
 const fmt = (n) => (Math.round(Number(n) || 0)).toLocaleString('en-US');
 const today = localToday();
 const items = [];

@@ -61,7 +61,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 
 <link rel="stylesheet" href="theme.css?v=live1">
 <script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live1"></script>
+<script src="theme.js?v=live2"></script>
 </head>
 
 <body>
@@ -172,7 +172,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 </div>
 
 <script type="module">
-import { esc, initStorage, importSellout, pullSellout, getSetting, setSetting, getSelloutAnalysis, getSelloutDetail } from './erp-data-layer.js?v=fu1';
+import { esc, initStorage, importSellout, pullSellout, getSetting, setSetting, getSelloutAnalysis, getSelloutDetail } from './erp-data-layer.js?v=fu2';
 import { buildXlsxMulti } from './xlsx-writer.js';
 initStorage();
 const $ = (i) => document.getElementById(i), n = (v) => Math.round(v || 0).toLocaleString('en-US'), t = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
