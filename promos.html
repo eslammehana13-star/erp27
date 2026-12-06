@@ -236,7 +236,7 @@ function buildPromoReport() {
     });
     totalAll += val; piecesAll += pieces;
     return { acc, name: d.name, items, val, pieces, missN, otherN };
-  }).sort((a, b) => b.val - a.val);
+  }).filter((d) => d.pieces > 0).sort((a, b) => b.val - a.val);   // التاجر اللي ماشتراش في الشهر مالوش شيت
   PROMO_REPORT = { ym, perDealer, missing, fromOtherList, totalAll, piecesAll, linesIn, linesOther };
   renderPromoReport();
 }
