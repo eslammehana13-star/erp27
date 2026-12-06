@@ -101,10 +101,12 @@ if (location.protocol === 'file:') {
     // قفل كتابة صارم على مستوى التخزين نفسه: أي محاولة كتابة/حذف/تصفير في المعاينة بتتلغي،
     // مش بس أزرار الواجهة. بيغطي المسارات اللي مش ظاهرة: التهيئة، الاستيراد، الاسترجاع، التصفير، إقفال الشهر.
     const set = Storage.prototype.setItem, rem = Storage.prototype.removeItem, clr = Storage.prototype.clear;
+    const rawLS = window.localStorage;
+    const isLocal = (ctx) => ctx === rawLS;
     let blockedSinceAlert = false;
-    Storage.prototype.setItem = function (k, v) { blockedSinceAlert = true; note(); return; };
-    Storage.prototype.removeItem = function (k) { blockedSinceAlert = true; note(); return; };
-    Storage.prototype.clear = function () { blockedSinceAlert = true; note(); return; };
+    Storage.prototype.setItem = function (k, v) { if (!isLocal(this)) return set.call(this, k, v); blockedSinceAlert = true; note(); return; };
+    Storage.prototype.removeItem = function (k) { if (!isLocal(this)) return rem.call(this, k); blockedSinceAlert = true; note(); return; };
+    Storage.prototype.clear = function () { if (!isLocal(this)) return clr.call(this); blockedSinceAlert = true; note(); return; };
     // كتابة مباشرة على الكائن نفسه (بعض المكتبات بتستخدم localStorage.key = value)
     try {
       const raw = window.localStorage;
