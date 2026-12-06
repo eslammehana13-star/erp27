@@ -272,9 +272,12 @@ function renderPromoReport() {
   const all = r.perDealer;
   const shown = PROMO_SHOW_ALL || !trade.length ? all : all.filter((d) => isTradeDealer(d.acc));
   r.shown = shown; r.tradeN = trade.length; r.hiddenN = all.length - shown.length;
+  // التحذيرات بتعد اللي ظاهر على الشاشة بس، عشان ما تتقريش كأنها عن التجار المخفيين
+  const shownOther = shown.reduce((a, d) => a + d.otherN, 0);
+  const shownMissingItems = shown.flatMap((d) => d.items.filter((i) => i.noList).map((i) => i.mat));
   const warn = [];
-  if (r.fromOtherList.length) warn.push(`<div class="note"><b>⚠ ${r.fromOtherList.length} سطر مسعّر من قايمة مش قايمة الشهر</b> — قايمة ${esc(r.ym)} نفسها مش مرفوعة، فالسعر جاي من أقرب قايمة معروفة. الأسطر دي متوسمة في التفاصيل، وسعرها مش سعر الشهر ده.</div>`);
-  if (r.missing.length) warn.push(`<div class="note"><b>⚠ ${r.missing.length} سطر موديله مش في قايمة الأسعار</b> — السعر فاضي مش صفر: ${esc(r.missing.slice(0, 6).map((m) => m.mat).join('، '))}${r.missing.length > 6 ? '…' : ''}</div>`);
+  if (shownOther) warn.push(`<div class="note"><b>⚠ ${shownOther} سطر مسعّر من قايمة مش قايمة الشهر</b> — قايمة ${esc(r.ym)} نفسها مش مرفوعة، فالسعر جاي من أقرب قايمة معروفة. الأسطر دي متوسمة في التفاصيل، وسعرها مش سعر الشهر ده.</div>`);
+  if (shownMissingItems.length) warn.push(`<div class="note"><b>⚠ ${shownMissingItems.length} سطر موديله مش في قايمة الأسعار</b> — السعر فاضي مش صفر: ${esc(shownMissingItems.slice(0, 6).join('، '))}${shownMissingItems.length > 6 ? '…' : ''}</div>`);
   const detail = (d) => `<tr class="pr-det"><td colspan="8">
       <table><thead><tr><th>Code</th><th>Quantity</th><th>List Price</th><th>سعر العرض</th><th>Total</th><th>المصدر</th><th>العرض ساري</th></tr></thead><tbody>
       ${d.items.map((i) => `<tr><td dir="ltr">${esc(i.mat)}</td><td class="num">${fmt(i.qty)}</td><td class="num">${i.noList ? '<span class="bad">مش في القايمة</span>' : f2(i.price)}</td><td class="num">${i.promo ? `<b>${f2(i.pPrice)}</b>` : '<span class="muted">—</span>'}</td><td class="num">${i.noList ? '—' : f2(i.tot)}</td><td>${i.noList ? 'مش في القايمة' : (i.otherList ? `قايمة تانية${i.from ? ' ' + esc(i.from) : ''}` : 'قايمة الشهر')}</td><td class="muted">${i.promo ? esc(i.prFrom) + ' ← ' + esc(i.prTo || 'مفتوح') : '—'}</td></tr>`).join('')}
