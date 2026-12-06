@@ -108,6 +108,7 @@
   .ok-t { color: var(--ok); font-weight: 700; }
   .cc-row td { background: #F3ECFD; }
   .cc-badge { background: #E2D4F7; color: #4B2A82; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 10px; margin-inline-start: 4px; white-space: nowrap; }
+.trk label{display:block;font-size:10.5px;color:var(--muted,#5F6A73);margin-bottom:2px}.trk-in{width:100%;font-size:12px;padding:2px 5px}
 </style>
 <link rel="stylesheet" href="theme.css?v=live1">
 <script src="preupdate-backup.js?v=1"></script>
@@ -209,7 +210,7 @@
   <div id="ordFilters" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;"></div>
   <input type="text" id="orderSearch" placeholder="🔍 دور باسم عميل أو رقم طلبية (البحث يشمل الأرشيف)..." style="width:100%; margin-bottom:8px;">
   <table>
-    <thead><tr><th>العميل</th><th>التاريخ</th><th>رقم الطلبية</th><th>العد التنازلي</th><th>الحالة</th><th>إيميل</th><th>الإجمالي</th><th>إجراءات</th></tr></thead>
+    <thead><tr><th>العميل</th><th>التاريخ</th><th>رقم الطلبية</th><th>تتبع الريليز والتسليم</th><th>العد التنازلي</th><th>الحالة</th><th>إيميل</th><th>الإجمالي</th><th>إجراءات</th></tr></thead>
     <tbody id="ordersTable"></tbody>
   </table>
   <p class="muted" id="ordersEmpty" style="display:none">لا توجد فواتير بعد.</p>
@@ -330,7 +331,7 @@ import {
   localDay, customerPayType, getCustomerBalance, createCookerCreditOrder, settleCookerCredit, getCookerCreditOrders,
 } from './erp-data-layer.js?v=fu1';
 import { buildXlsx } from './xlsx-writer.js';
-import { openReleaseEmail } from './release-email.js?v=2';
+import { openReleaseEmail } from './release-email.js?v=3';
 document.getElementById('btnReleaseEmail').addEventListener('click', () => openReleaseEmail({ getBalance: getCustomerBalance, setRelease: (id) => updateOrderStatus(id, 'release', null), onDone: () => refresh() }));
 
 /** نص المنتج في القايمة: كود — وصف — سعر (الكود بيتضاف لو الاسم مش بادئ بيه) */
@@ -889,8 +890,9 @@ function renderOrdersTable() {
     renewal: o => renewalIds.has(o.id),
     deferred: o => !!o.deferred,
     cooker: o => !!o.cookerCredit,
+    onway: o => !o.deferred && !o.cookerCredit && (o.status === 'confirmed' || o.status === 'release'),
   };
-  const FLABEL = { all: 'الكل', unconfirmed: '⚠ غير مؤكد', renewal: '⏳ محتاج تجديد', deferred: '⏳ مؤجّل', cooker: '🔥 ائتمان بوتاجاز' };
+  const FLABEL = { all: 'الكل', unconfirmed: '⚠ غير مؤكد', renewal: '⏳ محتاج تجديد', deferred: '⏳ مؤجّل', cooker: '🔥 ائتمان بوتاجاز', onway: '🚚 في الطريق' };
   document.getElementById('ordFilters').innerHTML = Object.keys(FILTERS).map(k => `<button type="button" class="secondary fbtn ${ordFilter === k ? 'on' : ''}" data-f="${k}">${FLABEL[k]} (${orders.filter(FILTERS[k]).length})</button>`).join('');
   orders = orders.filter(FILTERS[ordFilter]);
   if (!query) orders = orders.slice(0, 60);
@@ -936,6 +938,10 @@ function renderOrdersTable() {
             <button class="secondary" data-save-num="${o.id}">حفظ</button>
           </div>
         </td>
+        <td style="min-width:150px;">${(() => {
+          const late = o.etd && o.status !== 'delivered' && o.etd < localDay() ? Math.round((new Date(localDay()) - new Date(o.etd)) / 86400000) : 0;
+          return `<div class="trk"><label>Finance Release<input type="text" class="trk-in" data-trk="financeRelease" data-id="${o.id}" value="${esc(o.financeRelease || '')}"></label><label>Delivery No<input type="text" class="trk-in" data-trk="deliveryNo" data-id="${o.id}" value="${esc(o.deliveryNo || '')}"></label><label>ETD<input type="date" class="trk-in" data-trk="etd" data-id="${o.id}" value="${esc(o.etd || '')}"></label>${late ? `<span class="countdown expired">متأخر ${late} يوم</span>` : ''}</div>`;
+        })()}</td>
         <td>${o.deferred ? '<span class="countdown warn">⏳ مؤجّل</span>' : `<span class="countdown ${cdClass}">${cdLabel}</span>`}</td>
         <td><select class="status-select ${o.status || 'unconfirmed'}" data-order-status="${o.id}">${statusOptions(o.status || 'unconfirmed')}</select></td>
         <td style="text-align:center;"><input type="checkbox" data-email-sent="${o.id}" ${o.sentByEmail ? 'checked' : ''} title="تم الإرسال بالإيميل"></td>
@@ -948,6 +954,7 @@ function renderOrdersTable() {
         </td>
       </tr>`;
   }).join('');
+  tbody.querySelectorAll('[data-trk]').forEach(inp => inp.addEventListener('change', () => { updateRecord(STORAGE_KEYS.SALES_ORDERS, inp.dataset.id, { [inp.dataset.trk]: inp.value.trim() }); if (inp.dataset.trk === 'etd') renderOrdersTable(); }));
   tbody.querySelectorAll('[data-toggle]').forEach(btn => btn.addEventListener('click', () => openItemsModal(btn.dataset.toggle)));
   tbody.querySelectorAll('[data-order-status]').forEach(sel => sel.addEventListener('change', (e) => {
     const ord = getAll(STORAGE_KEYS.SALES_ORDERS).find(x => x.id === sel.dataset.orderStatus);

@@ -26,7 +26,7 @@ export function buildEmail(rows) {
   const balanceBearing = sentences.length > 0;
   if (has('check') && balanceBearing) sentences.push(LINES.check);
   if (has('check') && !balanceBearing) sentences.push(LINES.check);
-  const table = rows.map((r) => [r.name, r.so, '', '', '', CASES[r.kase].word + (r.note ? ' - ' + r.note : '')]);
+  const table = rows.map((r) => [r.name, r.so, r.fin || '', r.del || '', r.etd || '', CASES[r.kase].word + (r.note ? ' - ' + r.note : '')]);
   const textLines = [LINES.greeting, LINES.sap, ''];
   if (sentences.length) textLines.push(LINES.to, ...sentences, '');
   textLines.push(COLS.join('\t'), ...table.map((t) => t.join('\t')));
@@ -85,7 +85,7 @@ export function openReleaseEmail(opts = {}) {
   q('#reClose').addEventListener('click', () => back.remove());
   const gather = () => [...back.querySelectorAll('tbody tr[data-i]')].filter((tr) => tr.querySelector('.rSel').checked).map((tr) => {
     const o = withNo[Number(tr.dataset.i)];
-    return { name: custs.get(o.customerId)?.name || '(محذوف)', so: String(o.orderNumber).trim(), kase: tr.querySelector('.rCase').value, hasBalance: tr.querySelector('.rBal').checked, note: tr.querySelector('.rNote').value.trim() };
+    return { name: custs.get(o.customerId)?.name || '(محذوف)', so: String(o.orderNumber).trim(), kase: tr.querySelector('.rCase').value, hasBalance: tr.querySelector('.rBal').checked, note: tr.querySelector('.rNote').value.trim(), fin: o.financeRelease || '', del: o.deliveryNo || '', etd: o.etd || '' };
   });
   q('#reGen').addEventListener('click', () => {
     const rows = gather();
