@@ -57,8 +57,20 @@
   <div id="hCmp"></div>
 </div>
 
+
+<div class="card">
+  <h2>٤) التوقع الشهري</h2>
+  <div class="row">
+    <label class="f" style="max-width:170px;">شهر التوقع<input type="month" id="fMonth"></label>
+    <span class="muted" id="fNote"></span>
+    <button type="button" id="fDl">⬇ نزّل التوقع (xlsx)</button>
+  </div>
+  <div id="fOut"></div>
+</div>
+
 <script type="module">
-import { esc, initStorage, getSalesHistory, validateSalesHistory, applySalesHistory, getTradeDealers, setTradeDealers, storageUsage } from './erp-data-layer.js?v=fu7';
+import { esc, initStorage, getSalesHistory, validateSalesHistory, applySalesHistory, getTradeDealers, setTradeDealers, storageUsage, getSetting, setSetting } from './erp-data-layer.js?v=fu7';
+import { buildXlsxMulti } from './xlsx-writer.js';
 initStorage();
 const $ = (i) => document.getElementById(i);
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -100,6 +112,10 @@ function doApply() {
     alert(`تم ✅\nعميل-شهر: ${r.counts.dealerMonth}\nموديل-شهر: ${r.counts.modelMonth}\nالحجم في التخزين: ${Math.round(r.bytes / 1024)} كيلو\nإجمالي التخزين: ${Math.round(r.storedBytes / 1024)} كيلو`);
     PENDING = null; $('hPrev').innerHTML = ''; $('hFile').value = '';
     renderStored(); renderCmp();
+if (!document.querySelector('#fMonth').value) { const hh = getSalesHistory(); const last = hh && hh.months && hh.months.length ? hh.months[hh.months.length - 1] : ''; if (last) document.querySelector('#fMonth').value = monthAdd(last, 1); }
+buildForecast();
+$('fMonth').addEventListener('change', buildForecast);
+$('fDl').addEventListener('click', downloadForecast);
   } catch (err) { alert('⚠ ' + (err.message || err)); }
 }
 
@@ -164,8 +180,87 @@ function renderCmp() {
       ${rows.map((r) => `<tr><td>${esc(r.name)}</td><td class="num">${esc(r.code)}</td><td class="num">${fmt(r.qtyCur)}</td><td class="num">${fmt2(r.cur)}</td><td class="num">${fmt2(r.prev)}</td><td>${growthCell(r)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">مفيش بيانات</td></tr>'}
     </tbody></table>`;
 }
+
+// ---------- التوقع الشهري ----------
+const FORECAST_KEY = 'erp_forecast_submitted';   // { 'code|YYYY-MM': رقم }
+function forecastSubmitted() { const o = getSetting(FORECAST_KEY, null); return o && typeof o === 'object' ? o : {}; }
+function monthAdd(ym, n) { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function dealerMonthVal(h, code, ym) { const v = (h.dealerMonth || {})[code + '|' + ym]; return Array.isArray(v) ? Number(v[1]) || 0 : 0; }
+
+function buildForecast() {
+  const h = getSalesHistory();
+  if (!h) { $('fOut').innerHTML = ''; return; }
+  const ym = $('fMonth').value; if (!ym) { $('fOut').innerHTML = ''; return; }
+  const [y, m] = ym.split('-').map(Number);
+  const ymPrev = (y - 1) + '-' + String(m).padStart(2, '0');
+  const runMonths = [monthAdd(ym, -1), monthAdd(ym, -2), monthAdd(ym, -3)];
+  const hasPrev = (h.months || []).includes(ymPrev);
+  const submitted = forecastSubmitted();
+  // نمو السنة: بيتحسب من آخر سنة فيها بيانات فعلية (مش سنة التوقع نفسها)
+  const yearsInData = [...new Set((h.months || []).map((x) => Number(x.slice(0, 4))))].sort();
+  const gYear = yearsInData.length ? yearsInData[yearsInData.length - 1] : y;
+  const gCurMonths = (h.months || []).filter((x) => x.startsWith(String(gYear)));
+  const rows = Object.entries(h.dealers || {}).map(([code, name]) => {
+    const prevSame = dealerMonthVal(h, code, ymPrev);
+    const runAvg = runMonths.map((x) => dealerMonthVal(h, code, x)).reduce((a, b) => a + b, 0) / 3;
+    const curMonths = gCurMonths;
+    const prevMonths = gCurMonths.map((x) => (gYear - 1) + x.slice(4));
+    const curSum = curMonths.reduce((a, x) => a + dealerMonthVal(h, code, x), 0);
+    const prevSum = prevMonths.reduce((a, x) => a + dealerMonthVal(h, code, x), 0);
+    const growth = prevSum > 0 ? curSum / prevSum : null;
+    let sug = null, basis = '';
+    if (prevSame > 0 && growth !== null) { sug = prevSame * Math.min(Math.max(growth, 0.5), 2); basis = 'نفس الشهر × نمو السنة'; }
+    else if (runAvg > 0) { sug = runAvg; basis = 'معدل آخر 3 شهور'; }
+    else if (prevSame > 0) { sug = prevSame; basis = 'نفس الشهر (مفيش نمو محسوب)'; }
+    return { code, name, prevSame, runAvg, growth, sug: sug === null ? 0 : Math.round(sug), basis, sub: Number(submitted[code + '|' + ym]) || 0 };
+  }).filter((r) => r.prevSame || r.runAvg || r.sub).sort((a, b) => b.sug - a.sug);
+  const tSug = rows.reduce((a, r) => a + r.sug, 0), tSub = rows.reduce((a, r) => a + r.sub, 0), tPrev = rows.reduce((a, r) => a + r.prevSame, 0);
+  $('fNote').innerHTML = hasPrev ? `فيه بيانات ${esc(ymPrev)} لنفس الشهر.` : `⚠ مفيش بيانات ${esc(ymPrev)} في التاريخ، فالتوقع بيتحسب من معدل آخر 3 شهور.`;
+  $('fOut').innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><div class="label">${esc(ymPrev)} نفس الشهر</div><div class="value">${fmt(tPrev)}</div></div>
+      <div class="kpi"><div class="label">إجمالي المقترح</div><div class="value">${fmt(tSug)}</div></div>
+      <div class="kpi"><div class="label">إجمالي اللي كتبته</div><div class="value ${tSub ? 'good' : 'muted'}">${fmt(tSub)}</div></div>
+      <div class="kpi"><div class="label">الفرق عن المقترح</div><div class="value ${tSub > tSug ? 'bad' : 'good'}">${tSub ? fmt(tSub - tSug) : '—'}</div></div>
+    </div>
+    <table><thead><tr><th>التاجر</th><th>كود</th><th>نفس الشهر ${esc(ymPrev)}</th><th>معدل آخر 3 شهور</th><th>نمو السنة</th><th>المقترح</th><th>أساس المقترح</th><th>الرقم اللي هتقدمه</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr data-code="${esc(r.code)}"><td>${esc(r.name)}</td><td class="num">${esc(r.code)}</td><td class="num">${fmt(r.prevSame)}</td><td class="num">${fmt(r.runAvg)}</td><td>${r.growth === null ? '<span class="muted">—</span>' : `<span class="${r.growth >= 1 ? 'good' : 'bad'}">${Math.round((r.growth - 1) * 1000) / 10}%</span>`}</td><td class="num"><b>${fmt(r.sug)}</b></td><td class="muted" style="font-size:12px">${esc(r.basis)}</td><td><input type="number" class="f-sub" data-code="${esc(r.code)}" value="${r.sub || ''}" placeholder="${r.sug}" style="width:120px"></td></tr>`).join('') || '<tr><td colspan="8" class="muted">مفيش بيانات كفاية</td></tr>'}
+    </tbody></table>`;
+  $('fOut').querySelectorAll('.f-sub').forEach((inp) => inp.addEventListener('change', () => {
+    const sub = forecastSubmitted();
+    const k = inp.dataset.code + '|' + ym;
+    const v = Number(inp.value) || 0;
+    if (v) sub[k] = v; else delete sub[k];
+    setSetting(FORECAST_KEY, sub);
+    const subs = [...$('fOut').querySelectorAll('.f-sub')].reduce((a, x) => a + (Number(x.value) || 0), 0);
+    const kpis = $('fOut').querySelectorAll('.kpi .value');
+    if (kpis[2]) { kpis[2].textContent = fmt(subs); kpis[2].className = 'value ' + (subs ? 'good' : 'muted'); }
+    if (kpis[3]) { kpis[3].textContent = subs ? fmt(subs - tSug) : '—'; kpis[3].className = 'value ' + (subs > tSug ? 'bad' : 'good'); }
+  }));
+}
+
+function downloadForecast() {
+  const h = getSalesHistory(); const ym = $('fMonth').value;
+  if (!h || !ym) { alert('اختار الشهر الأول'); return; }
+  const [y, m] = ym.split('-').map(Number); const ymPrev = (y - 1) + '-' + String(m).padStart(2, '0');
+  const submitted = forecastSubmitted();
+  const rows = Object.entries(h.dealers || {}).map(([code, name]) => {
+    const prevSame = dealerMonthVal(h, code, ymPrev);
+    const runAvg = [monthAdd(ym, -1), monthAdd(ym, -2), monthAdd(ym, -3)].map((x) => dealerMonthVal(h, code, x)).reduce((a, b) => a + b, 0) / 3;
+    const sub = Number(submitted[code + '|' + ym]) || 0;
+    return { code, name, prevSame, runAvg, sub };
+  }).filter((r) => r.prevSame || r.runAvg || r.sub);
+  const out = [['التاجر', 'كود الحساب', 'نفس الشهر السنة اللي فاتت', 'معدل آخر 3 شهور', 'الرقم المقدم'], ...rows.map((r) => [r.name, r.code, Math.round(r.prevSame), Math.round(r.runAvg), r.sub]), ['الإجمالي', '', Math.round(rows.reduce((a, r) => a + r.prevSame, 0)), Math.round(rows.reduce((a, r) => a + r.runAvg, 0)), rows.reduce((a, r) => a + r.sub, 0)]];
+  const blob = buildXlsxMulti([{ name: 'توقع ' + ym, rows: out, moneyCols: [2, 3, 4], widths: [34, 14, 22, 20, 16], totalRow: out.length - 1 }]);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `توقع-${ym}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 $('hYear').addEventListener('input', renderCmp);
 renderStored(); renderCmp();
+if (!document.querySelector('#fMonth').value) { const hh = getSalesHistory(); const last = hh && hh.months && hh.months.length ? hh.months[hh.months.length - 1] : ''; if (last) document.querySelector('#fMonth').value = monthAdd(last, 1); }
+buildForecast();
+$('fMonth').addEventListener('change', buildForecast);
+$('fDl').addEventListener('click', downloadForecast);
 </script>
 </body>
 </html>
