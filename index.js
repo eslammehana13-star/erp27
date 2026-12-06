@@ -3,7 +3,7 @@ import {
   getDealerTargetsOverview, getDealerTargetProgress, getOverCreditLimitCustomers, getAtpWatchlist, getAtpAgeDays,
   getOrdersNeedingRenewal, getDeferredOrders, getChecksDueSoon, getChecksOverdue, getCookerCreditOrders,
   getDaysSinceLastBackup, getSelloutAnalysis, getSelloutDetail, getSetting, setSetting,
-} from './erp-data-layer.js?v=fu4';
+} from './erp-data-layer.js?v=fu5';
 
 const VAT = 14; // مبيعات الشهر صافي ÷1.14 (قسم 2 في erp27.md)
 const f0 = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -61,7 +61,7 @@ export function loadHome(period) {
   const bk = getDaysSinceLastBackup();
   add('backup', 'نسخة احتياطية', 'warn', bk === null ? ['لسه معملتش نسخة احتياطية خالص'] : bk >= 7 ? [`آخر نسخة من ${bk} يوم`] : []);
 
-  return { period, year, sales, active, score: sc.kpis.length ? sc.overallScore : null, debt, slabs, slabTotal: ov.length, divs, top, atp, atpAge: getAtpAgeDays(), tiles };
+  return { period, year, sales, active, score: sc.kpis.length ? sc.scoreLabel : null, debt, slabs, slabTotal: ov.length, divs, top, atp, atpAge: getAtpAgeDays(), tiles };
 }
 
 // ============================================================
@@ -121,7 +121,7 @@ export function loadMyNumbers(period) {
 export function buildMonthReport(d) {
   const head = [['تقرير شهر', d.period], ['أساس المبيعات', 'صافي بعد خصم التاجر ÷1.14'], ['أساس المديونيات', 'شامل الضريبة'], []];
   const hr = head.length;
-  const sum = [...head, ['المؤشر', 'القيمة'], ['مبيعات الشهر (صافي)', d.sales], ['درجة تارجت الشهر %', d.score === null ? 'مفيش KPIs' : d.score], ['عملاء نشطين هذا الشهر', d.active],
+  const sum = [...head, ['المؤشر', 'القيمة'], ['مبيعات الشهر (صافي)', d.sales], ['درجة تارجت الشهر', d.score === null ? 'مفيش KPIs' : d.score], ['عملاء نشطين هذا الشهر', d.active],
     ['تجار الـ Slabs (إجمالي)', d.slabTotal], ['تحت Slab 1', d.slabs.under], ['وصلوا Slab 1', d.slabs.s1], ['وصلوا Slab 2', d.slabs.s2], ['وصلوا Slab 3', d.slabs.s3], ['إجمالي المديونيات (شامل الضريبة)', d.debt]];
   const tot = d.divs.reduce((s, x) => s + x.value, 0) || 1;
   const cat = [...head, ['الفئة', 'المبيعات (صافي)', '% من الإجمالي'], ...d.divs.map((x) => [x.name, x.value, Math.round((x.value / tot) * 1000) / 10])];

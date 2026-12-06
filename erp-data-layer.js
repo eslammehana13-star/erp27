@@ -2707,8 +2707,12 @@ function getKpiProgress(kpiId) {
 function getMonthlyScorecard(period) {
   const kpis = getAll(STORAGE_KEYS.KPIS).filter((k) => k.period === period).map((k) => getKpiProgress(k.id)).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
   const overallScore = Math.round(kpis.reduce((sum, k) => sum + k.weightedScore, 0) * 100) / 100;
-  const totalWeight = kpis.reduce((sum, k) => sum + k.weight, 0);
-  return { period, kpis, overallScore, totalWeight };
+  // الأوزان بتتخزن أرقام، بس بنأمّنها هنا عشان أي سجل قديم فيه وزن نص ما يخرّبش المجموع
+  const totalWeight = Math.round(kpis.reduce((sum, k) => sum + (Number(k.weight) || 0), 0) * 100) / 100;
+  // الدرجة الخام = مجموع (نسبة الإنجاز × الوزن)، فأقصى درجة ممكنة = مجموع الأوزان. لو المجموع مش 100 لازم تتقرا "X من Y"
+  const overallScoreNormalized = totalWeight > 0 ? Math.round((overallScore / totalWeight) * 1000) / 10 : 0;
+  const scoreLabel = Math.abs(totalWeight - 100) < 0.01 ? `${overallScore}%` : `${overallScore}% من ${totalWeight}%`;
+  return { period, kpis, overallScore, totalWeight, overallScoreNormalized, scoreLabel };
 }
 
 // ------------------------------------------------------------

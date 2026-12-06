@@ -69,7 +69,7 @@
       <div class="kpis" id="dashStrip"></div>
       <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;">
         <div id="gauges" style="display:flex;gap:12px;flex-wrap:wrap;flex:1;min-width:300px;"></div>
-        <div class="overall"><div class="muted">Overall KPI Achievement</div><div class="num" id="overallNum">0%</div></div>
+        <div class="overall"><div class="muted">Overall KPI Achievement</div><div class="num" id="overallNum">0%</div><div class="muted" id="overallOf" style="font-size:12px;"></div></div>
       </div>
       <div style="overflow-x:auto;"><table><thead><tr><th>KPI</th><th>الوزن</th><th>المحقق</th><th>الهدف</th><th>الفرق (الهدف − المحقق)</th><th>الإنجاز</th><th>السكور</th></tr></thead><tbody id="scoreBody"></tbody></table></div>
       <div id="weightNote" class="muted" style="margin-top:6px;"></div>
@@ -112,7 +112,7 @@ import {
   esc, initStorage, getMonthlyScorecard, getKpiDetails, getKpiDetailsFor, getAchievedOnlyKpis, isPeriodApproximate, getPeriodTotalValue,
   KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis,
   getWhiteSpaceGroups, setWhiteSpaceGroups, setSetting, getTargetCap, setTargetCap,
-} from './erp-data-layer.js?v=fu4';
+} from './erp-data-layer.js?v=fu5';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
@@ -141,7 +141,8 @@ function detailBlock(k, d) {
 const APPROX = '⚠ الشهر ده فيه أصناف مسلَّمة من الأوردرات التاريخية (مفيهاش تاريخ تسليم فعلي)، فبتتحسب بتاريخ الطلب — الأرقام تقريبية.';
 function gapCell(k) {
   if (k.metricType === 'manual_percent') return '—';
-  const g = (Number(k.targetValue) || 0) - (Number(k.achieved) || 0);
+  const g = Math.round(((Number(k.targetValue) || 0) - (Number(k.achieved) || 0)) * 100) / 100;
+  if (g === 0) return '<span style="color:var(--ok)">✔ تحقق بالظبط</span>';
   return g > 0 ? `<span class="bad" style="color:var(--danger)">ناقص ${fmtKpi(k, g)}</span>` : `<span style="color:var(--ok)">✔ تحقق (زيادة ${fmtKpi(k, -g)})</span>`;
 }
 const weightText = (sum) => { const r = Math.round((100 - sum) * 100) / 100; return Math.abs(r) < 0.01 ? 'مجموع الأوزان 100% ✔' : r > 0 ? `مجموع الأوزان ${Math.round(sum * 100) / 100}% — الباقي ${r}% لحد ما توصل 100%` : `مجموع الأوزان ${Math.round(sum * 100) / 100}% — زيادة ${-r}% عن 100%`; };
@@ -160,7 +161,9 @@ function renderDashboard() {
   $('dashStrip').innerHTML = kpis.map((k) => `<div class="kpi"><div class="label">${esc(k.name)} (الهدف)</div><div class="value">${k.metricType === 'manual_percent' ? '—' : fmtKpi(k, k.targetValue)}</div></div>`).join('') + `<div class="kpi"><div class="label">Total Value (المحقق)</div><div class="value">${fmtNum(getPeriodTotalValue(period, VAT))}</div></div>`;
   $('gauges').innerHTML = kpis.filter((k) => k.metricType !== 'manual_percent').map((k) => `<div class="gauge-card"><h3>${esc(k.name)}</h3>${gaugeSvg(k.percentage, fmtKpi(k, k.achieved), fmtKpi(k, k.targetValue))}</div>`).join('');
   $('overallNum').textContent = `${sc.overallScore}%`;
-  $('scoreBody').innerHTML = kpis.map((k) => `<tr><td>${esc(k.name)}</td><td>${k.weight}%</td><td>${fmtKpi(k, k.achieved)}</td><td>${k.metricType === 'manual_percent' ? '—' : fmtKpi(k, k.targetValue)}</td><td>${gapCell(k)}</td><td>${k.percentage}%</td><td><b>${k.weightedScore}%</b></td></tr>`).join('') + `<tr><td colspan="6"><b>الإجمالي</b></td><td><b>${sc.overallScore}%</b></td></tr>`;
+  $('overallOf').textContent = Math.abs(sc.totalWeight - 100) < 0.01 ? ''
+    : `من مجموع أوزان ${sc.totalWeight}% (يعني ${sc.overallScoreNormalized}% من الأوزان المسجّلة)`;
+  $('scoreBody').innerHTML = kpis.map((k) => `<tr><td>${esc(k.name)}</td><td>${k.weight}%</td><td>${fmtKpi(k, k.achieved)}</td><td>${k.metricType === 'manual_percent' ? '—' : fmtKpi(k, k.targetValue)}</td><td>${gapCell(k)}</td><td>${k.percentage}%</td><td><b>${k.weightedScore}%</b></td></tr>`).join('') + `<tr><td colspan="6"><b>الإجمالي</b></td><td><b>${sc.scoreLabel}</b></td></tr>`;
   $('weightNote').textContent = (Math.abs(sc.totalWeight - 100) > 0.01 ? `⚠ ${weightText(sc.totalWeight)}. ` : '') + (isPeriodApproximate(period) ? APPROX : '');
   $('dashDetails').innerHTML = kpis.map((k) => detailBlock(k, getKpiDetails(k.id))).join('');
 }
@@ -226,6 +229,8 @@ $('edSave').addEventListener('click', () => {
     if (t.cats && !k.categories.length) { alert(`"${n}": اختار فئة واحدة على الأقل`); return; }
     if (!t.manual && !(Number(k.targetValue) > 0)) { alert(`"${n}": اكتب الهدف (أكبر من صفر)`); return; }
     if (t.min && !(Number(k.minFamilies) >= 1)) { alert(`"${n}": أقل عدد فاميلي لازم 1 أو أكتر`); return; }
+    const w = Number(k.weight);
+    if (k.weight === '' || !Number.isFinite(w) || w < 0 || w > 100) { alert(`"${n}": الوزن لازم رقم من 0 لـ100`); return; }
   }
   const sum = ED.reduce((s, k) => s + (Number(k.weight) || 0), 0);
   if (Math.abs(sum - 100) > 0.01 && !confirm(`${weightText(sum)}. تحفظ برضه؟`)) return;
