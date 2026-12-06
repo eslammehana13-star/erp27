@@ -52,7 +52,7 @@
 <link rel="stylesheet" href="theme.css?v=live1">
 <script src="preupdate-backup.js?v=1"></script>
 <script src="cities.js?v=1"></script>
-<script src="theme.js?v=live4"></script>
+<script src="theme.js?v=live5"></script>
 </head>
 <body>
 <nav>
@@ -243,12 +243,12 @@
 <script type="module">
 import {
   esc, initStorage, addCustomer, updateCustomer, getAll, STORAGE_KEYS, importCustomers,
-  getAllCustomerBalances, getCustomerBalance, getOverCreditLimitCustomers, getAgingReport, customerPayType,
+  getAllCustomerBalances, getCustomerBalance, getOverCreditLimitCustomers, getAgingReport, customerPayType, getBalanceOverview,
   recordReceipt, updateCheckDelivery, markCheckCleared, markCheckBounced, getChecksDueSoon, getChecksOverdue, getCookerCreditOrders,
   getCustomerStatementDetailed, productCodeAndDesc, localDay, getCashLegacyPreview, applyCashSettlement, deleteRecord, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup,
   zeroCustomerBalances, undoCustomerZero, getCustomerZeroInfo,
   resetDealerStock, undoDealerStockReset, getDealerStockResetInfo,
-} from './erp-data-layer.js?v=fu8';
+} from './erp-data-layer.js?v=fu9';
 import { readXlsx } from './xlsx-reader.js';
 import { openFollowupDialog, summaryMap, summaryLine } from './followups.js?v=2';
 import { buildXlsxMulti } from './xlsx-writer.js';
@@ -368,6 +368,7 @@ function renderCustomers() {
   const q = $('custSearch').value.trim().toLowerCase(), flt = $('custFilter').value, bal = getAllCustomerBalances();
   const overIds = new Set(getOverCreditLimitCustomers().map((c) => c.id));
   const agingMap = new Map(getAgingReport().map((r) => [r.customer.id, r.aging.buckets || {}]));
+  const balMeta = new Map(getBalanceOverview().filter((x) => x.fromEntry).map((x) => [x.id, x]));
   const lateChecks = new Map();
   getChecksOverdue().forEach((k) => lateChecks.set(k.customerId, (lateChecks.get(k.customerId) || 0) + 1));
   const fuMap = summaryMap();
@@ -389,7 +390,7 @@ function renderCustomers() {
         <label class="f">المدينة${erpCityFieldHtml(c.city, 'e-city')}</label>
         <label class="f">التصنيف<input class="e-cat" value="${esc(c.category || '')}"></label>
         <label class="f">الرصيد الافتتاحي<input type="number" class="e-open" value="${c.openingBalance || 0}"></label>
-        <label class="f">تاريخه<input type="date" class="e-opendate" value="${c.openingBalanceDate ? String(c.openingBalanceDate).slice(0, 10) : ''}"></label>
+        <label class="f">تاريخه<input type="date" class="e-opendate" value="${c.openingBalanceDate ? String(c.openingBalanceDate).slice(0, 10) : ''}"></label>${balMeta.has(c.id) ? `<div class="muted" style="flex-basis:100%;font-size:12px;">⚠ فيه رصيد بداية مسجل بتاريخ ${esc(balMeta.get(c.id).date)} (${fmt(balMeta.get(c.id).amount)}) وده اللي بيتحسب — الحقول دي مش بتغيّره. عدّل الرصيد من صفحة <a href="balances.html">أرصدة البداية</a>.</div>` : ''}
         <label class="f">أيام تحصيل الشيك<input type="number" class="e-days" min="0" value="${c.checkDays || 0}"></label>
         <div class="row-actions"><button data-save="${esc(c.id)}">حفظ</button><button class="secondary" data-cancel="1">إلغاء</button></div>
       </div>${log.length ? `<details style="margin-top:6px;"><summary class="muted" style="cursor:pointer;">📜 سجل التغييرات (${log.length})</summary><ul style="font-size:12.5px;margin:4px 0 0;padding-inline-start:18px;">${log.map((l) => `<li>${new Date(l.date).toLocaleString('en-GB')} — ${esc(FIELD_LABEL[l.field] || l.field)}: ${esc(l.field === 'payType' ? (PAY_LABEL[l.from] || l.from) : l.from ?? '—')} ← ${esc(l.field === 'payType' ? (PAY_LABEL[l.to] || l.to) : l.to ?? '—')}</li>`).join('')}</ul></details>` : ''}</td></tr>`;
@@ -401,7 +402,7 @@ function renderCustomers() {
       <td>${t === 'cash' ? '<span class="muted">—</span>' : fmt(c.creditLimit)}</td>
       <td>${c.discountRate || 0}%</td>
       <td style="white-space:normal;"><select class="city-inline" data-city="${esc(c.id)}" title="حدّد مدينة التاجر">${erpCityOptionsHtml(c.city)}</select>${String(c.city || '').trim() && !erpCityListed(c.city) ? ` <span class="muted">${esc(c.city)}</span>` : ''}</td>
-      <td class="${b > 0 ? 'debt' : b < 0 ? 'credit' : ''}">${fmt(b)}${overIds.has(c.id) ? ' 🚫' : ''}</td>
+      <td class="${b > 0 ? 'debt' : b < 0 ? 'credit' : ''}">${fmt(b)}${overIds.has(c.id) ? ' 🚫' : ''}${balMeta.has(c.id) ? `<div class="muted" style="white-space:normal;font-size:11.5px;font-weight:400;">رصيد بداية ${fmt(balMeta.get(c.id).amount)} من ${esc(balMeta.get(c.id).date)} · باع بعده ${fmt(balMeta.get(c.id).salesSince)}</div>` : ''}</td>
       <td style="white-space:normal; min-width:190px;">${(() => {
         const bu = agingMap.get(c.id) || {};
         const late = (bu.d31_60 || 0) + (bu.d61_90 || 0) + (bu.d90plus || 0);

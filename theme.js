@@ -98,6 +98,7 @@ if (location.protocol === 'file:') {
         ['index.html', '🏠 الرئيسية'],
         ['invoices.html', '📄 الفواتير'],
         ['customers.html', '💰 العملاء'],
+        ['balances.html', '⚖️ أرصدة البداية'],
         ['visit.html', '🧭 زيارة تاجر'],
         ['followups.html', '📝 سجل المتابعة'],
         ['sap-accounts.html', '🔄 حسابات الساب'],

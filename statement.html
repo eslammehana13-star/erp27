@@ -23,7 +23,7 @@
 </style>
 <link rel="stylesheet" href="theme.css?v=live1">
 <script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live4"></script>
+<script src="theme.js?v=live5"></script>
 </head>
 <body>
 <h1 class="noprint">🧮 كشف حساب التاجر</h1>
@@ -40,7 +40,7 @@
 </div>
 <div class="card" id="sheet"></div>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed } from './erp-data-layer.js?v=fu8';
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed } from './erp-data-layer.js?v=fu9';
 initStorage();
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

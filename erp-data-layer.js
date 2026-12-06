@@ -34,6 +34,7 @@ const STORAGE_KEYS = {
   SAP_STATEMENTS: 'erp_sap_statements', // أرصدة وحركات حسابات الساب الشهرية للعملاء المؤكدين (مش الملف الخام)
   FOLLOWUPS: 'erp_followups', // سجل المتابعة (زيارة/مكالمة/تحصيل/ورقة) مربوط بتاجر
   LEDGER_ADJUSTMENTS: 'erp_ledger_adjustments',
+  BALANCE_ENTRIES: 'erp_balance_entries', // أرصدة البداية المتاريخة لكل تاجر (صفوف بتتضاف ومش بتتعدل)
   DEALER_TARGETS: 'erp_dealer_targets', // تارجت التجار (Slabs + بوتاجاز)
   SELLOUT: 'erp_sellout', // سيل أوت البروموترز (عمليات add/void من شيت البروموتر)
   SETTINGS: 'erp_settings',
@@ -77,7 +78,7 @@ function localToday() { return localDay(new Date()); }
  * في الرصيد وكشف الحساب والتقادم. تسويات مطابقة الساب (SOA-OPEN-...) بتتحسب دايماً حتى لو تاريخها قبل/في يوم الرصيد الافتتاحي.
  * العميل من غير تاريخ رصيد افتتاحي: كل الحركات بتتحسب.
  */
-function openDay(c) { return c && c.openingBalanceDate ? localDay(c.openingBalanceDate) : ''; }
+function openDay(c) { const d = openingDateOf(c); return d ? localDay(d) : ''; }
 function isSoaOpen(docNumber) { return String(docNumber || '').startsWith('SOA-OPEN-'); }
 function afterOpen(c, date, docNumber) {
   const od = openDay(c);
@@ -286,9 +287,111 @@ function addCustomer({ name, category = 'عام', openingBalance = 0, creditLimi
   return addRecord(STORAGE_KEYS.CUSTOMERS, { name, code, category, openingBalance, creditLimit, phone, discountRate, openingBalanceDate, payType: payType === 'cash' ? 'cash' : 'credit', checkDays: Number(checkDays) || 0, changeLog: [] });
 }
 
-/** تاريخ احتساب عمر الرصيد الافتتاحي: التاريخ المحدد له لو موجود، وإلا تاريخ إنشاء العميل */
+/**
+ * أرصدة البداية المتاريخة: كل صف = تاجر + مبلغ + تاريخ.
+ * الصفوف بتتضاف بس — مفيش تعديل ولا حذف. التصحيح صف جديد لنفس التاجر،
+ * وآخر صف (الأحدث تاريخ) هو نقطة بداية التاجر، والصفوف اللي قبله بتفضل في السجل متوسمة «متجاوَز».
+ */
+let _balCache = { raw: null, entries: [], latest: new Map() };
+function balanceEntriesAll() {
+  let raw = '';
+  try { raw = localStorage.getItem(STORAGE_KEYS.BALANCE_ENTRIES) || ''; } catch (e) { raw = ''; }
+  if (_balCache.raw === raw) return _balCache;
+  const list = getAll(STORAGE_KEYS.BALANCE_ENTRIES).filter((e) => e && e.customerId && e.date);
+  list.sort((a, b) => {
+    const da = localDay(a.date), db = localDay(b.date);
+    if (da !== db) return da < db ? -1 : 1;
+    return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+  });
+  const latest = new Map();
+  list.forEach((e) => latest.set(e.customerId, e));
+  _balCache = { raw, entries: list, latest };
+  return _balCache;
+}
+/** صفوف رصيد البداية لتاجر، من الأقدم للأحدث */
+function getBalanceEntries(customerId) { return balanceEntriesAll().entries.filter((e) => e.customerId === customerId); }
+/** آخر صف رصيد بداية لتاجر = نقطة بدايته الحالية (أو null لو لسه مفيش) */
+function getLatestBalanceEntry(customerId) { return balanceEntriesAll().latest.get(customerId) || null; }
+
+/** المبلغ اللي التاجر بيبدأ منه: آخر صف رصيد بداية، وإلا الرصيد الافتتاحي القديم في كارت العميل */
+function openingAmountOf(customer) {
+  if (!customer) return 0;
+  const e = getLatestBalanceEntry(customer.id);
+  return e ? Number(e.amount) || 0 : (Number(customer.openingBalance) || 0);
+}
+/** تاريخ احتساب عمر الرصيد: تاريخ آخر صف رصيد بداية، وإلا التاريخ المحدد في الكارت، وإلا تاريخ الإنشاء */
 function openingDateOf(customer) {
-  return customer.openingBalanceDate || customer.createdAt;
+  if (!customer) return '';
+  const e = getLatestBalanceEntry(customer.id);
+  return e ? e.date : (customer.openingBalanceDate || customer.createdAt);
+}
+
+/** إضافة رصيد بداية — صف جديد دايمًا، والتاريخ هو اللي بيحدد منين نبدأ نحسب */
+function addBalanceEntry({ customerId, amount, date, source = 'manual', note = '' }) {
+  const c = getAll(STORAGE_KEYS.CUSTOMERS).find((x) => x.id === customerId);
+  if (!c) throw new Error('التاجر مش موجود');
+  const amt = Number(amount);
+  if (!Number.isFinite(amt)) throw new Error('اكتب الرصيد');
+  const d = localDay(date);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error('اكتب تاريخ الرصيد');
+  const rec = addRecord(STORAGE_KEYS.BALANCE_ENTRIES, {
+    customerId, amount: Math.round(amt * 100) / 100, date: d,
+    source: source === 'import' ? 'import' : 'manual', note: String(note || '').slice(0, 200),
+  });
+  if (!rec) throw new Error('الحفظ فشل (مساحة ممتلئة؟) — مفيش حاجة اتغيرت');
+  logAudit('', 'رصيد بداية جديد', `${c.name} (${c.code || c.id}): ${Math.round(amt * 100) / 100} بتاريخ ${d}${note ? ' — ' + note : ''}`);
+  return rec;
+}
+
+/** كل التجار: نقطة البداية، تاريخها، الرصيد الحالي، والمبيعات بعد نقطة البداية — دفعة واحدة */
+function getBalanceOverview() {
+  const customers = getAll(STORAGE_KEYS.CUSTOMERS);
+  const cMap = new Map(customers.map((c) => [c.id, c]));
+  const sales = new Map();
+  getAll(STORAGE_KEYS.SALES_ORDERS).forEach((o) => {
+    const c = cMap.get(o.customerId);
+    if (!c || o.voided || !afterOpen(c, o.date)) return;
+    sales.set(c.id, (sales.get(c.id) || 0) + (Number(o.total) || 0));
+  });
+  const bal = getAllCustomerBalances();
+  const latest = balanceEntriesAll().latest;
+  return customers.map((c) => {
+    const e = latest.get(c.id) || null;
+    return {
+      id: c.id, name: c.name, code: c.code || '', payType: customerPayType(c),
+      amount: openingAmountOf(c), date: localDay(openingDateOf(c)), fromEntry: !!e,
+      source: e ? e.source : 'card', note: e ? e.note : '', enteredAt: e ? e.createdAt : '',
+      salesSince: Math.round((sales.get(c.id) || 0) * 100) / 100,
+      balance: Math.round((bal[c.id] || 0) * 100) / 100,
+    };
+  });
+}
+
+/** سجل أرصدة تاجر: الأحدث الأول، وكل صف قديم متوسم «متجاوَز» */
+function getBalanceHistory(customerId) {
+  return getBalanceEntries(customerId).slice().reverse().map((e, i) => ({ ...e, superseded: i > 0 }));
+}
+
+/** استيراد أرصدة بداية بالجملة: [{ code | name, amount, date }] */
+function importBalanceEntries(rows, { source = 'import' } = {}) {
+  const customers = getAll(STORAGE_KEYS.CUSTOMERS);
+  const byCode = new Map(customers.filter((c) => String(c.code || '').trim()).map((c) => [String(c.code).trim(), c]));
+  const byName = new Map(customers.filter((c) => String(c.name || '').trim()).map((c) => [String(c.name).trim(), c]));
+  const out = { added: 0, dealers: 0, skipped: [] };
+  const seen = new Set();
+  (rows || []).forEach((r) => {
+    const code = String(r.code || '').trim();
+    const c = code ? byCode.get(code) : byName.get(String(r.name || '').trim());
+    const amt = Number(r.amount), d = localDay(r.date);
+    if (!c) { out.skipped.push({ row: r, why: 'تاجر مش موجود' }); return; }
+    if (!Number.isFinite(amt) || !/^\d{4}-\d{2}-\d{2}$/.test(d)) { out.skipped.push({ row: r, why: 'رصيد أو تاريخ ناقص' }); return; }
+    const rec = addRecord(STORAGE_KEYS.BALANCE_ENTRIES, { customerId: c.id, amount: Math.round(amt * 100) / 100, date: d, source, note: 'استيراد' });
+    if (!rec) { out.skipped.push({ row: r, why: 'الحفظ فشل' }); return; }
+    out.added++; seen.add(c.id);
+  });
+  out.dealers = seen.size;
+  if (out.added) logAudit('', 'استيراد أرصدة بداية', `${out.added} صف لـ ${out.dealers} تاجر`);
+  return out;
 }
 
 /**
@@ -324,7 +427,7 @@ function computeBalances(ids, cutoff) {
   validReturns().forEach((r) => { const c = cMap.get(r.customerId); if (!c || !afterOpen(c, r.date) || !inCut(r.date)) return; acc.get(c.id).returns += r.totalValue; });
   getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).forEach((x) => { const c = cMap.get(x.customerId); if (!c || !afterOpen(c, x.date, x.docNumber) || !inCut(x.date)) return; acc.get(c.id).adj += x.amount; });
   const out = new Map();
-  customers.forEach((c) => { const a = acc.get(c.id); out.set(c.id, c.openingBalance + a.sales - a.receipts - a.returns + a.adj); });
+  customers.forEach((c) => { const a = acc.get(c.id); out.set(c.id, openingAmountOf(c) + a.sales - a.receipts - a.returns + a.adj); });
   return out;
 }
 
@@ -345,7 +448,7 @@ function getCustomerBalanceAsOf(customerId, asOfDate) {
 function getCustomerStatement(customerId) {
   const d = getCustomerStatementDetailed(customerId, {});
   if (!d) return [];
-  const ob = Number(d.customer.openingBalance) || 0;
+  const ob = openingAmountOf(d.customer);
   const openingRow = { date: openingDateOf(d.customer), type: 'رصيد افتتاحي', debit: ob > 0 ? ob : 0, credit: ob < 0 ? Math.abs(ob) : 0, ref: 'opening', balance: ob };
   return [openingRow, ...d.rows.map((r) => ({ date: r.date, type: r.type, debit: r.debit, credit: r.credit, ref: r.kind, balance: r.balance }))];
 }
@@ -383,7 +486,7 @@ function getCustomerAging(customerId) {
   if (!customer) return { invoices: [], buckets: { d0_30: 0, d31_60: 0, d61_90: 0, d90plus: 0 } };
 
   const debits = [], credits = [];
-  const ob = Number(customer.openingBalance) || 0;
+  const ob = openingAmountOf(customer);
   if (ob > 0) debits.push({ date: openingDateOf(customer), amount: ob, remaining: ob, label: 'رصيد افتتاحي' });
   const orders = getAll(STORAGE_KEYS.SALES_ORDERS), oDate = new Map(orders.map((o) => [o.id, o.date]));
   orders.filter((o) => o.customerId === customerId && !o.voided && afterOpen(customer, o.date))
@@ -519,11 +622,11 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
     mv.push({ date: a.date, pr: 3, kind: 'adjustment', type: a.docType || 'حركة', doc: String(a.docNumber || ''), orderNo: '', debit: a.amount > 0 ? a.amount : 0, credit: a.amount < 0 ? -a.amount : 0, note: a.note || '', source: (a.historicalImport || a.soaImport) ? 'ساب' : 'برنامج' });
   });
   mv.sort((a, b) => (new Date(a.date) - new Date(b.date)) || a.pr - b.pr);
-  let run = Number(customer.openingBalance) || 0;
+  let run = openingAmountOf(customer);
   const all = mv.map((m) => { run += m.debit - m.credit; return { ...m, date: day(m.date), balance: Math.round(run * 100) / 100 }; });
   const rows = all.filter((m) => (!from || m.date >= from) && (!to || m.date <= to));
   const prior = from ? all.filter((m) => m.date < from) : [];
-  const opening = Math.round((prior.length ? prior[prior.length - 1].balance : (Number(customer.openingBalance) || 0)) * 100) / 100;
+  const opening = Math.round((prior.length ? prior[prior.length - 1].balance : openingAmountOf(customer)) * 100) / 100;
   const debit = rows.reduce((s, m) => s + m.debit, 0), credit = rows.reduce((s, m) => s + m.credit, 0);
   const closing = rows.length ? rows[rows.length - 1].balance : opening;
   const inR = (d) => (!from || day(d) >= from) && (!to || day(d) <= to);
@@ -1355,17 +1458,24 @@ function zeroCustomerBalances() {
   let debit = 0, credit = 0, count = 0;
   customers.forEach((c) => {
     const bal = Math.round((balances.get(c.id) || 0) * 100) / 100;
-    const ob = Number(c.openingBalance) || 0;
+    const cardOb = Number(c.openingBalance) || 0;
+    const ob = openingAmountOf(c);   // نقطة البداية الفعلية (رصيد بداية متاريخ لو موجود)
     if (Math.abs(ob) < 0.01 && Math.abs(bal) < 0.01) return; // مفيش حاجة تتصفّر
     const adj = Math.round((ob - bal) * 100) / 100;
-    prev.push({ customerId: c.id, openingBalance: ob, openingBalanceDate: c.openingBalanceDate || null });
+    const e = getLatestBalanceEntry(c.id);
+    prev.push({ customerId: c.id, openingBalance: cardOb, openingBalanceDate: c.openingBalanceDate || null, entry: e ? { amount: e.amount, date: e.date } : null });
     updateRecord(STORAGE_KEYS.CUSTOMERS, c.id, { openingBalance: 0 });
-    // قيد بمبلغ صفر مالوش لازمة — الافتتاحي لوحده كفاية
-    if (Math.abs(adj) >= 0.01) addRecord(STORAGE_KEYS.LEDGER_ADJUSTMENTS, {
-      customerId: c.id, date: day, docType: 'تصفير مديونيات قبل تحميل الأرصدة',
-      amount: adj, note: 'قيد تصفير — الفواتير والسندات زي ما هي',
-      docNumber: `SOA-OPEN-ZERO-${batchId}`, zeroResetBatch: batchId,
-    });
+    if (e) {
+      // تاجر ليه رصيد بداية متاريخ: التصفير بيبقى صف صفر بتاريخ النهارده (بيتشال مع التراجع)، ومش محتاج قيد تسوية
+      addRecord(STORAGE_KEYS.BALANCE_ENTRIES, { customerId: c.id, amount: 0, date: day, source: 'manual', note: 'تصفير قبل تحميل الأرصدة', zeroResetBatch: batchId });
+    } else if (Math.abs(adj) >= 0.01) {
+      // قيد بمبلغ صفر مالوش لازمة — الافتتاحي لوحده كفاية
+      addRecord(STORAGE_KEYS.LEDGER_ADJUSTMENTS, {
+        customerId: c.id, date: day, docType: 'تصفير مديونيات قبل تحميل الأرصدة',
+        amount: adj, note: 'قيد تصفير — الفواتير والسندات زي ما هي',
+        docNumber: `SOA-OPEN-ZERO-${batchId}`, zeroResetBatch: batchId,
+      });
+    }
     if (bal > 0) debit += bal; else credit += -bal;
     count++;
   });
@@ -1391,16 +1501,27 @@ function undoCustomerZero() {
     if (!c) return true;
     const sameOpening = Math.abs((Number(c.openingBalance) || 0) - 0) < 0.004;
     const sameDate = (c.openingBalanceDate || null) === (p.openingBalanceDate || null);
-    return !(sameOpening && sameDate);
+    if (!(sameOpening && sameDate)) return true;
+    if (p.entry) {
+      const e = getLatestBalanceEntry(c.id);
+      // لازم آخر صف يكون صف التصفير اللي إحنا ضفناه — لو اتضاف رصيد أحدث، التراجع هيدمّره
+      if (!e || e.zeroResetBatch !== info.batchId) return true;
+    }
+    return false;
   }).length;
   if (changed) return { blocked: true, changed };
   const all = getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS);
   const keep = all.filter((a) => a.zeroResetBatch !== info.batchId);
   saveAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS, keep);
+  // صفوف التصفير اللي اتضافت على أرصدة البداية بتتشال هي كمان، فيرجع آخر صف حقيقي هو نقطة البداية
+  const be = getAll(STORAGE_KEYS.BALANCE_ENTRIES);
+  const beKeep = be.filter((e) => e.zeroResetBatch !== info.batchId);
+  const beRemoved = be.length - beKeep.length;
+  if (beRemoved) saveAll(STORAGE_KEYS.BALANCE_ENTRIES, beKeep);
   (info.prev || []).forEach((p) => updateRecord(STORAGE_KEYS.CUSTOMERS, p.customerId, { openingBalance: p.openingBalance }));
   setSetting('customerZeroReset', null);
   logAudit('', 'تراجع عن تصفير المديونيات', `${info.count} عميل`);
-  return { restored: (info.prev || []).length, removed: all.length - keep.length };
+  return { restored: (info.prev || []).length, removed: all.length - keep.length, balanceRowsRemoved: beRemoved };
 }
 
 /** تثبيت الرصيد الافتتاحي لمجموعة عملاء دفعة واحدة. الأعمدة: كود العميل | الرصيد الافتتاحي | بتاريخ (YYYY-MM-DD) */
@@ -1414,6 +1535,9 @@ function importOpeningBalances(text) {
     const customer = customerByCode.get(code);
     if (!customer) { res.notFound.push(code); return; }
     updateRecord(STORAGE_KEYS.CUSTOMERS, customer.id, { openingBalance: toNum(balance), openingBalanceDate: asOf || null });
+    // نفس الرقم بيتسجل كرصيد بداية متاريخ، عشان يبقى هو نقطة البداية اللي البرنامج بيحسب منها
+    const d0 = asOf ? localDay(asOf) : '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d0)) addRecord(STORAGE_KEYS.BALANCE_ENTRIES, { customerId: customer.id, amount: toNum(balance), date: d0, source: 'import', note: 'تثبيت أرصدة افتتاحية' });
     res.updated++;
   });
   return res;
@@ -4159,7 +4283,8 @@ function isTradeDealer(code) { const list = getTradeDealers(); return !list.leng
 export {
   STORAGE_KEYS,
   getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPriceInfo, getListPrice, getProductBySku, previewPriceList, applyPriceList, getProductsNotInList,
-  getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, setTradeDealers, isTradeDealer, storageUsage,
+  getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers,
+  getBalanceEntries, getLatestBalanceEntry, addBalanceEntry, openingAmountOf, openingDateOf, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, storageUsage,
   initStorage, localDay, localToday, syncCashSettlement, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
   // عام
   getAll, addRecord, updateRecord, deleteRecord,

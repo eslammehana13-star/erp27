@@ -43,7 +43,7 @@
 <link rel="stylesheet" href="theme.css?v=live1">
 <script src="preupdate-backup.js?v=1"></script>
 <script src="cities.js?v=1"></script>
-<script src="theme.js?v=live4"></script>
+<script src="theme.js?v=live5"></script>
 </head>
 <body>
 <nav>
@@ -94,7 +94,7 @@
 import {
   STORAGE_KEYS, getAll, esc, getCustomerAnalysisRows, getFamilyAnalysisRows,
   getAllCustomerBalances, getDealerTargetsOverview, getSalesYears, localToday, getFactRows, getMonthlyScorecard
-} from './erp-data-layer.js?v=fu8';
+} from './erp-data-layer.js?v=fu9';
 
 const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const pct = (v) => (v === null || v === undefined || !isFinite(v)) ? '—' : `${v > 0 ? '+' : ''}${Math.round(v)}%`;
