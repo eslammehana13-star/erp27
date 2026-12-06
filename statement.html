@@ -40,14 +40,14 @@
 </div>
 <div class="card" id="sheet"></div>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS } from './erp-data-layer.js?v=fu2';
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed } from './erp-data-layer.js?v=fu2';
 initStorage();
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const MON = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const eom = (y, m) => `${y}-${String(m + 1).padStart(2, '0')}-${String(new Date(Date.UTC(y, m + 1, 0)).getUTCDate()).padStart(2, '0')}`;
 const TYPE = { B: 'رصيد افتتاحي', I: 'فاتورة', C: 'تحصيل' };
-const typeLabel = (t) => { if (TYPE[t]) return TYPE[t]; const s = String(t || '').trim(); if (/collect|rcc|under coll/i.test(s)) return 'تحصيل'; if (/credit note/i.test(s)) return 'إشعار دائن'; if (/invoice/i.test(s)) return 'فاتورة'; if (/wht/i.test(s)) return 'ضريبة خصم ' + s.replace(/3\s*%?\s*wht/i, '').trim(); return s || '-'; };
+const typeLabel = (t) => { if (TYPE[t]) return TYPE[t]; const s = String(t || '').trim(); if (/collect|rcc|under coll/i.test(s)) return 'تحصيل'; if (/credit note/i.test(s)) return 'إشعار دائن'; if (/invoice/i.test(s)) return 'فاتورة'; if (/wht/i.test(s)) return 'ضريبة خصم وإضافة 3% — تسوية' + (s.replace(/3\s*%?\s*wht/i, '').trim() ? ' ' + s.replace(/3\s*%?\s*wht/i, '').trim() : ''); return s || '-'; };
 const stmts = getAll(STORAGE_KEYS.SAP_STATEMENTS);
 const names = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c.name]));
 const params = new URLSearchParams(location.search);
@@ -60,32 +60,55 @@ function rowDate(r, s) {
   if (m) { const y = m[2].length === 2 ? 2000 + Number(m[2]) : Number(m[2]); return eom(y, MON.indexOf(m[1].toLowerCase())); }
   return s.asOf || '9999-12-31';
 }
+const isoNext = (d) => new Date(Date.parse(d) + 86400000).toISOString().slice(0, 10);
 function build() {
   const s = stmts.find((x) => x.customerId === $('cust').value);
   if (!s) { $('sheet').innerHTML = '<p class="muted">افتح صفحة «حسابات الساب» وأكّد عملاء الأول.</p>'; cur = null; return; }
+  const cust = getAll(STORAGE_KEYS.CUSTOMERS).find((c) => c.id === s.customerId);
+  const cut = (cust && cust.openingSource === 'sap' && cust.openingBalanceDate ? String(cust.openingBalanceDate).slice(0, 10) : '') || '';
+  const useCut = !!cut && cut <= s.asOf;
   const all = s.rows.map((r, i) => ({ ...r, dt: rowDate(r, s), i })).sort((a, b) => a.dt.localeCompare(b.dt) || a.i - b.i);
-  const from = $('from').value || '', to = $('to').value || s.asOf || '9999-12-31';
+  const from = $('from').value || '';
+  const to = $('to').value || (useCut ? '9999-12-31' : (s.asOf || '9999-12-31'));
+  const sapTo = useCut ? (to < cut ? to : cut) : (to < s.asOf ? to : s.asOf);
   const before = all.filter((r) => from && r.dt < from);
   const opening = before.reduce((q, r) => q + r.a, 0);
-  const inP = all.filter((r) => (!from || r.dt >= from) && r.dt <= to);
-  let run = opening; const lines = inP.map((r) => { run += r.a; return { ...r, run }; });
-  const debit = inP.filter((r) => r.a > 0).reduce((q, r) => q + r.a, 0), credit = -inP.filter((r) => r.a < 0).reduce((q, r) => q + r.a, 0);
+  const inP = all.filter((r) => (!from || r.dt >= from) && r.dt <= sapTo);
+  let run = opening; const lines = inP.map((r) => { run += r.a; return { ...r, run, src: 'sap' }; });
+  let erpNote = '';
+  if (useCut && to > cut) {
+    const ef = from && from > isoNext(cut) ? from : isoNext(cut);
+    const st = getCustomerStatementDetailed(s.customerId, { from: ef, to: to === '9999-12-31' ? undefined : to });
+    if (st) {
+      let r0 = (!from || from <= cut) ? run : st.opening;
+      if (from && from > isoNext(cut)) r0 = st.opening;
+      run = r0;
+      st.rows.forEach((r) => { run = Math.round((run + r.debit - r.credit) * 100) / 100; lines.push({ dt: r.date, t: r.type, doc: r.doc, ref: '', a: r.debit - r.credit, run, src: 'erp' }); });
+      erpNote = `حركات بعد ${cut} من البرنامج`;
+    }
+  }
+  const debit = lines.filter((r) => r.a > 0).reduce((q, r) => q + r.a, 0), credit = -lines.filter((r) => r.a < 0).reduce((q, r) => q + r.a, 0);
   const name = names.get(s.customerId) || s.sapName;
-  cur = { name, from: from || (all[0] ? all[0].dt : ''), to, opening, debit, credit, closing: run, lines };
-  $('note').textContent = `المصدر: حركات حساب الساب لحد ${s.asOf}. اللي بعد التاريخ ده مش داخل. الموجب = مدين على التاجر، السالب = دائن.`;
-  $('sheet').innerHTML = `<div class="head"><b>كشف حساب — ${esc(name)}</b><span class="muted">الفترة: ${esc(cur.from)} إلى ${esc(to)}</span></div>
+  const firstDt = from || (all[0] ? all[0].dt : '');
+  const toLbl = to === '9999-12-31' ? 'اليوم' : to;
+  const source = `المصدر: كشف حسابات الساب لحد ${s.asOf}` + (useCut ? `. تاريخ القطع ${cut}: الرصيد الافتتاحي من الساب، وبعده حركات البرنامج.` : '.');
+  cur = { name, from: firstDt, to: toLbl, opening, debit, credit, closing: run, lines, source };
+  $('note').textContent = source + ' الموجب = مدين على التاجر، السالب = دائن.';
+  let divider = false;
+  $('sheet').innerHTML = `<div class="head"><b>كشف حساب — ${esc(name)}</b><span class="muted">الفترة: ${esc(firstDt)} إلى ${esc(toLbl)}</span></div><p class="muted" style="margin:0 0 6px">${esc(source)}</p>
   <table><thead><tr><th>التاريخ</th><th>البيان</th><th>رقم المستند</th><th>المرجع</th><th class="n">مدين</th><th class="n">دائن</th><th class="n">الرصيد</th></tr></thead><tbody>
   <tr class="sum"><td></td><td>رصيد أول الفترة</td><td></td><td></td><td class="n"></td><td class="n"></td><td class="n">${fmt(opening)}</td></tr>
-  ${lines.map((r) => `<tr><td>${esc(r.dt === '9999-12-31' ? '' : r.dt)}</td><td>${esc(typeLabel(r.t))}${r.adj ? ' <span class="muted">(تسوية)</span>' : ''}</td><td>${esc(r.doc)}</td><td>${esc(r.ref)}</td><td class="n">${r.a > 0 ? fmt(r.a) : ''}</td><td class="n">${r.a < 0 ? fmt(-r.a) : ''}</td><td class="n">${fmt(r.run)}</td></tr>`).join('')}
+  ${lines.map((r) => { let d = ''; if (r.src === 'erp' && !divider) { divider = true; d = `<tr class="sum"><td colspan="7">— من هنا حركات البرنامج بعد تاريخ القطع ${esc(cut)} —</td></tr>`; } return d + `<tr><td>${esc(r.dt === '9999-12-31' ? '' : r.dt)}</td><td>${esc(typeLabel(r.t))}${r.adj ? ' <span class="muted">(تسوية)</span>' : ''}</td><td>${esc(r.doc)}</td><td>${esc(r.ref)}</td><td class="n">${r.a > 0 ? fmt(r.a) : ''}</td><td class="n">${r.a < 0 ? fmt(-r.a) : ''}</td><td class="n">${fmt(r.run)}</td></tr>`; }).join('')}
   <tr class="sum"><td></td><td>إجمالي الحركة</td><td></td><td></td><td class="n">${fmt(debit)}</td><td class="n">${fmt(credit)}</td><td class="n"></td></tr>
-  <tr class="sum"><td></td><td>رصيد آخر الفترة</td><td></td><td></td><td class="n"></td><td class="n"></td><td class="n">${fmt(run)}</td></tr></tbody></table>`;
+  <tr class="sum"><td></td><td>رصيد آخر الفترة</td><td></td><td></td><td class="n"></td><td class="n"></td><td class="n">${fmt(run)}</td></tr></tbody></table>
+  <p class="muted" style="margin-top:8px">لو الكشف ده اتصدر لفترة اتبعتت قبل كده، اعتبره «نسخة محدثة»: التسويات من غير تاريخ بتتحط في الشهر المكتوب في اسمها وممكن تغيّر أرصدة شهور فاتت.</p>`;
 }
 ['cust', 'from', 'to'].forEach((id) => $(id).addEventListener('change', build));
 $('month').addEventListener('change', () => { const v = $('month').value; if (!v) return; const [y, m] = v.split('-').map(Number); $('from').value = `${v}-01`; $('to').value = eom(y, m - 1); build(); });
 $('bPrint').addEventListener('click', () => window.print());
 $('bCopy').addEventListener('click', async () => {
   if (!cur) return;
-  const L = [`كشف حساب: ${cur.name}`, `الفترة: ${cur.from} إلى ${cur.to}`, `رصيد أول الفترة: ${fmt(cur.opening)}`, ''];
+  const L = [`كشف حساب: ${cur.name}`, cur.source, `الفترة: ${cur.from} إلى ${cur.to}`, `رصيد أول الفترة: ${fmt(cur.opening)}`, ''];
   cur.lines.forEach((r) => L.push(`${r.dt === '9999-12-31' ? '' : r.dt} | ${typeLabel(r.t)}${r.doc ? ' ' + r.doc : ''} | ${r.a > 0 ? 'مدين ' + fmt(r.a) : 'دائن ' + fmt(-r.a)} | الرصيد ${fmt(r.run)}`));
   L.push('', `إجمالي مدين: ${fmt(cur.debit)}`, `إجمالي دائن: ${fmt(cur.credit)}`, `رصيد آخر الفترة: ${fmt(cur.closing)}`);
   try { await navigator.clipboard.writeText(L.join('\n')); alert('تم النسخ ✅'); } catch { alert('تعذّر النسخ التلقائي'); }

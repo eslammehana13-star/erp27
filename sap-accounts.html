@@ -42,8 +42,14 @@
   <p class="muted" id="checkSummary"></p>
   <table><thead><tr><th>العميل</th><th>رصيد الساب</th><th>رصيد البرنامج</th><th>الفرق</th><th></th></tr></thead><tbody id="checkBody"></tbody></table>
 </div>
+<div class="card" id="cutCard" style="display:none">
+  <h2>٣) الرصيد الافتتاحي من الساب (تاريخ القطع)</h2>
+  <p class="muted">رصيد الساب في تاريخ القطع بيبقى الرصيد الافتتاحي للتاجر في البرنامج، وحركات البرنامج بتتحسب فوقه من اليوم اللي بعده. اكتب تاريخ القطع بنفسك (مش بيتحط تلقائي). لازم يكون في حدود ملف الساب.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><label>تاريخ القطع <input type="date" id="cutDate"></label><button id="btnCutPrev" class="secondary">معاينة</button><button id="btnCutApply" disabled>اعتمد الرصيد الافتتاحي</button></div>
+  <table style="display:none" id="cutTable"><thead><tr><th>العميل</th><th>الافتتاحي الحالي في البرنامج</th><th>الافتتاحي الجديد (الساب)</th></tr></thead><tbody id="cutBody"></tbody></table>
+</div>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerBalanceAsOf, getCustomerStatementDetailed } from './erp-data-layer.js?v=fu2';
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerBalanceAsOf, getCustomerStatementDetailed, updateRecord, downloadBackup } from './erp-data-layer.js?v=fu2';
 import { readXlsx } from './xlsx-reader.js';
 initStorage();
 const $ = (id) => document.getElementById(id);
@@ -123,13 +129,15 @@ $('btnSave').addEventListener('click', () => {
   if (!chosen.length) { alert('اختار عميل واحد على الأقل وعلّم عليه'); return; }
   const ids = chosen.map((x) => x.tr.querySelector('.sel').value);
   if (new Set(ids).size !== ids.length) { alert('⚠ في عميل مختار لأكتر من حساب. راجع الاختيارات.'); return; }
-  if (!confirm(`حفظ ${chosen.length} عميل مؤكَّد؟ (الباقي مبيتحفظش)`)) return;
   const old = getAll(STORAGE_KEYS.SAP_STATEMENTS);
-  const keep = old.filter((o) => !ids.includes(o.customerId) && !chosen.some((x) => x.r.acc.account === o.account));
+  const clash = chosen.filter((x) => old.some((o) => o.customerId === x.tr.querySelector('.sel').value && o.account !== x.r.acc.account));
+  if (clash.length) { alert('⚠ العملاء دول متأكدين قبل كده على حساب ساب تاني: ' + clash.map((x) => x.r.acc.name).join('، ') + '. عميل البرنامج لازم يبقى له حساب ساب واحد. فك الأول وبعدين أكّد.'); return; }
+  if (!confirm(`حفظ ${chosen.length} عميل مؤكَّد؟ الحساب اللي اتحفظ قبل كده بيتبدل بالكامل بدل ما يتضاف. (الباقي مبيتحفظش)`)) return;
+  const keep = old.filter((o) => !chosen.some((x) => x.r.acc.account === o.account));
   const add = chosen.map((x) => ({ id: 'sap_' + x.r.acc.account, customerId: x.tr.querySelector('.sel').value, account: x.r.acc.account, sapName: x.r.acc.name, asOf: parsed.asOf, balance: x.r.acc.balance, rows: x.r.acc.rows, savedAt: new Date().toISOString() }));
   localStorage.setItem(STORAGE_KEYS.SAP_STATEMENTS, JSON.stringify([...keep, ...add]));
   $('saveInfo').textContent = `اتحفظ ${add.length} عميل.`;
-  renderCheck();
+  renderCheck(); renderCut();
 });
 const MON = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const eomOf = (y, m) => `${y}-${String(m + 1).padStart(2, '0')}-${String(new Date(Date.UTC(y, m + 1, 0)).getUTCDate()).padStart(2, '0')}`;
@@ -139,24 +147,28 @@ function sapDate(r, s) {
   if (m) { const y = m[2].length === 2 ? 2000 + Number(m[2]) : Number(m[2]); return eomOf(y, MON.indexOf(m[1].toLowerCase())); }
   return s.asOf;
 }
+const nextDay = (d) => new Date(Date.parse(d) + 86400000).toISOString().slice(0, 10);
 const TL = { I: 'فاتورة', C: 'تحصيل', B: 'رصيد افتتاحي' };
 function analyse(s) {
   const from = s.asOf.slice(0, 8) + '01';
   const prevD = new Date(Date.UTC(Number(s.asOf.slice(0, 4)), Number(s.asOf.slice(5, 7)) - 1, 0)); const prevEnd = prevD.toISOString().slice(0, 10);
   const sapMv = s.rows.map((r) => ({ ...r, dt: sapDate(r, s) })).filter((r) => r.dt >= from && r.dt <= s.asOf);
   const sapPrev = Math.round((s.balance - sapMv.reduce((q, r) => q + r.a, 0)) * 100) / 100;
-  const erpPrev = Math.round(getCustomerBalanceAsOf(s.customerId, prevEnd) * 100) / 100;
+  const erpPrev = Math.round(getCustomerBalanceAsOf(s.customerId, from) * 100) / 100;
   const st = getCustomerStatementDetailed(s.customerId, { from, to: s.asOf });
   const erpMv = (st ? st.rows : []).map((r) => ({ dt: r.date, type: r.type, doc: r.doc, a: Math.round((r.debit - r.credit) * 100) / 100, note: r.note }));
   const used = new Set(); const onlySap = [];
   sapMv.forEach((r) => { const k = erpMv.findIndex((e, i) => !used.has(i) && Math.sign(e.a) === Math.sign(r.a) && Math.abs(e.a - r.a) < 1); if (k >= 0) used.add(k); else onlySap.push(r); });
   const onlyErp = erpMv.filter((e, i) => !used.has(i));
-  return { prevEnd, sapPrev, erpPrev, onlySap, onlyErp, nSap: sapMv.length, nErp: erpMv.length, nPaired: used.size };
+  const und = getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => o.customerId === s.customerId && !o.voided && o.status !== 'delivered' && String(o.date).slice(0, 10) <= s.asOf);
+  const undSum = Math.round(und.reduce((q, o) => q + (Number(o.total) || 0), 0) * 100) / 100;
+  return { und: und.length, undSum, prevEnd, sapPrev, erpPrev, onlySap, onlyErp, nSap: sapMv.length, nErp: erpMv.length, nPaired: used.size };
 }
 function detailHtml(s) {
   const d = analyse(s), pd = Math.round((d.sapPrev - d.erpPrev) * 100) / 100;
   const li = (arr, f) => arr.length ? `<table><thead><tr><th>التاريخ</th><th>النوع</th><th>المستند</th><th class="num">المبلغ</th></tr></thead><tbody>${arr.map(f).join('')}</tbody></table>` : '<p class="muted">مفيش.</p>';
   return `<p class="muted">فرق أول الشهر (رصيد ${esc(d.prevEnd)}): الساب ${fmt(d.sapPrev)} — البرنامج ${fmt(d.erpPrev)} = <b class="${Math.abs(pd) >= 1 ? 'bad' : 'good'}">${fmt(pd)}</b>. ${Math.abs(pd) >= 1 ? 'ده فرق قديم من قبل الشهر، مش من حركات الشهر.' : ''} حركات الشهر: ${d.nPaired} متطابقة بالمبلغ من ${d.nSap} في الساب و ${d.nErp} في البرنامج.</p>
+  ${d.und ? `<p class="muted">في البرنامج ${d.und} أوردر لسه مش مسلَّم بقيمة ${fmt(d.undSum)} داخلين في رصيد البرنامج. لو الساب بيسجّل عند الفاتورة أو التسليم ده ممكن يفسّر جزء من الفرق.</p>` : ''}
   <b>في الساب ومش في البرنامج (بنفس المبلغ)</b>${li(d.onlySap, (r) => `<tr><td>${esc(r.dt)}</td><td>${esc(TL[r.t] || r.t)}${r.adj ? ' (تسوية)' : ''}</td><td dir="ltr">${esc(r.doc || r.ref)}</td><td class="num">${fmt(r.a)}</td></tr>`)}
   <b>في البرنامج ومش في الساب (بنفس المبلغ)</b>${li(d.onlyErp, (r) => `<tr><td>${esc(r.dt)}</td><td>${esc(r.type)}</td><td dir="ltr">${esc(r.doc)}</td><td class="num">${fmt(r.a)}</td></tr>`)}`;
 }
@@ -164,7 +176,7 @@ function renderCheck() {
   const list = getAll(STORAGE_KEYS.SAP_STATEMENTS); if (!list.length) return;
   const names = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c.name]));
   const body = list.map((s) => {
-    const erp = Math.round(getCustomerBalanceAsOf(s.customerId, s.asOf) * 100) / 100;
+    const erp = Math.round(getCustomerBalanceAsOf(s.customerId, nextDay(s.asOf)) * 100) / 100;
     return { s, erp, diff: Math.round((s.balance - erp) * 100) / 100 };
   });
   const bad = body.filter((b) => Math.abs(b.diff) >= 1).length;
@@ -179,6 +191,27 @@ $('checkBody').addEventListener('click', (e) => {
   const s = getAll(STORAGE_KEYS.SAP_STATEMENTS).find((x) => x.id === btn.dataset.det); if (!s) return;
   const d = document.createElement('tr'); d.className = 'det'; d.innerHTML = `<td colspan="5" style="white-space:normal;background:#FAFAFA">${detailHtml(s)}</td>`; tr.after(d);
 });
+const sapAt = (s, cut) => Math.round(s.rows.filter((r) => sapDate(r, s) <= cut).reduce((q, r) => q + r.a, 0) * 100) / 100;
+let cutPlan = null;
+function renderCut() { $('cutCard').style.display = getAll(STORAGE_KEYS.SAP_STATEMENTS).length ? '' : 'none'; }
+$('btnCutPrev').addEventListener('click', () => {
+  const cut = $('cutDate').value; const list = getAll(STORAGE_KEYS.SAP_STATEMENTS);
+  if (!cut) { alert('اكتب تاريخ القطع'); return; }
+  const over = list.filter((s) => cut > s.asOf);
+  if (over.length) { alert('⚠ تاريخ القطع بعد آخر تاريخ في ملف الساب (' + list[0].asOf + '). محتاج ملف أحدث.'); return; }
+  const cm = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c]));
+  cutPlan = { cut, items: list.filter((s) => cm.has(s.customerId)).map((s) => ({ s, c: cm.get(s.customerId), nv: sapAt(s, cut) })) };
+  $('cutBody').innerHTML = cutPlan.items.map((x) => `<tr><td>${esc(x.c.name)}</td><td class="num">${fmt(x.c.openingBalance)} <span class="muted">${esc(x.c.openingBalanceDate || '')}</span></td><td class="num"><b>${fmt(x.nv)}</b> <span class="muted">${esc(cut)}</span></td></tr>`).join('');
+  $('cutTable').style.display = ''; $('btnCutApply').disabled = false;
+});
+$('btnCutApply').addEventListener('click', () => {
+  if (!cutPlan || $('cutDate').value !== cutPlan.cut) { alert('عاين الأول بنفس التاريخ'); return; }
+  if (!confirm(`هتتبدل الأرصدة الافتتاحية لـ ${cutPlan.items.length} عميل بأرصدة الساب بتاريخ ${cutPlan.cut}، وحركات البرنامج قبل التاريخ ده مش هتتحسب. هننزّل نسخة احتياطية الأول. نكمل؟`)) return;
+  try { downloadBackup(); } catch (e) { alert('⚠ النسخة الاحتياطية فشلت، اتوقفت العملية'); return; }
+  cutPlan.items.forEach((x) => updateRecord(STORAGE_KEYS.CUSTOMERS, x.c.id, { openingBalance: x.nv, openingBalanceDate: cutPlan.cut, openingSource: 'sap' }));
+  alert('اتثبّت الرصيد الافتتاحي لـ ' + cutPlan.items.length + ' عميل بتاريخ ' + cutPlan.cut); $('btnCutApply').disabled = true; renderCheck();
+});
+renderCut();
 renderCheck();
 </script>
 </body>
