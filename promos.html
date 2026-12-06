@@ -105,7 +105,7 @@
 </div>
 
 <script type="module">
-import { esc, initStorage, importPromos, deletePromo, downloadBackup, applyPromoPrices, getListPriceInfo, isTradeDealer, getTradeDealers, getPromos } from './erp-data-layer.js?v=fu9';
+import { esc, initStorage, importPromos, deletePromo, downloadBackup, applyPromoPrices, getListPriceInfo, isTradeDealer, getTradeDealers, getPromos } from './erp-data-layer.js?v=fu11';
 import { readXlsx } from './xlsx-reader.js';
 import { parseSapOrders } from './sap-orders-parse.js?v=1';
 import { buildXlsxMulti } from './xlsx-writer.js';
@@ -286,8 +286,8 @@ function renderPromoReport() {
       <div class="kpi"><div class="label">تجار ظاهرين</div><div class="value">${shown.length}</div></div>
       <div class="kpi"><div class="label">إجمالي الظاهرين</div><div class="value" style="font-size:16px">${f2(shown.reduce((a, d) => a + d.val, 0))}</div></div>
       <div class="kpi"><div class="label">عدد القطع</div><div class="value">${fmt(shown.reduce((a, d) => a + d.pieces, 0))}</div></div>
-      <div class="kpi"><div class="label">تجار اشتروا برومو</div><div class="value">${r.promoDealers}</div></div>
-      <div class="kpi"><div class="label">قيمة البرومو</div><div class="value" style="font-size:16px">${f2(r.promoVal)}</div></div>
+      <div class="kpi"><div class="label">تجار اشتروا برومو</div><div class="value">${shown.filter((d) => d.promoLines).length}</div></div>
+      <div class="kpi"><div class="label">قيمة البرومو</div><div class="value" style="font-size:16px">${f2(shown.reduce((a, d) => a + d.promoVal, 0))}</div></div>
     </div>
     <p class="muted" style="margin:6px 0 0">${PROMO_SHOW_ALL ? `بيعرض كل التجار في الملف (${all.length}) — مش التجارة بس.` : `${shown.length} من ${all.length} تاجر ظاهرين — التجارة بس${trade.length ? '' : ' (مفيش لستة تجار محفوظة، فكل التجار ظاهرين)'}`}${r.hiddenN ? ` · <a href="#" id="prToggle">${PROMO_SHOW_ALL ? 'رجّع التجارة بس' : 'اعرض الباقي'}</a>` : ''} · دوس على أي تاجر تشوف موديلاته.</p>
     ${warn.join('')}

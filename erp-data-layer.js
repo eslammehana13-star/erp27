@@ -4093,7 +4093,7 @@ function getProductBySku(sku) {
 }
 
 /** معاينة قبل الحفظ: الجديد، تغيّرات السعر، اللي اتشال، والمسحوب مفصول لوحده (مطابق لصنف موجود / مش في الكتالوج) */
-function previewPriceList(entries) {
+function previewPriceList(entries, { listDate = '' } = {}) {
   const list = (entries || []).filter((e) => e && String(e.model || '').trim() && Number(e.price) > 0);
   const seen = new Set(), added = [], changes = [], discMatched = [], discNew = [];
   let unchanged = 0;
@@ -4117,15 +4117,25 @@ function previewPriceList(entries) {
   // حارس الرفع الجزئي: قايمة أصغر بكتير من اللي قبلها (زي رفع MDA-SDA لوحده) هيبان كل الباقي «اتشال»
   const currentCount = added.length + changes.length + unchanged;
   const sizeRatio = prevModels.length ? Math.round((currentCount / prevModels.length) * 1000) / 10 : null;
+  // حارس التاريخ: قايمة تاريخها أقدم من المسجّلة (رفع ملف شهر فات بالغلط) بترجّع الأسعار لورا
+  const prevDate = info ? String(info.listDate || '') : '';
+  const olderThanPrev = !!(prevDate && listDate && localDay(listDate) < localDay(prevDate));
+  const dateWarning = olderThanPrev
+    ? `تاريخ القايمة دي ${localDay(listDate)}، والمسجّل عندك ${localDay(prevDate)} — دي قايمة أقدم. تطبيقها هيرجّع الأسعار وتاريخ القايمة لورا، فالتطبيق مرفوض.` : '';
   const sizeWarning = prevModels.length >= 10 && currentCount > 0 && sizeRatio < SIZE_GUARD_PCT
     ? `القايمة الجديدة فيها ${currentCount} موديل حالي = ${sizeRatio}% من اللي قبلها (${prevModels.length} موديل)، وأقل من حد الحماية ${SIZE_GUARD_PCT}%. لو الملف جزء من القايمة (زي MDA-SDA لوحده) التطبيق هيخلي الباقي يبان «مش في القايمة».` : '';
-  return { added, changes, unchanged, gone, discMatched, discNew, currentCount, total: list.length, hasPrev: !!info, prevDate: info ? info.listDate : '', sizeWarning, sizeRatio, sizeGuardPct: SIZE_GUARD_PCT };
+  return { added, changes, unchanged, gone, discMatched, discNew, currentCount, total: list.length, hasPrev: !!info, prevDate: info ? info.listDate : '', sizeWarning, sizeRatio, sizeGuardPct: SIZE_GUARD_PCT, olderThanPrev, dateWarning };
 }
 
 /** تطبيق القايمة. mode: current = الموديلات الحالية (إنشاء/تحديث سعر)، discontinued = المسحوب (وسم + تاريخ بس، مفيش إنشاء) */
 function applyPriceList(entries, { listDate = '', source = '', mode = 'current' } = {}) {
   const list = (entries || []).filter((e) => e && String(e.model || '').trim() && Number(e.price) > 0);
   const date = localDay(listDate) || localToday();
+  const prevInfo = getPriceListInfo();
+  const prevListDate = prevInfo ? localDay(prevInfo.listDate) : '';
+  if (listDate && prevListDate && date < prevListDate) {
+    throw new Error(`تاريخ القايمة دي (${date}) أقدم من القايمة المسجّلة (${prevListDate}). التطبيق مرفوض — لو ده ملف شهر فات بالغلط، متطبّقهوش.`);
+  }
   const hist = getPriceHistory();
   const out = { added: 0, updated: 0, unchanged: 0, flagged: 0, historyOnly: 0, changes: [], models: [] };
   list.forEach((e) => {
@@ -4182,7 +4192,7 @@ function getProductsNotInList() {
 // ------------------------------------------------------------
 const SALES_HISTORY_KEY = 'erp_sales_history';
 const TRADE_DEALERS_KEY = 'tradeDealers';
-const HISTORY_SAFE_BYTES = 3 * 1024 * 1024;   // سقف آمن من أصل ~5 ميجا
+const HISTORY_SAFE_BYTES = 4 * 1024 * 1024;   // سقف آمن لإجمالي تخزين البرنامج من أصل ~5 ميجا (مش للتاريخ لوحده)
 const SALES_HISTORY_PREV_KEY = 'erp_sales_history__prev';   // نسخة اللي قبل آخر استيراد — بتترجّع بزرار
 const SIZE_GUARD_PCT = 70;   // حارس القايمة الأصغر: أقل من 70% من عدد موديلات القايمة اللي قبلها
 
@@ -4234,7 +4244,7 @@ function applySalesHistory(json, { safeBytes = HISTORY_SAFE_BYTES } = {}) {
   const size = JSON.stringify(payload).length * 2;
   const projected = storageUsage() - prevSize + size;
   if (projected > safeBytes) {
-    const err = new Error(`الملف كبير على المساحة: هيكبّر التخزين لـ${Math.round(projected / 1024)} كيلو، والسقف الآمن ${Math.round(safeBytes / 1024)} كيلو. البيانات القديمة زي ما هي.`);
+    const err = new Error(`الملف كبير على المساحة: إجمالي تخزين البرنامج هيبقى ${Math.round(projected / 1024)} كيلو (التاريخ لوحده ${Math.round(size / 1024)} كيلو)، والسقف الآمن ${Math.round(safeBytes / 1024)} كيلو لإجمالي الـlocalStorage. البيانات القديمة زي ما هي.`);
     err.code = 'QUOTA';
     throw err;
   }

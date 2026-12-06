@@ -74,7 +74,7 @@
 </div>
 
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPrice, previewPriceList, applyPriceList, getProductsNotInList } from './erp-data-layer.js?v=fu9';
+import { esc, initStorage, getAll, STORAGE_KEYS, getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPrice, previewPriceList, applyPriceList, getProductsNotInList } from './erp-data-layer.js?v=fu11';
 import { readXlsx } from './xlsx-reader.js';
 import { parseWorkbook, mergePriceLists } from './price-list.js?v=3';
 
@@ -97,7 +97,7 @@ function tbl(head, rows) {
 
 function renderPreview() {
   if (!MERGED) { $('preview').innerHTML = ''; return; }
-  const m = MERGED, pv = previewPriceList(m.entries);
+  const m = MERGED, pv = previewPriceList(m.entries, { listDate: m.listDate });
   const perSheet = m.stats.bySheet.map((s) => `<div class="kpi"><div class="label">${esc(s.sheet)}</div><div class="value">${s.count}</div><div class="muted" style="font-size:11px">${esc(s.file || '')}</div></div>`).join('');
   const conflicts = m.stats.conflicts;
   const conflictHtml = conflicts.length ? `<div class="box"><b>⚠ ${conflicts.length} كود موجود في أكتر من شيت بسعرين مختلفين</b>
@@ -116,6 +116,7 @@ function renderPreview() {
     <div class="card"><h2>٢) اللي هيتعمل (قبل الحفظ)</h2>
       <div class="kpis">${perSheet}<div class="kpi"><div class="label">إجمالي الموديلات في القايمة</div><div class="value">${pv.total}</div></div></div>
       <p class="muted">تاريخ القايمة اللي في الملف: <b>${esc(m.listDate || 'مش مكتوب')}</b> · الملف الأساسي: ${esc((m.stats.primary || []).join('، '))}${(m.stats.fill || []).length ? ` · بيكمّل الناقص: ${esc(m.stats.fill.join('، '))}` : ''}</p>
+      ${pv.dateWarning ? `<div class="box bad"><b>⚠ ${esc(pv.dateWarning)}</b></div>` : ''}
       ${pv.sizeWarning ? `<div class="box"><b>⚠ القايمة الجديدة أقل من حد الحماية (70% من اللي قبلها)</b><p style="margin:4px 0 0">${esc(pv.sizeWarning)}</p></div>` : ''}
       ${conflictHtml}
       <div class="kpis" style="margin-top:10px;">
