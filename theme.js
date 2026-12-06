@@ -131,34 +131,44 @@ if (location.protocol === 'file:') {
 
     nav.querySelectorAll(':scope > a').forEach((a) => a.remove());
 
-    const iconFor = {
-      'index.html': '🏠',
-      'invoices.html': '📄',
-      'customers.html': '💰',
-      'inventory.html': '📦',
-      'dealer-targets.html': '🎯',
-      'targets.html': '🎯',
-      'analytics.html': '📊',
-      'dealer360.html': '🧑‍💼',
-      'manager.html': '📈',
-      'promos.html': '🏷️',
-      'dealer-stock.html': '🏬',
-      'visit.html': '🧭',
-      'followups.html': '📝',
-      'sap-accounts.html': '🔄',
-      'checks.html': '🧾',
-      'sellout.html': '📤',
-      'supply.html': '🚚',
-      'analysis.html': '🔎',
-      'price-protection.html': '🛡',
-      'present.html': '📊'
+    // ===== أيقونات SVG بدل الإيموجي: بترسم في كل الأجهزة ومش بتطلع مربع فاضي =====
+    const SVG_PATHS = {
+      'index.html': '<path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/>',
+      'invoices.html': '<path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 9h6M9 12.5h6M9 16h4"/>',
+      'customers.html': '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 20c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M16 6.5a3 3 0 0 1 0 6"/><path d="M17.5 15.5c2 .7 3.5 2.4 3.5 4.5"/>',
+      'balances.html': '<path d="M12 4v16"/><path d="M6 8h12"/><path d="M6 8 3 14h6z"/><path d="M18 8l-3 6h6z"/><path d="M8 20h8"/>',
+      'visit.html': '<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5 13 13l-4.5 2.5L11 11z"/>',
+      'followups.html': '<path d="M4 20l4-1 9-9-3-3-9 9z"/><path d="M14 6l3 3"/><path d="M4 20h4"/>',
+      'sap-accounts.html': '<path d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3"/><path d="M17.5 4v3.5H14"/><path d="M6.5 20v-3.5H10"/>',
+      'dealer-stock.html': '<path d="M4 9.5V20h16V9.5"/><path d="M3 9.5 5 4.5h14l2 5"/><path d="M3 9.5h18"/><path d="M9 20v-5h6v5"/>',
+      'inventory.html': '<path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z"/><path d="M4 7.5 12 11.5l8-4"/><path d="M12 11.5v9"/>',
+      'checks.html': '<path d="M3.5 7h17v10h-17z"/><path d="M7 11.5h6M7 14h4"/><path d="M15.5 13.5l1.5 1.5 3-3"/>',
+      'promos.html': '<path d="M12.5 3.5H20v7.5l-9 9-7.5-7.5z"/><circle cx="16.5" cy="7" r="1.4"/>',
+      'prices.html': '<path d="M12 4v16"/><path d="M15.5 8.5c0-1.7-1.6-2.5-3.5-2.5s-3.5.8-3.5 2.5S10 11 12 11.5s3.5 1.3 3.5 3-1.6 2.5-3.5 2.5-3.5-.8-3.5-2.5"/>',
+      'history.html': '<path d="M4 20V13M9 20V9M14 20V15M19 20V6"/><path d="M3 20h18"/>',
+      'sap-orders.html': '<path d="M8 4v12"/><path d="M4.5 7.5 8 4l3.5 3.5"/><path d="M16 20V8"/><path d="M12.5 16.5 16 20l3.5-3.5"/>',
+      'statement.html': '<path d="M6 3.5h12V20l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z"/><path d="M9 8h6M9 11.5h6M9 15h4"/>',
+      'sellout.html': '<path d="M12 16V4"/><path d="M8 8l4-4 4 4"/><path d="M4 15v5h16v-5"/>',
+      'backup.html': '<ellipse cx="12" cy="6.5" rx="7.5" ry="3"/><path d="M4.5 6.5v11c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-11"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>',
+      'analysis.html': '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20.5 20.5"/><path d="M8 12.5v-2M10.5 12.5v-4M13 12.5v-3"/>',
+      'price-protection.html': '<path d="M12 3.5 19 6v6c0 4-3 7-7 8.5-4-1.5-7-4.5-7-8.5V6z"/><path d="M9 12l2 2 4-4"/>',
+      'targets.html': '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
+      'dealer-targets.html': '<circle cx="11" cy="13" r="7"/><circle cx="11" cy="13" r="3.5"/><path d="M11 13 20 4"/><path d="M20 4v5h-5"/>',
+      'present.html': '<path d="M3.5 5h17v11h-17z"/><path d="M12 16v3.5"/><path d="M8 20h8"/>',
+      'analytics.html': '<path d="M4 19l5-6 4 3 6-8"/><path d="M3 20.5h18"/>',
+      'manager.html': '<path d="M4 16l5-5 3 3 7-7"/><path d="M15 7h4v4"/>',
+      'supply.html': '<path d="M3.5 6.5h10v9h-10z"/><path d="M13.5 10h4l3 3v2.5h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
+      'dealer360.html': '<path d="M4 4.5h16V20H4z"/><circle cx="12" cy="10" r="2.6"/><path d="M8 16.5c.6-2 2-3 4-3s3.4 1 4 3"/>',
+      'slow-models.html': '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.5l3.5 2"/>',
+      _default: '<circle cx="12" cy="12" r="3"/>',
     };
+    const svgIcon = (href) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (SVG_PATHS[href] || SVG_PATHS._default) + '</svg>';
 
     function decorateLink(a, href, label) {
       const icon = document.createElement('span');
       icon.className = 'nav-icon';
       icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = iconFor[href] || '•';
+      icon.innerHTML = svgIcon(href);
 
       const text = document.createElement('span');
       text.className = 'nav-label';
@@ -244,7 +254,7 @@ if (location.protocol === 'file:') {
       const moreIcon = document.createElement('span');
       moreIcon.className = 'nav-icon';
       moreIcon.setAttribute('aria-hidden', 'true');
-      moreIcon.textContent = '☷';
+      moreIcon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
 
       const moreLabel = document.createElement('span');
       moreLabel.className = 'nav-label';
@@ -278,22 +288,22 @@ if (location.protocol === 'file:') {
 
     tools.innerHTML =
       '<button type="button" class="nav-tool" id="navBackup" title="تنزيل نسخة احتياطية من كل البيانات">' +
-        '<span class="tool-icon" aria-hidden="true">⬇</span>' +
+        '<span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M4 19h16"/></svg></span>' +
         '<span class="nav-tool-text">نسخة احتياطية</span>' +
       '</button>' +
 
       '<button type="button" class="nav-tool" id="navRestore" title="استعادة نسخة احتياطية">' +
-        '<span class="tool-icon" aria-hidden="true">⬆</span>' +
+        '<span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V8"/><path d="M8 12l4-4 4 4"/><path d="M4 5h16"/></svg></span>' +
         '<span class="nav-tool-text">استعادة</span>' +
       '</button>' +
 
       '<button type="button" class="nav-tool" id="navBackupPage" title="النسخة الاحتياطية والرجوع للنسخة القديمة">' +
-        '<span class="tool-icon" aria-hidden="true">💾</span>' +
+        '<span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M9 4v5h6V4"/><path d="M8 14h8v6H8z"/></svg></span>' +
         '<span class="nav-tool-text">النسخة الاحتياطية</span>' +
       '</button>' +
 
       '<button type="button" class="nav-tool theme-toggle" id="navThemeToggle" title="تبديل الوضع الفاتح والداكن">' +
-        '<span class="tool-icon" aria-hidden="true">◐</span>' +
+        '<span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor" stroke="none"/></svg></span>' +
         '<span class="nav-tool-text">الوضع الداكن</span>' +
       '</button>' +
 
@@ -318,7 +328,9 @@ if (location.protocol === 'file:') {
       const icon = themeButton.querySelector('.tool-icon');
       const label = themeButton.querySelector('.nav-tool-text');
 
-      icon.textContent = dark ? '☀' : '◐';
+      icon.innerHTML = dark
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor" stroke="none"/></svg>';
       label.textContent = dark ? 'الوضع الفاتح' : 'الوضع الداكن';
 
       themeButton.title = dark
@@ -448,7 +460,7 @@ if (location.protocol === 'file:') {
       const a = document.createElement('a');
       a.id = 'navOldVersion';
       a.href = 'old/index.html';
-      a.textContent = '↩ النسخة القديمة';
+      a.innerHTML = '<span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7H5v-4"/><path d="M5 7a9 9 0 1 1 2.5 9"/></svg></span><span class="nav-label">النسخة القديمة</span>';
       a.style.cssText = 'margin-inline-start:auto;opacity:.85';
       nav.appendChild(a);
     }

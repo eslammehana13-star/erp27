@@ -125,6 +125,9 @@ body>nav>a.active{
   font-size:17px;
   line-height:1;
 }
+.nav-icon svg{width:18px;height:18px;display:block}
+.nav-tool .tool-icon{display:inline-flex;align-items:center;justify-content:center}
+.nav-tool .tool-icon svg{width:16px;height:16px;display:block}
 .nav-label{overflow:hidden;text-overflow:ellipsis}
 
 /* Sidebar header controls */
@@ -231,6 +234,7 @@ body.nav-collapsed>nav .nav-sidebar-head{justify-content:center;padding-inline:0
 body.nav-collapsed>nav .nav-collapse-btn{transform:rotate(180deg)}
 body.nav-collapsed>nav>a{justify-content:center;padding-inline:5px}
 body.nav-collapsed>nav>a .nav-icon{font-size:19px}
+body.nav-collapsed>nav>a .nav-icon svg{width:20px;height:20px}
 body.nav-collapsed>nav .nav-more-btn{justify-content:center;padding-inline:5px;font-size:0}
 body.nav-collapsed>nav .nav-more-btn .nav-icon{font-size:19px}
 body.nav-collapsed>nav .nav-more-menu{position:absolute;inset-inline-start:calc(100% + 9px);inset-block-start:0;width:220px;z-index:1300;box-shadow:var(--shadow-md);background:var(--card)}
