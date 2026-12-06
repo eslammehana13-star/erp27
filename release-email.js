@@ -11,21 +11,18 @@ export const LINES = {
   greeting: 'Dears All,',
   sap: 'Kindly note that, the orders below have been created on SAP as the table below, please proceed with the orders.',
   to: 'Dear Mariam,',
-  balance: 'Kindly note that the customer had abalnce, please check and release.',
-  transfer: 'Kindly find the transfer note that the customer had abalance, please check and release.',
-  check: 'Kindly find the check, please check and release.',
+  balance: (n) => `Kindly note that the customer (${n}) had a balance, please check and release.`,
+  transfer: (n) => `Kindly find the transfer note that the customer (${n}) had a balance, please check and release.`,
+  check: (n) => `Kindly find the check (${n}), please check and release.`,
 };
 export const COLS = ['Customer Name', 'SO:', 'Finance Release', 'Delivery No', 'ETD', 'notes'];
 
 /** rows: [{ name, so, kase, hasBalance, note }] */
 export function buildEmail(rows) {
-  const has = (k) => rows.some((r) => r.kase === k);
   const sentences = [];
-  if (has('balance')) sentences.push(LINES.balance);
-  if (rows.some((r) => r.kase === 'transfer' && r.hasBalance)) sentences.push(LINES.transfer);
-  const balanceBearing = sentences.length > 0;
-  if (has('check') && balanceBearing) sentences.push(LINES.check);
-  if (has('check') && !balanceBearing) sentences.push(LINES.check);
+  rows.filter((r) => r.kase === 'balance').forEach((r) => sentences.push(LINES.balance(r.name)));
+  rows.filter((r) => r.kase === 'transfer' && r.hasBalance).forEach((r) => sentences.push(LINES.transfer(r.name)));
+  rows.filter((r) => r.kase === 'check').forEach((r) => sentences.push(LINES.check(r.name)));
   const table = rows.map((r) => [r.name, r.so, r.fin || '', r.del || '', r.etd || '', CASES[r.kase].word + (r.note ? ' - ' + r.note : '')]);
   const textLines = [LINES.greeting, LINES.sap, ''];
   if (sentences.length) textLines.push(LINES.to, ...sentences, '');
