@@ -42,6 +42,7 @@
   <button type="button" class="secondary fbtn" data-tab="t_add">➕ إضافة عروض</button>
   <button type="button" class="secondary fbtn" data-tab="t_perf">📈 أداء العروض</button>
   <button type="button" class="secondary fbtn" data-tab="t_apply">🧾 تطبيق على أوردرات الشهر</button>
+  <button type="button" class="secondary fbtn" data-tab="t_promo">📄 تقرير البرومو</button>
 </div>
 
 <!-- ============ العروض الحالية ============ -->
@@ -88,8 +89,26 @@
   </div>
 </div>
 
+
+<!-- ============ تقرير البرومو ============ -->
+<div class="panel" id="t_promo">
+  <div class="card">
+    <h2>📄 تقرير البرومو — شيت لكل تاجر</h2>
+    <p class="muted" style="margin:0 0 8px">ارفع تصدير طلبيات الساب للشهر، والتقرير بيطلع شيت لكل تاجر اشترى في الشهر: Code | Quantity | List Price | Total، وصف إجمالي في آخر كل شيت، وشيت ملخص أول واحد.</p>
+    <div class="row">
+      <label class="f" style="max-width:170px;">الشهر<input type="month" id="prMonth"></label>
+      <label class="f" style="max-width:260px;">ملف طلبيات الساب (xlsx)<input type="file" id="prFile" accept=".xlsx"></label>
+      <span class="muted" id="prMsg"></span>
+    </div>
+    <div id="prOut"></div>
+  </div>
+</div>
+
 <script type="module">
-import { esc, initStorage, importPromos, deletePromo, downloadBackup, applyPromoPrices } from './erp-data-layer.js?v=fu7';
+import { esc, initStorage, importPromos, deletePromo, downloadBackup, applyPromoPrices, getListPriceInfo } from './erp-data-layer.js?v=fu7';
+import { readXlsx } from './xlsx-reader.js';
+import { parseSapOrders } from './sap-orders-parse.js?v=1';
+import { buildXlsxMulti } from './xlsx-writer.js';
 import { loadPromoList, loadPromoPerformance, previewMonthPromoPrices } from './promos.js?v=repeat1';
 initStorage();
 
@@ -164,6 +183,105 @@ function runPreview() {
   upd();
 }
 $('btnPrev').addEventListener('click', runPreview);
+
+// ---------- تقرير البرومو ----------
+let PROMO_SAP = null, PROMO_REPORT = null;
+const isoDay = (v) => {
+  const s = String(v == null ? '' : v).trim();
+  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/.exec(s);
+  if (m) { const a = +m[1], b = +m[2]; const mo = a > 12 ? b : a, d = a > 12 ? a : b; return `${m[3]}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
+  return '';
+};
+const monthEnd = (ym) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m, 0); return `${y}-${String(m).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+$('prFile').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  $('prMsg').textContent = '… بقرا';
+  try { const wb = await readXlsx(await f.arrayBuffer()); PROMO_SAP = parseSapOrders(wb); $('prMsg').textContent = ' ✔ ' + f.name; buildPromoReport(); }
+  catch (err) { $('prMsg').textContent = ''; alert('⚠ ' + (err.message || err)); }
+});
+$('prMonth').addEventListener('change', buildPromoReport);
+
+function buildPromoReport() {
+  const ym = $('prMonth').value;
+  PROMO_REPORT = null;
+  if (!PROMO_SAP || !ym) { $('prOut').innerHTML = '<p class="muted">اختار الشهر وارفع ملف الطلبيات.</p>'; return; }
+  const dEnd = monthEnd(ym);
+  const dealers = new Map();
+  let linesIn = 0, linesOther = 0;
+  PROMO_SAP.orders.forEach((o) => {
+    const d = isoDay(o.dt);
+    if (!d || !d.startsWith(ym)) { linesOther++; return; }
+    if (!dealers.has(o.acc)) dealers.set(o.acc, { name: o.name, mats: new Map() });
+    const dd = dealers.get(o.acc);
+    o.lines.forEach((l, mat) => {
+      const x = dd.mats.get(mat) || { qty: 0, desc: l.desc };
+      x.qty += l.qty; dd.mats.set(mat, x); linesIn++;
+    });
+  });
+  const missing = [], fromOtherList = [];
+  let totalAll = 0, piecesAll = 0;
+  const perDealer = [...dealers.entries()].map(([acc, d]) => {
+    let val = 0, pieces = 0, missN = 0, otherN = 0;
+    const items = [...d.mats.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(([mat, x]) => {
+      const info = getListPriceInfo(mat, dEnd);
+      const price = info ? info.price : 0;
+      if (!info) { missN++; missing.push({ acc, dealer: d.name, mat }); }
+      else if (info.fallback) { otherN++; fromOtherList.push({ acc, dealer: d.name, mat, from: info.from }); }
+      const tot = Math.round(price * x.qty * 100) / 100;
+      val += tot; pieces += x.qty;
+      return { mat, qty: x.qty, price, tot, noList: !info, otherList: !!(info && info.fallback), from: info ? info.from : '' };
+    });
+    totalAll += val; piecesAll += pieces;
+    return { acc, name: d.name, items, val, pieces, missN, otherN };
+  }).sort((a, b) => b.val - a.val);
+  PROMO_REPORT = { ym, perDealer, missing, fromOtherList, totalAll, piecesAll, linesIn, linesOther };
+  renderPromoReport();
+}
+
+function renderPromoReport() {
+  const r = PROMO_REPORT;
+  if (!r) { $('prOut').innerHTML = ''; return; }
+  const rows = r.perDealer.map((d) => `<tr><td><b>${esc(d.name)}</b></td><td class="num">${esc(d.acc)}</td><td class="num">${d.items.length}</td><td class="num">${fmt(d.pieces)}</td><td class="num">${f2(d.val)}</td><td>${d.otherN ? `<span class="warn">${d.otherN} مسعّر من قايمة تانية</span>` : '<span class="good">✔</span>'}</td><td>${d.missN ? `<span class="bad">${d.missN} مش في القايمة</span>` : '—'}</td></tr>`).join('');
+  const warn = [];
+  if (r.fromOtherList.length) warn.push(`<div class="note"><b>⚠ ${r.fromOtherList.length} سطر مسعّر من قايمة مش قايمة الشهر</b> — قايمة ${esc(r.ym)} نفسها مش مرفوعة، فالسعر جاي من أقرب قايمة معروفة. الأسطر دي متوسمة في التقرير، وسعرها مش سعر الشهر ده.</div>`);
+  if (r.missing.length) warn.push(`<div class="note"><b>⚠ ${r.missing.length} سطر موديله مش في قايمة الأسعار</b> — السعر فاضي مش صفر: ${esc(r.missing.slice(0, 6).map((m) => m.mat).join('، '))}${r.missing.length > 6 ? '…' : ''}</div>`);
+  $('prOut').innerHTML = `
+    <div class="kpis" style="margin-top:10px;">
+      <div class="kpi"><div class="label">تجار اشتروا في الشهر</div><div class="value">${r.perDealer.length}</div></div>
+      <div class="kpi"><div class="label">عدد القطع</div><div class="value">${fmt(r.piecesAll)}</div></div>
+      <div class="kpi"><div class="label">إجمالي القايمة</div><div class="value">${f2(r.totalAll)}</div></div>
+      <div class="kpi"><div class="label">سطور الشهر</div><div class="value">${r.linesIn}</div></div>
+    </div>
+    ${warn.join('')}
+    <table><thead><tr><th>التاجر</th><th>كود الحساب</th><th>موديلات</th><th>قطع</th><th>إجمالي القايمة</th><th>السعر</th><th>مش في القايمة</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="muted">مفيش مبيعات في الشهر ده</td></tr>'}</tbody></table>
+    <div class="row" style="margin-top:10px;"><button type="button" id="prDl" ${r.perDealer.length ? '' : 'disabled'}>⬇ نزّل التقرير (xlsx)</button><span class="muted">شيت ملخص + شيت لكل تاجر، بنفس شكل تقريره.</span></div>`;
+  const dl = $('prDl'); if (dl) dl.addEventListener('click', downloadPromoReport);
+}
+
+function downloadPromoReport() {
+  const r = PROMO_REPORT; if (!r) return;
+  const sheets = [];
+  sheets.push({ name: 'ملخص', rows: [
+    ['التاجر', 'كود الحساب', 'عدد الموديلات', 'عدد القطع', 'الإجمالي'],
+    ...r.perDealer.map((d) => [d.name, d.acc, d.items.length, d.pieces, d.val]),
+    ['الإجمالي', '', '', r.piecesAll, r.totalAll],
+  ], moneyCols: [4], widths: [34, 14, 14, 12, 16], totalRow: r.perDealer.length + 1 });
+  r.perDealer.forEach((d) => {
+    const rows = [['Code', 'Quantity', 'List Price', 'Total'], ...d.items.map((i) => [i.mat, i.qty, i.price, i.tot]), ['الإجمالي', '', '', d.val]];
+    sheets.push({ name: String(d.name || d.acc).slice(0, 28), rows, moneyCols: [2, 3], widths: [18, 12, 14, 16], totalRow: rows.length - 1 });
+  });
+  const blob = buildXlsxMulti(sheets);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `تقرير-البرومو-${r.ym}.xlsx`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  alert(`تم ✅ ${r.perDealer.length} شيت تاجر + شيت ملخص`);
+}
+
 
 refresh();
 </script>
