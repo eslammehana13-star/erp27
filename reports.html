@@ -197,8 +197,12 @@ function render() {
   if (S.dealerId) {
     scopeNote.textContent = 'التاجر المختار هو اللي بيتحسب، النطاق مش مستخدم.';
   } else if (S.scope === 'trade') {
-    const outside = CUSTOMERS.filter((c) => !TRADE.has(String(c.code || '').trim())).length;
-    scopeNote.textContent = `بيتحسب ${n0(TRADE.size)} تاجر تجارة بس — فيه ${n0(outside)} تاجر تاني برّه النطاق (اضغط «كل التجار» لو عايزهم).`;
+    if (!TRADE.size) {
+      scopeNote.textContent = `مفيش نطاق تجارة متسجل في البرنامج، فبيتحسب كل التجار (${n0(CUSTOMERS.length)} تاجر).`;
+    } else {
+      const outside = CUSTOMERS.filter((c) => !TRADE.has(String(c.code || '').trim())).length;
+      scopeNote.textContent = `بيتحسب ${n0(TRADE.size)} تاجر تجارة بس — فيه ${n0(outside)} تاجر تاني برّه النطاق (اضغط «كل التجار» لو عايزهم).`;
+    }
   } else {
     scopeNote.textContent = `بيتحسب كل التجار (${n0(CUSTOMERS.length)} تاجر).`;
   }

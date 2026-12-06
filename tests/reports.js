@@ -196,6 +196,16 @@ const SEED = {
   ok(vis.navLinks.includes('reports.html'), 'nav should include reports');
   ok(vis.navText.includes('التقارير'), 'nav should show the التقارير label');
 
+  // 13) مفيش نطاق تجارة متسجل: بيقولها صريحة وبيحسب كل التجار
+  await p.evaluate(async () => { const m = await import('./erp-data-layer.js?v=fu13'); m.setTradeDealers([]); });
+  await p.reload({ waitUntil: 'networkidle2' });
+  await new Promise((r2) => setTimeout(r2, 500));
+  await setF({ from: '2026-01-01', to: '2026-12-31', scope: 'trade', group: 'dealer' });
+  r = await read();
+  const note = await p.evaluate(() => document.getElementById('scopeNote').textContent);
+  ok(/مفيش نطاق تجارة/.test(note), `empty trade scope note: ${note}`);
+  ok(sumQty(r) === 17, `with no trade scope everything counts, got ${sumQty(r)}`);
+
   ok(errs.length === 0, `no page errors: ${JSON.stringify(errs)}`);
 
   await b.close();
