@@ -105,7 +105,7 @@
 </div>
 
 <script type="module">
-import { esc, initStorage, importPromos, deletePromo, downloadBackup, applyPromoPrices, getListPriceInfo } from './erp-data-layer.js?v=fu7';
+import { esc, initStorage, importPromos, deletePromo, downloadBackup, applyPromoPrices, getListPriceInfo, isTradeDealer, getTradeDealers } from './erp-data-layer.js?v=fu7';
 import { readXlsx } from './xlsx-reader.js';
 import { parseSapOrders } from './sap-orders-parse.js?v=1';
 import { buildXlsxMulti } from './xlsx-writer.js';
@@ -185,7 +185,7 @@ function runPreview() {
 $('btnPrev').addEventListener('click', runPreview);
 
 // ---------- تقرير البرومو ----------
-let PROMO_SAP = null, PROMO_REPORT = null;
+let PROMO_SAP = null, PROMO_REPORT = null, PROMO_SHOW_ALL = false;
 const isoDay = (v) => {
   const s = String(v == null ? '' : v).trim();
   let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
@@ -244,21 +244,27 @@ function buildPromoReport() {
 function renderPromoReport() {
   const r = PROMO_REPORT;
   if (!r) { $('prOut').innerHTML = ''; return; }
-  const rows = r.perDealer.map((d) => `<tr><td><b>${esc(d.name)}</b></td><td class="num">${esc(d.acc)}</td><td class="num">${d.items.length}</td><td class="num">${fmt(d.pieces)}</td><td class="num">${f2(d.val)}</td><td>${d.otherN ? `<span class="warn">${d.otherN} مسعّر من قايمة تانية</span>` : '<span class="good">✔</span>'}</td><td>${d.missN ? `<span class="bad">${d.missN} مش في القايمة</span>` : '—'}</td></tr>`).join('');
+  const trade = getTradeDealers();
+  const shown = PROMO_SHOW_ALL ? r.perDealer : r.perDealer.filter((d) => isTradeDealer(d.acc));
+  r.shown = shown; r.tradeN = trade.length; r.hiddenN = r.perDealer.length - shown.length;
+  const rows = shown.map((d) => `<tr><td><b>${esc(d.name)}</b></td><td class="num">${esc(d.acc)}</td><td class="num">${d.items.length}</td><td class="num">${fmt(d.pieces)}</td><td class="num">${f2(d.val)}</td><td>${d.otherN ? `<span class="warn">${d.otherN} مسعّر من قايمة تانية</span>` : '<span class="good">✔</span>'}</td><td>${d.missN ? `<span class="bad">${d.missN} مش في القايمة</span>` : '—'}</td></tr>`).join('');
   const warn = [];
   if (r.fromOtherList.length) warn.push(`<div class="note"><b>⚠ ${r.fromOtherList.length} سطر مسعّر من قايمة مش قايمة الشهر</b> — قايمة ${esc(r.ym)} نفسها مش مرفوعة، فالسعر جاي من أقرب قايمة معروفة. الأسطر دي متوسمة في التقرير، وسعرها مش سعر الشهر ده.</div>`);
   if (r.missing.length) warn.push(`<div class="note"><b>⚠ ${r.missing.length} سطر موديله مش في قايمة الأسعار</b> — السعر فاضي مش صفر: ${esc(r.missing.slice(0, 6).map((m) => m.mat).join('، '))}${r.missing.length > 6 ? '…' : ''}</div>`);
   $('prOut').innerHTML = `
     <div class="kpis" style="margin-top:10px;">
-      <div class="kpi"><div class="label">تجار اشتروا في الشهر</div><div class="value">${r.perDealer.length}</div></div>
+      <div class="kpi"><div class="label">تجار ظاهرين</div><div class="value">${shown.length}</div></div>
+      <div class="kpi"><div class="label">إجماليهم</div><div class="value" style="font-size:16px">${f2(shown.reduce((a, d) => a + d.val, 0))}</div></div>
       <div class="kpi"><div class="label">عدد القطع</div><div class="value">${fmt(r.piecesAll)}</div></div>
       <div class="kpi"><div class="label">إجمالي القايمة</div><div class="value">${f2(r.totalAll)}</div></div>
       <div class="kpi"><div class="label">سطور الشهر</div><div class="value">${r.linesIn}</div></div>
     </div>
+    <p class="muted" style="margin:6px 0 0">${PROMO_SHOW_ALL ? `بيعرض كل التجار في الملف (${r.perDealer.length}) — مش التجارة بس.` : `${shown.length} من ${r.perDealer.length} تاجر ظاهرين — التجارة بس${trade.length ? '' : ' (مفيش لستة تجار محفوظة، فكل التجار ظاهرين)'}`}${r.hiddenN ? ` · <a href="#" id="prToggle">${PROMO_SHOW_ALL ? 'رجّع التجارة بس' : 'اعرض الباقي'}</a>` : ''}</p>
     ${warn.join('')}
     <table><thead><tr><th>التاجر</th><th>كود الحساب</th><th>موديلات</th><th>قطع</th><th>إجمالي القايمة</th><th>السعر</th><th>مش في القايمة</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="muted">مفيش مبيعات في الشهر ده</td></tr>'}</tbody></table>
     <div class="row" style="margin-top:10px;"><button type="button" id="prDl" ${r.perDealer.length ? '' : 'disabled'}>⬇ نزّل التقرير (xlsx)</button><span class="muted">شيت ملخص + شيت لكل تاجر، بنفس شكل تقريره.</span></div>`;
   const dl = $('prDl'); if (dl) dl.addEventListener('click', downloadPromoReport);
+  const tg = $('prToggle'); if (tg) tg.addEventListener('click', (ev) => { ev.preventDefault(); PROMO_SHOW_ALL = !PROMO_SHOW_ALL; renderPromoReport(); });
 }
 
 function downloadPromoReport() {
@@ -266,10 +272,10 @@ function downloadPromoReport() {
   const sheets = [];
   sheets.push({ name: 'ملخص', rows: [
     ['التاجر', 'كود الحساب', 'عدد الموديلات', 'عدد القطع', 'الإجمالي'],
-    ...r.perDealer.map((d) => [d.name, d.acc, d.items.length, d.pieces, d.val]),
-    ['الإجمالي', '', '', r.piecesAll, r.totalAll],
+    ...(r.shown || r.perDealer).map((d) => [d.name, d.acc, d.items.length, d.pieces, d.val]),
+    ['الإجمالي', '', '', (r.shown || r.perDealer).reduce((a, d) => a + d.pieces, 0), (r.shown || r.perDealer).reduce((a, d) => a + d.val, 0)],
   ], moneyCols: [4], widths: [34, 14, 14, 12, 16], totalRow: r.perDealer.length + 1 });
-  r.perDealer.forEach((d) => {
+  (r.shown || r.perDealer).forEach((d) => {
     const rows = [['Code', 'Quantity', 'List Price', 'Total'], ...d.items.map((i) => [i.mat, i.qty, i.price, i.tot]), ['الإجمالي', '', '', d.val]];
     sheets.push({ name: String(d.name || d.acc).slice(0, 28), rows, moneyCols: [2, 3], widths: [18, 12, 14, 16], totalRow: rows.length - 1 });
   });

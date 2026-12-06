@@ -4052,9 +4052,82 @@ function getProductsNotInList() {
   return getAll(STORAGE_KEYS.PRODUCTS).filter((p) => { const k = String(p.sku || '').trim(); return k && !isProductHidden(p) && !set.has(k); });
 }
 
+// ------------------------------------------------------------
+// تاريخ المبيعات المجمّع (من ملف JSON جاهز) — مفيش صفوف خام، تجميعات بس
+// ------------------------------------------------------------
+const SALES_HISTORY_KEY = 'erp_sales_history';
+const TRADE_DEALERS_KEY = 'tradeDealers';
+const HISTORY_SAFE_BYTES = 3 * 1024 * 1024;   // سقف آمن من أصل ~5 ميجا
+
+/** إجمالي اللي متخزن فعلًا في المتصفح (بايت تقريبي) */
+function storageUsage() {
+  let n = 0;
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += (k || '').length + String(localStorage.getItem(k) || '').length; } } catch (e) { return 0; }
+  return n * 2; // UTF-16
+}
+function getSalesHistory() { const h = getSetting(SALES_HISTORY_KEY, null); return h && h.dealerMonth ? h : null; }
+
+/** فاليديت ملف التاريخ: بيرجّع الإحصائيات والأخطاء من غير ما يكتب حاجة */
+function validateSalesHistory(json) {
+  const out = { ok: false, errors: [], badKeys: [], counts: { dealers: 0, dealerMonth: 0, modelMonth: 0, dealerModelMonth: 0 }, months: [], range: null, bytes: 0, dealerCodes: [] };
+  if (!json || typeof json !== 'object') { out.errors.push('الملف مش JSON كائن'); return out; }
+  const maps = ['dealerMonth', 'modelMonth', 'dealerModelMonth'];
+  maps.forEach((k) => { if (json[k] && typeof json[k] !== 'object') out.errors.push(`${k} مش كائن`); });
+  const dealers = json.dealers && typeof json.dealers === 'object' ? json.dealers : {};
+  out.dealerCodes = Object.keys(dealers);
+  out.counts.dealers = out.dealerCodes.length;
+  const monthSet = new Set();
+  maps.forEach((k) => {
+    const m = json[k]; if (!m || typeof m !== 'object') return;
+    Object.entries(m).forEach(([key, val]) => {
+      const parts = String(key).split('|');
+      const ym = parts[parts.length - 1];
+      const okKey = parts.length >= 2 && /^\d{4}-\d{2}$/.test(ym) && parts.slice(0, -1).every((x) => String(x).trim() !== '');
+      const okVal = Array.isArray(val) && val.length >= 2 && Number.isFinite(Number(val[0])) && Number.isFinite(Number(val[1]));
+      if (!okKey || !okVal) { if (out.badKeys.length < 50) out.badKeys.push({ map: k, key, val }); return; }
+      out.counts[k]++; monthSet.add(ym);
+    });
+  });
+  out.months = [...monthSet].sort();
+  out.range = Array.isArray(json.range) && json.range.length === 2 ? json.range : (out.months.length ? [out.months[0], out.months[out.months.length - 1]] : null);
+  out.bytes = JSON.stringify(json).length * 2;
+  if (!out.counts.dealerMonth && !out.counts.modelMonth && !out.counts.dealerModelMonth) out.errors.push('مفيش أي بيانات صالحة في الملف');
+  out.ok = out.errors.length === 0;
+  return out;
+}
+
+/** حفظ تاريخ المبيعات: تقدير حجم الأول، ورفض لو هيعدّي السقف الآمن، وكتابة على مفتاح مؤقت وبعدها تبديل */
+function applySalesHistory(json, { safeBytes = HISTORY_SAFE_BYTES } = {}) {
+  const v = validateSalesHistory(json);
+  if (!v.ok) throw new Error(v.errors.join(' — '));
+  const payload = { source: String(json.source || ''), range: v.range, months: v.months, dealers: json.dealers || {}, dealerMonth: json.dealerMonth || {}, modelMonth: json.modelMonth || {}, dealerModelMonth: json.dealerModelMonth || {}, importedAt: new Date().toISOString(), counts: v.counts };
+  const size = JSON.stringify(payload).length * 2;
+  const prev = getSalesHistory();
+  const prevSize = prev ? JSON.stringify(prev).length * 2 : 0;
+  const projected = storageUsage() - prevSize + size;
+  if (projected > safeBytes) {
+    const err = new Error(`الملف كبير على المساحة: هيكبّر التخزين لـ${Math.round(projected / 1024)} كيلو، والسقف الآمن ${Math.round(safeBytes / 1024)} كيلو. البيانات القديمة زي ما هي.`);
+    err.code = 'QUOTA';
+    throw err;
+  }
+  const tmpKey = `${SALES_HISTORY_KEY}__pending`;
+  setSetting(tmpKey, payload);
+  const back = getSetting(tmpKey, null);
+  if (!back || !back.dealerMonth) { setSetting(tmpKey, null); throw new Error('الكتابة ما اتمّتش — البيانات القديمة زي ما هي'); }
+  setSetting(SALES_HISTORY_KEY, payload);
+  setSetting(tmpKey, null);
+  return { ...v, bytes: size, storedBytes: storageUsage() };
+}
+
+/** تجار البرنامج (التجارة بس) — لستة أكواد، بتيجي من ملف التاريخ ومش مكتوبة في الكود */
+function getTradeDealers() { const a = getSetting(TRADE_DEALERS_KEY, null); return Array.isArray(a) ? a.map((x) => String(x).trim()).filter(Boolean) : []; }
+function setTradeDealers(codes) { setSetting(TRADE_DEALERS_KEY, [...new Set((codes || []).map((x) => String(x).trim()).filter(Boolean))]); return getTradeDealers(); }
+function isTradeDealer(code) { const list = getTradeDealers(); return !list.length || list.includes(String(code || '').trim()); }
+
 export {
   STORAGE_KEYS,
   getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPriceInfo, getListPrice, getProductBySku, previewPriceList, applyPriceList, getProductsNotInList,
+  getSalesHistory, validateSalesHistory, applySalesHistory, getTradeDealers, setTradeDealers, isTradeDealer, storageUsage,
   initStorage, localDay, localToday, syncCashSettlement, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
   // عام
   getAll, addRecord, updateRecord, deleteRecord,

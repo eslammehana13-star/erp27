@@ -106,6 +106,7 @@ if (location.protocol === 'file:') {
         ['checks.html', '🧾 الشيكات'],
         ['promos.html', '🏷 العروض'],
         ['prices.html', '💲 قايمة الأسعار'],
+        ['history.html', '📊 تاريخ المبيعات'],
         ['sellout.html', '📤 سيل أوت'],
       ]],
       ['التحليل والأرقام', [
