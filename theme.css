@@ -469,3 +469,19 @@ body.theme-dark .bar>span{background:var(--accent)}
   margin:0;
 }
 body.nav-collapsed .nav-group-title{ display:none; }
+
+/* ===== أيقونات SVG بدل الإيموجي (الجهاز اللي مش بيرندر الإيموجي) ===== */
+.ic-wrap{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:1em;
+  height:1em;
+  vertical-align:-0.15em;
+  margin-inline-end:.32em;
+  flex:none;
+  line-height:1;
+}
+.ic-wrap svg{width:1em;height:1em;display:block;overflow:visible}
+.ic-wrap:only-child{margin-inline-end:0}
+@media print{.ic-wrap svg{stroke-width:1.9}}
