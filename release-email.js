@@ -23,6 +23,8 @@ export function buildEmail(rows) {
   rows.filter((r) => r.kase === 'balance').forEach((r) => sentences.push(LINES.balance(r.name)));
   rows.filter((r) => r.kase === 'transfer' && r.hasBalance).forEach((r) => sentences.push(LINES.transfer(r.name)));
   rows.filter((r) => r.kase === 'check').forEach((r) => sentences.push(LINES.check(r.name)));
+  const seen = new Set();
+  for (let i = sentences.length - 1; i >= 0; i--) { if (seen.has(sentences[i])) sentences.splice(i, 1); else seen.add(sentences[i]); }
   const table = rows.map((r) => [r.name, r.so, r.fin || '', r.del || '', r.etd || '', CASES[r.kase].word + (r.note ? ' - ' + r.note : '')]);
   const textLines = [LINES.greeting, LINES.sap, ''];
   if (sentences.length) textLines.push(LINES.to, ...sentences, '');

@@ -331,7 +331,7 @@ import {
   localDay, customerPayType, getCustomerBalance, createCookerCreditOrder, settleCookerCredit, getCookerCreditOrders,
 } from './erp-data-layer.js?v=fu1';
 import { buildXlsx } from './xlsx-writer.js';
-import { openReleaseEmail } from './release-email.js?v=4';
+import { openReleaseEmail } from './release-email.js?v=5';
 document.getElementById('btnReleaseEmail').addEventListener('click', () => openReleaseEmail({ getBalance: getCustomerBalance, setRelease: (id) => updateOrderStatus(id, 'release', null), onDone: () => refresh() }));
 
 /** نص المنتج في القايمة: كود — وصف — سعر (الكود بيتضاف لو الاسم مش بادئ بيه) */
@@ -939,7 +939,7 @@ function renderOrdersTable() {
           </div>
         </td>
         <td style="width:150px;max-width:150px;">${(() => {
-          const late = o.etd && o.status !== 'delivered' && o.etd < localDay() ? Math.round((new Date(localDay()) - new Date(o.etd)) / 86400000) : 0;
+          const late = o.etd && o.status !== 'delivered' && o.etd < new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) ? Math.round((Date.parse(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)) - Date.parse(o.etd)) / 86400000) : 0;
           return `<div class="trk"><input type="text" class="trk-in" placeholder="Finance Release" title="Finance Release" data-trk="financeRelease" data-id="${o.id}" value="${esc(o.financeRelease || '')}"><input type="text" class="trk-in" placeholder="Delivery No" title="Delivery No" data-trk="deliveryNo" data-id="${o.id}" value="${esc(o.deliveryNo || '')}"><input type="date" class="trk-in" title="ETD" data-trk="etd" data-id="${o.id}" value="${esc(o.etd || '')}">${late ? `<span class="countdown expired">متأخر ${late} يوم</span>` : ''}</div>`;
         })()}</td>
         <td>${o.deferred ? '<span class="countdown warn">⏳ مؤجّل</span>' : `<span class="countdown ${cdClass}">${cdLabel}</span>`}</td>
