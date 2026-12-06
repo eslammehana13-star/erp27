@@ -40,10 +40,10 @@
 <div class="card" id="checkCard" style="display:none">
   <h2>٢) مقارنة الأرصدة: الساب مقابل البرنامج</h2>
   <p class="muted" id="checkSummary"></p>
-  <table><thead><tr><th>العميل</th><th>رصيد الساب</th><th>رصيد البرنامج</th><th>الفرق</th><th>حركات الساب في الشهر</th></tr></thead><tbody id="checkBody"></tbody></table>
+  <table><thead><tr><th>العميل</th><th>رصيد الساب</th><th>رصيد البرنامج</th><th>الفرق</th><th></th></tr></thead><tbody id="checkBody"></tbody></table>
 </div>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerBalanceAsOf } from './erp-data-layer.js?v=fu2';
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerBalanceAsOf, getCustomerStatementDetailed } from './erp-data-layer.js?v=fu2';
 import { readXlsx } from './xlsx-reader.js';
 initStorage();
 const $ = (id) => document.getElementById(id);
@@ -131,21 +131,54 @@ $('btnSave').addEventListener('click', () => {
   $('saveInfo').textContent = `اتحفظ ${add.length} عميل.`;
   renderCheck();
 });
+const MON = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const eomOf = (y, m) => `${y}-${String(m + 1).padStart(2, '0')}-${String(new Date(Date.UTC(y, m + 1, 0)).getUTCDate()).padStart(2, '0')}`;
+function sapDate(r, s) {
+  if (r.d) return r.d;
+  const m = new RegExp('(' + MON.join('|') + ')[a-z]*[-\\s]?(\\d{2,4})', 'i').exec(String(r.t) + ' ' + String(r.x));
+  if (m) { const y = m[2].length === 2 ? 2000 + Number(m[2]) : Number(m[2]); return eomOf(y, MON.indexOf(m[1].toLowerCase())); }
+  return s.asOf;
+}
+const TL = { I: 'فاتورة', C: 'تحصيل', B: 'رصيد افتتاحي' };
+function analyse(s) {
+  const from = s.asOf.slice(0, 8) + '01';
+  const prevD = new Date(Date.UTC(Number(s.asOf.slice(0, 4)), Number(s.asOf.slice(5, 7)) - 1, 0)); const prevEnd = prevD.toISOString().slice(0, 10);
+  const sapMv = s.rows.map((r) => ({ ...r, dt: sapDate(r, s) })).filter((r) => r.dt >= from && r.dt <= s.asOf);
+  const sapPrev = Math.round((s.balance - sapMv.reduce((q, r) => q + r.a, 0)) * 100) / 100;
+  const erpPrev = Math.round(getCustomerBalanceAsOf(s.customerId, prevEnd) * 100) / 100;
+  const st = getCustomerStatementDetailed(s.customerId, { from, to: s.asOf });
+  const erpMv = (st ? st.rows : []).map((r) => ({ dt: r.date, type: r.type, doc: r.doc, a: Math.round((r.debit - r.credit) * 100) / 100, note: r.note }));
+  const used = new Set(); const onlySap = [];
+  sapMv.forEach((r) => { const k = erpMv.findIndex((e, i) => !used.has(i) && Math.sign(e.a) === Math.sign(r.a) && Math.abs(e.a - r.a) < 1); if (k >= 0) used.add(k); else onlySap.push(r); });
+  const onlyErp = erpMv.filter((e, i) => !used.has(i));
+  return { prevEnd, sapPrev, erpPrev, onlySap, onlyErp, nSap: sapMv.length, nErp: erpMv.length, nPaired: used.size };
+}
+function detailHtml(s) {
+  const d = analyse(s), pd = Math.round((d.sapPrev - d.erpPrev) * 100) / 100;
+  const li = (arr, f) => arr.length ? `<table><thead><tr><th>التاريخ</th><th>النوع</th><th>المستند</th><th class="num">المبلغ</th></tr></thead><tbody>${arr.map(f).join('')}</tbody></table>` : '<p class="muted">مفيش.</p>';
+  return `<p class="muted">فرق أول الشهر (رصيد ${esc(d.prevEnd)}): الساب ${fmt(d.sapPrev)} — البرنامج ${fmt(d.erpPrev)} = <b class="${Math.abs(pd) >= 1 ? 'bad' : 'good'}">${fmt(pd)}</b>. ${Math.abs(pd) >= 1 ? 'ده فرق قديم من قبل الشهر، مش من حركات الشهر.' : ''} حركات الشهر: ${d.nPaired} متطابقة بالمبلغ من ${d.nSap} في الساب و ${d.nErp} في البرنامج.</p>
+  <b>في الساب ومش في البرنامج (بنفس المبلغ)</b>${li(d.onlySap, (r) => `<tr><td>${esc(r.dt)}</td><td>${esc(TL[r.t] || r.t)}${r.adj ? ' (تسوية)' : ''}</td><td dir="ltr">${esc(r.doc || r.ref)}</td><td class="num">${fmt(r.a)}</td></tr>`)}
+  <b>في البرنامج ومش في الساب (بنفس المبلغ)</b>${li(d.onlyErp, (r) => `<tr><td>${esc(r.dt)}</td><td>${esc(r.type)}</td><td dir="ltr">${esc(r.doc)}</td><td class="num">${fmt(r.a)}</td></tr>`)}`;
+}
 function renderCheck() {
   const list = getAll(STORAGE_KEYS.SAP_STATEMENTS); if (!list.length) return;
   const names = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c.name]));
   const body = list.map((s) => {
     const erp = Math.round(getCustomerBalanceAsOf(s.customerId, s.asOf) * 100) / 100;
-    const diff = Math.round((s.balance - erp) * 100) / 100;
-    const from = s.asOf ? s.asOf.slice(0, 8) + '01' : '';
-    const mv = s.rows.filter((r) => r.d && r.d >= from && r.d <= s.asOf);
-    return { s, erp, diff, mv };
+    return { s, erp, diff: Math.round((s.balance - erp) * 100) / 100 };
   });
   const bad = body.filter((b) => Math.abs(b.diff) >= 1).length;
-  $('checkSummary').textContent = `رصيد لحد ${list[0].asOf}. ${body.length} عميل، منهم ${bad} فيهم فرق (أكتر من جنيه). الفرق = الساب − البرنامج.`;
-  $('checkBody').innerHTML = body.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).map((b) => `<tr><td><a href="statement.html?c=${encodeURIComponent(b.s.customerId)}">${esc(names.get(b.s.customerId) || '(محذوف)')}</a></td><td class="num">${fmt(b.s.balance)}</td><td class="num">${fmt(b.erp)}</td><td class="num ${Math.abs(b.diff) >= 1 ? 'bad' : 'good'}">${fmt(b.diff)}</td><td class="muted">${b.mv.length ? b.mv.map((r) => `${r.d.slice(5)} ${r.t === 'I' ? 'فاتورة' : r.t === 'C' ? 'تحصيل' : r.t} ${fmt(r.a)}`).join(' · ').slice(0, 200) : '—'}</td></tr>`).join('');
+  $('checkSummary').textContent = `رصيد لحد ${list[0].asOf}. ${body.length} عميل، منهم ${bad} فيهم فرق (أكتر من جنيه). الفرق = الساب − البرنامج. دوس «تفاصيل» عشان تشوف المستندات ورا الفرق.`;
+  $('checkBody').innerHTML = body.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).map((b, i) => `<tr data-k="${i}"><td><a href="statement.html?c=${encodeURIComponent(b.s.customerId)}">${esc(names.get(b.s.customerId) || '(محذوف)')}</a></td><td class="num">${fmt(b.s.balance)}</td><td class="num">${fmt(b.erp)}</td><td class="num ${Math.abs(b.diff) >= 1 ? 'bad' : 'good'}">${fmt(b.diff)}</td><td><button class="secondary" data-det="${esc(b.s.id)}">تفاصيل</button></td></tr>`).join('');
   $('checkCard').style.display = '';
 }
+$('checkBody').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-det]'); if (!btn) return;
+  const tr = btn.closest('tr'), nx = tr.nextElementSibling;
+  if (nx && nx.classList.contains('det')) { nx.remove(); return; }
+  const s = getAll(STORAGE_KEYS.SAP_STATEMENTS).find((x) => x.id === btn.dataset.det); if (!s) return;
+  const d = document.createElement('tr'); d.className = 'det'; d.innerHTML = `<td colspan="5" style="white-space:normal;background:#FAFAFA">${detailHtml(s)}</td>`; tr.after(d);
+});
 renderCheck();
 </script>
 </body>
