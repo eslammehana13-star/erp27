@@ -3841,6 +3841,62 @@ function getFactRows({ basis = 'delivery', vatRate = 14 } = {}) {
 
 
 // ------------------------------------------------------------
+// تقرير فترة حرّة (صفحة التقارير): صفوف مجمّعة بالتاجر أو الفاميلي أو الصنف.
+// نفس أساس المحقق بالحرف: المسلَّم فعلياً بتاريخ التسليم ناقص المرتجعات بتاريخها،
+// والقيمة صافي بعد خصم التاجر ÷ (1 + الضريبة). مفيش أي مصدر تاني للأرقام.
+// ------------------------------------------------------------
+function getRangeReport({ from = '', to = '', family = '', productId = '', customerIds = [], groupBy = 'dealer', vatRate = 14 } = {}) {
+  const div = 1 + (Number(vatRate) || 0) / 100;
+  const pMap = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
+  const cMap = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c]));
+  const cidSet = customerIds && customerIds.length ? new Set(customerIds) : null;
+  const g = groupBy === 'family' ? 'family' : groupBy === 'product' ? 'product' : 'dealer';
+  const map = new Map();
+  let historical = false, lines = 0;
+
+  const add = (l, sign) => {
+    const d = localDay(l.date);
+    if (!d) return;
+    if (from && d < from) return;
+    if (to && d > to) return;
+    if (cidSet && !cidSet.has(l.customerId)) return;
+    if (productId && l.productId !== productId) return;
+    const p = pMap.get(l.productId);
+    const cat = l.category || (p ? p.category : '');
+    const fam = productFamily(cat);
+    if (family && fam !== family) return;
+    const c = cMap.get(l.customerId);
+    let key, code = '', name = '', famOut = '';
+    if (g === 'family') { key = fam; name = fam; }
+    else if (g === 'product') { key = l.productId || ('sku:' + (p ? p.sku : '')); code = p ? (p.sku || '') : ''; name = l.productName || (p ? p.name : '(منتج محذوف)'); famOut = fam; }
+    else { key = l.customerId; code = c ? (c.code || '') : ''; name = c ? c.name : '(محذوف)'; }
+    const r = map.get(key) || { key, code, name, family: famOut, qty: 0, gross: 0, net: 0, orderIds: new Set() };
+    const v = Number(l.value) || 0;
+    r.qty += sign * (Number(l.qty) || 0);
+    r.gross += sign * v;
+    r.net += sign * v / div;
+    if (l.orderId) r.orderIds.add(l.orderId);
+    map.set(key, r);
+    if (l.historical) historical = true;
+    lines += 1;
+  };
+
+  getDeliveredLines().forEach((l) => add(l, 1));
+  getDeliveredReturns().forEach((l) => add(l, -1));
+
+  const rows = [...map.values()].map((r) => ({
+    key: r.key, code: r.code, name: r.name, family: r.family,
+    qty: r2(r.qty), gross: r2(r.gross), net: r2(r.net), orders: r.orderIds.size,
+  }));
+  const sum = (k) => r2(rows.reduce((s, r) => s + r[k], 0));
+  return {
+    rows, groupBy: g, historical, lines,
+    from, to, family, productId, vatRate: Number(vatRate) || 0,
+    totals: { rows: rows.length, qty: sum('qty'), gross: sum('gross'), net: sum('net'), orders: r2(rows.reduce((s, r) => s + r.orders, 0)) },
+  };
+}
+
+// ------------------------------------------------------------
 // تحليل الإمداد: الفرص الضايعة بسبب الإمداد (مؤجَّل، مفتوح غير مسلَّم، Backorder على الساب) ونسب التلبية.
 // القيم صافي بعد خصم التاجر ÷ (1+ضريبة)؛ أعمدة "gross" شاملة الضريبة بعد الخصم (للمقارنة مع Slabs التجار).
 // الفترة بتاريخ الطلب. requested = delivered + open + deferred.
@@ -4448,7 +4504,7 @@ export {
   resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpClearedAt, getAtpWatchlist, getAtpBatch, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows, atpRemainingMismatch,
   splitOrder, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   previewPromoPrices, applyPromoPrices,
-  getFactRows, getSupplyAnalysis, getDealer360,
+  getFactRows, getSupplyAnalysis, getDealer360, getRangeReport,
   importSellout, pullSellout, getSelloutEffective, getSelloutAnalysis, getDealerSellThrough, getSelloutDetail,
   getPromos, importPromos, deletePromo, getPromoPerformance,
   // نسخ احتياطي

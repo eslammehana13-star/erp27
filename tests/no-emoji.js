@@ -5,7 +5,7 @@ const PAGES = ['index.html','invoices.html','customers.html','balances.html','vi
  'sap-accounts.html','dealer-stock.html','inventory.html','checks.html','promos.html','prices.html',
  'history.html','sap-orders.html','statement.html','sellout.html','backup.html','analysis.html',
  'price-protection.html','targets.html','dealer-targets.html','present.html','analytics.html',
- 'manager.html','supply.html','dealer360.html','slow-models.html'];
+ 'manager.html','supply.html','dealer360.html','slow-models.html','reports.html'];
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}\u{2139}\u{2049}\u{203C}\uFE0F\u{1F1E6}-\u{1F1FF}]/u;
 

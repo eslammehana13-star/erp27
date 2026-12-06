@@ -92,7 +92,7 @@
 import {
   STORAGE_KEYS, getAll, esc, getFactRows, getAllCustomerBalances,
   getDealerTargetsOverview, getFamilyAnalysisRows, localToday
-} from './erp-data-layer.js?v=fu11';
+} from './erp-data-layer.js?v=fu13';
 
 const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const pct = (v) => (v === null || !isFinite(v)) ? '—' : `${v > 0 ? '+' : ''}${Math.round(v)}%`;

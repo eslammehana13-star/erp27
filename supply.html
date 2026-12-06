@@ -18,7 +18,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:12px;b
 <div class="card"><h2>🔴 Backorder على الساب (المتاح الفعلي أقل من صفر)</h2><table id="bo"></table></div>
 <div class="card"><h2>📦 أكتر أصناف معلّقة (مؤجَّل + مفتوح)</h2><table id="prods"></table></div>
 <script type="module">
-import { esc, initStorage, getSupplyAnalysis } from './erp-data-layer.js?v=fu11';
+import { esc, initStorage, getSupplyAnalysis } from './erp-data-layer.js?v=fu13';
 initStorage();
 const $=i=>document.getElementById(i),n=v=>Math.round(v||0).toLocaleString('en-US'),p=v=>v===null?'-':v+'%',y=new Date().getFullYear();
 $('from').value=`${y}-01-01`;let last=null;

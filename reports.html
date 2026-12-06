@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>التقارير</title>
+<style>
+  :root { --bg:#F4F5F6; --card:#fff; --text:#1B1F23; --muted:#5F6A73; --primary:#111; --danger:#C8102E; --ok:#1B8A5A; --border:#DDE1E4; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+  h1 { font-size: 22px; margin: 0 0 12px; } h2 { font-size: 16px; margin: 0 0 10px; }
+  .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); overflow-x: auto; }
+  .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; flex: 1; min-width: 130px; }
+  .kpi .label { font-size: 12px; color: var(--muted); } .kpi .value { font-size: 20px; font-weight: 700; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  label.f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 700; }
+  input, select { padding: 8px 10px; font-size: 14px; background: #fff; color: var(--text); border: 1px solid var(--border); border-radius: 8px; font-family: inherit; }
+  button { padding: 8px 14px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 8px; background: #111; color: #fff; font-family: inherit; }
+  button.secondary { background: #EEE; color: #111; }
+  button.fbtn { background: #EEE; color: #111; }
+  button.fbtn.on { background: #111; color: #fff; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13.5px; }
+  th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--border); }
+  th { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { color: #111; }
+  tfoot td { border-top: 2px solid #111; font-weight: 800; background: #FAFAFA; position: sticky; bottom: 0; box-shadow: 0 -2px 6px rgba(0,0,0,.06); }
+  .muted { color: var(--muted); font-size: 13px; }
+  .num { direction: ltr; text-align: left; font-variant-numeric: tabular-nums; }
+  .code { direction: ltr; text-align: right; font-family: ui-monospace,monospace; font-size: 12.5px; color: #444; }
+  .scroll { max-height: 60vh; overflow: auto; }
+  .empty { padding: 18px; text-align: center; color: var(--muted); }
+  .basis { font-size: 12.5px; color: #7A5A19; background: #FFF8E6; border: 1px solid #E8D9A8; border-radius: 10px; padding: 9px 12px; line-height: 1.7; margin: 0; }
+  .printHead { display: none; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    nav, .noPrint { display: none !important; }
+    .card { border: none; padding: 0; }
+    .printHead { display: block; margin-bottom: 10px; }
+    .scroll { max-height: none; overflow: visible; }
+    table { font-size: 12px; }
+    thead { display: table-header-group; }
+  }
+</style>
+<link rel="stylesheet" href="theme.css?v=live3">
+<script src="preupdate-backup.js?v=1"></script>
+<script src="theme.js?v=live7"></script>
+</head>
+<body>
+<nav></nav>
+<h1>التقارير</h1>
+
+<div class="printHead" id="printHead"></div>
+
+<div class="card noPrint">
+  <h2>الفلاتر</h2>
+  <div class="row">
+    <label class="f">من<input type="date" id="fFrom"></label>
+    <label class="f">إلى<input type="date" id="fTo"></label>
+    <button type="button" class="secondary" id="bYtd">من أول السنة</button>
+    <button type="button" class="secondary" id="bQ">الربع ده</button>
+    <button type="button" class="secondary" id="bMonth">الشهر ده</button>
+    <button type="button" class="secondary" id="bLastMonth">الشهر اللي فات</button>
+  </div>
+  <div class="row">
+    <label class="f">الفاميلي<select id="fFam"></select></label>
+    <label class="f">الصنف<select id="fItem"></select></label>
+    <label class="f">التاجر<select id="fDealer"></select></label>
+  </div>
+  <div class="row">
+    <span class="muted">نطاق التجار:</span>
+    <button type="button" class="fbtn on" id="bScopeTrade" data-scope="trade">التجارة بس</button>
+    <button type="button" class="fbtn" id="bScopeAll" data-scope="all">كل التجار</button>
+    <span class="muted" id="scopeNote"></span>
+  </div>
+  <div class="row">
+    <span class="muted">التفصيل:</span>
+    <button type="button" class="fbtn on" data-group="dealer">بالتاجر</button>
+    <button type="button" class="fbtn" data-group="family">بالفاميلي</button>
+    <button type="button" class="fbtn" data-group="product">بالصنف</button>
+    <button type="button" class="fbtn on" id="bZeros" title="لو مقفول، التجار اللي مفيهمش حركة في الفترة بيتشالوا من الجدول">التجار اللي مفيهمش حركة</button>
+  </div>
+  <div class="row" style="margin-bottom:0">
+    <button type="button" id="bCsv">نزّل CSV</button>
+    <button type="button" class="secondary" id="bPrint">طباعة</button>
+    <span class="muted" id="msg"></span>
+  </div>
+</div>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="card">
+  <h2 id="tblTitle">النتيجة</h2>
+  <div id="out"></div>
+</div>
+
+<p class="basis" id="basis"></p>
+
+<script type="module">
+import { esc, initStorage, getAll, STORAGE_KEYS, getFamilies, getRangeReport, getTradeDealers } from './erp-data-layer.js?v=fu13';
+
+const $ = (id) => document.getElementById(id);
+const n0 = (v) => (Math.round(Number(v) || 0)).toLocaleString('en-US');
+const n2 = (v) => (Math.round((Number(v) || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const today = () => { const d = new Date(); const p = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+
+const S = { from: '', to: '', family: '', productId: '', dealerId: '', scope: 'trade', groupBy: 'dealer', sort: 'qty', dir: -1, zeros: true };
+let TRADE = new Set();
+let CUSTOMERS = [], PRODUCTS = [];
+let LAST = null;
+
+function monthStart(d = new Date()) { const p = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-01`; }
+function addMonths(d, k) { const x = new Date(d.getFullYear(), d.getMonth() + k, 1); return x; }
+function monthEnd(d = new Date()) { const x = new Date(d.getFullYear(), d.getMonth() + 1, 0); const p = (y) => String(y).padStart(2, '0'); return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`; }
+
+function fillSelects() {
+  const fams = getFamilies();
+  const famSel = $('fFam');
+  famSel.innerHTML = '<option value="">كل العائلات</option>' + fams.map((f) => `<option value="${esc(f)}">${esc(f)}</option>`).join('');
+  fillItems();
+
+  const dealers = [...CUSTOMERS].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar'));
+  $('fDealer').innerHTML = '<option value="">كل التجار</option>' + dealers.map((c) => `<option value="${esc(c.id)}">${esc((c.code ? c.code + ' — ' : '') + (c.name || ''))}</option>`).join('');
+}
+
+function fillItems() {
+  const fam = S.family;
+  const list = PRODUCTS
+    .filter((p) => !fam || familyOf(p) === fam)
+    .sort((a, b) => String(a.sku || '').localeCompare(String(b.sku || '')));
+  $('fItem').innerHTML = '<option value="">كل الأصناف</option>' + list.map((p) => `<option value="${esc(p.id)}">${esc((p.sku ? p.sku + ' — ' : '') + (p.name || ''))}</option>`).join('');
+  if (S.productId && !list.some((p) => p.id === S.productId)) S.productId = '';
+  $('fItem').value = S.productId || '';
+}
+
+function familyOf(p) {
+  const parts = String((p && p.category) || '').split('|').map((x) => x.trim()).filter((x) => x && x !== 'Traditional');
+  return parts.length ? parts[parts.length - 1] : 'بدون تصنيف';
+}
+
+function scopeIds() {
+  if (S.dealerId) return [S.dealerId];
+  if (S.scope === 'all') return [];
+  if (!TRADE.size) return [];
+  return CUSTOMERS.filter((c) => TRADE.has(String(c.code || '').trim())).map((c) => c.id);
+}
+
+function compute() {
+  const customerIds = scopeIds();
+  const rep = getRangeReport({ from: S.from, to: S.to, family: S.family, productId: S.productId, customerIds, groupBy: S.groupBy });
+  let dealersCount = null;
+  if (S.groupBy !== 'dealer') {
+    const drep = getRangeReport({ from: S.from, to: S.to, family: S.family, productId: S.productId, customerIds, groupBy: 'dealer' });
+    dealersCount = drep.rows.filter((r) => r.qty !== 0 || r.net !== 0).length;
+  }
+  if (S.groupBy === 'dealer' && S.zeros && !S.dealerId && (rep.totals.qty !== 0 || rep.totals.net !== 0)) {
+    const have = new Set(rep.rows.map((r) => r.key));
+    const ids = customerIds && customerIds.length ? customerIds : CUSTOMERS.map((c) => c.id);
+    ids.forEach((id) => {
+      if (have.has(id)) return;
+      const c = CUSTOMERS.find((x) => x.id === id);
+      if (!c) return;
+      rep.rows.push({ key: id, code: c.code || '', name: c.name || '', family: '', qty: 0, gross: 0, net: 0, orders: 0 });
+    });
+  }
+  rep.totals.rows = rep.rows.length;
+  LAST = { rep, customerIds, dealersCount };
+  render();
+}
+
+function sortRows(rows) {
+  const k = S.sort, dir = S.dir;
+  return [...rows].sort((a, b) => {
+    const d = (a[k] - b[k]) * dir;
+    return d !== 0 ? d : String(a.name || '').localeCompare(String(b.name || ''), 'ar');
+  });
+}
+
+function filtersText() {
+  const fam = S.family || 'كل العائلات';
+  const item = S.productId ? (PRODUCTS.find((p) => p.id === S.productId) || {}) : null;
+  const itemTxt = item ? ((item.sku ? item.sku + ' — ' : '') + (item.name || '')) : 'كل الأصناف';
+  const dl = S.dealerId ? (CUSTOMERS.find((c) => c.id === S.dealerId) || {}) : null;
+  const dealerTxt = dl ? ((dl.code ? dl.code + ' — ' : '') + (dl.name || '')) : (S.scope === 'trade' ? 'كل تجار التجارة' : 'كل التجار');
+  return { fam, itemTxt, dealerTxt };
+}
+
+function render() {
+  const { rep, dealersCount } = LAST;
+  const f = filtersText();
+  const rows = sortRows(rep.rows);
+  const gname = S.groupBy === 'family' ? 'الفاميلي' : S.groupBy === 'product' ? 'الصنف' : 'التاجر';
+  $('tblTitle').textContent = `النتيجة — ${gname} (${n0(rep.rows.length)} صف)`;
+
+  const scopeNote = $('scopeNote');
+  if (S.dealerId) {
+    scopeNote.textContent = 'التاجر المختار هو اللي بيتحسب، النطاق مش مستخدم.';
+  } else if (S.scope === 'trade') {
+    const outside = CUSTOMERS.filter((c) => !TRADE.has(String(c.code || '').trim())).length;
+    scopeNote.textContent = `بيتحسب ${n0(TRADE.size)} تاجر تجارة بس — فيه ${n0(outside)} تاجر تاني برّه النطاق (اضغط «كل التجار» لو عايزهم).`;
+  } else {
+    scopeNote.textContent = `بيتحسب كل التجار (${n0(CUSTOMERS.length)} تاجر).`;
+  }
+
+  $('kpis').innerHTML = [
+    ['الكمية', n0(rep.totals.qty)],
+    ['القيمة الصافية', n2(rep.totals.net)],
+    ['الصفوف', n0(rep.totals.rows)],
+    [S.groupBy === 'dealer' ? 'تجار في النتيجة' : 'تجار اتحركوا', n0(S.groupBy === 'dealer' ? rep.rows.filter((r) => r.qty !== 0 || r.net !== 0).length : dealersCount)],
+  ].map(([l, v]) => `<div class="kpi"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div></div>`).join('');
+
+  if (!rows.length) {
+    const anyData = getAll(STORAGE_KEYS.SALES_ORDERS).length > 0;
+    $('out').innerHTML = `<div class="empty">مفيش أي حركة مسلَّمة في الفترة دي بالفلاتر اللي مختارة.${anyData ? ' جرّب توسّع الفترة أو تشيل فلتر.' : ' لسه مفيش فواتير ولا أوردرات في البرنامج — استوردها الأول من صفحة الفواتير.'}</div>`;
+  } else {
+    const arrow = (k) => (S.sort === k ? (S.dir === -1 ? ' ▾' : ' ▴') : '');
+    const body = rows.map((r, i) => `<tr>
+      <td class="num">${i + 1}</td>
+      <td class="code">${esc(r.code || '')}</td>
+      <td>${esc(r.name || '')}${S.groupBy === 'product' && r.family ? ` <span class="muted">· ${esc(r.family)}</span>` : ''}</td>
+      <td class="num">${n0(r.qty)}</td>
+      <td class="num">${n2(r.net)}</td>
+    </tr>`).join('');
+    $('out').innerHTML = `<div class="scroll"><table>
+      <thead><tr>
+        <th>#</th><th>الكود</th><th>الاسم</th>
+        <th class="sortable" data-sort="qty">الكمية${arrow('qty')}</th>
+        <th class="sortable" data-sort="net">القيمة الصافية${arrow('net')}</th>
+      </tr></thead>
+      <tbody>${body}</tbody>
+      <tfoot><tr>
+        <td colspan="3">الإجمالي</td>
+        <td class="num">${n0(rep.totals.qty)}</td>
+        <td class="num">${n2(rep.totals.net)}</td>
+      </tr></tfoot>
+    </table></div>`;
+    $('out').querySelectorAll('th.sortable').forEach((th) => th.addEventListener('click', () => {
+      const k = th.dataset.sort;
+      if (S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = -1; }
+      render();
+    }));
+  }
+
+  $('printHead').innerHTML = `<h2 style="margin:0 0 6px">تقرير — ${esc(gname)}</h2>
+    <div class="muted">من ${esc(S.from || 'البداية')} إلى ${esc(S.to || 'النهارده')} · ${esc(f.fam)} · ${esc(f.itemTxt)} · ${esc(f.dealerTxt)}</div>`;
+
+  $('msg').textContent = `من ${S.from || 'البداية'} إلى ${S.to || 'النهارده'} · ${f.fam} · ${f.itemTxt} · ${f.dealerTxt}`;
+}
+
+function basisText() {
+  return 'الأرقام على نفس أساس «المحقق» في البرنامج: المسلَّم فعلياً بتاريخ التسليم ناقص المرتجعات بتاريخها، والقيمة صافي بعد خصم التاجر ÷ 1.14. أي صنف مطلوب ولسه مش مسلَّم مش داخل في الحساب. الأشهر الجاية من الأوردرات التاريخية (اللي ملهاش تاريخ تسليم فعلي) بتتحسب بتاريخ الطلب، فأرقامها تقريبية.';
+}
+
+function setQuickRange(kind) {
+  const now = new Date();
+  if (kind === 'ytd') { S.from = `${now.getFullYear()}-01-01`; S.to = today(); }
+  else if (kind === 'q') { const q = Math.floor(now.getMonth() / 3); S.from = `${now.getFullYear()}-${String(q * 3 + 1).padStart(2, '0')}-01`; S.to = today(); }
+  else if (kind === 'month') { S.from = monthStart(now); S.to = today(); }
+  else if (kind === 'lastMonth') { const d = addMonths(now, -1); S.from = monthStart(d); S.to = monthEnd(d); }
+  $('fFrom').value = S.from; $('fTo').value = S.to;
+  compute();
+}
+
+function csv() {
+  if (!LAST) return;
+  const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const rows = [['الكود', 'الاسم', 'الكمية', 'القيمة الصافية']];
+  sortRows(LAST.rep.rows).forEach((r) => rows.push([r.code || '', r.name || '', r.qty, r.net]));
+  rows.push(['', 'الإجمالي', LAST.rep.totals.qty, LAST.rep.totals.net]);
+  const csvText = '\uFEFF' + rows.map((r) => r.map(q).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csvText], { type: 'text/csv;charset=utf-8;' }));
+  a.download = `تقرير-${S.from || 'من'}-${S.to || 'النهارده'}.csv`;
+  a.click();
+}
+
+function boot() {
+  initStorage();
+  CUSTOMERS = getAll(STORAGE_KEYS.CUSTOMERS);
+  PRODUCTS = getAll(STORAGE_KEYS.PRODUCTS);
+  try { TRADE = new Set((getTradeDealers() || []).map((c) => String(c).trim())); } catch (e) { TRADE = new Set(); }
+
+  fillSelects();
+  $('basis').textContent = basisText();
+
+  const now = new Date();
+  S.from = `${now.getFullYear()}-01-01`;
+  S.to = today();
+  $('fFrom').value = S.from; $('fTo').value = S.to;
+
+  $('fFrom').addEventListener('change', () => { S.from = $('fFrom').value; compute(); });
+  $('fTo').addEventListener('change', () => { S.to = $('fTo').value; compute(); });
+  $('fFam').addEventListener('change', () => { S.family = $('fFam').value; fillItems(); compute(); });
+  $('fItem').addEventListener('change', () => { S.productId = $('fItem').value; compute(); });
+  $('fDealer').addEventListener('change', () => { S.dealerId = $('fDealer').value; compute(); });
+  $('bYtd').addEventListener('click', () => setQuickRange('ytd'));
+  $('bQ').addEventListener('click', () => setQuickRange('q'));
+  $('bMonth').addEventListener('click', () => setQuickRange('month'));
+  $('bLastMonth').addEventListener('click', () => setQuickRange('lastMonth'));
+  $('bZeros').addEventListener('click', () => { S.zeros = !S.zeros; $('bZeros').classList.toggle('on', S.zeros); compute(); });
+  $('bCsv').addEventListener('click', csv);
+  $('bPrint').addEventListener('click', () => window.print());
+  document.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('click', () => {
+    S.scope = b.dataset.scope;
+    document.querySelectorAll('[data-scope]').forEach((x) => x.classList.toggle('on', x === b));
+    compute();
+  }));
+  document.querySelectorAll('[data-group]').forEach((b) => b.addEventListener('click', () => {
+    S.groupBy = b.dataset.group;
+    document.querySelectorAll('[data-group]').forEach((x) => x.classList.toggle('on', x === b));
+    compute();
+  }));
+
+  compute();
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+</script>
+</body>
+</html>

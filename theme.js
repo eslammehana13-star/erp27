@@ -108,6 +108,7 @@ if (location.protocol === 'file:') {
         ['promos.html', '🏷 العروض'],
         ['prices.html', '💲 قايمة الأسعار'],
         ['history.html', '📊 تاريخ المبيعات'],
+        ['reports.html', 'التقارير'],
         ['sap-orders.html', '🔄 مطابقة الساب'],
         ['statement.html', '🧾 كشف الحساب'],
         ['sellout.html', '📤 سيل أوت'],
@@ -146,6 +147,7 @@ if (location.protocol === 'file:') {
       'promos.html': '<path d="M12.5 3.5H20v7.5l-9 9-7.5-7.5z"/><circle cx="16.5" cy="7" r="1.4"/>',
       'prices.html': '<path d="M12 4v16"/><path d="M15.5 8.5c0-1.7-1.6-2.5-3.5-2.5s-3.5.8-3.5 2.5S10 11 12 11.5s3.5 1.3 3.5 3-1.6 2.5-3.5 2.5-3.5-.8-3.5-2.5"/>',
       'history.html': '<path d="M4 20V13M9 20V9M14 20V15M19 20V6"/><path d="M3 20h18"/>',
+      'reports.html': '<path d="M6 3.5h12v17H6z"/><path d="M9 8h6M9 12h6M9 16h4"/><path d="M9 3.5V6"/>',
       'sap-orders.html': '<path d="M8 4v12"/><path d="M4.5 7.5 8 4l3.5 3.5"/><path d="M16 20V8"/><path d="M12.5 16.5 16 20l3.5-3.5"/>',
       'statement.html': '<path d="M6 3.5h12V20l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z"/><path d="M9 8h6M9 11.5h6M9 15h4"/>',
       'sellout.html': '<path d="M12 16V4"/><path d="M8 8l4-4 4 4"/><path d="M4 15v5h16v-5"/>',
@@ -190,7 +192,7 @@ if (location.protocol === 'file:') {
         const a = document.createElement('a');
         a.href = h;
         a.className = h === here ? 'active' : '';
-        decorateLink(a, h, t.replace(/^\S+\s*/, ''));
+        decorateLink(a, h, t.replace(/^[^\p{L}\p{N}]+\s*/u, ''));
         nav.appendChild(a);
       });
     });
