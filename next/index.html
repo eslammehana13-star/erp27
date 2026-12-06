@@ -63,13 +63,11 @@
   </div>
 </div>
 
-<div class="kpis" id="kpis"></div>
-
-<div class="card">
-  <h2>📌 المطلوب النهارده</h2>
+<details class="card" id="allTodayCard">
+  <summary style="cursor:pointer;font-weight:700;font-size:16px;">📋 كل المطلوب النهارده (بالتفصيل)</summary>
   <div class="today-tiles" id="tiles"></div>
   <div class="today-panel" id="tilePanel"></div>
-</div>
+</details>
 
 <div class="two">
   <div class="card"><h2>📦 توزيع المبيعات حسب الفئة</h2><p class="muted">صافي ÷1.14، المسلَّم في الشهر المختار.</p><table><tbody id="divBody"></tbody></table></div>
@@ -118,8 +116,7 @@ function renderMyNumbers(period) {
     : `<span class="${g.pct >= 0 ? 'good' : 'bad'}">${g.pct >= 0 ? '▲' : '▼'} ${Math.abs(g.pct)}%</span> <span class="muted">عن ${fmt(g.value)}</span>`);
   const tile = (label, value, sub) => `<div class="kpi"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
   $('myNumTiles').innerHTML = [
-    tile('مبيعات الشهر (صافي)', fmt(M.sales), `مقابل نفس الشهر السنة اللي فاتت: ${chip(M.lastYear)}`),
-    tile('النمو عن الشهر اللي فات', M.prevMonth.pct === null ? '—' : `${M.prevMonth.pct >= 0 ? '+' : ''}${M.prevMonth.pct}%`, chip(M.prevMonth)),
+    tile('مبيعات الشهر (صافي)', fmt(M.sales), `النمو: ${chip(M.lastYear)} عن نفس الشهر السنة اللي فاتت`),
     tile('مديونية التجار', fmt(M.debt), 'إجمالي الأرصدة المدينة (شامل الضريبة)'),
     tile('أوردرات الشهر', `${M.confirmed} مؤكد`, `${M.pending} معلق (غير مؤكد)`),
     tile('نواقص ATP', M.atpShort, M.atpShort ? 'أصناف متجاوزة — التفاصيل في «تجاوز ATP» تحت' : 'مفيش أصناف متجاوزة'),
@@ -147,15 +144,6 @@ function render() {
   const period = $('f_month').value || $('f_month').defaultValue;
   D = loadHome(period);
   renderMyNumbers(period);
-  const s = D.slabs;
-  $('kpis').innerHTML = [
-    ['مبيعات الشهر (صافي ÷1.14)', fmt(D.sales), ''],
-    ['درجة تارجت الشهر', D.score === null ? '—' : `${D.score}%`, D.score === null ? 'مفيش KPIs للشهر ده' : ''],
-    ['عملاء نشطين هذا الشهر', D.active, 'اتسلّم لهم فعلاً في الشهر'],
-    ['تجار الـ Slabs', D.slabTotal, `Slab 3: ${s.s3} · Slab 2: ${s.s2} · Slab 1: ${s.s1} · تحت Slab 1: ${s.under}`],
-    ['إجمالي المديونيات (شامل الضريبة)', fmt(D.debt), ''],
-  ].map(([l, v, sub]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="sub">${esc(sub)}</div></div>`).join('');
-
   $('tiles').innerHTML = D.tiles.length ? D.tiles.map((t) => `<button type="button" class="today-tile sev-${t.sev} ${openTile === t.id ? 'open' : ''}" data-tile="${t.id}"><span class="n">${t.items.length}</span><span>${t.label}</span></button>`).join('') : '<div class="all-clear">✅ مفيش حاجة مطلوبة النهارده.</div>';
   renderPanel();
 
@@ -228,9 +216,13 @@ try {
   if (ag.length) items.push({ icon: '💸', title: `متأخر أكتر من ٣٠ يوم: ${fmt(totalOverdue)}`, sub: `أكبر واحد: ${ag[0].name} — ${fmt(ag[0].overdue)}`, href: 'customers.html' });
   else items.push({ icon: '✅', title: 'مفيش متأخرات أكتر من ٣٠ يوم', sub: 'كله جوّه المدة', href: 'customers.html' });
   const pend = getActiveOrders().filter((o) => o.status === 'confirmed');
-  if (pend.length) items.push({ icon: '📦', title: `أوردرات مؤكدة مستنية تسليم: ${fmt(pend.length)}`, sub: `بقيمة ${fmt(pend.reduce((s, o) => s + (Number(o.total) || 0), 0))}`, href: 'invoices.html' });
+  items.push(pend.length
+    ? { icon: '📦', title: `أوردرات مؤكدة مستنية تسليم: ${fmt(pend.length)}`, sub: `بقيمة ${fmt(pend.reduce((s, o) => s + (Number(o.total) || 0), 0))}`, href: 'invoices.html' }
+    : { icon: '📦', title: 'مفيش أوردرات مؤكدة مستنية تسليم', sub: 'كله اتسلّم', href: 'invoices.html' });
   const promos = getPromos().filter((x) => x.from <= today && (!x.to || x.to >= today));
-  if (promos.length) items.push({ icon: '🏷', title: `عروض شغالة النهاردة: ${fmt(promos.length)}`, sub: promos.slice(0, 3).map((x) => x.sku).join(' · '), href: 'promos.html' });
+  items.push(promos.length
+    ? { icon: '🏷', title: `عروض شغالة النهاردة: ${fmt(promos.length)}`, sub: promos.slice(0, 3).map((x) => x.sku).join(' · '), href: 'promos.html' }
+    : { icon: '🏷', title: 'مفيش عروض شغالة النهاردة', sub: 'التحليل الكامل في «العروض»', href: 'promos.html' });
 } catch (e) { items.push({ icon: '⚠', title: 'مش قادر أحسب الحاجات النهاردة', sub: String(e.message || e), href: '#' }); }
 const box = document.getElementById('todayList');
 box.className = '';

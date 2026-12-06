@@ -63,6 +63,12 @@
 
 <div class="kpis" id="kpis"></div>
 
+<div class="card" id="targetCard">
+  <h2>🎯 التارجت والنشاط (الشهر الحالي)</h2>
+  <p class="hint">الأرقام دي كانت في شريط «أرقامي» في الرئيسية — اتنقلت هنا عشان الرئيسية تفضل قرارات بس.</p>
+  <div id="targetBody"></div>
+</div>
+
 <div class="card">
   <h2>🗺 المدن — مين واقف ومين ماشي</h2>
   <p class="hint">المدينة بتيجي من حقل «المدينة» في سجل التاجر (صفحة العملاء ← تعديل). اللي مالوش مدينة بيتحسب «غير محدد» — مفيش تخمين من الاسم.</p>
@@ -85,7 +91,7 @@
 <script type="module">
 import {
   STORAGE_KEYS, getAll, esc, getCustomerAnalysisRows, getFamilyAnalysisRows,
-  getAllCustomerBalances, getDealerTargetsOverview, getSalesYears, localToday
+  getAllCustomerBalances, getDealerTargetsOverview, getSalesYears, localToday, getFactRows, getMonthlyScorecard
 } from './erp-data-layer.js';
 
 const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
@@ -176,7 +182,18 @@ function build() {
     return { ...r, debt, pctYtd, reasons, score, city: cityOf(cMap.get(r.customerId)) };
   }).filter((d) => d.reasons.length).sort((a, b) => b.score - a.score);
 
-  render({ year, totCur, growth, totalDebt, cities, famsSorted, weakFams, dealers, totPrev });
+  const period = localToday().slice(0, 7);
+  let score = null, activeDealers = 0;
+  try {
+    const sc = getMonthlyScorecard(period);
+    score = sc && sc.kpis && sc.kpis.length ? sc.overallScore : null;
+    activeDealers = new Set(getFactRows({ basis: 'delivery' }).filter((r) => String(r.date || '').slice(0, 7) === period && r.kind === 'بيع').map((r) => r.customerId)).size;
+  } catch (e) { /* لو الشهر مالوش KPIs */ }
+  const ov = getDealerTargetsOverview(year).filter((x) => x.progress.hasTargets);
+  const sl = { under: 0, s1: 0, s2: 0, s3: 0 };
+  ov.forEach(({ progress: p }) => { const k = p.reachedCount; if (k === 0) sl.under++; else sl[`s${k}`]++; });
+
+  render({ year, totCur, growth, totalDebt, cities, famsSorted, weakFams, dealers, totPrev, score, activeDealers, ovCount: ov.length, sl });
 }
 
 function render(d) {
@@ -186,6 +203,16 @@ function render(d) {
     ['إجمالي المديونية', fmt(d.totalDebt), 'مجموع أرصدة التجار المدينة'],
     ['تجار محتاجين تدخّل', fmt(d.dealers.length), d.dealers.length ? 'الأسباب تحت' : 'كله تمام']
   ].map(([l, v, s]) => `<div class="kpi"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div><div class="sub">${esc(s)}</div></div>`).join('');
+
+  const tb = document.getElementById('targetBody');
+  if (tb) {
+    const cell = (l, v, sub) => `<div class="kpi"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div><div class="sub">${esc(sub)}</div></div>`;
+    tb.innerHTML = [
+      cell('درجة تارجت الشهر', d.score === null ? '—' : `${d.score}%`, d.score === null ? 'مفيش KPIs للشهر ده' : 'من مؤشرات الشهر'),
+      cell('عملاء نشطين الشهر', fmt(d.activeDealers), 'اتسلّم لهم فعلاً هذا الشهر'),
+      cell('تجار ليهم تارجت', fmt(d.ovCount), `تحت Slab 1: ${d.sl.under} · Slab 1: ${d.sl.s1} · Slab 2: ${d.sl.s2} · Slab 3: ${d.sl.s3}`)
+    ].join('');
+  }
 
   // المدن
   const cw = document.getElementById('citiesWrap');
