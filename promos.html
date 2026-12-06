@@ -27,8 +27,9 @@
   .badge.act { background: #E8F6EF; color: var(--ok); } .badge.up { background: #FFF4D6; color: #7A5A19; } .badge.end { background: #EEE; color: #555; }
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
 </style>
-<link rel="stylesheet" href="theme.css">
-<script src="theme.js"></script>
+<link rel="stylesheet" href="theme.css?v=live1">
+<script src="preupdate-backup.js?v=1"></script>
+<script src="theme.js?v=live1"></script>
 </head>
 <body>
 <nav><a href="index.html">🏠 الرئيسية</a><a href="promos.html" class="active">🏷 العروض</a></nav>
@@ -72,7 +73,7 @@
   <div class="card">
     <h2>📈 أداء العروض</h2>
     <p class="muted">كمية وقيمة الطلبيات (بتاريخ الطلب) في فترة كل عرض مقابل نفس المدة قبله. القيمة صافي ÷1.14 بعد خصم التاجر. "% من المبيعات" = قيمة الصنف في العرض ÷ إجمالي مبيعات نفس الفترة.</p>
-    <table><thead><tr><th>الكود</th><th>الفترة</th><th>الحالة</th><th>أيام</th><th>كمية العرض</th><th>كمية قبله</th><th>الزيادة</th><th>قيمة (صافي)</th><th>% من المبيعات</th><th>تجار</th><th>الخصم</th></tr></thead><tbody id="perfBody"></tbody></table>
+    <table><thead><tr><th>الكود</th><th>الفترة</th><th>الحالة</th><th>أيام</th><th>كمية العرض</th><th>كمية قبله</th><th>الزيادة</th><th>قيمة (صافي)</th><th>% من المبيعات</th><th>تجار</th><th>مكررين</th><th>الخصم</th></tr></thead><tbody id="perfBody"></tbody></table>
     <p class="muted" id="perfEmpty" style="display:none">لا توجد عروض.</p>
   </div>
 </div>
@@ -89,7 +90,7 @@
 
 <script type="module">
 import { esc, initStorage, importPromos, deletePromo, downloadBackup, applyPromoPrices } from './erp-data-layer.js';
-import { loadPromoList, loadPromoPerformance, previewMonthPromoPrices } from './promos.js';
+import { loadPromoList, loadPromoPerformance, previewMonthPromoPrices } from './promos.js?v=repeat1';
 initStorage();
 
 const $ = (id) => document.getElementById(id);
@@ -108,7 +109,7 @@ function renderList() {
   const list = loadPromoList(), cnt = (s) => list.filter((p) => p.status === s).length;
   $('kpis').innerHTML = [['عروض نشطة', cnt('نشط')], ['قادمة', cnt('قادم')], ['منتهية', cnt('منتهي')]].map(([l, v]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div></div>`).join('');
   $('listEmpty').style.display = list.length ? 'none' : 'block';
-  $('listBody').innerHTML = list.map((p) => `<tr><td dir="ltr"><b>${esc(p.sku)}</b>${p.label ? ` <span class="muted">${esc(p.label)}</span>` : ''}</td><td>${f2(p.rrp)}</td><td><b>${f2(p.promo)}</b></td><td>${p.discountPct === null ? '-' : p.discountPct + '%'}</td><td>${esc(p.from)}</td><td>${esc(p.to || 'مفتوح')}</td><td><span class="badge ${BADGE[p.status]}">${p.status}</span></td><td><button type="button" class="danger" data-del="${esc(p.id)}">حذف</button></td></tr>`).join('');
+  $('listBody').innerHTML = list.map((p) => `<tr><td dir="ltr"><b>${esc(p.sku)}</b>${p.label ? ` <span class="muted">${esc(p.label)}</span>` : ''}</td><td>${f2(p.rrp)}</td><td><b>${f2(p.promo)}</b></td><td>${p.discountPct === null ? '-' : p.discountPct + '%'}</td><td>${esc(p.from)}</td><td>${esc(p.to || 'مفتوح')}</td><td><span class="badge ${BADGE[p.status]}">${p.status}</span></td><td><a href="price-protection.html?p=${esc(p.id)}" style="text-decoration:none;"><button type="button" class="secondary">🛡 حماية السعر</button></a> <button type="button" class="danger" data-del="${esc(p.id)}">حذف</button></td></tr>`).join('');
 }
 $('listBody').addEventListener('click', (e) => { const b = e.target.closest('[data-del]'); if (!b) return; if (!confirm('تأكيد حذف العرض ده؟')) return; deletePromo(b.dataset.del); refresh(); });
 
@@ -130,7 +131,7 @@ $('btnAdd').addEventListener('click', () => {
 function renderPerf() {
   const rows = loadPromoPerformance();
   $('perfEmpty').style.display = rows.length ? 'none' : 'block';
-  $('perfBody').innerHTML = rows.map((p) => `<tr><td dir="ltr"><b>${esc(p.sku)}</b></td><td>${esc(p.from)} ← ${esc(p.to || 'مفتوح')}</td><td><span class="badge ${BADGE[p.status]}">${p.status}</span></td><td>${p.days}</td><td><b>${fmt(p.qty)}</b></td><td>${fmt(p.prevQty)}</td><td class="${p.uplift === null ? '' : p.uplift >= 0 ? 'good' : 'bad'}">${p.uplift === null ? '-' : (p.uplift >= 0 ? '▲ ' : '▼ ') + Math.abs(p.uplift) + '%'}</td><td>${fmt(p.net)}</td><td>${p.share === null ? '-' : p.share + '%'}</td><td>${p.dealers}</td><td>${p.discountPct === null ? '-' : p.discountPct + '%'}</td></tr>`).join('');
+  $('perfBody').innerHTML = rows.map((p) => `<tr><td dir="ltr"><b>${esc(p.sku)}</b></td><td>${esc(p.from)} ← ${esc(p.to || 'مفتوح')}</td><td><span class="badge ${BADGE[p.status]}">${p.status}</span></td><td>${p.days}</td><td><b>${fmt(p.qty)}</b></td><td>${fmt(p.prevQty)}</td><td class="${p.uplift === null ? '' : p.uplift >= 0 ? 'good' : 'bad'}">${p.uplift === null ? '-' : (p.uplift >= 0 ? '▲ ' : '▼ ') + Math.abs(p.uplift) + '%'}</td><td>${fmt(p.net)}</td><td>${p.share === null ? '-' : p.share + '%'}</td><td>${p.dealers}</td><td title="تاجر اشترى الصنف أكتر من مرة في فترة العرض">${p.repeat === undefined ? '-' : p.repeat}</td><td>${p.discountPct === null ? '-' : p.discountPct + '%'}</td></tr>`).join('');
 }
 
 // ---------- تطبيق على أوردرات الشهر ----------

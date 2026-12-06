@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سيل أوت البروموترز</title>
+
+<style>
+:root{--bg:#F4F5F6;--card:#fff;--text:#1B1F23;--muted:#5F6A73;--primary:#111;--danger:#C8102E;--ok:#1B8A5A;--border:#DDE1E4}
+*{box-sizing:border-box}
+body{font-family:'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:16px}
+h1{font-size:22px;margin:0 0 10px}
+h2{font-size:16px;margin:0 0 8px}
+.card{background:var(--card);border-radius:12px;padding:16px;margin-bottom:14px;border:1px solid var(--border);overflow-x:auto}
+.kpis{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.kpi{padding:10px 14px;flex:1;min-width:120px}
+.kpi .label{font-size:12px}
+.kpi .value{font-size:19px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap}
+tr.clk{cursor:pointer}
+tr.clk:hover,tr.sel{background:#EEF0F2}
+select,input,button,textarea{padding:8px 10px;font-size:13px;font-family:inherit}
+button{border:none;font-weight:600;cursor:pointer}
+.muted{color:var(--muted);font-size:12.5px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.bad{color:var(--danger);font-weight:700}
+.ok{color:var(--ok);font-weight:700}
+.two{display:flex;gap:14px;flex-wrap:wrap}
+.two>div{flex:1;min-width:280px}
+.void td{color:#999;text-decoration:line-through}
+.chip{display:inline-block;background:#111;color:#fff;border-radius:10px;padding:2px 10px;font-size:12px;margin-inline-start:6px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+
+/* Charts */
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:14px;min-width:0}
+.chart-title{font-size:14px;font-weight:700;margin:0 0 12px;color:var(--text)}
+.chart-list{display:flex;flex-direction:column;gap:10px}
+.chart-row{display:grid;grid-template-columns:minmax(90px, minmax(90px, 1fr)) minmax(80px, 2fr) minmax(65px, auto);gap:10px;align-items:center;min-width:0}
+.chart-name{font-size:12px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chart-track{height:13px;background:var(--border);border-radius:20px;overflow:hidden;min-width:0}
+.chart-bar{height:100%;width:0;background:var(--accent, #C8102E);border-radius:20px;transition:width .25s ease}
+.chart-value{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:left}
+.chart-empty{display:none}
+.chart-small .chart-row{grid-template-columns:minmax(75px, 1fr) minmax(60px, 1.5fr) minmax(55px, auto);gap:7px}
+.chart-small .chart-name{font-size:11px}
+.chart-small .chart-track{height:10px}
+.chart-small .chart-value{font-size:10px}
+.chart-side{flex:0 0 330px;max-width:100%;min-width:280px}
+.chart-side .chart-card{height:100%;margin-bottom:0}
+.chart-side .chart-list{gap:7px}
+.chart-side .chart-row{grid-template-columns:minmax(65px, 1fr) minmax(50px, 1.2fr) minmax(48px, auto);gap:6px}
+.chart-side .chart-name{font-size:10.5px}
+.chart-side .chart-track{height:9px}
+.chart-side .chart-value{font-size:10px}
+@media(max-width:760px){
+  .chart-row{grid-template-columns:minmax(75px, 1fr) minmax(60px, 1.5fr) minmax(55px, auto);gap:7px}
+  .chart-side{flex-basis:100%;min-width:0}
+}
+</style>
+
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+
+<body>
+<nav>
+<a href="index.html">🏠 الرئيسية</a>
+<a href="sellout.html" class="active">📤 سيل أوت</a>
+</nav>
+
+<h1>📤 سيل أوت البروموترز</h1>
+<p class="muted">مبيعات البروموترز للمستهلك من شيت البروموتر، بتاريخ تسجيل البروموتر، ومقارنتها بسيل إن (المسلَّم للتاجر بتاريخ التسليم). القيمة تقديرية بسعر اللست الحالي ÷<span id="vt">1.14</span>.</p>
+
+<details class="card">
+<summary style="cursor:pointer;font-weight:700">🔄 السحب التلقائي من الشيت (الإعداد)</summary>
+<p class="muted" style="margin-top:8px">أول ما تفتح أي صفحة بيسحب العمليات الجديدة بس (مرة كل 5 دقايق على الأكتر). الإعداد بيتحفظ على الجهاز ده بس.</p>
+<div class="row">
+<input type="text" id="cUrl" placeholder="رابط السكربت https://script.google.com/macros/s/.../exec" style="flex:1;min-width:260px" dir="ltr">
+<input type="password" id="cKey" placeholder="مفتاح القراءة" style="width:170px" dir="ltr">
+<button id="cSave" type="button">💾 حفظ وسحب</button>
+</div>
+<div class="row">
+<button id="pNow" type="button">🔄 سحب دلوقتي</button>
+<button id="pFull" type="button" class="secondary">سحب كامل من الأول</button>
+<span class="muted" id="pst"></span>
+</div>
+<div class="muted" id="pmsg"></div>
+<p class="muted" style="margin-top:10px"><b>📋 احتياطي:</b> استيراد بالنسخ واللصق لو الجهاز بيمنع الرابط</p>
+<textarea id="txt" rows="4" style="width:100%;font-family:monospace" placeholder="الصق صفوف الشيت بالعناوين"></textarea>
+<div class="row" style="margin-top:6px">
+<button id="imp" type="button">📥 استيراد</button>
+<span class="muted" id="msg"></span>
+</div>
+</details>
+
+<div class="card">
+<div class="row">
+<span class="muted">من</span>
+<input type="date" id="from">
+<span class="muted">إلى</span>
+<input type="date" id="to">
+<span class="muted">ضريبة %</span>
+<input type="number" id="vat" value="14" min="0" readonly title="ثابتة 14% (قاعدة الأرقام في erp27)" style="width:70px">
+<span class="muted">التاجر</span>
+<select id="dealerSel" style="min-width:220px"></select>
+</div>
+</div>
+
+<div class="kpis" id="kpis"></div>
+<div id="warn"></div>
+
+<div class="card">
+<h2>🏪 حسب التاجر <span class="muted">(اضغط على تاجر لتفاصيله)</span></h2>
+<div id="dealerChart" class="chart-card" aria-label="رسم بياني لقيمة السيل أوت حسب التاجر"></div>
+<table id="byDealer"></table>
+</div>
+
+<!-- ============ تفاصيل التاجر ============ -->
+<div id="detail" style="display:none">
+<div class="card">
+<div class="row" style="justify-content:space-between">
+<h2 id="dTitle" style="margin:0"></h2>
+<div class="row" style="margin:0">
+<button id="dExport" type="button">⬇ سحب تفاصيل التاجر (Excel)</button>
+</div>
+</div>
+<div class="muted" id="dSub"></div>
+<div class="kpis" id="dKpis" style="margin-top:10px"></div>
+</div>
+
+<div class="card">
+<h2>📦 كل صنف اتباع عند التاجر <span class="muted">(اضغط على صنف لعرض عملياته بس)</span></h2>
+<p class="muted">المخزون التقديري = آخر عدّ + المسلَّم بعده − سيل أوت بعده (للأصناف اللي ليها عدّ في مخزون التجار). نسبة البيع للتوريد = سيل أوت ÷ سيل إن في نفس الفترة.</p>
+<div id="merchantItemChart" class="chart-card" aria-label="رسم بياني للسيل أوت حسب الصنف للتاجر"></div>
+<table id="dItems"></table>
+</div>
+
+<div class="card">
+<div class="row" style="justify-content:space-between">
+<h2 style="margin:0">🧾 كل العمليات <span id="dChip"></span></h2>
+<div class="row" style="margin:0">
+<label class="muted"><input type="checkbox" id="showVoid"> إظهار الملغي</label>
+<button id="clrSku" type="button" class="secondary" style="display:none">إلغاء فلتر الصنف</button>
+</div>
+</div>
+<table id="dOps"></table>
+<p class="muted" id="dOpsNote"></p>
+</div>
+
+<div class="card">
+<h2>📅 يومي (التاجر ده)</h2>
+<table id="dDaily"></table>
+</div>
+</div>
+
+<div class="two">
+<div class="card">
+<h2>📦 حسب الفاميلي (الكل)</h2>
+<table id="fam"></table>
+</div>
+
+<div class="chart-side">
+<div id="overallItemChart" class="chart-card chart-small" aria-label="رسم بياني لأعلى 15 صنف إجمالاً"></div>
+</div>
+
+<div class="card">
+<h2>🏆 أكتر 15 صنف (الكل)</h2>
+<table id="sku"></table>
+</div>
+</div>
+
+<script type="module">
+import { esc, initStorage, importSellout, pullSellout, getSetting, setSetting, getSelloutAnalysis, getSelloutDetail } from './erp-data-layer.js';
+import { buildXlsxMulti } from './xlsx-writer.js';
+initStorage();
+const $ = (i) => document.getElementById(i), n = (v) => Math.round(v || 0).toLocaleString('en-US'), t = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+$('from').value = t.slice(0, 8) + '01'; $('to').value = t;
+let sel = null, skuFilter = null, DET = null;
+const kpi = (l, v) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div></div>`;
+const tb = (h, r) => `<thead><tr>${h.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${r.join('') || '<tr><td class="muted">لا توجد بيانات.</td></tr>'}</tbody>`;
+const range = () => ({ from: $('from').value, to: $('to').value });
+const vatOf = () => +$('vat').value || 0;
+
+function run() {
+  const vat = vatOf(); $('vt').textContent = Math.round((1 + vat / 100) * 1000) / 1000;
+  const r = getSelloutAnalysis({ ...range(), vatRate: vat }), T = r.totals;
+  $('kpis').innerHTML = kpi('قطع سيل أوت', n(T.units)) + kpi('قيمة تقديرية', n(T.value)) + kpi('تجار', T.dealers) + kpi('بروموترز', T.promoters) + kpi('أصناف', T.skus);
+  const u = r.unknown;
+  $('warn').innerHTML = (u.dealers.length ? `<p class="bad">⚠ أكواد تجار مش مسجلين في العملاء: ${u.dealers.map(esc).join('، ')}</p>` : '') + (u.skus.length ? `<p class="bad">⚠ أكواد أصناف مش في المخزون (القيمة صفر ليها): ${u.skus.slice(0, 12).map(esc).join('، ')}</p>` : '');
+  $('byDealer').innerHTML = tb(['التاجر', 'البروموتر', 'سيل أوت', 'قيمة تقديرية', 'سيل إن (مسلَّم)', 'سيل إن − سيل أوت'], r.byDealer.map((d) => `<tr class="${d.customerId ? 'clk' : ''} ${d.customerId && d.customerId === sel ? 'sel' : ''}" data-id="${esc(d.customerId || '')}"><td>${esc(d.name)}</td><td>${d.promoters.map(esc).join('، ') || '-'}</td><td>${n(d.units)}</td><td>${n(d.value)}</td><td>${d.sellIn === null ? '-' : n(d.sellIn)}</td><td class="${d.diff !== null && d.diff < 0 ? 'bad' : ''}">${d.diff === null ? '-' : n(d.diff)}</td></tr>`));
+  $('byDealer').querySelectorAll('tr[data-id]').forEach((tr) => tr.onclick = () => { if (!tr.dataset.id) return; pick(tr.dataset.id); });
+  const cur = $('dealerSel').value;
+  $('dealerSel').innerHTML = '<option value="">— اختار تاجر لتفاصيله —</option>' + r.byDealer.filter((d) => d.customerId).map((d) => `<option value="${esc(d.customerId)}">${esc(d.name)} (${n(d.units)} قطعة)</option>`).join('');
+  if (sel) $('dealerSel').value = sel; else if (cur) $('dealerSel').value = cur;
+  $('fam').innerHTML = tb(['الفاميلي', 'قطع', 'قيمة'], r.byFamily.map((x) => `<tr><td>${esc(x.family)}</td><td>${n(x.units)}</td><td>${n(x.value)}</td></tr>`));
+  $('sku').innerHTML = tb(['الصنف', 'قطع', 'قيمة'], r.bySku.map((x) => `<tr><td dir="ltr">${esc(x.sku)}</td><td>${n(x.units)}</td><td>${n(x.value)}</td></tr>`));
+  renderDetail();
+}
+function pick(id) { sel = id || null; skuFilter = null; $('dealerSel').value = sel || ''; run(); if (sel && $('detail').scrollIntoView) $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+$('dealerSel').addEventListener('change', (e) => pick(e.target.value));
+
+function renderDetail() {
+  if (!sel) { $('detail').style.display = 'none'; DET = null; return; }
+  const d = DET = getSelloutDetail(sel, { ...range(), vatRate: vatOf() });
+  if (!d) { $('detail').style.display = 'none'; return; }
+  $('detail').style.display = '';
+  const T = d.totals, c = d.customer;
+  $('dTitle').textContent = `🔍 ${c.name} (${c.code || '-'})`;
+  $('dSub').textContent = `البروموترز: ${T.promoters.join('، ') || '-'} — الفترة ${$('from').value || '…'} ← ${$('to').value || '…'}`;
+  const sellIn = d.items.reduce((s, r) => s + r.sellIn, 0);
+  $('dKpis').innerHTML = kpi('قطع سيل أوت', n(T.qty)) + kpi('قيمة تقديرية', n(T.value)) + kpi('عدد العمليات', T.ops) + kpi('أصناف اتباعت', T.items) + kpi('أيام فيها بيع', T.days) + kpi('سيل إن (مسلَّم)', n(sellIn)) + kpi('نسبة البيع للتوريد', sellIn ? Math.round(T.qty / sellIn * 100) + '%' : '-') + (T.voidedOps ? kpi('عمليات ملغاة', `${T.voidedOps} (${T.voidedQty} قطعة)`) : '');
+  $('dItems').innerHTML = tb(['الكود', 'الصنف', 'الفاميلي', 'عمليات', 'سيل أوت', 'قيمة تقديرية', 'أول بيع', 'آخر بيع', 'متوسط/أسبوع', 'سيل إن', 'بيع/توريد', 'آخر عدّ', 'تاريخ العدّ', 'مخزون تقديري'],
+    d.items.map((r) => `<tr class="clk ${skuFilter && skuFilter === String(r.sku).toLowerCase() ? 'sel' : ''}" data-sku="${esc(String(r.sku).toLowerCase())}"><td dir="ltr">${esc(r.sku)}</td><td style="white-space:normal;min-width:180px;">${esc(String(r.name).split(' — ').pop())}</td><td>${esc(r.family)}</td><td>${r.ops}</td><td><b>${n(r.qty)}</b></td><td>${n(r.value)}</td><td>${esc(r.first || '-')}</td><td>${esc(r.last || '-')}</td><td>${r.perWeek || '-'}</td><td>${n(r.sellIn)}</td><td class="${r.sellThrough !== null && r.sellThrough < 50 ? 'bad' : ''}">${r.sellThrough === null ? '-' : r.sellThrough + '%'}</td><td>${r.count === null ? '-' : n(r.count)}</td><td>${esc(r.countDate || '-')}</td><td class="${r.est !== null && r.est <= 0 && r.qty > 0 ? 'bad' : ''}">${r.est === null ? '-' : n(r.est)}${r.est !== null && r.est <= 0 && r.qty > 0 ? ' ⚠' : ''}</td></tr>`));
+  $('dItems').querySelectorAll('tr[data-sku]').forEach((tr) => tr.onclick = () => { skuFilter = skuFilter === tr.dataset.sku ? null : tr.dataset.sku; renderDetail(); });
+  renderOps();
+  $('dDaily').innerHTML = tb(['التاريخ', 'عمليات', 'قطع', 'قيمة تقديرية'], d.daily.map((x) => `<tr><td>${esc(x.date)}</td><td>${x.ops}</td><td>${n(x.qty)}</td><td>${n(x.value)}</td></tr>`));
+}
+function renderOps() {
+  if (!DET) return;
+  const showVoid = $('showVoid').checked;
+  let ops = DET.ops.filter((o) => (showVoid || !o.voided) && (!skuFilter || String(o.sku).toLowerCase() === skuFilter));
+  $('clrSku').style.display = skuFilter ? '' : 'none';
+  $('dChip').innerHTML = skuFilter ? `<span class="chip">${esc(skuFilter.toUpperCase())}</span>` : '';
+  const shown = ops.slice(0, 500);
+  $('dOps').innerHTML = tb(['التاريخ', 'البروموتر', 'الكود', 'الصنف', 'الكمية', 'قيمة تقديرية', 'الحالة', 'رقم العملية'],
+    shown.map((o) => `<tr class="${o.voided ? 'void' : ''}"><td>${esc(o.date)}</td><td>${esc(o.promoter || '-')}</td><td dir="ltr">${esc(o.sku)}</td><td style="white-space:normal;min-width:160px;">${esc(String(o.name).split(' — ').pop())}</td><td>${n(o.qty)}</td><td>${n(o.value)}</td><td>${o.voided ? 'ملغي ' + esc(o.voidDate) : 'سليم'}</td><td dir="ltr">${esc(o.id)}</td></tr>`));
+  $('dOpsNote').textContent = `${ops.length} عملية${ops.length > 500 ? ' (معروض أول 500، الملف بيطلع بالكل)' : ''}. الملغي بيتشال من كل الأرقام.`;
+}
+$('showVoid').addEventListener('change', renderOps);
+$('clrSku').addEventListener('click', () => { skuFilter = null; renderDetail(); });
+
+$('dExport').addEventListener('click', () => {
+  if (!DET) return;
+  const d = DET, c = d.customer, T = d.totals, p = range();
+  const head = (title) => [[title, c.name], ['كود التاجر', c.code || ''], ['الفترة', `${p.from || 'البداية'} ← ${p.to || t}`], ['أساس القيمة', `تقديرية بسعر اللست الحالي ÷${Math.round((1 + vatOf() / 100) * 1000) / 1000}`], []];
+  const h1 = head('سيل أوت: ملخص الأصناف'), h2 = head('سيل أوت: كل العمليات'), h3 = head('سيل أوت: يومي');
+  const items = [...h1, ['الكود', 'الصنف', 'الفاميلي', 'عدد العمليات', 'سيل أوت', 'قيمة تقديرية', 'أول بيع', 'آخر بيع', 'متوسط/أسبوع', 'سيل إن (مسلَّم)', 'بيع/توريد %', 'آخر عدّ', 'تاريخ العدّ', 'مخزون تقديري', 'البروموترز']];
+  d.items.forEach((r) => items.push([r.sku, String(r.name).split(' — ').pop(), r.family, r.ops, r.qty, r.value, r.first, r.last, r.perWeek, r.sellIn, r.sellThrough === null ? '' : r.sellThrough, r.count === null ? '' : r.count, r.countDate || '', r.est === null ? '' : r.est, r.promoters.join('، ')]));
+  items.push(['الإجمالي', '', '', T.ops, T.qty, T.value, '', '', '', d.items.reduce((s, r) => s + r.sellIn, 0), '', '', '', '', '']);
+  const ops = [...h2, ['التاريخ', 'البروموتر', 'الكود', 'الصنف', 'الفاميلي', 'الكمية', 'قيمة تقديرية', 'الحالة', 'تاريخ الإلغاء', 'رقم العملية']];
+  d.ops.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach((o) => ops.push([o.date, o.promoter, o.sku, String(o.name).split(' — ').pop(), o.family, o.qty, Math.round(o.value), o.voided ? 'ملغي' : 'سليم', o.voidDate, o.id]));
+  const day = [...h3, ['التاريخ', 'عدد العمليات', 'قطع', 'قيمة تقديرية']];
+  d.daily.forEach((x) => day.push([x.date, x.ops, x.qty, Math.round(x.value)]));
+  day.push(['الإجمالي', T.ops, T.qty, T.value]);
+  const blob = buildXlsxMulti([
+    { name: 'ملخص الأصناف', rows: items, headerRow: h1.length, totalRow: items.length - 1, moneyCols: [5], widths: [16, 40, 14, 10, 10, 14, 12, 12, 12, 12, 11, 10, 12, 12, 24] },
+    { name: 'كل العمليات', rows: ops, headerRow: h2.length, moneyCols: [6], widths: [12, 16, 16, 40, 14, 9, 13, 9, 13, 26] },
+    { name: 'يومي', rows: day, headerRow: h3.length, totalRow: day.length - 1, moneyCols: [3], widths: [13, 12, 10, 14] },
+  ]);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `سيل-أوت-${c.name}-${p.from || 'البداية'}-${p.to || t}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  alert(`تم سحب ${d.ops.length} عملية و${d.items.length} صنف ✅`);
+});
+
+$('imp').onclick = () => { if (!$('txt').value.trim()) { alert('الصق صفوف الشيت الأول'); return; }
+  try { const r = importSellout($('txt').value); $('msg').textContent = `✅ اتضاف ${r.added} عملية${r.voids ? `، ${r.voids} إلغاء` : ''} — مكرر اتخطى ${r.duplicate}${r.bad ? ` — ⚠ صفوف مش مفهومة: ${r.bad}` : ''}${r.range.from ? ` — من ${r.range.from} إلى ${r.range.to}` : ''}`; $('txt').value = ''; run(); } catch (e) { alert(e.message); } };
+const cfgGet = () => getSetting('selloutCfg', {}) || {};
+function drawCfg() { const c = cfgGet(), l = getSetting('selloutLastPull', ''); $('cUrl').value = c.url || ''; $('cKey').value = c.rkey || ''; $('pst').textContent = !c.url || !c.rkey ? '⚠ لسه ماحطيتش الرابط ومفتاح القراءة' : (l ? 'آخر سحب: ' + new Date(l).toLocaleString('en-GB') : 'لسه ماسحبتش'); }
+async function doPull(full) { $('pmsg').textContent = '🔄 جاري السحب...'; const r = await pullSellout({ full });
+  $('pmsg').textContent = r.ok ? `✅ اتسحب ${r.fetched} عملية من الشيت — جديد ${r.added}${r.voids ? `، إلغاء ${r.voids}` : ''}${r.bad ? ` — ⚠ مش مفهومة ${r.bad}` : ''}` : `⚠ فشل السحب (${r.reason === 'not_configured' ? 'احفظ الرابط ومفتاح القراءة الأول' : r.reason}) — لو الجهاز بيمنع script.google.com استخدم اللصق`; drawCfg(); run(); }
+$('cSave').onclick = () => { const u = $('cUrl').value.trim(); if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(u)) { alert('الرابط لازم يبدأ بـ https://script.google.com/macros/s/ وينتهي بـ /exec'); return; }
+  setSetting('selloutCfg', { url: u, rkey: $('cKey').value.trim() }); setSetting('selloutSeq', 0); doPull(true); };
+$('pNow').onclick = () => doPull(false); $('pFull').onclick = () => doPull(true);
+window.addEventListener('sellout-pulled', () => { drawCfg(); run(); }); drawCfg();
+['from', 'to', 'vat'].forEach((i) => $(i).addEventListener('change', run)); run();
+</script>
+
+<!-- New isolated chart renderer: reads rendered tables only. -->
+<script>
+(function () {
+  'use strict';
+
+  const chartConfigs = [
+    { tableId: 'byDealer', containerId: 'dealerChart', title: '📊 قيمة السيل أوت حسب التاجر — أعلى 10', nameColumn: 0, valueColumn: 3, limit: 10 },
+    { tableId: 'dItems', containerId: 'merchantItemChart', title: '📦 القيمة التقديرية حسب الصنف — التاجر المحدد', nameColumn: 1, valueColumn: 5, limit: 15 },
+    { tableId: 'sku', containerId: 'overallItemChart', title: '🏆 أعلى 15 صنف (بالكود) — القيمة التقديرية', nameColumn: 0, valueColumn: 2, limit: 15 }
+  ];
+
+  function parseNumber(value) {
+    if (value == null) return 0;
+
+    let s = String(value).trim();
+    if (!s || s === '-') return 0;
+
+    const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+    const persianDigits = '۰۱۲۳۴۵۶۷۸۹';
+
+    s = s
+      .replace(/[٠-٩]/g, (d) => String(arabicDigits.indexOf(d)))
+      .replace(/[۰-۹]/g, (d) => String(persianDigits.indexOf(d)))
+      .replace(/[٬،,]/g, '')
+      .replace(/[٫]/g, '.')
+      .replace(/[^\d.+-]/g, '');
+
+    const parsed = Number(s);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  function formatNumber(value) {
+    return Math.round(value).toLocaleString('en-US');
+  }
+
+  function drawChart(config) {
+    const container = document.getElementById(config.containerId);
+    const table = document.getElementById(config.tableId);
+
+    if (!container || !table) return;
+
+    const rows = Array.from(table.querySelectorAll('tbody tr'))
+      .map((tr) => {
+        const cells = tr.querySelectorAll('td');
+        if (cells.length <= Math.max(config.nameColumn, config.valueColumn)) return null;
+
+        const name = (cells[config.nameColumn].textContent || '').trim();
+        const value = parseNumber(cells[config.valueColumn].textContent);
+
+        if (!name || name === 'لا توجد بيانات.' || value <= 0) return null;
+
+        return { name, value };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.value - a.value)
+      .slice(0, config.limit);
+
+    container.replaceChildren();
+
+    if (!rows.length) {
+      container.classList.add('chart-empty');
+      return;
+    }
+
+    container.classList.remove('chart-empty');
+
+    const title = document.createElement('h3');
+    title.className = 'chart-title';
+    title.textContent = config.title;
+
+    const list = document.createElement('div');
+    list.className = 'chart-list';
+
+    const maxValue = Math.max(...rows.map((row) => row.value), 1);
+
+    rows.forEach((row) => {
+      const line = document.createElement('div');
+      line.className = 'chart-row';
+
+      const name = document.createElement('div');
+      name.className = 'chart-name';
+      name.textContent = row.name;
+      name.title = row.name;
+
+      const track = document.createElement('div');
+      track.className = 'chart-track';
+
+      const bar = document.createElement('div');
+      bar.className = 'chart-bar';
+      bar.style.width = Math.max(1, (row.value / maxValue) * 100) + '%';
+      track.appendChild(bar);
+
+      const value = document.createElement('div');
+      value.className = 'chart-value';
+      value.textContent = formatNumber(row.value);
+
+      line.append(name, track, value);
+      list.appendChild(line);
+    });
+
+    container.append(title, list);
+  }
+
+  function observeChart(config) {
+    const table = document.getElementById(config.tableId);
+    if (!table) return;
+
+    const observer = new MutationObserver(() => drawChart(config));
+
+    observer.observe(table, {
+      childList: true,
+      subtree: true,
+      characterData: true
+    });
+
+    drawChart(config);
+  }
+
+  function initCharts() {
+    chartConfigs.forEach(observeChart);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initCharts, { once: true });
+  } else {
+    initCharts();
+  }
+})();
+</script>
+
+</body>
+</html>

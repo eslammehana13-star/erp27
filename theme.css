@@ -454,3 +454,14 @@ body.theme-dark .bar>span{background:var(--accent)}
   .panel{padding:14px 16px}
   h1{font-size:22px;margin-bottom:14px}
 }
+
+/* ===== معاينة: عناوين مجموعات القائمة ===== */
+.nav-group-title{
+  font-size:11px;
+  font-weight:800;
+  letter-spacing:.2px;
+  color:#8A939B;
+  padding:14px 12px 4px;
+  margin:0;
+}
+body.nav-collapsed .nav-group-title{ display:none; }

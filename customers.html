@@ -29,6 +29,8 @@
   .debt { color: var(--danger); font-weight: 700; }
   .credit { color: var(--ok); font-weight: 700; }
   .muted { color: var(--muted); font-size: 12.5px; }
+  .badge.late { background:#FFF4D6; color:#7A5A19; }
+  .badge.stop { background:#FDE8EA; color:#C8102E; }
   .badge { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; }
   .badge.cash { background: #E8F6EF; color: var(--ok); }
   .badge.credit { background: #EEE; color: #333; }
@@ -47,8 +49,9 @@
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
   nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
 </style>
-<link rel="stylesheet" href="theme.css">
-<script src="theme.js"></script>
+<link rel="stylesheet" href="theme.css?v=live1">
+<script src="preupdate-backup.js?v=1"></script>
+<script src="theme.js?v=live1"></script>
 </head>
 <body>
 <nav>
@@ -98,7 +101,7 @@
       <select id="custFilter"><option value="all">الكل</option><option value="debtors">المدينين</option><option value="cash">كاش</option><option value="credit">ائتمان</option><option value="over">تعدّوا الحد</option></select>
     </div>
     <table>
-      <thead><tr><th>العميل</th><th>الكود</th><th>النوع</th><th>الحد الائتماني</th><th>الخصم</th><th>الرصيد الحالي</th><th>إجراءات</th></tr></thead>
+      <thead><tr><th>العميل</th><th>الكود</th><th>النوع</th><th>الحد الائتماني</th><th>الخصم</th><th>الرصيد الحالي</th><th>حالة التاجر</th><th>إجراءات</th></tr></thead>
       <tbody id="custBody"></tbody>
     </table>
     <p class="muted" id="custEmpty" style="display:none">لا يوجد عملاء مطابقين.</p>
@@ -252,7 +255,7 @@ const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const CK_LABELS = { holding: 'في الحيازة', delivered_office: 'تم التسليم للمكتب', deposited_bank: 'تم الإيداع بالبنك', cleared: 'تم التحصيل', bounced: 'مرتد' };
 const PAY_LABEL = { cash: 'كاش', credit: 'ائتمان' };
-const FIELD_LABEL = { payType: 'النوع', openingBalance: 'الرصيد الافتتاحي', openingBalanceDate: 'تاريخ الرصيد الافتتاحي', creditLimit: 'الحد الائتماني', discountRate: 'الخصم', checkDays: 'أيام الشيك' };
+const FIELD_LABEL = { city: 'المدينة', payType: 'النوع', openingBalance: 'الرصيد الافتتاحي', openingBalanceDate: 'تاريخ الرصيد الافتتاحي', creditLimit: 'الحد الائتماني', discountRate: 'الخصم', checkDays: 'أيام الشيك' };
 let editingId = null;
 
 // ---------- تبويبات ----------
@@ -356,6 +359,10 @@ $('customerForm').addEventListener('submit', (e) => {
 function renderCustomers() {
   const q = $('custSearch').value.trim().toLowerCase(), flt = $('custFilter').value, bal = getAllCustomerBalances();
   const overIds = new Set(getOverCreditLimitCustomers().map((c) => c.id));
+  const agingMap = new Map(getAgingReport().map((r) => [r.customer.id, r.aging.buckets || {}]));
+  const lateChecks = new Map();
+  getChecksOverdue().forEach((k) => lateChecks.set(k.customerId, (lateChecks.get(k.customerId) || 0) + 1));
+  const bounced = new Set(getAll(STORAGE_KEYS.CHECKS).filter((k) => k.status === 'bounced').map((k) => k.customerId));
   let list = getAll(STORAGE_KEYS.CUSTOMERS).filter((c) => (!q || `${c.name} ${c.code || ''}`.toLowerCase().includes(q))
     && (flt === 'all' || (flt === 'debtors' && (bal[c.id] || 0) > 0) || (flt === 'cash' && customerPayType(c) === 'cash') || (flt === 'credit' && customerPayType(c) === 'credit') || (flt === 'over' && overIds.has(c.id))));
   list = list.slice().sort((a, b) => (bal[b.id] || 0) - (bal[a.id] || 0));
@@ -364,12 +371,13 @@ function renderCustomers() {
     const b = bal[c.id] || 0, t = customerPayType(c);
     if (editingId === c.id) {
       const log = (c.changeLog || []).slice().reverse();
-      return `<tr data-id="${esc(c.id)}"><td colspan="7"><div class="row">
+      return `<tr data-id="${esc(c.id)}"><td colspan="8"><div class="row">
         <label class="f">الاسم<input class="e-name" value="${esc(c.name)}"></label>
         <label class="f">الكود<input class="e-code" value="${esc(c.code || '')}"></label>
         <label class="f">النوع<select class="e-pay"><option value="credit" ${t === 'credit' ? 'selected' : ''}>ائتمان</option><option value="cash" ${t === 'cash' ? 'selected' : ''}>كاش</option></select></label>
         <label class="f">الحد الائتماني<input type="number" class="e-limit" min="0" value="${c.creditLimit || 0}"></label>
         <label class="f">الخصم %<input type="number" class="e-disc" min="0" max="100" step="0.5" value="${c.discountRate || 0}"></label>
+        <label class="f">المدينة<input class="e-city" value="${esc(c.city || '')}" placeholder="طنطا / المحلة / ..."></label>
         <label class="f">التصنيف<input class="e-cat" value="${esc(c.category || '')}"></label>
         <label class="f">الرصيد الافتتاحي<input type="number" class="e-open" value="${c.openingBalance || 0}"></label>
         <label class="f">تاريخه<input type="date" class="e-opendate" value="${c.openingBalanceDate ? String(c.openingBalanceDate).slice(0, 10) : ''}"></label>
@@ -378,13 +386,24 @@ function renderCustomers() {
       </div>${log.length ? `<details style="margin-top:6px;"><summary class="muted" style="cursor:pointer;">📜 سجل التغييرات (${log.length})</summary><ul style="font-size:12.5px;margin:4px 0 0;padding-inline-start:18px;">${log.map((l) => `<li>${new Date(l.date).toLocaleString('en-GB')} — ${esc(FIELD_LABEL[l.field] || l.field)}: ${esc(l.field === 'payType' ? (PAY_LABEL[l.from] || l.from) : l.from ?? '—')} ← ${esc(l.field === 'payType' ? (PAY_LABEL[l.to] || l.to) : l.to ?? '—')}</li>`).join('')}</ul></details>` : ''}</td></tr>`;
     }
     return `<tr data-id="${esc(c.id)}">
-      <td>${esc(c.name)}${c.category && c.category !== 'عام' ? ` <span class="muted">(${esc(c.category)})</span>` : ''}</td>
+      <td>${esc(c.name)}${c.city ? ` <span class="muted">· ${esc(c.city)}</span>` : ' <span class="muted">· مفيش مدينة</span>'}${c.category && c.category !== 'عام' ? ` <span class="muted">(${esc(c.category)})</span>` : ''}</td>
       <td dir="ltr">${esc(c.code || '-')}</td>
       <td><span class="badge ${t}">${PAY_LABEL[t]}</span></td>
       <td>${t === 'cash' ? '<span class="muted">—</span>' : fmt(c.creditLimit)}</td>
       <td>${c.discountRate || 0}%</td>
       <td class="${b > 0 ? 'debt' : b < 0 ? 'credit' : ''}">${fmt(b)}${overIds.has(c.id) ? ' 🚫' : ''}</td>
+      <td style="white-space:normal; min-width:190px;">${(() => {
+        const bu = agingMap.get(c.id) || {};
+        const late = (bu.d31_60 || 0) + (bu.d61_90 || 0) + (bu.d90plus || 0);
+        const chips = [];
+        if (late > 0.5) chips.push(`<span class="badge late">متأخر ${fmt(late)}</span>`);
+        if (lateChecks.get(c.id)) chips.push(`<span class="badge late">${lateChecks.get(c.id)} شيك متأخر</span>`);
+        if (bounced.has(c.id)) chips.push(`<span class="badge stop">شيك مرتجع — وقف طلبات</span>`);
+        if (overIds.has(c.id)) chips.push(`<span class="badge stop">تعدّى الحد الائتماني</span>`);
+        return chips.length ? chips.join(' ') : '<span class="muted">ماشي تمام</span>';
+      })()}</td>
       <td class="row-actions">
+        ${b > 0 ? `<button data-collect="${esc(c.id)}" data-amt="${Math.round(b)}">تحصيل</button>` : ''}
         <button class="secondary" data-stmt="${esc(c.id)}">كشف حساب</button>
         ${b > 0 ? `<button class="secondary" data-remind="${esc(c.id)}">تذكير واتساب</button>` : ''}
         <button class="secondary" data-edit="${esc(c.id)}">تعديل</button>
@@ -396,6 +415,7 @@ $('custSearch').addEventListener('input', renderCustomers);
 $('custFilter').addEventListener('change', renderCustomers);
 $('custBody').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.collect) { openTab('t_coll'); const sel = $('r_customer'); if (sel) { sel.value = b.dataset.collect; sel.dispatchEvent(new Event('change')); } const amt = $('r_amount'); if (amt) amt.value = b.dataset.amt || ''; amt && amt.focus(); return; }
   if (b.dataset.edit) { editingId = b.dataset.edit; renderCustomers(); }
   else if (b.dataset.cancel) { editingId = null; renderCustomers(); }
   else if (b.dataset.save) saveCustomer(b.dataset.save, b.closest('tr'));
@@ -415,7 +435,7 @@ function saveCustomer(id, row) {
     if (!confirm(msg)) return;
   }
   updateCustomer(id, {
-    name: q('.e-name').value.trim() || old.name, code, category: q('.e-cat').value.trim() || 'عام', payType,
+    name: q('.e-name').value.trim() || old.name, code, city: q('.e-city').value.trim(), category: q('.e-cat').value.trim() || 'عام', payType,
     creditLimit: Number(q('.e-limit').value) || 0, discountRate: Number(q('.e-disc').value) || 0,
     openingBalance: Number(q('.e-open').value) || 0, openingBalanceDate: q('.e-opendate').value || null, checkDays: Number(q('.e-days').value) || 0,
   });

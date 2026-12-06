@@ -26,11 +26,17 @@
   .two { display: flex; gap: 14px; flex-wrap: wrap; } .two > div { flex: 1; min-width: 300px; }
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
 </style>
-<link rel="stylesheet" href="theme.css">
-<script src="theme.js"></script>
+<link rel="stylesheet" href="theme.css?v=live1">
+<script src="preupdate-backup.js?v=1"></script>
+<script src="theme.js?v=live1"></script>
 </head>
 <body>
 <nav><a href="index.html" class="active">🏠 الرئيسية</a></nav>
+
+<div class="card" id="todayCard">
+  <h2>📌 النهاردة — ٣ حاجات بس</h2>
+  <div id="todayList" class="muted">بيتحسب…</div>
+</div>
 
 <div class="card">
   <div class="row" style="margin:0;justify-content:space-between;">
@@ -58,13 +64,11 @@
   </div>
 </div>
 
-<div class="kpis" id="kpis"></div>
-
-<div class="card">
-  <h2>📌 المطلوب النهارده</h2>
+<details class="card" id="allTodayCard">
+  <summary style="cursor:pointer;font-weight:700;font-size:16px;">📋 كل المطلوب النهارده (بالتفصيل)</summary>
   <div class="today-tiles" id="tiles"></div>
   <div class="today-panel" id="tilePanel"></div>
-</div>
+</details>
 
 <div class="two">
   <div class="card"><h2>📦 توزيع المبيعات حسب الفئة</h2><p class="muted">صافي ÷1.14، المسلَّم في الشهر المختار.</p><table><tbody id="divBody"></tbody></table></div>
@@ -113,8 +117,7 @@ function renderMyNumbers(period) {
     : `<span class="${g.pct >= 0 ? 'good' : 'bad'}">${g.pct >= 0 ? '▲' : '▼'} ${Math.abs(g.pct)}%</span> <span class="muted">عن ${fmt(g.value)}</span>`);
   const tile = (label, value, sub) => `<div class="kpi"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
   $('myNumTiles').innerHTML = [
-    tile('مبيعات الشهر (صافي)', fmt(M.sales), `مقابل نفس الشهر السنة اللي فاتت: ${chip(M.lastYear)}`),
-    tile('النمو عن الشهر اللي فات', M.prevMonth.pct === null ? '—' : `${M.prevMonth.pct >= 0 ? '+' : ''}${M.prevMonth.pct}%`, chip(M.prevMonth)),
+    tile('مبيعات الشهر (صافي)', fmt(M.sales), `النمو: ${chip(M.lastYear)} عن نفس الشهر السنة اللي فاتت`),
     tile('مديونية التجار', fmt(M.debt), 'إجمالي الأرصدة المدينة (شامل الضريبة)'),
     tile('أوردرات الشهر', `${M.confirmed} مؤكد`, `${M.pending} معلق (غير مؤكد)`),
     tile('نواقص ATP', M.atpShort, M.atpShort ? 'أصناف متجاوزة — التفاصيل في «تجاوز ATP» تحت' : 'مفيش أصناف متجاوزة'),
@@ -142,15 +145,6 @@ function render() {
   const period = $('f_month').value || $('f_month').defaultValue;
   D = loadHome(period);
   renderMyNumbers(period);
-  const s = D.slabs;
-  $('kpis').innerHTML = [
-    ['مبيعات الشهر (صافي ÷1.14)', fmt(D.sales), ''],
-    ['درجة تارجت الشهر', D.score === null ? '—' : `${D.score}%`, D.score === null ? 'مفيش KPIs للشهر ده' : ''],
-    ['عملاء نشطين هذا الشهر', D.active, 'اتسلّم لهم فعلاً في الشهر'],
-    ['تجار الـ Slabs', D.slabTotal, `Slab 3: ${s.s3} · Slab 2: ${s.s2} · Slab 1: ${s.s1} · تحت Slab 1: ${s.under}`],
-    ['إجمالي المديونيات (شامل الضريبة)', fmt(D.debt), ''],
-  ].map(([l, v, sub]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="sub">${esc(sub)}</div></div>`).join('');
-
   $('tiles').innerHTML = D.tiles.length ? D.tiles.map((t) => `<button type="button" class="today-tile sev-${t.sev} ${openTile === t.id ? 'open' : ''}" data-tile="${t.id}"><span class="n">${t.items.length}</span><span>${t.label}</span></button>`).join('') : '<div class="all-clear">✅ مفيش حاجة مطلوبة النهارده.</div>';
   renderPanel();
 
@@ -207,6 +201,36 @@ $('btnReport').addEventListener('click', () => {
   alert(`تم سحب تقرير الشهر ✅ (${r.sheets.length} شيت)`);
 });
 render();
+</script>
+
+<script type="module">
+import { esc, getAgingReport, getActiveOrders, getPromos, localToday } from './erp-data-layer.js';
+const fmt = (n) => (Math.round(Number(n) || 0)).toLocaleString('en-US');
+const today = localToday();
+const items = [];
+try {
+  const ag = getAgingReport().map((r) => ({
+    name: r.customer.name, id: r.customer.id,
+    overdue: (r.aging.buckets.d31_60 || 0) + (r.aging.buckets.d61_90 || 0) + (r.aging.buckets.d90plus || 0)
+  })).filter((x) => x.overdue > 0.5).sort((a, b) => b.overdue - a.overdue);
+  const totalOverdue = ag.reduce((s, x) => s + x.overdue, 0);
+  if (ag.length) items.push({ icon: '💸', title: `متأخر أكتر من ٣٠ يوم: ${fmt(totalOverdue)}`, sub: `أكبر واحد: ${ag[0].name} — ${fmt(ag[0].overdue)}`, href: 'customers.html' });
+  else items.push({ icon: '✅', title: 'مفيش متأخرات أكتر من ٣٠ يوم', sub: 'كله جوّه المدة', href: 'customers.html' });
+  const pend = getActiveOrders().filter((o) => o.status === 'confirmed');
+  items.push(pend.length
+    ? { icon: '📦', title: `أوردرات مؤكدة مستنية تسليم: ${fmt(pend.length)}`, sub: `بقيمة ${fmt(pend.reduce((s, o) => s + (Number(o.total) || 0), 0))}`, href: 'invoices.html' }
+    : { icon: '📦', title: 'مفيش أوردرات مؤكدة مستنية تسليم', sub: 'كله اتسلّم', href: 'invoices.html' });
+  const promos = getPromos().filter((x) => x.from <= today && (!x.to || x.to >= today));
+  items.push(promos.length
+    ? { icon: '🏷', title: `عروض شغالة النهاردة: ${fmt(promos.length)}`, sub: promos.slice(0, 3).map((x) => x.sku).join(' · '), href: 'promos.html' }
+    : { icon: '🏷', title: 'مفيش عروض شغالة النهاردة', sub: 'التحليل الكامل في «العروض»', href: 'promos.html' });
+} catch (e) { items.push({ icon: '⚠', title: 'مش قادر أحسب الحاجات النهاردة', sub: String(e.message || e), href: '#' }); }
+const box = document.getElementById('todayList');
+box.className = '';
+box.innerHTML = items.slice(0, 3).map((x) => `<a href="${x.href}" style="display:flex;gap:10px;align-items:center;text-decoration:none;color:inherit;border-bottom:1px solid var(--border);padding:9px 0;">
+  <span style="font-size:20px;">${x.icon}</span>
+  <span style="flex:1;"><b style="font-size:15px;">${esc(x.title)}</b><br><span class="muted">${esc(x.sub)}</span></span>
+  <span class="muted">›</span></a>`).join('');
 </script>
 </body>
 </html>

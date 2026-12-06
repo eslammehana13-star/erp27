@@ -79,28 +79,40 @@ if (location.protocol === 'file:') {
     toast(s);
   };
 
+
+/* ================= معاينة: شريط + قفل الكتابة =================
+   نسخة المعاينة بتقرا نفس بيانات البرنامج (نفس الأوريجين) بس مش بتكتب فيها.
+   ============================================================ */
+
+
   document.addEventListener('DOMContentLoaded', () => {
     const nav = document.querySelector('nav');
     if (!nav) return;
 
     // ===== قايمة التنقل المركزية: نفس الصفحات ونفس ترتيبها =====
-    const NAV = [
-      ['index.html', '🏠 الرئيسية'],
-      ['invoices.html', '📄 الفواتير'],
-      ['customers.html', '💰 العملاء'],
-      ['inventory.html', '📦 المخزون'],
-      ['dealer-targets.html', '🎯 تارجت التجار'],
-      ['targets.html', '🎯 نسبة التحقيق'],
-      ['analytics.html', '📊 تحليل البيانات'],
-      ['dealer360.html', '🧑‍💼 تاجر 360'],
-      ['manager.html', '📈 لوحة المدير'],
-      ['promos.html', '🏷 العروض'],
-      ['dealer-stock.html', '🏬 مخزون التجار'],
-      ['visit.html', '🧭 زيارة تاجر'],
-      ['checks.html', '🧾 الشيكات'],
-      ['sellout.html', '📤 سيل أوت'],
-      ['supply.html', '🚚 الإمداد']
+    // ===== قايمة التنقل المبسّطة (معاينة): مجموعتين =====
+    // صفحات مخفية من القايمة بس لسه بتفتح بالرابط (مش محذوفة)
+    const HIDDEN = ['targets.html', 'analytics.html', 'manager.html', 'supply.html', 'dealer360.html'];
+    const NAV_GROUPS = [
+      ['الشغل اليومي', [
+        ['index.html', '🏠 الرئيسية'],
+        ['invoices.html', '📄 الفواتير'],
+        ['customers.html', '💰 العملاء'],
+        ['visit.html', '🧭 زيارة تاجر'],
+        ['dealer-stock.html', '🏬 مخزون التجار'],
+        ['inventory.html', '📦 المخزون'],
+        ['checks.html', '🧾 الشيكات'],
+        ['promos.html', '🏷 العروض'],
+        ['sellout.html', '📤 سيل أوت'],
+      ]],
+      ['التحليل والأرقام', [
+        ['analysis.html', '🔎 نقاط الضعف'],
+        ['price-protection.html', '🛡 حماية السعر'],
+        ['dealer-targets.html', '🎯 تارجت التجار'],
+        ['present.html', '📊 عرض سريع'],
+      ]],
     ];
+    const NAV = NAV_GROUPS.flatMap(([, items]) => items).filter(([h]) => !HIDDEN.includes(h));
 
     const here = (
       location.pathname.split('/').pop() || 'index.html'
@@ -123,7 +135,10 @@ if (location.protocol === 'file:') {
       'visit.html': '🧭',
       'checks.html': '🧾',
       'sellout.html': '📤',
-      'supply.html': '🚚'
+      'supply.html': '🚚',
+      'analysis.html': '🔎',
+      'price-protection.html': '🛡',
+      'present.html': '📊'
     };
 
     function decorateLink(a, href, label) {
@@ -141,14 +156,20 @@ if (location.protocol === 'file:') {
       a.title = label;
     }
 
-    NAV.forEach(([h, t]) => {
-      const a = document.createElement('a');
-      a.href = h;
-      a.className = h === here ? 'active' : '';
-
-      decorateLink(a, h, t.replace(/^\S+\s*/, ''));
-
-      nav.appendChild(a);
+    NAV_GROUPS.forEach(([groupName, items]) => {
+      const visible = items.filter(([h]) => !HIDDEN.includes(h));
+      if (!visible.length) return;
+      const groupHead = document.createElement('div');
+      groupHead.className = 'nav-group-title';
+      groupHead.textContent = groupName;
+      nav.appendChild(groupHead);
+      visible.forEach(([h, t]) => {
+        const a = document.createElement('a');
+        a.href = h;
+        a.className = h === here ? 'active' : '';
+        decorateLink(a, h, t.replace(/^\S+\s*/, ''));
+        nav.appendChild(a);
+      });
     });
 
     const cur = (
@@ -190,9 +211,7 @@ if (location.protocol === 'file:') {
     });
 
     // ----- "المزيد" -----
-    const rest = links.filter(
-      (a) => !PINNED.includes(hrefOf(a))
-    );
+    const rest = []; // المعاينة: مفيش «المزيد»، كل حاجة في مجموعتها
 
     if (rest.length) {
       const wrap = document.createElement('div');
@@ -255,6 +274,11 @@ if (location.protocol === 'file:') {
         '<span class="nav-tool-text">استعادة</span>' +
       '</button>' +
 
+      '<button type="button" class="nav-tool" id="navBackupPage" title="النسخة الاحتياطية والرجوع للنسخة القديمة">' +
+        '<span class="tool-icon" aria-hidden="true">💾</span>' +
+        '<span class="nav-tool-text">النسخة الاحتياطية</span>' +
+      '</button>' +
+
       '<button type="button" class="nav-tool theme-toggle" id="navThemeToggle" title="تبديل الوضع الفاتح والداكن">' +
         '<span class="tool-icon" aria-hidden="true">◐</span>' +
         '<span class="nav-tool-text">الوضع الداكن</span>' +
@@ -263,6 +287,11 @@ if (location.protocol === 'file:') {
       '<input type="file" id="navRestoreFile" accept=".json" style="display:none">';
 
     nav.appendChild(tools);
+
+    const backupPageBtn = document.getElementById('navBackupPage');
+    if (backupPageBtn) {
+      backupPageBtn.addEventListener('click', () => { location.href = 'backup.html'; });
+    }
 
     // Dark mode uses one new, isolated localStorage key.
     const THEME_KEY = 'erp_theme_mode';
@@ -396,5 +425,39 @@ if (location.protocol === 'file:') {
 
       reader.readAsText(file);
     });
+  });
+})();
+/* ===== النسخة الحقيقية: لينك الرجوع + تنبيه النسخة الاحتياطية (مش موجودين في المعاينة) ===== */
+(function liveVersion() {
+  document.addEventListener('DOMContentLoaded', () => {
+    const nav = document.querySelector('nav');
+    if (nav && !document.getElementById('navOldVersion')) {
+      const a = document.createElement('a');
+      a.id = 'navOldVersion';
+      a.href = 'old/index.html';
+      a.textContent = '↩ النسخة القديمة';
+      a.style.cssText = 'margin-inline-start:auto;opacity:.85';
+      nav.appendChild(a);
+    }
+    let mark = null;
+    try { mark = localStorage.getItem('erp_backup_preupdate_20261206_at'); } catch (e) {}
+    let seen = null;
+    try { seen = localStorage.getItem('erp_preupdate_notice_seen'); } catch (e) {}
+    if (mark && !seen) {
+      const bar = document.createElement('div');
+      bar.id = 'preupdateBar';
+      bar.style.cssText = 'position:sticky;top:0;z-index:9998;background:#0F5132;color:#fff;padding:8px 12px;font:600 13px Cairo,sans-serif;text-align:center;display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap';
+      const when = new Date(mark).toLocaleString('en-GB');
+      bar.innerHTML = '<span>✅ أخدنا نسخة احتياطية من بياناتك قبل التحديث (' + when + ') — تقدر ترجّعها في أي وقت.</span>'
+        + '<a href="backup.html" style="color:#fff;text-decoration:underline;">استعادة النسخة الاحتياطية</a>'
+        + '<a href="old/index.html" style="color:#fff;text-decoration:underline;">رجوع للنسخة القديمة</a>'
+        + '<button type="button" id="preupdateOk" style="background:#fff;color:#0F5132;border:none;border-radius:6px;padding:4px 10px;font-weight:700;cursor:pointer;">تم</button>';
+      document.body.insertBefore(bar, document.body.firstChild);
+      const ok = bar.querySelector('#preupdateOk');
+      if (ok) ok.addEventListener('click', () => {
+        try { localStorage.setItem('erp_preupdate_notice_seen', '1'); } catch (e) {}
+        bar.remove();
+      });
+    }
   });
 })();

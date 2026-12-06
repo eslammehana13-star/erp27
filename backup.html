@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>النسخة الاحتياطية والرجوع</title>
+<style>
+  :root { --bg:#F4F5F6; --card:#fff; --text:#1B1F23; --muted:#5F6A73; --primary:#111; --danger:#C8102E; --ok:#1B8A5A; --border:#DDE1E4; --warn:#7A5A19; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); }
+  .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .kpi { border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; flex: 1; min-width: 140px; }
+  .kpi .label { font-size: 12px; color: var(--muted); } .kpi .value { font-size: 20px; font-weight: 700; }
+  button { font-family: inherit; padding: 9px 16px; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; background: var(--primary); color: #fff; }
+  button.secondary { background: #EEF0F2; color: var(--text); }
+  button.danger { background: var(--danger); }
+  .muted { color: var(--muted); font-size: 13px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .warnbox { background:#FFFBF0; border:1px solid #EBD6A6; color:#5A4416; border-radius:10px; padding:10px 12px; font-size:13px; }
+  .okbox { background:#F1FAF5; border:1px solid #BFE3D1; color:#14532D; border-radius:10px; padding:10px 12px; font-size:13px; }
+  table { width:100%; border-collapse: collapse; font-size:13.5px; margin-top:8px; }
+  th, td { padding:6px 8px; text-align:right; border-bottom:1px solid var(--border); }
+</style>
+<script src="preupdate-backup.js?v=1"></script>
+<link rel="stylesheet" href="theme.css?v=live1">
+<script src="theme.js?v=live1"></script>
+</head>
+<body>
+<nav><a href="index.html">🏠 الرئيسية</a><a href="backup.html" class="active">💾 النسخة الاحتياطية</a></nav>
+
+<h1>💾 النسخة الاحتياطية والرجوع</h1>
+<p class="muted">قبل التحديث، البرنامج أخد نسخة من بياناتك تلقائيًا. من هنا تقدر ترجّعها زي ما كانت بالظبط، أو ترجع للنسخة القديمة من البرنامج.</p>
+
+<div id="state"></div>
+
+<div class="card">
+  <h2>1) استعادة بيانات ما قبل التحديث</h2>
+  <div class="warnbox" id="restoreWarn">الاستعادة بترجّع كل بيانات البرنامج (عملاء، فواتير، مخزون، عروض، شيكات، تارجتات) للحظة ما قبل التحديث. أي شغل اتعمل بعد كده هيضيع.</div>
+  <div class="row" style="margin-top:10px;">
+    <button type="button" class="danger" id="btnRestore">↩ استعادة النسخة الاحتياطية</button>
+    <button type="button" class="secondary" id="btnDownload">⬇ نزّل النسخة كملف (احتياطي إضافي)</button>
+    <span class="muted" id="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>2) الرجوع للنسخة القديمة من البرنامج</h2>
+  <p class="muted">النسخة القديمة كاملة وشغالة زي ما كانت، وبتقرا نفس بياناتك. لو حسّيت الجديدة مش مناسبة، افتحها من هنا وكمّل شغلك عادي.</p>
+  <a href="old/index.html" style="text-decoration:none;"><button type="button" class="secondary">↩ افتح النسخة القديمة</button></a>
+</div>
+
+<div class="card">
+  <h2>اللي في النسخة الاحتياطية</h2>
+  <div class="kpis" id="bkKpis"></div>
+  <div id="bkTable"></div>
+</div>
+
+<script>
+const STAMP = '20261206';
+const MARK = 'erp_backup_preupdate_' + STAMP + '_at';
+const PRE = 'erp_backup_preupdate_' + STAMP + '_';
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => (Number(n) || 0).toLocaleString('en-US');
+const LABEL = {
+  erp_customers: 'عملاء', erp_products: 'أصناف', erp_sales_orders: 'فواتير',
+  erp_dealer_stock: 'مخزون التجار', erp_stock_status_log: 'ملفات ATP', erp_checks: 'شيكات',
+  erp_receipts: 'تحصيلات', erp_sellout: 'سيل أوت', erp_settings: 'إعدادات', erp_dealer_targets: 'تارجتات'
+};
+
+function backupKeys() {
+  const out = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.indexOf(PRE) === 0 && k !== MARK) out.push(k);
+  }
+  return out.sort();
+}
+
+function render() {
+  const mark = localStorage.getItem(MARK);
+  const keys = backupKeys();
+  if (!mark) {
+    $('state').innerHTML = '<div class="warnbox">مفيش نسخة احتياطية مسجّلة على الجهاز ده. لو دي أول مرة تفتح النسخة الجديدة، النسخة بتتاخد تلقائي أول تحميل.</div>';
+    $('btnRestore').disabled = true;
+    return;
+  }
+  const count = Number(localStorage.getItem(PRE + 'count') || keys.length) || keys.length;
+  $('state').innerHTML = `<div class="okbox">✅ نسخة احتياطية موجودة — اتاخدت في ${new Date(mark).toLocaleString('en-GB')} · ${fmt(count)} مجموعة بيانات.</div>`;
+  const rows = keys.filter((k) => k !== PRE + 'count').map((k) => {
+    const orig = k.slice(PRE.length);
+    let n = '';
+    try { const v = JSON.parse(localStorage.getItem(k)); n = Array.isArray(v) ? v.length : (v && typeof v === 'object' ? Object.keys(v).length : ''); } catch (e) {}
+    return `<tr><td>${LABEL[orig] || orig}</td><td dir="ltr" class="muted">${orig}</td><td>${n === '' ? '' : fmt(n)}</td></tr>`;
+  }).join('');
+  $('bkTable').innerHTML = `<table><thead><tr><th>النوع</th><th>المفتاح</th><th>عدد</th></tr></thead><tbody>${rows}</tbody></table>`;
+  $('bkKpis').innerHTML = `<div class="kpi"><div class="label">وقت النسخة</div><div class="value" style="font-size:15px;">${new Date(mark).toLocaleString('en-GB')}</div></div>
+    <div class="kpi"><div class="label">عدد المجموعات</div><div class="value">${fmt(count)}</div></div>`;
+}
+
+$('btnDownload').addEventListener('click', () => {
+  const dump = { takenAt: localStorage.getItem(MARK), stamp: STAMP, data: {} };
+  backupKeys().forEach((k) => { if (k !== PRE + 'count') dump.data[k.slice(PRE.length)] = localStorage.getItem(k); });
+  const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'erp-backup-preupdate-' + STAMP + '.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+$('btnRestore').addEventListener('click', () => {
+  if (!localStorage.getItem(MARK)) return;
+  if (!confirm('استعادة النسخة الاحتياطية؟ كل الشغل اللي اتعمل بعد التحديث هيضيع، والبيانات هترجع زي لحظة ما قبل التحديث.')) return;
+  const keys = backupKeys().filter((k) => k !== PRE + 'count');
+  // امسح الحالي (مفاتيح البرنامج فقط) وبعدين رجّع النسخة
+  const current = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.indexOf('erp_') === 0 && k.indexOf('erp_backup_') !== 0) current.push(k);
+  }
+  current.forEach((k) => localStorage.removeItem(k));
+  let n = 0;
+  keys.forEach((k) => {
+    const v = localStorage.getItem(k);
+    if (v === null) return;
+    localStorage.setItem(k.slice(PRE.length), v);
+    n++;
+  });
+  $('msg').textContent = 'اترجعت ' + n + ' مجموعة ✅ الصفحة هتعيد التحميل.';
+  setTimeout(() => location.href = 'index.html', 1200);
+});
+
+render();
+</script>
+</body>
+</html>

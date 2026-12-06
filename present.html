@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>عرض سريع</title>
+<style>
+  :root { --bg:#0F1113; --card:#191C1F; --line:#2A2E33; --text:#F2F4F5; --muted:#9AA4AC; --ok:#3FBF83; --bad:#FF6B7A; --gold:#E8C060; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px 22px 40px; }
+  h1 { font-size: 26px; margin: 0; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  .top .date { color: var(--muted); font-size: 14px; }
+  .actions { display: flex; gap: 8px; }
+  button { font-family: inherit; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; background: #22262A; color: var(--text); }
+  button:hover { background: #2C3136; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .tile .label { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .tile .value { font-size: 34px; font-weight: 800; line-height: 1.15; letter-spacing: -0.5px; }
+  .tile .sub { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .tile.ok .value { color: var(--ok); }
+  .tile.bad .value { color: var(--bad); }
+  .tile.gold .value { color: var(--gold); }
+  .half { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .panel h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
+  .li { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .li:last-child { border-bottom: none; }
+  .li .n { font-weight: 600; }
+  .li .v { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .li .track { grid-column: 1 / -1; height: 5px; background: #262B30; border-radius: 4px; overflow: hidden; margin-top: -3px; }
+  .li .track > i { display: block; height: 100%; background: var(--gold); }
+  .foot { color: var(--muted); font-size: 12.5px; margin-top: 16px; }
+  .warnline { border-color: #4A2A2E; }
+  @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, 1fr); } .half { grid-template-columns: 1fr; } }
+  @media print {
+    body { background: #fff; color: #111; padding: 0; }
+    .tile, .panel { background: #fff; border-color: #ccc; }
+    .tile .label, .panel h2, .tile .sub, .top .date, .foot { color: #555; }
+    .tile .value { color: #111 !important; }
+    .actions { display: none; }
+    .li { border-color: #ddd; }
+    .li .track { background: #eee; }
+    .li .track > i { background: #333; }
+  }
+</style>
+<link rel="stylesheet" href="theme.css?v=live1">
+<script src="preupdate-backup.js?v=1"></script>
+<script src="theme.js?v=live1"></script>
+</head>
+<body>
+<div class="top">
+  <div>
+    <h1>عرض سريع</h1>
+    <div class="date" id="subTitle">—</div>
+  </div>
+  <div class="actions">
+    <button type="button" id="btnFull">⛶ ملء الشاشة</button>
+    <button type="button" id="btnPrint">🖨 طباعة</button>
+  </div>
+</div>
+
+<div class="grid" id="tiles"></div>
+
+<div class="half">
+  <div class="panel">
+    <h2>أكبر 5 تجار (السنة)</h2>
+    <div id="topDealers"></div>
+  </div>
+  <div class="panel">
+    <h2>أكبر 5 عائلات (السنة)</h2>
+    <div id="topFams"></div>
+  </div>
+</div>
+
+<div class="half">
+  <div class="panel">
+    <h2>تارجت التجار</h2>
+    <div id="targets"></div>
+  </div>
+  <div class="panel warnline">
+    <h2>اللي محتاج وقفة</h2>
+    <div id="watch"></div>
+  </div>
+</div>
+
+<div class="foot" id="foot"></div>
+
+<script type="module">
+import {
+  STORAGE_KEYS, getAll, esc, getFactRows, getAllCustomerBalances,
+  getDealerTargetsOverview, getFamilyAnalysisRows, localToday
+} from './erp-data-layer.js';
+
+const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const pct = (v) => (v === null || !isFinite(v)) ? '—' : `${v > 0 ? '+' : ''}${Math.round(v)}%`;
+const today = localToday();
+const year = Number(today.slice(0, 4));
+const month = today.slice(0, 7);
+const pad = (n) => String(n).padStart(2, '0');
+const prevMonthDate = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 2, 1);
+const prevMonth = `${prevMonthDate.getFullYear()}-${pad(prevMonthDate.getMonth() + 1)}`;
+const lastYearMonth = `${year - 1}-${today.slice(5, 7)}`;
+
+const rows = getFactRows({ basis: 'delivery' });
+const sum = (arr, f = (r) => r.net) => arr.reduce((s, r) => s + f(r), 0);
+
+const inMonth = (m) => rows.filter((r) => r.date.startsWith(m));
+const curMonthVal = sum(inMonth(month));
+const prevMonthVal = sum(inMonth(prevMonth));
+const sameMonthLastYear = sum(inMonth(lastYearMonth));
+const ytdRows = rows.filter((r) => r.date >= `${year}-01-01` && r.date <= today);
+const prevYearRows = rows.filter((r) => r.date >= `${year - 1}-01-01` && r.date <= `${year - 1}${today.slice(4)}`);
+const ytdVal = sum(ytdRows), prevYearVal = sum(prevYearRows);
+
+const bal = getAllCustomerBalances();
+const customers = getAll(STORAGE_KEYS.CUSTOMERS);
+const totalDebt = customers.reduce((s, c) => s + Math.max(Number(bal[c.id]) || 0, 0), 0);
+const debtors = customers.filter((c) => (Number(bal[c.id]) || 0) > 0).length;
+
+const targets = getDealerTargetsOverview(year).map((x) => x.progress);
+const reached = targets.filter((p) => p.reachedCount > 0).length;
+const totalAchieved = targets.reduce((s, p) => s + p.achieved.total, 0);
+const totalRemaining = targets.reduce((s, p) => s + (p.next ? p.next.remaining : 0), 0);
+
+const byDealer = new Map();
+ytdRows.forEach((r) => byDealer.set(r.customer, (byDealer.get(r.customer) || 0) + r.net));
+const topDealers = [...byDealer.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+const fams = getFamilyAnalysisRows({ year }).sort((a, b) => b.curValue - a.curValue);
+const topFams = fams.slice(0, 5);
+const famMax = topFams[0] ? topFams[0].curValue : 1;
+const dealerMax = topDealers[0] ? topDealers[0][1] : 1;
+
+const monthGrowth = sameMonthLastYear > 0 ? ((curMonthVal - sameMonthLastYear) / sameMonthLastYear) * 100 : null;
+const ytdGrowth = prevYearVal > 0 ? ((ytdVal - prevYearVal) / prevYearVal) * 100 : null;
+
+document.getElementById('subTitle').textContent = `${month} · ${customers.length} تاجر على النظام`;
+document.getElementById('tiles').innerHTML = [
+  { label: 'مبيعات الشهر', value: fmt(curMonthVal), sub: prevMonthVal ? `الشهر اللي فات ${fmt(prevMonthVal)}` : 'أول شهر مسجّل', cls: '' },
+  { label: 'مبيعات السنة', value: fmt(ytdVal), sub: ytdGrowth === null ? 'مفيش مقارنة' : `${pct(ytdGrowth)} عن نفس الفترة ${year - 1}`, cls: ytdGrowth === null ? '' : (ytdGrowth < 0 ? 'bad' : 'ok') },
+  { label: 'نفس الشهر سنة فاتت', value: fmt(sameMonthLastYear), sub: monthGrowth === null ? 'مفيش بيانات' : `${pct(monthGrowth)} مقارنة`, cls: monthGrowth === null ? '' : (monthGrowth < 0 ? 'bad' : 'ok') },
+  { label: 'المديونية', value: fmt(totalDebt), sub: `${fmt(debtors)} تاجر عليه فلوس`, cls: totalDebt > 0 ? 'gold' : '' }
+].map((t) => `<div class="tile ${t.cls}"><div class="label">${esc(t.label)}</div><div class="value">${esc(t.value)}</div><div class="sub">${esc(t.sub)}</div></div>`).join('');
+
+document.getElementById('topDealers').innerHTML = topDealers.length ? topDealers.map(([name, v]) => `
+  <div class="li"><div class="n">${esc(name)}</div><div class="v">${fmt(v)}</div>
+  <div class="track"><i style="width:${Math.max(4, Math.round((v / dealerMax) * 100))}%"></i></div></div>`).join('') : '<div class="foot">مفيش مبيعات مسجّلة السنة دي.</div>';
+
+document.getElementById('topFams').innerHTML = topFams.length ? topFams.map((f) => `
+  <div class="li"><div class="n">${esc(f.family || 'بدون تصنيف')}</div><div class="v">${fmt(f.curValue)}</div>
+  <div class="track"><i style="width:${Math.max(4, Math.round((f.curValue / famMax) * 100))}%"></i></div></div>`).join('') : '<div class="foot">مفيش أصناف متحركة.</div>';
+
+document.getElementById('targets').innerHTML = targets.length ? `
+  <div class="li"><div class="n">تجار ليهم تارجت</div><div class="v">${fmt(targets.length)}</div></div>
+  <div class="li"><div class="n">وصلوا شريحة واحدة على الأقل</div><div class="v">${fmt(reached)}</div></div>
+  <div class="li"><div class="n">إجمالي المحقّق</div><div class="v">${fmt(totalAchieved)}</div></div>
+  <div class="li"><div class="n">فاضل للشريحة الجاية</div><div class="v">${fmt(totalRemaining)}</div></div>`
+  : '<div class="foot">مفيش تارجتات محفوظة للسنة دي.</div>';
+
+const stopped = [...byDealer.entries()].length;
+const watch = [
+  ['تجار عليهم فلوس', fmt(debtors)],
+  ['عائلات نازلة عن السنة اللي فاتت', fmt(fams.filter((f) => f.valueGrowth !== null && f.valueGrowth < 0).length)],
+  ['تجار لسه ما وصلوش الشريحة الأولى', fmt(targets.filter((p) => p.reachedCount === 0 && p.hasTargets).length)]
+];
+document.getElementById('watch').innerHTML = watch.map(([n, v]) => `<div class="li"><div class="n">${esc(n)}</div><div class="v">${esc(v)}</div></div>`).join('');
+
+document.getElementById('foot').textContent = `كل الأرقام صافي (المسلَّم ÷ 1.14 ضريبة) · اتحدّثت ${today} · ${fmt(stopped)} تاجر اتحرك السنة دي`;
+document.getElementById('btnPrint').addEventListener('click', () => window.print());
+document.getElementById('btnFull').addEventListener('click', () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+});
+</script>
+</body>
+</html>
