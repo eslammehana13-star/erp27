@@ -107,7 +107,12 @@ if (location.protocol === 'file:') {
         ['promos.html', '🏷 العروض'],
         ['prices.html', '💲 قايمة الأسعار'],
         ['history.html', '📊 تاريخ المبيعات'],
+        ['sap-orders.html', '🔄 مطابقة الساب'],
+        ['statement.html', '🧾 كشف الحساب'],
         ['sellout.html', '📤 سيل أوت'],
+      ]],
+      ['إعدادات', [
+        ['backup.html', '💾 نسخة احتياطية'],
       ]],
       ['التحليل والأرقام', [
         ['analysis.html', '🔎 نقاط الضعف'],

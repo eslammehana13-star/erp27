@@ -48,7 +48,12 @@
   <div id="hStored"></div>
 </div>
 
-<div class="card">
+<div class="tabs" id="hTabs">
+  <button type="button" class="secondary fbtn on" data-htab="hCmpPanel">📈 المقارنة</button>
+  <button type="button" class="secondary fbtn" data-htab="hFcPanel">🔮 التوقع</button>
+</div>
+
+<div class="card panel on" id="hCmpPanel">
   <h2>٣) المقارنة بالسنة اللي فاتت</h2>
   <div class="row" id="hCmpRow" style="display:none">
     <label class="f" style="max-width:160px;">السنة<input type="number" id="hYear" style="width:110px"></label>
@@ -58,7 +63,7 @@
 </div>
 
 
-<div class="card">
+<div class="card panel" id="hFcPanel">
   <h2>٤) التوقع الشهري</h2>
   <div class="row">
     <label class="f" style="max-width:170px;">شهر التوقع<input type="month" id="fMonth"></label>
@@ -142,6 +147,15 @@ function dealerRows(h) {
   });
 }
 
+/** الشهر الجزئي: آخر شهر في المدة لسه مكمّلش — بنعزله عن المقارنة */
+function partialMonthOf(h) {
+  const last = (h && h.range && h.range[1]) || '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(last)) return '';
+  const [y, m, d] = last.split('-').map(Number);
+  const dim = new Date(y, m, 0).getDate();
+  return d < dim ? `${y}-${String(m).padStart(2, '0')}` : '';
+}
+
 function renderCmp() {
   const h = getSalesHistory();
   if (!h) { $('hCmp').innerHTML = ''; $('hCmpRow').style.display = 'none'; return; }
@@ -151,11 +165,13 @@ function renderCmp() {
   if (!$('hYear').value) $('hYear').value = y;
   $('hCmpRow').style.display = 'flex';
   const yPrev = String(Number(y) - 1);
-  const curMonths = months.filter((m) => m.startsWith(y));
-  const prevMonths = curMonths.map((m) => yPrev + m.slice(4));
   const lastDate = (h.range || [])[1] || '';
-  const partial = lastDate.startsWith(y) && !(lastDate.endsWith('-12-31'));
+  const pMonth = partialMonthOf(h);
+  const curMonths = months.filter((m) => m.startsWith(y) && m !== pMonth);   // شهور مقفولة بس
+  const prevMonths = curMonths.map((m) => yPrev + m.slice(4));
+  const partial = !!(pMonth && pMonth.startsWith(y));
   const sum = (map, code, ms) => ms.reduce((a, m) => { const v = map[code + '|' + m]; return a + (Array.isArray(v) ? Number(v[1]) || 0 : 0); }, 0);
+  const monthTotal = (map, m) => Object.entries(map || {}).reduce((a, [k, v]) => (k.split('|')[1] === m && Array.isArray(v) ? a + (Number(v[1]) || 0) : a), 0);
   const qtySum = (map, code, ms) => ms.reduce((a, m) => { const v = map[code + '|' + m]; return a + (Array.isArray(v) ? Number(v[0]) || 0 : 0); }, 0);
   const rows = Object.entries(h.dealers || {}).map(([code, name]) => {
     const cur = sum(h.dealerMonth || {}, code, curMonths), prev = sum(h.dealerMonth || {}, code, prevMonths);
@@ -164,7 +180,7 @@ function renderCmp() {
   const tCur = rows.reduce((a, r) => a + r.cur, 0), tPrev = rows.reduce((a, r) => a + r.prev, 0);
   const growthCell = (r) => {
     if (!r.prev && !r.cur) return '<span class="muted">—</span>';
-    if (!r.prev) return '<span class="tag t-new">تاجر جديد</span>';
+    if (!r.prev) return '<span class="tag t-new">مفيش مبيعات في الفترة المقابلة</span>';
     const g = ((r.cur - r.prev) / r.prev) * 100;
     return `<span class="${g >= 0 ? 'good' : 'bad'}">${g >= 0 ? '+' : ''}${Math.round(g * 10) / 10}%</span>`;
   };
@@ -175,7 +191,11 @@ function renderCmp() {
       <div class="kpi"><div class="label">الفرق</div><div class="value ${tCur >= tPrev ? 'good' : 'bad'}">${tPrev ? ((tCur - tPrev) / tPrev * 100 >= 0 ? '+' : '') + Math.round((tCur - tPrev) / tPrev * 1000) / 10 + '%' : '—'}</div></div>
       <div class="kpi"><div class="label">تجار جديدين السنة دي</div><div class="value">${rows.filter((r) => !r.prev && r.cur).length}</div></div>
     </div>
-    <p class="muted" style="margin:0 0 6px">مقارنة نفس الشهور (${esc(curMonths.join('، '))}) مقابل ${esc(yPrev)}. ${partial ? `⚠ ${y} لسه لحد ${esc(lastDate)} — مش سنة كاملة، فالمقارنة على نفس المدة.` : ''}</p>
+    <p class="muted" style="margin:0 0 6px">مقارنة شهور مقفولة بس (${esc(curMonths.join('، '))}) مقابل ${esc(yPrev)} نفس الشهور.${partial ? ` ⚠ ${esc(pMonth)} لسه لحد ${esc(lastDate)}، فمعزول تحت ومش داخل في النسبة دي.` : ''}</p>
+    ${partial ? `<div class="box"><b>⚠ ${esc(pMonth)} شهر جزئي — بيتعرض لوحده</b>
+      <table><thead><tr><th>الفترة</th><th>${y}</th><th>${yPrev}</th><th>ملاحظة</th></tr></thead><tbody>
+      <tr><td>${esc(pMonth)}</td><td class="num">${fmt2(monthTotal(h.dealerMonth || {}, pMonth))}</td><td class="num">${fmt2(monthTotal(h.dealerMonth || {}, yPrev + pMonth.slice(4)))}</td><td class="muted">${esc(pMonth)} لحد ${esc(lastDate)} مقابل ${esc(yPrev + pMonth.slice(4))} كامل — مش مقارنة متكافئة</td></tr>
+      </tbody></table></div>` : ''}
     <table><thead><tr><th>التاجر</th><th>كود الحساب</th><th>${y} (قطع)</th><th>${y} قيمة</th><th>${yPrev} قيمة</th><th>النمو</th></tr></thead><tbody>
       ${rows.map((r) => `<tr><td>${esc(r.name)}</td><td class="num">${esc(r.code)}</td><td class="num">${fmt(r.qtyCur)}</td><td class="num">${fmt2(r.cur)}</td><td class="num">${fmt2(r.prev)}</td><td>${growthCell(r)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">مفيش بيانات</td></tr>'}
     </tbody></table>`;
@@ -193,13 +213,15 @@ function buildForecast() {
   const ym = $('fMonth').value; if (!ym) { $('fOut').innerHTML = ''; return; }
   const [y, m] = ym.split('-').map(Number);
   const ymPrev = (y - 1) + '-' + String(m).padStart(2, '0');
-  const runMonths = [monthAdd(ym, -1), monthAdd(ym, -2), monthAdd(ym, -3)];
+  const pMonth = partialMonthOf(h);
+  const runMonths = [];
+  for (let i = 1; i <= 6 && runMonths.length < 3; i++) { const m2 = monthAdd(ym, -i); if (m2 !== pMonth) runMonths.push(m2); }
   const hasPrev = (h.months || []).includes(ymPrev);
   const submitted = forecastSubmitted();
   // نمو السنة: بيتحسب من آخر سنة فيها بيانات فعلية (مش سنة التوقع نفسها)
   const yearsInData = [...new Set((h.months || []).map((x) => Number(x.slice(0, 4))))].sort();
   const gYear = yearsInData.length ? yearsInData[yearsInData.length - 1] : y;
-  const gCurMonths = (h.months || []).filter((x) => x.startsWith(String(gYear)));
+  const gCurMonths = (h.months || []).filter((x) => x.startsWith(String(gYear)) && x !== pMonth);   // الشهر الجزئي مش بيتحسب نمو
   const rows = Object.entries(h.dealers || {}).map(([code, name]) => {
     const prevSame = dealerMonthVal(h, code, ymPrev);
     const runAvg = runMonths.map((x) => dealerMonthVal(h, code, x)).reduce((a, b) => a + b, 0) / 3;
@@ -224,7 +246,7 @@ function buildForecast() {
       <div class="kpi"><div class="label">الفرق عن المقترح</div><div class="value ${tSub > tSug ? 'bad' : 'good'}">${tSub ? fmt(tSub - tSug) : '—'}</div></div>
     </div>
     <table><thead><tr><th>التاجر</th><th>كود</th><th>نفس الشهر ${esc(ymPrev)}</th><th>معدل آخر 3 شهور</th><th>نمو السنة</th><th>المقترح</th><th>أساس المقترح</th><th>الرقم اللي هتقدمه</th></tr></thead><tbody>
-    ${rows.map((r) => `<tr data-code="${esc(r.code)}"><td>${esc(r.name)}</td><td class="num">${esc(r.code)}</td><td class="num">${fmt(r.prevSame)}</td><td class="num">${fmt(r.runAvg)}</td><td>${r.growth === null ? '<span class="muted">—</span>' : `<span class="${r.growth >= 1 ? 'good' : 'bad'}">${Math.round((r.growth - 1) * 1000) / 10}%</span>`}</td><td class="num"><b>${fmt(r.sug)}</b></td><td class="muted" style="font-size:12px">${esc(r.basis)}</td><td><input type="number" class="f-sub" data-code="${esc(r.code)}" value="${r.sub || ''}" placeholder="${r.sug}" style="width:120px"></td></tr>`).join('') || '<tr><td colspan="8" class="muted">مفيش بيانات كفاية</td></tr>'}
+    ${rows.map((r) => `<tr data-code="${esc(r.code)}"><td>${esc(r.name)}</td><td class="num">${esc(r.code)}</td><td class="num">${fmt(r.prevSame)}</td><td class="num">${fmt(r.runAvg)}</td><td>${(r.growth === null || !/نمو السنة/.test(r.basis)) ? '<span class="muted">—</span>' : `<span class="${r.growth >= 1 ? 'good' : 'bad'}">${Math.round((r.growth - 1) * 1000) / 10}%</span>`}</td><td class="num"><b>${fmt(r.sug)}</b></td><td class="muted" style="font-size:12px">${esc(r.basis)}</td><td><input type="number" class="f-sub" data-code="${esc(r.code)}" value="${r.sub || ''}" placeholder="${r.sug}" style="width:120px"></td></tr>`).join('') || '<tr><td colspan="8" class="muted">مفيش بيانات كفاية</td></tr>'}
     </tbody></table>`;
   $('fOut').querySelectorAll('.f-sub').forEach((inp) => inp.addEventListener('change', () => {
     const sub = forecastSubmitted();
@@ -246,7 +268,9 @@ function downloadForecast() {
   const submitted = forecastSubmitted();
   const rows = Object.entries(h.dealers || {}).map(([code, name]) => {
     const prevSame = dealerMonthVal(h, code, ymPrev);
-    const runAvg = [monthAdd(ym, -1), monthAdd(ym, -2), monthAdd(ym, -3)].map((x) => dealerMonthVal(h, code, x)).reduce((a, b) => a + b, 0) / 3;
+    const pM = partialMonthOf(h); const rm = [];
+    for (let i = 1; i <= 6 && rm.length < 3; i++) { const m2 = monthAdd(ym, -i); if (m2 !== pM) rm.push(m2); }
+    const runAvg = rm.map((x) => dealerMonthVal(h, code, x)).reduce((a, b) => a + b, 0) / 3;
     const sub = Number(submitted[code + '|' + ym]) || 0;
     return { code, name, prevSame, runAvg, sub };
   }).filter((r) => r.prevSame || r.runAvg || r.sub);
@@ -255,6 +279,11 @@ function downloadForecast() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `توقع-${ym}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+document.getElementById('hTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-htab]'); if (!b) return;
+  document.querySelectorAll('#hTabs .fbtn').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.htab));
+});
 $('hYear').addEventListener('input', renderCmp);
 renderStored(); renderCmp();
 if (!document.querySelector('#fMonth').value) { const hh = getSalesHistory(); const last = hh && hh.months && hh.months.length ? hh.months[hh.months.length - 1] : ''; if (last) document.querySelector('#fMonth').value = monthAdd(last, 1); }
