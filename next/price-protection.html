@@ -52,19 +52,11 @@
 <h1>🛡 حماية السعر</h1>
 <p class="hint">لكل تاجر ولكل صنف في عرض: مخزونه أول يوم العرض، ومطالبته، والمستحق = الأقل بينهم. كده محدش يقدر يطالب بأكتر من اللي كان عنده فعلاً.</p>
 
-<div class="rule" id="ruleBox">قاعدة الحساب: فرق السعر (سعر قبل العرض − سعر العرض) لكل قطعة مستحقة. <span class="muted">لو القاعدة عندك مختلفة (نسبة أو مبلغ ثابت) غيّرها من فوق.</span></div>
+<div class="rule" id="ruleBox">قاعدة الحساب: فرق السعر الكامل لكل قطعة × الكمية المستحقة، والكمية المستحقة = الأقل بين الكمية اللي بتكتبها ومخزون التاجر أول يوم العرض.</div>
 
 <div class="card">
   <div class="row">
     <label class="f" style="min-width:260px;">العرض<select id="promoPick"></select></label>
-    <label class="f" style="max-width:200px;">طريقة التعويض
-      <select id="ruleType">
-        <option value="diff">فرق السعر لكل قطعة</option>
-        <option value="pct">نسبة من فرق السعر</option>
-        <option value="fixed">مبلغ ثابت لكل قطعة</option>
-      </select>
-    </label>
-    <label class="f" style="max-width:140px;" id="ruleValWrap">القيمة<input type="number" id="ruleVal" min="0" step="0.5" value="100"></label>
     <button type="button" class="secondary" id="btnPrint">🖨 طباعة</button>
   </div>
   <p class="muted" id="emptyHint" style="display:none;">مفيش عروض مسجّلة. ضيف عرض من صفحة العروض الأول (كود الصنف، من، إلى، سعر قبل، سعر العرض).</p>
@@ -83,7 +75,8 @@
     <li>«الكمية وقت البدء» = آخر جرد للتاجر قبل تاريخ بداية العرض + اللي استلمه بعد الجرد − اللي باعه بعد الجرد وقبل البداية.</li>
     <li>«اتباع في البرومو» = كل سيل أوت مسجّل للصنف ده عند التاجر ده من بداية العرض لآخرها.</li>
     <li>«مطالبة التاجر» بتتكتب بإيدك. لو سيبتها فاضية بنحسب على اللي اتباع فعلاً في البرومو.</li>
-    <li>«المستحق» = الأقل بين مخزونه أول يوم العرض والمطالبة، لأن التاجر ما يقدرش يطالب بأكتر من اللي كان عنده أصلاً.</li>
+    <li>«المستحق» = الأقل بين مخزونه أول يوم العرض والكمية اللي بتكتبها، لأن التاجر ما يقدرش يطالب بأكتر من اللي كان عنده أصلاً.</li>
+    <li>«القيمة» = فرق السعر الكامل لكل قطعة × المستحق. مفيش نسبة ولا مبلغ ثابت.</li>
     <li>لو مفيش جرد قبل بداية العرض أو الجرد قديم، الصف بيتعلّم وبيتستبعد من الإجمالي لحد ما يتعمل جرد.</li>
   </ol>
 </div>
@@ -109,7 +102,7 @@ const returns = getDeliveredReturns();
 const sellout = getSelloutEffective();
 
 const wantId = new URLSearchParams(location.search).get('p');
-const state = { promoId: (wantId && promos.some((x) => x.id === wantId)) ? wantId : (promos[0] ? promos[0].id : null), rule: 'diff', value: 100 };
+const state = { promoId: (wantId && promos.some((x) => x.id === wantId)) ? wantId : (promos[0] ? promos[0].id : null) };
 // مطالبات التجار (في النسخة النهائية بتتحفظ في بيانات النظام — هنا في المعاينة بس في الذاكرة)
 const claimsByPromo = {};
 const claims = new Proxy({}, {
@@ -118,11 +111,9 @@ const claims = new Proxy({}, {
 });
 const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
 
+/** القاعدة الثابتة: فرق السعر الكامل لكل قطعة (سعر قبل العرض − سعر العرض) × الكمية المستحقة */
 function unitRate(p) {
-  const diff = Math.max((Number(p.rrp) || 0) - (Number(p.promo) || 0), 0);
-  if (state.rule === 'pct') return diff * (Math.max(0, Number(state.value) || 0) / 100);
-  if (state.rule === 'fixed') return Math.max(0, Number(state.value) || 0);
-  return diff;
+  return Math.max((Number(p.rrp) || 0) - (Number(p.promo) || 0), 0);
 }
 
 function compute() {
@@ -201,11 +192,10 @@ function render() {
   const wrap = document.getElementById('detailWrap');
   const kpis = document.getElementById('kpis');
   document.getElementById('emptyHint').style.display = promos.length ? 'none' : 'block';
-  document.getElementById('ruleValWrap').style.display = state.rule === 'diff' ? 'none' : 'flex';
   if (!d) { wrap.innerHTML = '<p class="muted">اختار عرض من فوق.</p>'; kpis.innerHTML = ''; return; }
 
   const p = d.promo;
-  document.getElementById('ruleBox').innerHTML = `قاعدة الحساب الحالية: <b>${state.rule === 'diff' ? `فرق السعر ${f2((Number(p.rrp) || 0) - (Number(p.promo) || 0))} لكل قطعة` : state.rule === 'pct' ? `${state.value}% من فرق السعر = ${f2(d.rate)} لكل قطعة` : `${f2(d.rate)} لكل قطعة`}</b> · سعر قبل ${f2(p.rrp)} · سعر العرض ${f2(p.promo)} <span class="muted">(قاعدة الحساب قابلة للتغيير لما تتأكد من المستخدم)</span>`;
+  document.getElementById('ruleBox').innerHTML = `قاعدة الحساب: <b>فرق السعر الكامل ${f2((Number(p.rrp) || 0) - (Number(p.promo) || 0))} لكل قطعة × الكمية المستحقة</b> · سعر قبل العرض ${f2(p.rrp)} · سعر العرض ${f2(p.promo)} · والكمية المستحقة = الأقل بين الكمية اللي بتكتبها ومخزون التاجر أول يوم العرض.`;
 
   kpis.innerHTML = [
     ['إجمالي التعويض المستحق', fmt(d.totalComp), `${fmt(d.dealers)} تاجر داخل الحساب`],
@@ -236,8 +226,6 @@ const sel = document.getElementById('promoPick');
 sel.innerHTML = promos.length ? promos.map((p) => `<option value="${esc(p.id)}">${esc(p.sku)}${p.label ? ' — ' + esc(p.label) : ''} · ${esc(p.from)} ← ${esc(p.to || 'مفتوح')}</option>`).join('') : '<option value="">مفيش عروض</option>';
 sel.value = state.promoId || '';
 sel.addEventListener('change', () => { state.promoId = sel.value; render(); });
-document.getElementById('ruleType').addEventListener('change', (e) => { state.rule = e.target.value; render(); });
-document.getElementById('ruleVal').addEventListener('input', (e) => { state.value = Number(e.target.value) || 0; render(); });
 document.getElementById('btnPrint').addEventListener('click', () => window.print());
 document.getElementById('detailWrap').addEventListener('change', (e) => {
   const inp = e.target.closest('.claim');
