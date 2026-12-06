@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الأصناف البطيئة</title>
+<style>
+  :root { --bg:#F4F5F6; --card:#fff; --text:#1B1F23; --muted:#5F6A73; --primary:#111; --danger:#C8102E; --ok:#1B8A5A; --border:#DDE1E4; --warn-border:#D99100; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+  h1 { font-size: 22px; margin: 0 0 12px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); overflow-x: auto; }
+  .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kpi { padding: 10px 14px; flex: 1; min-width: 130px; }
+  .kpi .label { font-size: 12px; } .kpi .value { font-size: 20px; } .kpi .sub { font-size: 11.5px; color: var(--muted); }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .panel { display: none; } .panel.on { display: block; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  .f { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+  .f input, .f select { font-size: 14px; padding: 8px 10px; color: var(--text); }
+  input, select { padding: 8px 10px; font-size: 14px; background: #fff; color: var(--text); }
+  button { padding: 8px 14px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13.5px; }
+  th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--border); }
+  th { font-size: 12.5px; position: sticky; top: 0; }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .bad { color: var(--danger); font-weight: 700; } .ok { color: var(--ok); font-weight: 700; } .warn { color: #8A5A00; font-weight: 700; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .badge.stale { background: #FFF4D6; color: #7A5A19; } .badge.none { background: #EEE; color: #555; }
+  .code { font-weight: 700; direction: ltr; display: inline-block; }
+  .desc { display: block; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
+  tr.dh td { background: #F0F2F4; font-weight: 800; border-top: 2px solid var(--border); }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
+  @media (max-width: 720px) {
+    table.cards thead { display: none; }
+    table.cards, table.cards tbody, table.cards tr, table.cards td { display: block; width: 100%; }
+    table.cards tr { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; padding: 6px 8px; }
+    table.cards td { border: none; padding: 3px 4px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    table.cards td::before { content: attr(data-label); color: var(--muted); font-size: 12px; flex: none; }
+    .desc { max-width: 190px; }
+  }
+</style>
+<link rel="stylesheet" href="theme.css?v=live1">
+<script src="preupdate-backup.js?v=1"></script>
+<script src="theme.js?v=live5"></script>
+</head>
+<body>
+<nav>
+  <a href="index.html">🏠 الرئيسية</a>
+  <a href="dealer-stock.html">🏬 مخزون التجار</a>
+  <a href="sellout.html">📤 سيل أوت</a>
+  <a href="slow-models.html" class="active">🐢 الأصناف البطيئة</a>
+</nav>
+
+<h1>🐢 الأصناف البطيئة</h1>
+
+<div class="card">
+  <div class="row" style="align-items:flex-end;margin:0 0 6px;">
+    <label class="f">مدة بدون بيع (يوم)<input type="number" id="sm_days" min="7" max="730" step="1" style="width:110px;"></label>
+    <button type="button" id="sm_reset" class="secondary">رجّع 90 يوم</button>
+    <label class="muted" style="display:flex;gap:6px;align-items:center;font-weight:700;cursor:pointer;margin-inline-start:8px;"><input type="checkbox" id="sm_trade" checked> التجارة بس</label>
+    <span class="muted" id="sm_saved"></span>
+  </div>
+  <p class="muted" style="margin:0 0 4px;">الصنف البطيء = التاجر شايله بكمية من آخر عدّ مخزون، ومفيش سيل أوت عليه في المدة اللي انت محدّدها. كل سطر شايل تاريخ العدّ اللي الكمية راكبة عليه، والعدّ الأقدم من 30 يوم بيتعلّم عليه «عدّ قديم».</p>
+  <p class="muted" style="margin:0;">القيمة هنا <b>بسعر اللست</b> بس — مفيش تكلفة مخزّنة في البرنامج، فالصفحة مش بتقول حاجة عن الهامش أو الربح.</p>
+</div>
+
+<div id="sm_missing"></div>
+<div class="kpis" id="sm_kpis"></div>
+
+<div class="tabs" id="sm_tabs">
+  <button type="button" class="secondary fbtn on" data-tab="t_dealer">🧑‍💼 لكل تاجر</button>
+  <button type="button" class="secondary fbtn" data-tab="t_model">📦 لكل صنف</button>
+</div>
+
+<div class="panel on" id="t_dealer">
+  <div class="card">
+    <h2 id="sm_dh">التاجر شايل إيه ولسه ما اتباعش</h2>
+    <div id="sm_dealers"></div>
+  </div>
+</div>
+
+<div class="panel" id="t_model">
+  <div class="card">
+    <h2 id="sm_mh">الأصناف اللي واقفة عند التجار</h2>
+    <p class="muted" style="margin:0 0 6px;">الترتيب بالأقدم بيعاً في أي مكان. «تجار شايلينه» = عدد التجار اللي عندهم منه كمية من آخر عدّ.</p>
+    <div id="sm_models"></div>
+  </div>
+</div>
+
+<script type="module">
+import { esc } from './erp-data-layer.js?v=fu11';
+import { getSlowModels, getSlowSettings, setSlowSettings } from './slow-models.js?v=1';
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+const dmy = (d) => { const s = String(d || ''); if (!/^\d{4}-\d{2}-\d{2}/.test(s)) return '-'; const [y, m, dd] = s.slice(0, 10).split('-'); return `${dd}/${m}/${y}`; };
+const agoDays = (n) => (n === null || n === undefined ? '<span class="muted">مفيش بيع مسجل</span>' : n === 0 ? 'النهاردة' : `<b>${fmt(n)}</b> يوم`);
+
+let DATA = null;
+function paintSettings() {
+  const s = getSlowSettings();
+  $('sm_days').value = s.days;
+  $('sm_trade').checked = s.tradeOnly;
+}
+function saved(txt) {
+  $('sm_saved').textContent = txt;
+  clearTimeout(saved._t);
+  saved._t = setTimeout(() => { $('sm_saved').textContent = ''; }, 2500);
+}
+
+function render() {
+  DATA = getSlowModels();
+  paintSettings();
+  const S = DATA.settings, T = DATA.totals;
+  $('sm_missing').innerHTML = DATA.missing.length
+    ? `<div class="card" style="border-inline-start:5px solid var(--warn-border);"><b>⚠ اللي ناقص:</b><ul style="margin:6px 0 0;padding-inline-start:18px;">${DATA.missing.map((m) => `<li class="muted" style="font-size:13px;">${esc(m)}</li>`).join('')}</ul></div>`
+    : '';
+  $('sm_kpis').innerHTML = [
+    ['تجار عندهم أصناف بطيئة', fmt(T.dealers), DATA.settings.tradeOnly ? 'التجارة بس' : 'كل التجار'],
+    ['أصناف بطيئة', fmt(T.models), `مفيش بيع في آخر ${fmt(S.days)} يوم`],
+    ['قطع واقفة', fmt(T.qty), 'من آخر عدّ مخزون'],
+    ['القيمة بسعر اللست', fmt(T.value), 'مش ربح — قيمة بس'],
+  ].map(([l, v, sub]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="sub">${esc(sub)}</div></div>`).join('')
+    + (DATA.hidden.dealers ? `<div class="kpi"><div class="label">برّه التجارة</div><div class="value">${fmt(DATA.hidden.dealers)}</div><div class="sub">تاجر عنده بطيء — شيل علامة «التجارة بس»</div></div>` : '');
+
+  // ---- لكل تاجر ----
+  $('sm_dh').innerHTML = `التاجر شايل إيه ولسه ما اتباعش <span class="muted">(${fmt(T.dealers)} تاجر · ${fmt(S.days)} يوم)</span>`;
+  $('sm_dealers').innerHTML = DATA.dealers.length ? `<table class="cards"><thead><tr><th>الصنف</th><th>الفاميلي</th><th>الكمية</th><th>القيمة بسعر اللست</th><th>آخر بيع للتاجر</th><th>من غير بيع</th><th>العدّ</th></tr></thead><tbody>${DATA.dealers.map((d) => `
+    <tr class="dh"><td colspan="7">${esc(d.name)} <span class="muted">${esc(d.code || '')} · ${fmt(d.qty)} قطعة · ${fmt(d.value)} بسعر اللست${d.staleItems ? ` · ${fmt(d.staleItems)} صنف عدّه قديم` : ''}</span></td></tr>
+    ${d.items.map((i) => `<tr>
+      <td data-label="الصنف"><span class="code">${esc(i.code)}</span><span class="desc">${esc(i.desc)}</span></td>
+      <td data-label="الفاميلي">${esc(i.family)}</td>
+      <td data-label="الكمية"><b>${fmt(i.qty)}</b></td>
+      <td data-label="القيمة">${i.noPrice ? '<span class="bad">من غير سعر</span>' : fmt(i.value)}</td>
+      <td data-label="آخر بيع">${i.lastSale ? dmy(i.lastSale) : '<span class="muted">مفيش بيع مسجل</span>'}</td>
+      <td data-label="من غير بيع">${agoDays(i.daysSinceSale)}</td>
+      <td data-label="العدّ">${dmy(i.countDate)} <span class="badge ${i.staleCount ? 'stale' : 'none'}">${i.staleCount ? `عدّ قديم (${fmt(i.countAge)} يوم)` : `${fmt(i.countAge)} يوم`}</span></td>
+    </tr>`).join('')}`).join('')}</tbody></table>`
+    : `<p class="muted">مفيش صنف بطيء في المدة دي${DATA.settings.tradeOnly ? ' للتجارة' : ''}. جرّب تقلّل المدة أو تشيل علامة «التجارة بس».</p>`;
+
+  // ---- لكل صنف ----
+  $('sm_mh').innerHTML = `الأصناف اللي واقفة عند التجار <span class="muted">(${fmt(T.models)} صنف)</span>`;
+  $('sm_models').innerHTML = DATA.models.length ? `<table class="cards"><thead><tr><th>الصنف</th><th>الفاميلي</th><th>تجار شايلينه</th><th>الكمية</th><th>القيمة بسعر اللست</th><th>آخر بيع في أي مكان</th><th>من غير بيع</th><th>أقدم عدّ</th></tr></thead><tbody>${DATA.models.map((m) => `<tr>
+      <td data-label="الصنف"><span class="code">${esc(m.code)}</span><span class="desc">${esc(m.desc)}</span></td>
+      <td data-label="الفاميلي">${esc(m.family)}</td>
+      <td data-label="تجار شايلينه"><b>${fmt(m.dealers)}</b></td>
+      <td data-label="الكمية">${fmt(m.qty)}</td>
+      <td data-label="القيمة">${fmt(m.value)}</td>
+      <td data-label="آخر بيع">${m.lastSale ? dmy(m.lastSale) : '<span class="muted">مفيش بيع مسجل</span>'}</td>
+      <td data-label="من غير بيع">${agoDays(m.daysSinceSale)}</td>
+      <td data-label="أقدم عدّ">${dmy(m.oldestCount)} ${m.staleCount ? '<span class="badge stale">قديم</span>' : ''}${m.staleDealers ? ` <span class="muted">${fmt(m.staleDealers)} تاجر</span>` : ''}</td>
+    </tr>`).join('')}</tbody></table>`
+    : `<p class="muted">مفيش صنف بطيء في المدة دي.</p>`;
+}
+
+$('sm_days').addEventListener('change', () => { setSlowSettings({ days: $('sm_days').value }); render(); saved('اتحفظ ✅'); });
+$('sm_reset').addEventListener('click', () => { setSlowSettings({ days: 90 }); render(); saved('رجعت 90 يوم ✅'); });
+$('sm_trade').addEventListener('change', (e) => { setSlowSettings({ tradeOnly: e.target.checked }); render(); });
+$('sm_tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  document.querySelectorAll('#sm_tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab));
+});
+
+render();
+</script>
+</body>
+</html>
