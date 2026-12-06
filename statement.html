@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>كشف حساب</title>
+<style>
+  :root { --bg:#F4F5F6; --card:#fff; --text:#1B1F23; --muted:#5F6A73; --primary:#111; --danger:#C8102E; --ok:#1B8A5A; --border:#DDE1E4; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+  h1 { font-size: 22px; margin: 0 0 12px; }
+  .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); overflow-x: auto; }
+  .ctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+  .f { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+  input, select { padding: 8px 10px; font-size: 14px; background: #fff; color: var(--text); }
+  button { padding: 8px 14px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13.5px; }
+  th, td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-size: 12.5px; background: #F4F5F6; } td.n, th.n { direction: ltr; text-align: left; }
+  tr.sum td { font-weight: 700; background: #FAFAFA; } .muted { color: var(--muted); font-size: 12.5px; }
+  .head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; } .head b { font-size: 17px; }
+  @media print { body { background: #fff; padding: 0; } .noprint, nav, #nav, aside { display: none !important; } .card { border: none; padding: 0; } }
+</style>
+<link rel="stylesheet" href="theme.css?v=live1">
+<script src="preupdate-backup.js?v=1"></script>
+<script src="theme.js?v=live2"></script>
+</head>
+<body>
+<h1 class="noprint">🧮 كشف حساب التاجر</h1>
+<div class="card noprint">
+  <div class="ctl">
+    <label class="f">التاجر<select id="cust" style="min-width:240px"></select></label>
+    <label class="f">من<input type="date" id="from"></label>
+    <label class="f">إلى<input type="date" id="to"></label>
+    <label class="f">شهر سريع<input type="month" id="month"></label>
+    <button id="bPrint">🖨 طباعة / PDF</button>
+    <button id="bCopy" class="secondary">📋 نسخ للواتساب</button>
+  </div>
+  <p class="muted" id="note" style="margin:8px 0 0"></p>
+</div>
+<div class="card" id="sheet"></div>
+<script type="module">
+import { esc, initStorage, getAll, STORAGE_KEYS } from './erp-data-layer.js?v=fu2';
+initStorage();
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const MON = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const eom = (y, m) => `${y}-${String(m + 1).padStart(2, '0')}-${String(new Date(Date.UTC(y, m + 1, 0)).getUTCDate()).padStart(2, '0')}`;
+const TYPE = { B: 'رصيد افتتاحي', I: 'فاتورة', C: 'تحصيل' };
+const typeLabel = (t) => { if (TYPE[t]) return TYPE[t]; const s = String(t || '').trim(); if (/collect|rcc|under coll/i.test(s)) return 'تحصيل'; if (/credit note/i.test(s)) return 'إشعار دائن'; if (/invoice/i.test(s)) return 'فاتورة'; if (/wht/i.test(s)) return 'ضريبة خصم ' + s.replace(/3\s*%?\s*wht/i, '').trim(); return s || '-'; };
+const stmts = getAll(STORAGE_KEYS.SAP_STATEMENTS);
+const names = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c.name]));
+const params = new URLSearchParams(location.search);
+$('cust').innerHTML = stmts.length ? stmts.map((s) => `<option value="${esc(s.customerId)}">${esc(names.get(s.customerId) || s.sapName)}</option>`).join('') : '<option value="">مفيش حسابات ساب محفوظة</option>';
+if (params.get('c')) $('cust').value = params.get('c');
+let cur = null;
+function rowDate(r, s) {
+  if (r.d) return r.d;
+  const m = new RegExp('(' + MON.join('|') + ')[a-z]*[-\\s]?(\\d{2,4})', 'i').exec(String(r.t) + ' ' + String(r.x));
+  if (m) { const y = m[2].length === 2 ? 2000 + Number(m[2]) : Number(m[2]); return eom(y, MON.indexOf(m[1].toLowerCase())); }
+  return s.asOf || '9999-12-31';
+}
+function build() {
+  const s = stmts.find((x) => x.customerId === $('cust').value);
+  if (!s) { $('sheet').innerHTML = '<p class="muted">افتح صفحة «حسابات الساب» وأكّد عملاء الأول.</p>'; cur = null; return; }
+  const all = s.rows.map((r, i) => ({ ...r, dt: rowDate(r, s), i })).sort((a, b) => a.dt.localeCompare(b.dt) || a.i - b.i);
+  const from = $('from').value || '', to = $('to').value || s.asOf || '9999-12-31';
+  const before = all.filter((r) => from && r.dt < from);
+  const opening = before.reduce((q, r) => q + r.a, 0);
+  const inP = all.filter((r) => (!from || r.dt >= from) && r.dt <= to);
+  let run = opening; const lines = inP.map((r) => { run += r.a; return { ...r, run }; });
+  const debit = inP.filter((r) => r.a > 0).reduce((q, r) => q + r.a, 0), credit = -inP.filter((r) => r.a < 0).reduce((q, r) => q + r.a, 0);
+  const name = names.get(s.customerId) || s.sapName;
+  cur = { name, from: from || (all[0] ? all[0].dt : ''), to, opening, debit, credit, closing: run, lines };
+  $('note').textContent = `المصدر: حركات حساب الساب لحد ${s.asOf}. اللي بعد التاريخ ده مش داخل. الموجب = مدين على التاجر، السالب = دائن.`;
+  $('sheet').innerHTML = `<div class="head"><b>كشف حساب — ${esc(name)}</b><span class="muted">الفترة: ${esc(cur.from)} إلى ${esc(to)}</span></div>
+  <table><thead><tr><th>التاريخ</th><th>البيان</th><th>رقم المستند</th><th>المرجع</th><th class="n">مدين</th><th class="n">دائن</th><th class="n">الرصيد</th></tr></thead><tbody>
+  <tr class="sum"><td></td><td>رصيد أول الفترة</td><td></td><td></td><td class="n"></td><td class="n"></td><td class="n">${fmt(opening)}</td></tr>
+  ${lines.map((r) => `<tr><td>${esc(r.dt === '9999-12-31' ? '' : r.dt)}</td><td>${esc(typeLabel(r.t))}${r.adj ? ' <span class="muted">(تسوية)</span>' : ''}</td><td>${esc(r.doc)}</td><td>${esc(r.ref)}</td><td class="n">${r.a > 0 ? fmt(r.a) : ''}</td><td class="n">${r.a < 0 ? fmt(-r.a) : ''}</td><td class="n">${fmt(r.run)}</td></tr>`).join('')}
+  <tr class="sum"><td></td><td>إجمالي الحركة</td><td></td><td></td><td class="n">${fmt(debit)}</td><td class="n">${fmt(credit)}</td><td class="n"></td></tr>
+  <tr class="sum"><td></td><td>رصيد آخر الفترة</td><td></td><td></td><td class="n"></td><td class="n"></td><td class="n">${fmt(run)}</td></tr></tbody></table>`;
+}
+['cust', 'from', 'to'].forEach((id) => $(id).addEventListener('change', build));
+$('month').addEventListener('change', () => { const v = $('month').value; if (!v) return; const [y, m] = v.split('-').map(Number); $('from').value = `${v}-01`; $('to').value = eom(y, m - 1); build(); });
+$('bPrint').addEventListener('click', () => window.print());
+$('bCopy').addEventListener('click', async () => {
+  if (!cur) return;
+  const L = [`كشف حساب: ${cur.name}`, `الفترة: ${cur.from} إلى ${cur.to}`, `رصيد أول الفترة: ${fmt(cur.opening)}`, ''];
+  cur.lines.forEach((r) => L.push(`${r.dt === '9999-12-31' ? '' : r.dt} | ${typeLabel(r.t)}${r.doc ? ' ' + r.doc : ''} | ${r.a > 0 ? 'مدين ' + fmt(r.a) : 'دائن ' + fmt(-r.a)} | الرصيد ${fmt(r.run)}`));
+  L.push('', `إجمالي مدين: ${fmt(cur.debit)}`, `إجمالي دائن: ${fmt(cur.credit)}`, `رصيد آخر الفترة: ${fmt(cur.closing)}`);
+  try { await navigator.clipboard.writeText(L.join('\n')); alert('تم النسخ ✅'); } catch { alert('تعذّر النسخ التلقائي'); }
+});
+build();
+</script>
+</body>
+</html>

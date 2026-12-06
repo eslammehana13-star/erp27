@@ -143,7 +143,7 @@ function renderCheck() {
   });
   const bad = body.filter((b) => Math.abs(b.diff) >= 1).length;
   $('checkSummary').textContent = `رصيد لحد ${list[0].asOf}. ${body.length} عميل، منهم ${bad} فيهم فرق (أكتر من جنيه). الفرق = الساب − البرنامج.`;
-  $('checkBody').innerHTML = body.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).map((b) => `<tr><td>${esc(names.get(b.s.customerId) || '(محذوف)')}</td><td class="num">${fmt(b.s.balance)}</td><td class="num">${fmt(b.erp)}</td><td class="num ${Math.abs(b.diff) >= 1 ? 'bad' : 'good'}">${fmt(b.diff)}</td><td class="muted">${b.mv.length ? b.mv.map((r) => `${r.d.slice(5)} ${r.t === 'I' ? 'فاتورة' : r.t === 'C' ? 'تحصيل' : r.t} ${fmt(r.a)}`).join(' · ').slice(0, 200) : '—'}</td></tr>`).join('');
+  $('checkBody').innerHTML = body.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).map((b) => `<tr><td><a href="statement.html?c=${encodeURIComponent(b.s.customerId)}">${esc(names.get(b.s.customerId) || '(محذوف)')}</a></td><td class="num">${fmt(b.s.balance)}</td><td class="num">${fmt(b.erp)}</td><td class="num ${Math.abs(b.diff) >= 1 ? 'bad' : 'good'}">${fmt(b.diff)}</td><td class="muted">${b.mv.length ? b.mv.map((r) => `${r.d.slice(5)} ${r.t === 'I' ? 'فاتورة' : r.t === 'C' ? 'تحصيل' : r.t} ${fmt(r.a)}`).join(' · ').slice(0, 200) : '—'}</td></tr>`).join('');
   $('checkCard').style.display = '';
 }
 renderCheck();
