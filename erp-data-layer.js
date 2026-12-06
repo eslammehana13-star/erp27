@@ -3992,9 +3992,10 @@ function previewPriceList(entries) {
   const gone = prevModels.filter((m) => !seen.has(m)).map((m) => { const p = getProductBySku(m); return { model: m, name: p ? p.name : '', price: p ? Number(p.basePrice) || 0 : null }; });
   // حارس الرفع الجزئي: قايمة أصغر بكتير من اللي قبلها (زي رفع MDA-SDA لوحده) هيبان كل الباقي «اتشال»
   const currentCount = added.length + changes.length + unchanged;
-  const sizeWarning = prevModels.length >= 10 && currentCount > 0 && currentCount < prevModels.length * 0.7
-    ? `القايمة الجديدة فيها ${currentCount} موديل حالي، واللي قبلها كان فيها ${prevModels.length}. لو الملف جزء من القايمة (زي MDA-SDA لوحده) التطبيق هيخلي الباقي يبان «مش في القايمة».` : '';
-  return { added, changes, unchanged, gone, discMatched, discNew, currentCount, total: list.length, hasPrev: !!info, prevDate: info ? info.listDate : '', sizeWarning };
+  const sizeRatio = prevModels.length ? Math.round((currentCount / prevModels.length) * 1000) / 10 : null;
+  const sizeWarning = prevModels.length >= 10 && currentCount > 0 && sizeRatio < SIZE_GUARD_PCT
+    ? `القايمة الجديدة فيها ${currentCount} موديل حالي = ${sizeRatio}% من اللي قبلها (${prevModels.length} موديل)، وأقل من حد الحماية ${SIZE_GUARD_PCT}%. لو الملف جزء من القايمة (زي MDA-SDA لوحده) التطبيق هيخلي الباقي يبان «مش في القايمة».` : '';
+  return { added, changes, unchanged, gone, discMatched, discNew, currentCount, total: list.length, hasPrev: !!info, prevDate: info ? info.listDate : '', sizeWarning, sizeRatio, sizeGuardPct: SIZE_GUARD_PCT };
 }
 
 /** تطبيق القايمة. mode: current = الموديلات الحالية (إنشاء/تحديث سعر)، discontinued = المسحوب (وسم + تاريخ بس، مفيش إنشاء) */
@@ -4058,6 +4059,8 @@ function getProductsNotInList() {
 const SALES_HISTORY_KEY = 'erp_sales_history';
 const TRADE_DEALERS_KEY = 'tradeDealers';
 const HISTORY_SAFE_BYTES = 3 * 1024 * 1024;   // سقف آمن من أصل ~5 ميجا
+const SALES_HISTORY_PREV_KEY = 'erp_sales_history__prev';   // نسخة اللي قبل آخر استيراد — بتترجّع بزرار
+const SIZE_GUARD_PCT = 70;   // حارس القايمة الأصغر: أقل من 70% من عدد موديلات القايمة اللي قبلها
 
 /** إجمالي اللي متخزن فعلًا في المتصفح (بايت تقريبي) */
 function storageUsage() {
@@ -4101,22 +4104,51 @@ function applySalesHistory(json, { safeBytes = HISTORY_SAFE_BYTES } = {}) {
   const v = validateSalesHistory(json);
   if (!v.ok) throw new Error(v.errors.join(' — '));
   const payload = { source: String(json.source || ''), range: v.range, months: v.months, dealers: json.dealers || {}, dealerMonth: json.dealerMonth || {}, modelMonth: json.modelMonth || {}, dealerModelMonth: json.dealerModelMonth || {}, importedAt: new Date().toISOString(), counts: v.counts };
-  const size = JSON.stringify(payload).length * 2;
   const prev = getSalesHistory();
   const prevSize = prev ? JSON.stringify(prev).length * 2 : 0;
+  payload.prevBytes = prevSize;   // عشان الصفحة تعرض «قبل ← بعد» بعد كده من غير ما تحتاج النسخة
+  const size = JSON.stringify(payload).length * 2;
   const projected = storageUsage() - prevSize + size;
   if (projected > safeBytes) {
     const err = new Error(`الملف كبير على المساحة: هيكبّر التخزين لـ${Math.round(projected / 1024)} كيلو، والسقف الآمن ${Math.round(safeBytes / 1024)} كيلو. البيانات القديمة زي ما هي.`);
     err.code = 'QUOTA';
     throw err;
   }
+  // نسخة من اللي قبل الاستيراد بتتحفظ الأول، عشان الاستيراد يبقى رجوعه ممكن في أي وقت
+  if (prev) setSetting(SALES_HISTORY_PREV_KEY, { at: prev.importedAt || new Date().toISOString(), bytes: prevSize, data: prev });
   const tmpKey = `${SALES_HISTORY_KEY}__pending`;
   setSetting(tmpKey, payload);
   const back = getSetting(tmpKey, null);
-  if (!back || !back.dealerMonth) { setSetting(tmpKey, null); throw new Error('الكتابة ما اتمّتش — البيانات القديمة زي ما هي'); }
-  setSetting(SALES_HISTORY_KEY, payload);
-  setSetting(tmpKey, null);
-  return { ...v, bytes: size, storedBytes: storageUsage() };
+  if (!back || !back.dealerMonth) { try { setSetting(tmpKey, null); } catch (e0) {} throw new Error('الكتابة ما اتمّتش — البيانات القديمة زي ما هي'); }
+  try {
+    setSetting(SALES_HISTORY_KEY, payload);
+  } catch (err) {
+    // التبديل فشل في النص: بنرجّع القديم من النسخة، والمفتاح المؤقت بيتشال
+    let restored = false;
+    if (prev) { try { setSetting(SALES_HISTORY_KEY, prev); restored = true; } catch (e1) {} }
+    try { setSetting(tmpKey, null); } catch (e2) {}
+    const e = new Error(`التبديل فشل في النص${restored ? ' — البيانات القديمة اترجعت زي ما كانت' : ' — القديم لسه في مكانه'}. جرّب تاني.`);
+    e.code = 'SWAP_FAILED';
+    throw e;
+  }
+  try { setSetting(tmpKey, null); } catch (e3) {}
+  return { ...v, bytes: size, prevBytes: prevSize, storedBytes: storageUsage() };
+}
+
+/** نسخة اللي قبل آخر استيراد (تاريخ المبيعات) — موجودة؟ */
+function getSalesHistorySnapshot() { const s = getSetting(SALES_HISTORY_PREV_KEY, null); return s && s.data && s.data.dealerMonth ? s : null; }
+
+/** رجوع لنسخة اللي قبل آخر استيراد — بنفس أسلوب الكتابة الآمنة */
+function restoreSalesHistory() {
+  const s = getSalesHistorySnapshot();
+  if (!s) throw new Error('مفيش نسخة محفوظة من اللي قبل آخر استيراد');
+  const tmpKey = `${SALES_HISTORY_KEY}__pending`;
+  setSetting(tmpKey, s.data);
+  const back = getSetting(tmpKey, null);
+  if (!back || !back.dealerMonth) { try { setSetting(tmpKey, null); } catch (e) {} throw new Error('الكتابة ما اتمّتش — البيانات الحالية زي ما هي'); }
+  setSetting(SALES_HISTORY_KEY, s.data);
+  try { setSetting(tmpKey, null); } catch (e) {}
+  return { at: s.at, range: s.data.range || null, bytes: JSON.stringify(s.data).length * 2, storedBytes: storageUsage() };
 }
 
 /** تجار البرنامج (التجارة بس) — لستة أكواد، بتيجي من ملف التاريخ ومش مكتوبة في الكود */
@@ -4127,7 +4159,7 @@ function isTradeDealer(code) { const list = getTradeDealers(); return !list.leng
 export {
   STORAGE_KEYS,
   getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPriceInfo, getListPrice, getProductBySku, previewPriceList, applyPriceList, getProductsNotInList,
-  getSalesHistory, validateSalesHistory, applySalesHistory, getTradeDealers, setTradeDealers, isTradeDealer, storageUsage,
+  getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, setTradeDealers, isTradeDealer, storageUsage,
   initStorage, localDay, localToday, syncCashSettlement, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
   // عام
   getAll, addRecord, updateRecord, deleteRecord,
@@ -4149,7 +4181,7 @@ export {
   updateOrderNumber, getRenewalDaysLeft, getOrdersNeedingRenewal,
   updateOrderItems, voidOrder,
   recordReturn, getOrderReturns,
-  getOrderAuditLog,
+  getOrderAuditLog, logAudit,
   getActiveOrders, getReportOrders, startNewMonth, esc, inPeriod, importHistoricalOrders,
   importLedgerAdjustments, importOpeningBalances, getReconciliationReport, getCustomerBalanceAsOf,
   // شيكات

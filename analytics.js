@@ -1,6 +1,6 @@
 import {
   localToday, getSalesOverview, getCustomerAnalysisRows, getFamilyAnalysisRows, getProductAnalysisRows, getSalesTimeBreakdown,
-} from './erp-data-layer.js?v=fu7';
+} from './erp-data-layer.js?v=fu8';
 
 const rd = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const today = () => localToday();

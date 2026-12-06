@@ -74,9 +74,9 @@
 </div>
 
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPrice, previewPriceList, applyPriceList, getProductsNotInList } from './erp-data-layer.js?v=fu7';
+import { esc, initStorage, getAll, STORAGE_KEYS, getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPrice, previewPriceList, applyPriceList, getProductsNotInList } from './erp-data-layer.js?v=fu8';
 import { readXlsx } from './xlsx-reader.js';
-import { parseWorkbook, mergePriceLists } from './price-list.js?v=2';
+import { parseWorkbook, mergePriceLists } from './price-list.js?v=3';
 
 initStorage();
 const $ = (i) => document.getElementById(i);
@@ -116,7 +116,7 @@ function renderPreview() {
     <div class="card"><h2>٢) اللي هيتعمل (قبل الحفظ)</h2>
       <div class="kpis">${perSheet}<div class="kpi"><div class="label">إجمالي الموديلات في القايمة</div><div class="value">${pv.total}</div></div></div>
       <p class="muted">تاريخ القايمة اللي في الملف: <b>${esc(m.listDate || 'مش مكتوب')}</b> · الملف الأساسي: ${esc((m.stats.primary || []).join('، '))}${(m.stats.fill || []).length ? ` · بيكمّل الناقص: ${esc(m.stats.fill.join('، '))}` : ''}</p>
-      ${pv.sizeWarning ? `<div class="box"><b>⚠ القايمة الجديدة أصغر بكتير من اللي قبلها</b><p style="margin:4px 0 0">${esc(pv.sizeWarning)}</p></div>` : ''}
+      ${pv.sizeWarning ? `<div class="box"><b>⚠ القايمة الجديدة أقل من حد الحماية (70% من اللي قبلها)</b><p style="margin:4px 0 0">${esc(pv.sizeWarning)}</p></div>` : ''}
       ${conflictHtml}
       <div class="kpis" style="margin-top:10px;">
         <div class="kpi"><div class="label">موديلات حالية جديدة</div><div class="value">${pv.added.length}</div></div>

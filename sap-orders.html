@@ -32,13 +32,13 @@
 </div>
 <div id="out"></div>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getListPriceAt, updateCustomer } from './erp-data-layer.js?v=fu7';
+import { esc, initStorage, getAll, STORAGE_KEYS, getListPriceAt, updateCustomer, logAudit } from './erp-data-layer.js?v=fu8';
 import { readXlsx } from './xlsx-reader.js';
 import { norm, parseSapOrders } from './sap-orders-parse.js?v=1';
 initStorage();
 const $ = (i) => document.getElementById(i);
 const fmt = (n) => (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-let LAST_SAP = null;
+let LAST_SAP = null, LAST_RATES = [];
 const parse = parseSapOrders;
 /** الخصم المستنتج لكل حساب: لكل سطر 1 − (صافي السطر × 1.14 ÷ (الكمية × سعر القايمة السارية في تاريخ الأوردر))، والنمط = الأكثر تكرارًا */
 function impliedRates(sap, custs) {
@@ -54,12 +54,16 @@ function impliedRates(sap, custs) {
   });
   const custByCode = new Map([...custs.values()].filter((c) => String(c.code || '').trim()).map((c) => [String(c.code).trim(), c]));
   return [...byAcc.values()].map((e) => {
+    // النسبة = الأكثر تكرارًا كبداية، وبعدها بتتحسب من السطور المطابقة بس (السطور الشاذة بتتشال من الحساب)
     const cnt = new Map();
     e.vals.forEach((v) => { if (v >= 0 && v <= 60) cnt.set(v, (cnt.get(v) || 0) + 1); });
-    let implied = null, best = 0;
-    cnt.forEach((n, v) => { if (n > best) { best = n; implied = v; } });
-    const off = implied === null ? 0 : e.vals.filter((v) => Math.abs(v - implied) > 0.3).length;
-    return { acc: e.acc, name: e.name, implied, n: e.vals.length, off, cust: custByCode.get(e.acc) || null };
+    let seed = null, best = 0;
+    cnt.forEach((n, v) => { if (n > best) { best = n; seed = v; } });
+    const inl = seed === null ? [] : e.vals.filter((v) => Math.abs(v - seed) <= 0.3);
+    const implied = inl.length ? Math.round((inl.reduce((a, v) => a + v, 0) / inl.length) * 10) / 10 : null;
+    const off = e.vals.length - inl.length;
+    const conf = e.vals.length ? Math.round((inl.length / e.vals.length) * 1000) / 10 : 0;
+    return { acc: e.acc, name: e.name, implied, n: e.vals.length, inl: inl.length, conf, off, cust: custByCode.get(e.acc) || null };
   }).sort((a, b) => b.n - a.n);
 }
 function compare(sap) {
@@ -87,6 +91,7 @@ function compare(sap) {
 const tbl = (h, rows) => rows.length ? `<table><thead><tr>${h.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>` : '<p class="good">✔ مفيش</p>';
 function render(sap) {
   const r = compare(sap);
+  LAST_RATES = r.rates || [];
   const rejDocs = new Set(sap.rejected.map((x) => x.doc));
   $('out').innerHTML = `<div class="card"><b>الملخص:</b> طلبيات الساب ${sap.orders.size} | متطابقة بالرقم ${r.matched} | في الساب بس ${r.onlySap.length} | في البرنامج بس ${r.onlyErp.length} | فرق كمية ${r.qtyDiff.length} | فرق قيمة ${r.valDiff.length} | سطور مرفوضة ${sap.rejected.length} | أوردرات في البرنامج من غير رقم ساب ${r.noNo}<p class="muted">"Not Delivered" مش بيتحسب مشكلة. السطور اللي ليها Reason for Rejection بتتعرض لوحدها وبتتشال من المقارنة.</p></div>
   <div class="card"><h2>١) في الساب ومش في البرنامج (${r.onlySap.length})</h2>${tbl(['رقم الساب', 'كود الحساب', 'العميل', 'التاريخ', 'عدد الأصناف', 'القيمة'], r.onlySap.map((s) => `<tr><td>${esc(s.doc)}</td><td>${esc(s.acc)}</td><td>${esc(s.name)}</td><td>${esc(s.dt)}</td><td>${s.lines.size}</td><td class="num">${fmt(s.val)}</td></tr>`))}</div>
@@ -94,7 +99,7 @@ function render(sap) {
   <div class="card"><h2>٣) متطابقة بس الكمية مختلفة (${r.qtyDiff.length})</h2>${tbl(['رقم الساب', 'العميل', 'الصنف', 'الوصف', 'كمية الساب', 'كمية البرنامج'], r.qtyDiff.map((x) => `<tr><td>${esc(x.doc)}</td><td>${esc(x.cust)}</td><td>${esc(x.mat)}</td><td>${esc(x.desc)}</td><td class="num bad">${x.sq}</td><td class="num bad">${x.eq}</td></tr>`))}</div>
   <div class="card"><h2>٤) متطابقة بس القيمة مختلفة (للمراجعة) (${r.valDiff.length})</h2><p class="muted">قيمة الساب = مجموع Net Value (صافي من غير ضريبة). قيمة البرنامج بقت على نفس الأساس: الكمية × سعر الصنف × (1 − خصم الأوردر) ÷ 1.14. وعمود «الخصم اللي الساب طبّقه» = 1 − (قيمة الساب × 1.14 ÷ الإجمالي قبل الخصم)، فالسطر اللي برّه النمط بيشرح نفسه.</p>${tbl(['رقم الساب', 'العميل', 'قيمة الساب', 'قيمة البرنامج', 'الفرق (ساب − برنامج)', 'النسبة (ساب ÷ برنامج)', 'خصم الأوردر'], r.valDiff.map((x) => `<tr><td>${esc(x.doc)}</td><td>${esc(x.cust)}</td><td class="num">${fmt(x.sv)}</td><td class="num">${fmt(x.ev)}</td><td class="num">${fmt(x.sv - x.ev)}</td><td class="num">${x.ratio.toFixed(4)}</td><td>${x.disc}%</td></tr>`))}</div>
   <div class="card"><h2>الخصم المستنتج لكل عميل من الملف (${r.rates.length})</h2><p class="muted">النسبة دي محسوبة من أسعار القايمة السارية في تاريخ كل أوردر. هي للمقارنة بس — إنت اللي بتكتب نسبة الخصم في كارت العميل، والزرار تحت مش بيشتغل غير لما تضغطه.</p>
-  ${r.rates.length ? `<table><thead><tr><th>كود الحساب</th><th>العميل في الساب</th><th>العميل في البرنامج</th><th>نسبته في البرنامج</th><th>الخصم المستنتج</th><th>عدد السطور</th><th>سطور برّه النمط</th><th></th></tr></thead><tbody>${r.rates.map((x) => `<tr><td>${esc(x.acc)}</td><td>${esc(x.name)}</td><td>${x.cust ? esc(x.cust.name) : '<span class="bad">مش مطابق</span>'}</td><td class="num">${x.cust ? (x.cust.discountRate || 0) + '%' : '—'}</td><td class="num"><b>${x.implied === null ? '—' : x.implied + '%'}</b></td><td class="num">${x.n}</td><td class="num ${x.off ? 'bad' : ''}">${x.off}</td><td>${x.cust && x.implied !== null && Math.abs((x.cust.discountRate || 0) - x.implied) > 0.05 ? `<button type="button" class="use-rate" data-cust="${esc(x.cust.id)}" data-rate="${x.implied}">استخدم ${x.implied}%</button>` : (x.cust ? '<span class="muted">مطابق</span>' : '')}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">مفيش سطور مطابقة بسعر قايمة.</p>'}</div>
+  ${r.rates.length ? `<table><thead><tr><th>كود الحساب</th><th>العميل في الساب</th><th>العميل في البرنامج</th><th>نسبته في البرنامج</th><th>الخصم المستنتج</th><th>الثقة</th><th>سطور محسوبة</th><th>سطور برّه النمط</th><th></th></tr></thead><tbody>${r.rates.map((x) => `<tr><td>${esc(x.acc)}</td><td>${esc(x.name)}</td><td>${x.cust ? esc(x.cust.name) : '<span class="bad">مش مطابق</span>'}</td><td class="num">${x.cust ? (x.cust.discountRate || 0) + '%' : '—'}</td><td class="num"><b>${x.implied === null ? '—' : x.implied + '%'}</b></td><td class="num ${x.conf < 60 ? 'bad' : ''}">${x.implied === null ? '—' : x.conf + '%'}</td><td class="num">${x.inl}/${x.n}</td><td class="num ${x.off ? 'bad' : ''}">${x.off}</td><td>${x.cust && x.implied !== null && Math.abs((x.cust.discountRate || 0) - x.implied) > 0.05 ? `<button type="button" class="use-rate" data-cust="${esc(x.cust.id)}" data-rate="${x.implied}">استخدم ${x.implied}%</button>` : (x.cust ? '<span class="muted">مطابق</span>' : '')}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">مفيش سطور مطابقة بسعر قايمة.</p>'}</div>
   <div class="card"><h2>مرفوضة في الساب (${sap.rejected.length} سطر)</h2>${tbl(['رقم الساب', 'العميل', 'الصنف', 'الكمية', 'سبب الرفض'], sap.rejected.map((x) => `<tr><td>${esc(x.doc)}</td><td>${esc(x.name)}</td><td>${esc(x.mat)}</td><td class="num">${x.qty}</td><td>${esc(x.rej)}${rejDocs.has(x.doc) && sap.orders.has(x.doc) ? ' <span class="muted">(باقي الأوردر شغال)</span>' : ''}</td></tr>`))}</div>`;
 }
 document.addEventListener('click', (e) => {
@@ -102,8 +107,11 @@ document.addEventListener('click', (e) => {
   const cust = getAll(STORAGE_KEYS.CUSTOMERS).find((c) => c.id === b.dataset.cust); if (!cust) return;
   const rate = Number(b.dataset.rate);
   if (!confirm(`تحط نسبة خصم ${rate}% للعميل "${cust.name}"؟ (بدل ${cust.discountRate || 0}%) — بتتسجل في سجل التغييرات.`)) return;
+  const before = Number(cust.discountRate) || 0;
   updateCustomer(cust.id, { discountRate: rate });
-  alert(`اتحطت نسبة ${rate}% لـ ${cust.name} ✅`);
+  const row = (LAST_RATES || []).find((x) => x.cust && x.cust.id === cust.id);
+  logAudit('', 'اعتماد نسبة خصم من مطابقة الساب', `${cust.name} (${cust.code || cust.acc || cust.id}): النسبة من ${before}% لـ ${rate}% — ${row ? row.inl + ' سطر محسوب من ' + row.n + '، الثقة ' + row.conf + '%' : 'من غير تفاصيل سطور'} — اتعملت بكليك إسلام نفسه`);
+  alert(`اتحطت نسبة ${rate}% لـ ${cust.name} ✅ (اتسجلت في سجل التغييرات)`);
   if (LAST_SAP) render(LAST_SAP);
 });
 $('file').addEventListener('change', async (e) => {

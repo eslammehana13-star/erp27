@@ -105,7 +105,7 @@
 </div>
 
 <script type="module">
-import { esc, initStorage, importPromos, deletePromo, downloadBackup, applyPromoPrices, getListPriceInfo, isTradeDealer, getTradeDealers } from './erp-data-layer.js?v=fu7';
+import { esc, initStorage, importPromos, deletePromo, downloadBackup, applyPromoPrices, getListPriceInfo, isTradeDealer, getTradeDealers } from './erp-data-layer.js?v=fu8';
 import { readXlsx } from './xlsx-reader.js';
 import { parseSapOrders } from './sap-orders-parse.js?v=1';
 import { buildXlsxMulti } from './xlsx-writer.js';
@@ -254,7 +254,7 @@ function renderPromoReport() {
   $('prOut').innerHTML = `
     <div class="kpis" style="margin-top:10px;">
       <div class="kpi"><div class="label">تجار ظاهرين</div><div class="value">${shown.length}</div></div>
-      <div class="kpi"><div class="label">إجماليهم</div><div class="value" style="font-size:16px">${f2(shown.reduce((a, d) => a + d.val, 0))}</div></div>
+      <div class="kpi"><div class="label">إجمالي الظاهرين</div><div class="value" style="font-size:16px">${f2(shown.reduce((a, d) => a + d.val, 0))}</div></div>
       <div class="kpi"><div class="label">عدد القطع</div><div class="value">${fmt(r.piecesAll)}</div></div>
       <div class="kpi"><div class="label">إجمالي القايمة</div><div class="value">${f2(r.totalAll)}</div></div>
       <div class="kpi"><div class="label">سطور الشهر</div><div class="value">${r.linesIn}</div></div>
@@ -267,17 +267,34 @@ function renderPromoReport() {
   const tg = $('prToggle'); if (tg) tg.addEventListener('click', (ev) => { ev.preventDefault(); PROMO_SHOW_ALL = !PROMO_SHOW_ALL; renderPromoReport(); });
 }
 
+// مصدر سعر كل موديل — قايمة الشهر، ولا قايمة تانية (وبتاريخها)، ولا مش في القايمة خالص
+const promoPriceSource = (i) => (i.noList ? 'مش في القايمة' : (i.otherList ? `قايمة تانية${i.from ? ' ' + i.from : ''}` : 'قايمة الشهر'));
+const PROMO_SHEET_MAX = 28;
+
 function downloadPromoReport() {
   const r = PROMO_REPORT; if (!r) return;
+  // التقرير بينزل بكل تجار الملف مهما كان المعروض على الشاشة — زرار «اعرض الباقي» مش بيغيّر اللي بيتنزّل
+  const all = r.perDealer;
+  const usedNames = new Set(['ملخص']);
+  const safeSheetName = (d) => {
+    let base = String(d.name || d.acc).replace(/[\\\/\?\*\[\]:]/g, ' ').replace(/\s+/g, ' ').trim() || String(d.acc);
+    base = base.slice(0, PROMO_SHEET_MAX);
+    let name = base, k = 2;
+    while (usedNames.has(name)) { const suf = ` (${k})`; name = base.slice(0, PROMO_SHEET_MAX - suf.length) + suf; k++; }
+    usedNames.add(name);
+    return name;
+  };
   const sheets = [];
   sheets.push({ name: 'ملخص', rows: [
     ['التاجر', 'كود الحساب', 'عدد الموديلات', 'عدد القطع', 'الإجمالي'],
-    ...(r.shown || r.perDealer).map((d) => [d.name, d.acc, d.items.length, d.pieces, d.val]),
-    ['الإجمالي', '', '', (r.shown || r.perDealer).reduce((a, d) => a + d.pieces, 0), (r.shown || r.perDealer).reduce((a, d) => a + d.val, 0)],
-  ], moneyCols: [4], widths: [34, 14, 14, 12, 16], totalRow: r.perDealer.length + 1 });
-  (r.shown || r.perDealer).forEach((d) => {
-    const rows = [['Code', 'Quantity', 'List Price', 'Total'], ...d.items.map((i) => [i.mat, i.qty, i.price, i.tot]), ['الإجمالي', '', '', d.val]];
-    sheets.push({ name: String(d.name || d.acc).slice(0, 28), rows, moneyCols: [2, 3], widths: [18, 12, 14, 16], totalRow: rows.length - 1 });
+    ...all.map((d) => [d.name, d.acc, d.items.length, d.pieces, d.val]),
+    ['الإجمالي', '', '', all.reduce((a, d) => a + d.pieces, 0), all.reduce((a, d) => a + d.val, 0)],
+  ], moneyCols: [4], widths: [34, 14, 14, 12, 16], totalRow: all.length + 1 });
+  all.forEach((d) => {
+    const rows = [['Code', 'Quantity', 'List Price', 'Total', 'Source'],
+      ...d.items.map((i) => [i.mat, i.qty, i.price, i.tot, promoPriceSource(i)]),
+      ['الإجمالي', '', '', d.val, '']];
+    sheets.push({ name: safeSheetName(d), rows, moneyCols: [2, 3], widths: [18, 12, 14, 16, 26], totalRow: rows.length - 1 });
   });
   const blob = buildXlsxMulti(sheets);
   const a = document.createElement('a');
@@ -285,7 +302,7 @@ function downloadPromoReport() {
   a.download = `تقرير-البرومو-${r.ym}.xlsx`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  alert(`تم ✅ ${r.perDealer.length} شيت تاجر + شيت ملخص`);
+  alert(`تم ✅ ${all.length} شيت تاجر + شيت ملخص — كل تجار الملف، مهما كان المعروض على الشاشة`);
 }
 
 

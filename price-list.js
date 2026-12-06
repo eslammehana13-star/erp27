@@ -55,6 +55,8 @@ const HEADERS = [
   ['pxx', (h) => h === 'pxx'],
 ];
 
+const REQUIRED = ['model', 'price'];   // الأعمدة الإلزامية بأسمائها، مفيش اعتماد على كلمة واحدة
+
 function mapHeader(cells) {
   const map = {};
   cells.forEach((c, i) => {
@@ -63,7 +65,8 @@ function mapHeader(cells) {
     const hit = HEADERS.find(([, test]) => test(h));
     if (hit && map[hit[0]] === undefined) map[hit[0]] = i;
   });
-  return map.model !== undefined ? map : null;
+  if (map.model === undefined && map.price === undefined) return null;
+  return map;
 }
 
 /** صف عنوان قسم؟ (خلية واحدة أو اتنين نص، من غير سعر) */
@@ -84,7 +87,16 @@ export function parseWorkbook(sheets, { fileName = '' } = {}) {
       const cells = (r || []).map((c) => (typeof c === 'string' ? c.trim() : c));
       if (!cells.some((c) => !isBlank(c))) return;
       const h = mapHeader(cells);
-      if (h) { header = h; return; }
+      if (h) {
+        // صف هيدر لازم يكون فيه عمود الموديل وعمود السعر، وإلا بنرفض بصوت عالي
+        const missing = REQUIRED.filter((k) => h[k] === undefined);
+        if (missing.length) {
+          res.badHeaders = (res.badHeaders || []).concat([{ row: ri + 1, missing: missing.map((k) => (k === 'model' ? 'Model' : 'Price')), cells: cells.filter((c) => !isBlank(c)).slice(0, 6).map(String) }]);
+          header = null;
+          return;
+        }
+        header = h; return;
+      }
       if (!header) {
         // قبل أول هيدر: بنلمّ تاريخ القايمة لو موجود
         cells.forEach((c) => { if (!out.listDate) { const d = toDate(c); if (d) out.listDate = d; } });
@@ -136,6 +148,12 @@ export function parseWorkbook(sheets, { fileName = '' } = {}) {
     out.sheets.push(res);
     out.entries.push(...res.entries);
   });
+  const bad = (out.sheets || []).flatMap((sh) => (sh.badHeaders || []).map((b) => ({ sheet: sh.name, ...b })));
+  if (bad.length) out.warnings.push(...bad.map((b) => `${b.sheet} سطر ${b.row}: هيدر ناقص (${b.missing.join(' + ')})`));
+  if (!out.entries.length) {
+    const why = bad.length ? `فيه ${bad.length} صف هيدر ناقص الأعمدة الإلزامية (Model + Price)` : 'مفيش شيت فيه صف هيدر بأعمدة Model + Price';
+    throw new Error(`مفيش قايمة اتقرأت — ${why}. الملف مش مقروء كقايمة أسعار، مش هيتم أي تطبيق.`);
+  }
   if (!out.listDate) {
     // تاريخ القايمة ممكن يكون في أول صفوف الشيت (خلية تاريخ جنب العنوان)
     (sheets || []).forEach((sh) => (sh.rows || []).slice(0, 3).forEach((r) => (r || []).forEach((c) => {
