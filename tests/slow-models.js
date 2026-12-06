@@ -52,11 +52,13 @@ const seed = {
       const td = [...tr.children].map((x) => x.innerText.replace(/\s+/g, ' ').trim());
       if (cur) cur.items.push({ code: td[0], family: td[1], qty: td[2], value: td[3], lastSale: td[4], since: td[5], count: td[6] });
     });
+    const nosale = [...document.querySelectorAll('#sm_nosale tbody tr')].map((tr) => [...tr.children].map((x) => x.innerText.replace(/\s+/g, ' ').trim()));
     const models = [...document.querySelectorAll('#sm_models tbody tr')].map((tr) => { const td = [...tr.children].map((x) => x.innerText.replace(/\s+/g, ' ').trim()); return { code: td[0], dealers: td[2], qty: td[3], value: td[4], lastSale: td[5], since: td[6], oldest: td[7] }; });
+    [...document.querySelectorAll('#sm_models_nosale tbody tr')].forEach((tr) => { const td = [...tr.children].map((x) => x.innerText.replace(/\s+/g, ' ').trim()); models.push({ code: td[0], dealers: td[2], qty: td[3], value: td[4], lastSale: 'مفيش بيع مسجل', since: '', oldest: td[5], noSale: true }); });
     return {
       kpis: document.getElementById('sm_kpis').innerText.replace(/\s+/g, ' ').trim(),
       missing: document.getElementById('sm_missing').innerText.replace(/\s+/g, ' ').trim(),
-      dealers, models,
+      dealers, models, nosale,
       days: document.getElementById('sm_days').value,
       trade: document.getElementById('sm_trade').checked,
       dh: document.getElementById('sm_dealers').innerText.replace(/\s+/g, ' ').trim(),
@@ -70,19 +72,21 @@ const seed = {
   ok(R.days === '90' && R.trade === true, 'الافتراضي: 90 يوم والتجارة بس', { days: R.days, trade: R.trade });
   const K = (t) => t.replace(/\s+/g, ' ');
   ok(/تجار عندهم أصناف بطيئة 1 /.test(K(R.kpis)), 'تاجر واحد عنده بطيء', R.kpis);
-  ok(/أصناف بطيئة 2 /.test(K(R.kpis)), 'صنفين بطيئين', R.kpis);
-  ok(/قطع واقفة 12 /.test(K(R.kpis)), '12 قطعة واقفة', R.kpis);
-  ok(/القيمة بسعر اللست 14,000 /.test(K(R.kpis)), 'القيمة 14,000 بسعر اللست', R.kpis);
+  ok(/أصناف بطيئة 1 /.test(K(R.kpis)), 'صنف بطيء واحد (M1) لأن M3 بقى في قسم من غير بيع مسجل', R.kpis);
+  ok(/قطع واقفة 10 /.test(K(R.kpis)), '10 قطع واقفة في الإجمالي', R.kpis);
+  ok(/القيمة بسعر اللست 10,000 /.test(K(R.kpis)), 'القيمة 10,000 بسعر اللست', R.kpis);
+  ok(/من غير بيع مسجل 2 قطعة /.test(K(R.kpis)), 'قسم من غير بيع مسجل: 2 قطعة', R.kpis);
 
   ok(R.dealers.length === 1 && R.dealers[0].head.includes('تاجر أ'), 'التاجر أ بس في القايمة (تاجر ب بيبيع)', R.dealers.map((d) => d.head));
   const items = R.dealers[0].items;
-  ok(items.length === 2, 'عنده صنفين بطيئين (M1 و M3)', items.map((i) => i.code));
+  ok(items.length === 1, 'عنده صنف بطيء واحد (M1)', items.map((i) => i.code));
   const m1 = items.find((i) => i.code.includes('M1')), m3 = items.find((i) => i.code.includes('M3'));
   ok(!!m1 && m1.qty === '10' && m1.value === '10,000', 'M1: 10 قطع بقيمة 10,000', m1);
   ok(!!m1 && m1.lastSale === '01/05/2026' && /219/.test(m1.since), 'M1: آخر بيع 01/05/2026 ومن غير بيع 219 يوم', m1);
   ok(!!m1 && /01\/11\/2026/.test(m1.count) && /عدّ قديم/.test(m1.count), 'M1: العدّ 01/11/2026 ومعلّم قديم', m1 && m1.count);
-  ok(!!m3 && /مفيش بيع مسجل/.test(m3.lastSale) && m3.since.includes('مفيش بيع مسجل'), 'M3: مفيش بيع مسجل', m3);
-  ok(!!m3 && /20\/11\/2026/.test(m3.count) && !/قديم/.test(m3.count), 'M3: العدّ 20/11/2026 مش قديم', m3 && m3.count);
+  const ns = R.nosale || [];
+  ok(ns.length === 1 && /M3/.test(ns[0].join(' ')), 'M3: في قسم «من غير بيع مسجل» تحت', ns);
+  ok(ns.length === 1 && /20\/11\/2026/.test(ns[0].join(' ')) && !/قديم/.test(ns[0].join(' ')), 'M3: العدّ 20/11/2026 مش قديم', ns[0]);
   ok(!items.some((i) => i.code.includes('M2')), 'M2 (اتبيع قبل 8 أيام) مش في البطيء');
   ok(!R.dealers.some((d) => d.head.includes('بره التجارة')), 'برّه التجارة مخفي مع «التجارة بس»');
 
@@ -101,13 +105,14 @@ const seed = {
   await sleep(500);
   R = await read();
   ok(R.dealers.length === 2, 'مدة 60: تاجر ب دخل (آخر بيع 66 يوم)', R.dealers.map((d) => d.head));
-  ok(/قطع واقفة 17 /.test(K(R.kpis)), 'مدة 60: 17 قطعة', R.kpis);
+  ok(/قطع واقفة 15 /.test(K(R.kpis)), 'مدة 60: 15 قطعة', R.kpis);
 
   // ---- المدة 300 يوم ----
   await p.evaluate(() => { const el = document.getElementById('sm_days'); el.value = '300'; el.dispatchEvent(new Event('change')); });
   await sleep(500);
   R = await read();
-  ok(R.dealers.length === 1 && R.dealers[0].head.includes('تاجر أ'), 'مدة 300: تاجر ب خرج', R.dealers.map((d) => d.head));
+  ok(R.dealers.length === 0, 'مدة 300: آخر بيع M1 (219 يوم) بقى جوّه المدة فمفيش صنف بطيء', R.dealers.map((d) => d.head));
+  ok(/مفيش صنف بطيء في المدة دي/.test(R.dh), 'مدة 300: بيقول مفيش صنف بطيء مش شاشة فاضية', R.dh.slice(0, 120));
 
   // ---- الحفظ ----
   await p.reload(); await sleep(1500);
@@ -138,7 +143,8 @@ const seed = {
   });
   await p.reload(); await sleep(1500);
   R = await read();
-  const m5 = R.dealers[0].items.find((i) => i.code.includes('M5'));
+  const m5row = (R.nosale || []).find((r) => r.join(' ').includes('M5'));
+  const m5 = m5row ? { value: m5row[4] } : null;
   ok(!!m5 && /من غير سعر/.test(m5.value), 'صنف من غير سعر: مكتوب «من غير سعر» مش صفر مطمن', m5);
   ok(/من غير سعر مسجل/.test(R.missing), 'بيقول في الناقص إن فيه صنف من غير سعر', R.missing);
 

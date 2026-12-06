@@ -9,19 +9,24 @@
  * القواعد:
  *  - مفيش تنبيه من غير رقم وراه: كل سطر فيه المبلغ أو التاريخ اللي بنى عليه.
  *  - مفيش تنبيه من حد ملهوش داتا: تاجر من غير حد ائتمان مكتوب = صفر تنبيه ائتمان (مش "متعدّي").
- *  - الشيكات المفتوحة بس (في الحيازة / مسلَّم للمكتب / مودع بالبنك) هي اللي بتتنبه.
- *  - أي حاجة الداتا ناقصة بتتقال صريح في missing، مش شاشة فاضية مطمنة.
+ *  - الشيكات المفتوحة بس هي اللي بتتنبه، والشيك المفتوح من غير تاريخ استحقاق بيتقال صريح إنه مش هينبّه.
+ *  - كل تنبيه ممكن "يتنحّى" لحد ما الرقم اللي وراه يتغيّر (مش لحد وقت معيّن).
+ *  - النطاق "التجارة بس" بيتقارن بكود التاجر بعد نفس تطبيع البرنامج (بدون أصفار بادئة/حروف صغيرة)،
+ *    فلو صيغة الكود اتغيّرت التاجر مايخرجش من نطاقه بصمت.
  */
 import {
-  getAll, STORAGE_KEYS, getSetting, setSetting, getCustomerBalance, customerPayType, isTradeDealer,
+  getAll, STORAGE_KEYS, getSetting, setSetting, getCustomerBalance, customerPayType, getTradeDealers,
   getDeliveredLines, localDay, localToday,
 } from './erp-data-layer.js?v=fu11';
 
 export const ALERT_DEFAULTS = { creditRatio: 85, checkDays: 7, noBuyMonths: 3 };
 const OPEN_CHECK = ['holding', 'delivered_office', 'deposited_bank'];
 const dayMs = 86400000;
+const DISMISS_KEY = 'alertDismissed';
 
 const clampNum = (v, def, min, max) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : def; };
+/** كود التاجر: نفس تطبيع البرنامج — trim، بدون أصفار بادئة، حروف صغيرة */
+const normDealer = (s) => String(s || '').trim().replace(/^0+/, '').toLowerCase();
 
 /** الحدود الحالية، والافتراضي بيرجع لو مفيش حاجة محفوظة أو المحفوظ بايظ */
 export function getAlertSettings() {
@@ -45,10 +50,15 @@ export function setAlertSettings(patch = {}) {
   return next;
 }
 
+/** التنبيهات المتنحّية: { مفتاح التنبيه: البصمة اللي اتنحّى عليها } */
+export function getDismissed() { const d = getSetting(DISMISS_KEY, null); return d && typeof d === 'object' && !Array.isArray(d) ? d : {}; }
+export function dismissAlert(key, fingerprint) { const d = getDismissed(); d[key] = String(fingerprint); setSetting(DISMISS_KEY, d); return d; }
+export function clearDismissed() { setSetting(DISMISS_KEY, {}); return {}; }
+
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+const fmt2 = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
 /** تاريخ بشكل يوم/شهر/سنة — أسهل في القراءة جوه نص عربي من 2026-12-01 */
 const dmy = (d) => { const s = localDay(d); if (!s) return '-'; const [y, m, dd] = s.split('-'); return `${dd}/${m}/${y}`; };
-const fmt2 = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
 const dayNum = (d) => { const s = localDay(d); if (!s) return NaN; const [y, m, dd] = s.split('-').map(Number); return Date.UTC(y, (m || 1) - 1, dd || 1); };
 const daysBetween = (from, to) => Math.round((dayNum(to) - dayNum(from)) / dayMs);
 
@@ -89,15 +99,22 @@ function monthsBefore(today, months) {
 /**
  * التنبيهات نفسها.
  * tradeOnly=true (الافتراضي في الصفحة): التجارة بس، وكل قسم بيقول كام تنبيه برّه التجارة.
- * بيرجع { today, settings, groups, missing, total, hidden }
- * كل item: { key, name, text, href, tone }
+ * settings: حدود بديلة للمعاينة قبل الحفظ (مش بتتحفظ).
+ * بيرجع { today, settings, groups, missing, undated, total, totalAll, dismissed, hidden }
+ * كل item: { key, fp, name, text, href, tone }
  */
-export function getTodayAlerts({ tradeOnly = true } = {}) {
+export function getTodayAlerts({ tradeOnly = true, settings = null } = {}) {
   const today = localToday();
-  const st = getAlertSettings();
+  const st = settings ? {
+    creditRatio: clampNum(settings.creditRatio, ALERT_DEFAULTS.creditRatio, 1, 100),
+    checkDays: clampNum(settings.checkDays, ALERT_DEFAULTS.checkDays, 0, 365),
+    noBuyMonths: clampNum(settings.noBuyMonths, ALERT_DEFAULTS.noBuyMonths, 1, 36),
+  } : getAlertSettings();
   const custs = getAll(STORAGE_KEYS.CUSTOMERS);
   const cById = new Map(custs.map((c) => [c.id, c]));
-  const inScope = (c) => !!c && (!tradeOnly || isTradeDealer(c.code));
+  // نطاق التجارة: مقارنة بكود التاجر بعد التطبيع، مش بنص الكود زي ما هو
+  const tradeSet = new Set(getTradeDealers().map(normDealer));
+  const inScope = (c) => !!c && (!tradeOnly || !tradeSet.size || tradeSet.has(normDealer(c.code)));
   const missing = [];
 
   // ---------- 1) حد الائتمان ----------
@@ -107,11 +124,13 @@ export function getTodayAlerts({ tradeOnly = true } = {}) {
     if (bal <= 0) return; // رصيد صفر أو دائن: مفيش حاجة قرب الحد
     const pct = (bal / lim) * 100;
     if (pct < st.creditRatio) return;
+    const basis = 'الرصيد شامل أوردرات لسه ما اتأكدتش';
     creditAll.push({
-      key: c.id, customerId: c.id, name: c.name, balance: bal, limit: lim, pct: Math.round(pct), over: bal > lim, headroom: Math.round((lim - bal) * 100) / 100,
+      key: `credit:${c.id}`, fp: `${Math.round(bal * 100)}|${lim}|${st.creditRatio}`,
+      customerId: c.id, name: c.name, balance: bal, limit: lim, pct: Math.round(pct), over: bal > lim, headroom: Math.round((lim - bal) * 100) / 100,
       text: bal > lim
-        ? `الرصيد ${fmt(bal)} من حد ${fmt(lim)} — تعدّى الحد بـ ${fmt(bal - lim)}`
-        : `الرصيد ${fmt(bal)} من حد ${fmt(lim)} — ${Math.round(pct)}% من الحد، فاضل ${fmt(lim - bal)}`,
+        ? `الرصيد ${fmt(bal)} من حد ${fmt(lim)} — تعدّى الحد بـ ${fmt(bal - lim)} (${basis})`
+        : `الرصيد ${fmt(bal)} من حد ${fmt(lim)} — ${Math.round(pct)}% من الحد، فاضل ${fmt(lim - bal)} (${basis})`,
       href: `customers.html?c=${encodeURIComponent(c.id)}`,
       tone: bal > lim ? 'danger' : 'warn',
     });
@@ -123,13 +142,15 @@ export function getTodayAlerts({ tradeOnly = true } = {}) {
   }
 
   // ---------- 2) الشيكات ----------
-  const checks = getAll(STORAGE_KEYS.CHECKS).filter((k) => OPEN_CHECK.includes(k.status) && k.dueDate);
+  const allChecks = getAll(STORAGE_KEYS.CHECKS);
+  const checks = allChecks.filter((k) => OPEN_CHECK.includes(k.status) && k.dueDate);
   const dueSoon = [], overdue = [];
   checks.forEach((k) => {
     const c = cById.get(k.customerId);
     const left = daysBetween(today, k.dueDate); // موجب = لسه فاضل، سالب = فات
     const item = {
-      key: k.id, checkId: k.id, customerId: k.customerId, name: c ? c.name : '(تاجر محذوف)', amount: Number(k.amount) || 0, dueDate: localDay(k.dueDate), left,
+      key: `check:${k.id}`, fp: `${Math.round((Number(k.amount) || 0) * 100)}|${localDay(k.dueDate)}|${k.status}`,
+      checkId: k.id, customerId: k.customerId, name: c ? c.name : '(تاجر محذوف)', amount: Number(k.amount) || 0, dueDate: localDay(k.dueDate), left,
       href: `checks.html?check=${encodeURIComponent(k.id)}`,
       tone: left < 0 ? 'danger' : 'warn',
     };
@@ -141,7 +162,16 @@ export function getTodayAlerts({ tradeOnly = true } = {}) {
   });
   overdue.sort((a, b) => a.left - b.left);
   dueSoon.sort((a, b) => a.left - b.left);
-  if (!getAll(STORAGE_KEYS.CHECKS).length) missing.push('مفيش أي شيك مسجل في البرنامج — تنبيهات الشيكات هتفضل فاضية لحد ما تسجل شيك من صفحة التحصيل.');
+  // شيك مفتوح من غير تاريخ استحقاق: مش هينبّه، ولازم يتقال
+  const undated = allChecks.filter((k) => OPEN_CHECK.includes(k.status) && !k.dueDate).map((k) => {
+    const c = cById.get(k.customerId);
+    return {
+      checkId: k.id, customerId: k.customerId, name: c ? c.name : '(تاجر محذوف)', amount: Number(k.amount) || 0,
+      text: `شيك ${k.checkNumber ? `رقم ${k.checkNumber} ` : ''}بمبلغ ${fmt2(k.amount)} — من غير تاريخ استحقاق`,
+      href: `checks.html?check=${encodeURIComponent(k.id)}`,
+    };
+  }).sort((a, b) => b.amount - a.amount);
+  if (!allChecks.length) missing.push('مفيش أي شيك مسجل في البرنامج — تنبيهات الشيكات هتفضل فاضية لحد ما تسجل شيك من صفحة التحصيل.');
 
   // ---------- 3) وقفوا الشراء ----------
   const lastBuy = new Map();
@@ -157,7 +187,8 @@ export function getTodayAlerts({ tradeOnly = true } = {}) {
     if (!c || last >= cutoff) return;
     const bal = Number(getCustomerBalance(id)) || 0;
     stoppedAll.push({
-      key: id, customerId: id, name: c.name, lastDate: last, days: daysBetween(last, today), balance: bal,
+      key: `stopped:${id}`, fp: `${last}|${Math.round(bal * 100)}|${st.noBuyMonths}`,
+      customerId: id, name: c.name, lastDate: last, days: daysBetween(last, today), balance: bal,
       text: `آخر شراء ${dmy(last)} — ${agoText(last, today)}${bal > 0 ? ` — عليه ${fmt(bal)}` : ''}`,
       href: `customers.html?c=${encodeURIComponent(id)}`,
       tone: bal > 0 ? 'warn' : 'muted',
@@ -166,9 +197,19 @@ export function getTodayAlerts({ tradeOnly = true } = {}) {
   stoppedAll.sort((a, b) => b.days - a.days);
   if (!lastBuy.size) missing.push('مفيش مبيعات مسلَّمة متسجلة — مش قادر أعرف مين وقف شراء. التنبيه ده محتاج تاريخ تسليم لكل أوردر.');
 
+  // ---------- التنحّي: بيتم فلترة التنبيه اللي بصمته ما اتغيّرتش ----------
+  const dismissedMap = getDismissed();
+  let dismissedCount = 0;
+  const applyDismiss = (items) => items.map((i) => {
+    const off = dismissedMap[i.key] !== undefined && String(dismissedMap[i.key]) === String(i.fp);
+    if (off) dismissedCount++;
+    return { ...i, dismissed: off };
+  });
+
   const group = (id, label, all, empty, moreHref) => {
-    const items = all.filter((i) => inScope(cById.get(i.customerId)));
-    return { id, label, items, hidden: all.length - items.length, empty, moreHref };
+    const scoped = applyDismiss(all.filter((i) => inScope(cById.get(i.customerId))));
+    const items = scoped.filter((i) => !i.dismissed);
+    return { id, label, items, dismissed: scoped.length - items.length, hidden: all.length - scoped.length, empty, moreHref };
   };
 
   const groups = [
@@ -183,6 +224,7 @@ export function getTodayAlerts({ tradeOnly = true } = {}) {
   ];
 
   const total = groups.reduce((s, g) => s + g.items.length, 0);
+  const totalAll = total + dismissedCount;
   const hidden = groups.reduce((s, g) => s + g.hidden, 0);
-  return { today, settings: st, groups, missing, total, hidden };
+  return { today, settings: st, groups, missing, undated, total, totalAll, dismissed: dismissedCount, hidden };
 }

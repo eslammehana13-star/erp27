@@ -7,13 +7,14 @@
  *   - القيمة: الكمية × سعر اللست الحالي. مفيش تكلفة مخزّنة في البرنامج، فالصفحة بتتكلم عن قيمة بسعر اللست وبس — مفيش هامش ولا ربح.
  *
  * قواعد:
+ *   - "من غير بيع مسجل" مش دليل على إن الصنف بطيء، فبيتحسب قسم لوحده تحت، مش على قمة القايمة.
+ *   - العدّ الأقدم من المدة نفسها بيخرج من الإجمالي الرئيسي وبيتجمع لوحده كـ"على جرد قديم".
  *   - كل سطر شايل تاريخ العدّ اللي الكمية راكبة عليه، ولو العدّ قديم بيتعلّم عليه.
- *   - صنف بيتحرك عند تاجر من غير عدّ مينفعش يتحسب "بطيء" ولا "بيتحرك" — بيتحسب ناقص داتا ويتقال.
  *   - مفيش بيع مسجل = مش معروف آخر بيع، وبيتعرض كده صريح مش كتاريخ وهمي.
  */
 import {
   getAll, STORAGE_KEYS, getSetting, setSetting, getSelloutEffective, getDealerStock, productCodeAndDesc,
-  productFamily, getPriceHistory, isTradeDealer, localDay, localToday,
+  productFamily, getPriceHistory, getTradeDealers, localDay, localToday,
 } from './erp-data-layer.js?v=fu11';
 
 export const SLOW_DEFAULTS = { days: 90, staleDays: 30 };
@@ -42,9 +43,9 @@ export function setSlowSettings(patch = {}) {
 
 /**
  * الحساب كله.
- * بيرجع { today, settings, dealers, models, missing, uncounted, totals, hidden }
- * dealers[]: { customerId, name, code, trade, items[], qty, value, oldestCount }
- * models[]:  { productId, code, desc, family, dealers, qty, value, lastSale, daysSinceSale, oldestCount, staleDealers }
+ * بيرجع { today, settings, dealers, noSale, models, modelsNoSale, totals, oldTotals, noSaleTotals, missing, hidden }
+ * dealers[]: { customerId, name, code, trade, items[], qty, value, oldQty, oldValue, oldestCount, staleItems }
+ * models[]:  { productId, code, desc, family, dealers, qty, value, oldQty, oldValue, lastSale, daysSinceSale, soldRecently, oldestCount, staleCount, staleDealers }
  */
 export function getSlowModels(opts = {}) {
   const st = getSlowSettings();
@@ -59,6 +60,9 @@ export function getSlowModels(opts = {}) {
   const pBySku = new Map(prods.filter((p) => p.sku).map((p) => [String(p.sku).trim().toLowerCase(), p]));
   const custs = getAll(STORAGE_KEYS.CUSTOMERS);
   const cByCode = new Map(custs.filter((c) => c.code).map((c) => [normDealer(c.code), c]));
+  // نطاق التجارة: مقارنة بكود التاجر بعد التطبيع
+  const tradeSet = new Set(getTradeDealers().map(normDealer));
+  const isTrade = (c) => !tradeSet.size || tradeSet.has(normDealer(c.code));
   // تاريخ الأسعار مرة واحدة (قراءة الإعدادات لكل سطر بتتقل مع الداتا الكبيرة): آخر سعر مسجل للموديل
   const hist = getPriceHistory().models || {};
   const priceOf = (code) => {
@@ -69,11 +73,13 @@ export function getSlowModels(opts = {}) {
     return Number(best.p) || 0;
   };
 
-  // آخر بيع: لكل تاجر وصنف، ولكل صنف في أي مكان
+  // آخر بيع: لكل تاجر وصنف، ولكل صنف في أي مكان + الأكواد اللي مش في الكتالوج
   const lastSale = new Map(), lastAny = new Map(), soldByDealer = new Map();
+  const unknownCodes = new Set();
+  let unknownOps = 0;
   getSelloutEffective().forEach((o) => {
     const p = pBySku.get(String(o.code || '').trim().toLowerCase());
-    if (!p) return;
+    if (!p) { unknownOps++; if (o.code) unknownCodes.add(String(o.code).trim()); return; }
     const d = localDay(o.date);
     if (!d) return;
     const c = cByCode.get(normDealer(o.cc));
@@ -88,7 +94,7 @@ export function getSlowModels(opts = {}) {
   });
 
   let anyCount = false, uncounted = 0, noPrice = 0;
-  const allDealers = [];
+  const allDealers = [], noSale = [];
   custs.forEach((c) => {
     const counts = getDealerStock(c.id);
     const counted = new Set(counts.map((r) => r.productId));
@@ -113,31 +119,40 @@ export function getSlowModels(opts = {}) {
       const daysSinceSale = sale ? daysBetween(sale, today) : null;
       if (daysSinceSale !== null && daysSinceSale < win) return; // بيتباع في المدة → مش بطيء
       if (!(price > 0)) noPrice++;
-      items.push({
+      const row = {
+        customerId: c.id, dealerName: c.name, trade: isTrade(c),
         productId: r.productId, code, desc: cd.desc || p.name, family: productFamily(p.category),
         qty, price, value: Math.round(qty * price * 100) / 100,
         countDate, countAge, staleCount: countAge > staleDays,
         lastSale: sale, daysSinceSale, noPrice: !(price > 0),
-      });
+        oldCount: countAge > win, // العدّ نفسه أقدم من المدة اللي بنحكم بيها
+      };
+      if (!sale) noSale.push(row); else items.push(row);
     });
     if (!items.length) return;
-    items.sort((a, b) => (b.daysSinceSale === null ? 1e9 : b.daysSinceSale) - (a.daysSinceSale === null ? 1e9 : a.daysSinceSale) || b.value - a.value);
+    items.sort((a, b) => b.daysSinceSale - a.daysSinceSale || b.value - a.value);
+    const fresh = items.filter((i) => !i.oldCount), old = items.filter((i) => i.oldCount);
     allDealers.push({
-      customerId: c.id, name: c.name, code: c.code || '', trade: isTradeDealer(c.code), items,
-      qty: items.reduce((s, i) => s + i.qty, 0), value: Math.round(items.reduce((s, i) => s + i.value, 0) * 100) / 100,
+      customerId: c.id, name: c.name, code: c.code || '', trade: isTrade(c), items,
+      qty: fresh.reduce((s, i) => s + i.qty, 0), value: Math.round(fresh.reduce((s, i) => s + i.value, 0) * 100) / 100,
+      oldQty: old.reduce((s, i) => s + i.qty, 0), oldValue: Math.round(old.reduce((s, i) => s + i.value, 0) * 100) / 100,
       oldestCount: items.reduce((m, i) => (!m || i.countDate < m ? i.countDate : m), ''),
       staleItems: items.filter((i) => i.staleCount).length,
     });
   });
 
-  const dealers = allDealers.filter((d) => !tradeOnly || d.trade).sort((a, b) => b.value - a.value);
+  const dealers = allDealers.filter((d) => !tradeOnly || d.trade).sort((a, b) => b.value - a.value || b.oldValue - a.oldValue);
+  const noSaleRows = noSale.filter((r) => !tradeOnly || r.trade)
+    .sort((a, b) => b.value - a.value || String(a.countDate).localeCompare(String(b.countDate)));
   const hiddenDealers = allDealers.length - dealers.length;
 
-  // لكل صنف: كام تاجر شايله، وقد إيه من غير بيع
+  // لكل صنف: كام تاجر شايله، وقد إيه من غير بيع (من الصفوف اللي ليها بيع مسجل بس)
   const mMap = new Map();
   dealers.forEach((d) => d.items.forEach((i) => {
-    const x = mMap.get(i.productId) || { productId: i.productId, code: i.code, desc: i.desc, family: i.family, dealers: 0, qty: 0, value: 0, oldestCount: '', staleDealers: 0, price: i.price };
-    x.dealers += 1; x.qty += i.qty; x.value = Math.round((x.value + i.value) * 100) / 100;
+    const x = mMap.get(i.productId) || { productId: i.productId, code: i.code, desc: i.desc, family: i.family, dealers: 0, qty: 0, value: 0, oldQty: 0, oldValue: 0, oldestCount: '', staleDealers: 0 };
+    x.dealers += 1;
+    if (i.oldCount) { x.oldQty += i.qty; x.oldValue = Math.round((x.oldValue + i.value) * 100) / 100; }
+    else { x.qty += i.qty; x.value = Math.round((x.value + i.value) * 100) / 100; }
     if (!x.oldestCount || i.countDate < x.oldestCount) x.oldestCount = i.countDate;
     if (i.staleCount) x.staleDealers += 1;
     mMap.set(i.productId, x);
@@ -145,23 +160,45 @@ export function getSlowModels(opts = {}) {
   const models = [...mMap.values()].map((x) => {
     const sale = lastAny.get(x.productId) || null;
     const daysSinceSale = sale ? daysBetween(sale, today) : null;
-    const soldRecently = daysSinceSale !== null && daysSinceSale < win;
-    return { ...x, lastSale: sale, daysSinceSale, soldRecently, staleCount: x.oldestCount ? daysBetween(x.oldestCount, today) > staleDays : false };
-  }).sort((a, b) => (Number(a.soldRecently) - Number(b.soldRecently)) || (b.daysSinceSale === null ? 1e9 : b.daysSinceSale) - (a.daysSinceSale === null ? 1e9 : a.daysSinceSale) || b.value - a.value);
+    return {
+      ...x, lastSale: sale, daysSinceSale,
+      soldRecently: daysSinceSale !== null && daysSinceSale < win,
+      staleCount: x.oldestCount ? daysBetween(x.oldestCount, today) > staleDays : false,
+    };
+  }).sort((a, b) => (Number(a.soldRecently) - Number(b.soldRecently)) || b.daysSinceSale - a.daysSinceSale || b.value - a.value);
+
+  // لكل صنف: اللي مفيش له بيع مسجل في أي مكان
+  const mnMap = new Map();
+  noSaleRows.forEach((r) => {
+    const x = mnMap.get(r.productId) || { productId: r.productId, code: r.code, desc: r.desc, family: r.family, dealers: 0, qty: 0, value: 0, oldestCount: '', staleDealers: 0 };
+    x.dealers += 1; x.qty += r.qty; x.value = Math.round((x.value + r.value) * 100) / 100;
+    if (!x.oldestCount || r.countDate < x.oldestCount) x.oldestCount = r.countDate;
+    if (r.staleCount) x.staleDealers += 1;
+    mnMap.set(r.productId, x);
+  });
+  const modelsNoSale = [...mnMap.values()].sort((a, b) => b.value - a.value);
+
+  const freshRows = dealers.reduce((s, d) => s.concat(d.items.filter((i) => !i.oldCount)), []);
+  const oldRows = dealers.reduce((s, d) => s.concat(d.items.filter((i) => i.oldCount)), []).concat(noSaleRows.filter((r) => r.oldCount));
+  const round2 = (n) => Math.round(n * 100) / 100;
 
   if (!prods.length) missing.push('مفيش أصناف في الكتالوج لسه.');
   if (!custs.length) missing.push('مفيش تجار مسجلين.');
   if (!anyCount) missing.push('مفيش عدّ مخزون مسجل لأي تاجر — الصفحة دي محتاجة عدّ من صفحة «مخزون التجار» عشان تعرف التاجر شايل إيه.');
-  if (!getSelloutEffective().length) missing.push('مفيش عمليات سيل أوت مسجلة، فمفيش تاريخ «آخر بيع» — كل صنف شايله تاجر هيظهر إنه من غير بيع مسجل.');
+  if (!getSelloutEffective().length) missing.push('مفيش عمليات سيل أوت مسجلة، فمفيش تاريخ «آخر بيع» — كل صنف شايله تاجر هيظهر في قسم «من غير بيع مسجل».');
+  if (unknownOps) missing.push(`${unknownOps} عملية سيل أوت بكود صنف مش في الكتالوج (${unknownCodes.size} كود) — مش بتتحسب في «آخر بيع». لو دي أصناف موجودة فعلًا، ضيفها للكتالوج.`);
   if (uncounted) missing.push(`${uncounted} صنف اتباع عند تجار من غير عدّ مخزون — مش داخلين الحساب (اعمل عدّ من صفحة مخزون التجار).`);
   if (noPrice) missing.push(`${noPrice} صنف من غير سعر مسجل، فقيمته في الصفحة صفر.`);
 
   return {
-    today, settings: { days: win, staleDays, tradeOnly }, dealers, models, missing, uncounted, noPrice, hidden: { dealers: hiddenDealers },
+    today, settings: { days: win, staleDays, tradeOnly }, dealers, noSale: noSaleRows, models, modelsNoSale, missing, uncounted, noPrice, unknownOps, hidden: { dealers: hiddenDealers },
     totals: {
       dealers: dealers.length, models: models.length,
-      qty: dealers.reduce((s, d) => s + d.qty, 0),
-      value: Math.round(dealers.reduce((s, d) => s + d.value, 0) * 100) / 100,
+      qty: freshRows.reduce((s, i) => s + i.qty, 0), value: round2(freshRows.reduce((s, i) => s + i.value, 0)),
     },
+    oldTotals: {
+      rows: oldRows.length, qty: oldRows.reduce((s, i) => s + i.qty, 0), value: round2(oldRows.reduce((s, i) => s + i.value, 0)),
+    },
+    noSaleTotals: { rows: noSaleRows.length, qty: noSaleRows.reduce((s, i) => s + i.qty, 0), value: round2(noSaleRows.reduce((s, i) => s + i.value, 0)) },
   };
 }

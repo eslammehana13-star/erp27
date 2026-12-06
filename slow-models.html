@@ -11,7 +11,7 @@
   h1 { font-size: 22px; margin: 0 0 12px; }
   h2 { font-size: 16px; margin: 0 0 10px; }
   .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); overflow-x: auto; }
-  .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
   .kpi { padding: 10px 14px; flex: 1; min-width: 130px; }
   .kpi .label { font-size: 12px; } .kpi .value { font-size: 20px; } .kpi .sub { font-size: 11.5px; color: var(--muted); }
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -31,6 +31,7 @@
   .code { font-weight: 700; direction: ltr; display: inline-block; }
   .desc { display: block; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
   tr.dh td { background: #F0F2F4; font-weight: 800; border-top: 2px solid var(--border); }
+  .basis { background: #EEF0F2; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; color: #33404A; margin: 8px 0 14px; }
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
   @media (max-width: 720px) {
     table.cards thead { display: none; }
@@ -63,11 +64,12 @@
     <span class="muted" id="sm_saved"></span>
   </div>
   <p class="muted" style="margin:0 0 4px;">الصنف البطيء = التاجر شايله بكمية من آخر عدّ مخزون، ومفيش سيل أوت عليه في المدة اللي انت محدّدها. كل سطر شايل تاريخ العدّ اللي الكمية راكبة عليه، والعدّ الأقدم من 30 يوم بيتعلّم عليه «عدّ قديم».</p>
-  <p class="muted" style="margin:0;">القيمة هنا <b>بسعر اللست</b> بس — مفيش تكلفة مخزّنة في البرنامج، فالصفحة مش بتقول حاجة عن الهامش أو الربح.</p>
+  <p class="muted" style="margin:0;">الأصناف اللي مفيش لها بيع مسجل خالص بتيجي في قسم لوحدها تحت — مفيش دليل إنها بطيئة، بس مفيش دليل إنها بتتباع كمان.</p>
 </div>
 
 <div id="sm_missing"></div>
 <div class="kpis" id="sm_kpis"></div>
+<div class="basis" id="sm_basis">قيمة بضاعة واقفة بأسعار اللست الحالية شامل الضريبة — مش ربح ولا تكلفة شراء.</div>
 
 <div class="tabs" id="sm_tabs">
   <button type="button" class="secondary fbtn on" data-tab="t_dealer">🧑‍💼 لكل تاجر</button>
@@ -79,6 +81,11 @@
     <h2 id="sm_dh">التاجر شايل إيه ولسه ما اتباعش</h2>
     <div id="sm_dealers"></div>
   </div>
+  <div class="card">
+    <h2>❔ من غير بيع مسجل <span class="muted" id="sm_nsh"></span></h2>
+    <p class="muted" style="margin:0 0 6px;">بضاعة واقفة عند التجار ومفيش عليها أي عملية سيل أوت في الشيت — مش دليل إنها بطيئة، ممكن تكون بتتباع بره الشيت أو كودها مش مربوط. راجعها قبل ما تبني عليها عرض.</p>
+    <div id="sm_nosale"></div>
+  </div>
 </div>
 
 <div class="panel" id="t_model">
@@ -87,16 +94,21 @@
     <p class="muted" style="margin:0 0 6px;">الترتيب بالأقدم بيعاً في أي مكان. «تجار شايلينه» = عدد التجار اللي عندهم منه كمية من آخر عدّ. الصنف اللي لسه بيتباع عند تاجر تاني بيتعلّم «بيتباع عند حد تاني» — يعني مش مرشح برومو، المشكلة عند تاجر واحد بس.</p>
     <div id="sm_models"></div>
   </div>
+  <div class="card">
+    <h2>❔ أصناف من غير بيع مسجل في أي مكان <span class="muted" id="sm_nmh"></span></h2>
+    <div id="sm_models_nosale"></div>
+  </div>
 </div>
 
 <script type="module">
 import { esc } from './erp-data-layer.js?v=fu11';
-import { getSlowModels, getSlowSettings, setSlowSettings } from './slow-models.js?v=2';
+import { getSlowModels, getSlowSettings, setSlowSettings } from './slow-models.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 const dmy = (d) => { const s = String(d || ''); if (!/^\d{4}-\d{2}-\d{2}/.test(s)) return '-'; const [y, m, dd] = s.slice(0, 10).split('-'); return `${dd}/${m}/${y}`; };
 const agoDays = (n) => (n === null || n === undefined ? '<span class="muted">مفيش بيع مسجل</span>' : n === 0 ? 'النهاردة' : `<b>${fmt(n)}</b> يوم`);
+const countCell = (i) => `${dmy(i.countDate)} <span class="badge ${i.staleCount ? 'stale' : 'none'}">${i.staleCount ? `عدّ قديم (${fmt(i.countAge)} يوم)` : `${fmt(i.countAge)} يوم`}</span>${i.oldCount ? ' <span class="badge stale">أقدم من المدة</span>' : ''}`;
 
 let DATA = null;
 function paintSettings() {
@@ -113,22 +125,24 @@ function saved(txt) {
 function render() {
   DATA = getSlowModels();
   paintSettings();
-  const S = DATA.settings, T = DATA.totals;
+  const S = DATA.settings, T = DATA.totals, O = DATA.oldTotals, N = DATA.noSaleTotals;
   $('sm_missing').innerHTML = DATA.missing.length
     ? `<div class="card" style="border-inline-start:5px solid var(--warn-border);"><b>⚠ اللي ناقص:</b><ul style="margin:6px 0 0;padding-inline-start:18px;">${DATA.missing.map((m) => `<li class="muted" style="font-size:13px;">${esc(m)}</li>`).join('')}</ul></div>`
     : '';
   $('sm_kpis').innerHTML = [
     ['تجار عندهم أصناف بطيئة', fmt(T.dealers), DATA.settings.tradeOnly ? 'التجارة بس' : 'كل التجار'],
     ['أصناف بطيئة', fmt(T.models), `مفيش بيع في آخر ${fmt(S.days)} يوم`],
-    ['قطع واقفة', fmt(T.qty), 'من آخر عدّ مخزون'],
-    ['القيمة بسعر اللست', fmt(T.value), 'مش ربح — قيمة بس'],
+    ['قطع واقفة', fmt(T.qty), 'من عدّ جوّه المدة'],
+    ['القيمة بسعر اللست', fmt(T.value), 'عدّ جوّه المدة بس'],
+    ['على جرد قديم', `${fmt(O.qty)} قطعة`, `${fmt(O.value)} — عدّ أقدم من ${fmt(S.days)} يوم`],
+    ['من غير بيع مسجل', `${fmt(N.qty)} قطعة`, `${fmt(N.value)} — ${fmt(N.rows)} سطر، تحت`],
   ].map(([l, v, sub]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="sub">${esc(sub)}</div></div>`).join('')
     + (DATA.hidden.dealers ? `<div class="kpi"><div class="label">برّه التجارة</div><div class="value">${fmt(DATA.hidden.dealers)}</div><div class="sub">تاجر عنده بطيء — شيل علامة «التجارة بس»</div></div>` : '');
 
   // ---- لكل تاجر ----
-  $('sm_dh').innerHTML = `التاجر شايل إيه ولسه ما اتباعش <span class="muted">(${fmt(T.dealers)} تاجر · ${fmt(S.days)} يوم)</span>`;
+  $('sm_dh').innerHTML = `التاجر شايل إيه ولسه ما اتباعش <span class="muted">(${fmt(T.dealers)} تاجر · ${fmt(S.days)} يوم · الإجماليات على عدّ جوّه المدة بس)</span>`;
   $('sm_dealers').innerHTML = DATA.dealers.length ? `<table class="cards"><thead><tr><th>الصنف</th><th>الفاميلي</th><th>الكمية</th><th>القيمة بسعر اللست</th><th>آخر بيع للتاجر</th><th>من غير بيع</th><th>العدّ</th></tr></thead><tbody>${DATA.dealers.map((d) => `
-    <tr class="dh"><td colspan="7">${esc(d.name)} <span class="muted">${esc(d.code || '')} · ${fmt(d.qty)} قطعة · ${fmt(d.value)} بسعر اللست${d.staleItems ? ` · ${fmt(d.staleItems)} صنف عدّه قديم` : ''}</span></td></tr>
+    <tr class="dh"><td colspan="7">${esc(d.name)} <span class="muted">${esc(d.code || '')} · ${fmt(d.qty)} قطعة · ${fmt(d.value)} بسعر اللست${d.oldQty ? ` · على جرد قديم: ${fmt(d.oldQty)} قطعة بقيمة ${fmt(d.oldValue)}` : ''}${d.staleItems ? ` · ${fmt(d.staleItems)} صنف عدّه قديم` : ''}</span></td></tr>
     ${d.items.map((i) => `<tr>
       <td data-label="الصنف"><span class="code">${esc(i.code)}</span><span class="desc">${esc(i.desc)}</span></td>
       <td data-label="الفاميلي">${esc(i.family)}</td>
@@ -136,9 +150,21 @@ function render() {
       <td data-label="القيمة">${i.noPrice ? '<span class="bad">من غير سعر</span>' : fmt(i.value)}</td>
       <td data-label="آخر بيع">${i.lastSale ? dmy(i.lastSale) : '<span class="muted">مفيش بيع مسجل</span>'}</td>
       <td data-label="من غير بيع">${agoDays(i.daysSinceSale)}</td>
-      <td data-label="العدّ">${dmy(i.countDate)} <span class="badge ${i.staleCount ? 'stale' : 'none'}">${i.staleCount ? `عدّ قديم (${fmt(i.countAge)} يوم)` : `${fmt(i.countAge)} يوم`}</span></td>
+      <td data-label="العدّ">${countCell(i)}</td>
     </tr>`).join('')}`).join('')}</tbody></table>`
     : `<p class="muted">مفيش صنف بطيء في المدة دي${DATA.settings.tradeOnly ? ' للتجارة' : ''}. جرّب تقلّل المدة أو تشيل علامة «التجارة بس».</p>`;
+
+  // ---- من غير بيع مسجل (لكل تاجر) ----
+  $('sm_nsh').textContent = `(${fmt(N.rows)} سطر · ${fmt(N.qty)} قطعة · ${fmt(N.value)} بسعر اللست)`;
+  $('sm_nosale').innerHTML = DATA.noSale.length ? `<table class="cards"><thead><tr><th>التاجر</th><th>الصنف</th><th>الفاميلي</th><th>الكمية</th><th>القيمة بسعر اللست</th><th>العدّ</th></tr></thead><tbody>${DATA.noSale.map((r) => `<tr>
+      <td data-label="التاجر">${esc(r.dealerName)}</td>
+      <td data-label="الصنف"><span class="code">${esc(r.code)}</span><span class="desc">${esc(r.desc)}</span></td>
+      <td data-label="الفاميلي">${esc(r.family)}</td>
+      <td data-label="الكمية"><b>${fmt(r.qty)}</b></td>
+      <td data-label="القيمة">${r.noPrice ? '<span class="bad">من غير سعر</span>' : fmt(r.value)}</td>
+      <td data-label="العدّ">${countCell(r)}</td>
+    </tr>`).join('')}</tbody></table>`
+    : '<p class="muted">مفيش صنف عند تاجر من غير بيع مسجل.</p>';
 
   // ---- لكل صنف ----
   $('sm_mh').innerHTML = `الأصناف اللي واقفة عند التجار <span class="muted">(${fmt(T.models)} صنف)</span>`;
@@ -146,13 +172,25 @@ function render() {
       <td data-label="الصنف"><span class="code">${esc(m.code)}</span><span class="desc">${esc(m.desc)}</span></td>
       <td data-label="الفاميلي">${esc(m.family)}</td>
       <td data-label="تجار شايلينه"><b>${fmt(m.dealers)}</b></td>
-      <td data-label="الكمية">${fmt(m.qty)}</td>
-      <td data-label="القيمة">${fmt(m.value)}</td>
+      <td data-label="الكمية">${fmt(m.qty)}${m.oldQty ? ` <span class="muted">+ ${fmt(m.oldQty)} قديم</span>` : ''}</td>
+      <td data-label="القيمة">${fmt(m.value)}${m.oldValue ? ` <span class="muted">+ ${fmt(m.oldValue)}</span>` : ''}</td>
       <td data-label="آخر بيع">${m.lastSale ? dmy(m.lastSale) : '<span class="muted">مفيش بيع مسجل</span>'}</td>
       <td data-label="من غير بيع">${agoDays(m.daysSinceSale)}${m.soldRecently ? ' <span class="badge none">بيتباع عند حد تاني</span>' : ''}</td>
       <td data-label="أقدم عدّ">${dmy(m.oldestCount)} ${m.staleCount ? '<span class="badge stale">قديم</span>' : ''}${m.staleDealers ? ` <span class="muted">${fmt(m.staleDealers)} تاجر</span>` : ''}</td>
     </tr>`).join('')}</tbody></table>`
     : `<p class="muted">مفيش صنف بطيء في المدة دي.</p>`;
+
+  // ---- من غير بيع مسجل (لكل صنف) ----
+  $('sm_nmh').textContent = `(${fmt(DATA.modelsNoSale.length)} صنف)`;
+  $('sm_models_nosale').innerHTML = DATA.modelsNoSale.length ? `<table class="cards"><thead><tr><th>الصنف</th><th>الفاميلي</th><th>تجار شايلينه</th><th>الكمية</th><th>القيمة بسعر اللست</th><th>أقدم عدّ</th></tr></thead><tbody>${DATA.modelsNoSale.map((m) => `<tr>
+      <td data-label="الصنف"><span class="code">${esc(m.code)}</span><span class="desc">${esc(m.desc)}</span></td>
+      <td data-label="الفاميلي">${esc(m.family)}</td>
+      <td data-label="تجار شايلينه"><b>${fmt(m.dealers)}</b></td>
+      <td data-label="الكمية">${fmt(m.qty)}</td>
+      <td data-label="القيمة">${fmt(m.value)}</td>
+      <td data-label="أقدم عدّ">${dmy(m.oldestCount)} ${m.staleCount ? '<span class="badge stale">قديم</span>' : ''}</td>
+    </tr>`).join('')}</tbody></table>`
+    : '<p class="muted">مفيش صنف من غير بيع مسجل.</p>';
 }
 
 $('sm_days').addEventListener('change', () => { setSlowSettings({ days: $('sm_days').value }); render(); saved('اتحفظ ✅'); });

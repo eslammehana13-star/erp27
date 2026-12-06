@@ -98,17 +98,20 @@ const seed = {
   await p.screenshot({ path: SHOT });
 
   // ---- تغيير الحدود ----
-  await p.evaluate(() => { const el = document.getElementById('al_ratio'); el.value = '98'; el.dispatchEvent(new Event('change')); });
+  await p.evaluate(() => { const el = document.getElementById('al_ratio'); el.value = '98'; el.dispatchEvent(new Event('input')); });
+  await sleep(300); await p.click('#al_save');
   await sleep(400);
   R = await read();
   ok(R.credit.items.length === 1 && R.credit.items[0].includes('تاجر متعدي'), 'نسبة 98%: القريب (95%) خرج والمتعدّي فضل', R.credit.items);
 
-  await p.evaluate(() => { const el = document.getElementById('al_days'); el.value = '1'; el.dispatchEvent(new Event('change')); });
+  await p.evaluate(() => { const el = document.getElementById('al_days'); el.value = '1'; el.dispatchEvent(new Event('input')); });
+  await sleep(300); await p.click('#al_save');
   await sleep(400);
   R = await read();
   ok(R.soon.items.length === 0, 'أيام = 1: مفيش شيك «قريب» (111 فاضل 3 أيام)', R.soon);
 
-  await p.evaluate(() => { const el = document.getElementById('al_months'); el.value = '6'; el.dispatchEvent(new Event('change')); });
+  await p.evaluate(() => { const el = document.getElementById('al_months'); el.value = '6'; el.dispatchEvent(new Event('input')); });
+  await sleep(300); await p.click('#al_save');
   await sleep(400);
   R = await read();
   ok(R.stopped.items.length === 0, 'شهور = 6: مفيش وقف شراء', R.stopped);
