@@ -20,13 +20,13 @@
   .tag { display:inline-block; padding:2px 9px; border-radius:10px; font-size:12px; font-weight:700; }
   .t-code { background:#E8F6EF; color:#1B8A5A; } .t-name { background:#FFF4D6; color:#7A5A19; } .t-none { background:#EEE; color:#555; }
 </style>
-<link rel="stylesheet" href="theme.css?v=live3">
+<link rel="stylesheet" href="theme.css?v=live4">
 <script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live7"></script>
+<script src="theme.js?v=live9"></script>
 </head>
 <body>
 <nav></nav>
-<h1>📦 مطابقة طلبيات الساب مع البرنامج</h1>
+<h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z"/><path d="M4 7.5 12 11.5l8-4"/><path d="M12 11.5v9"/></svg> مطابقة طلبيات الساب مع البرنامج</h1>
 <div class="card">
   <p class="muted" style="margin:0 0 8px">اختار ملف الطلبيات (xlsx). بيتقرا شيت Format بس، على جهازك، ومبيتبعتش ولا بيتحفظ. المطابقة برقم الساب (Sales Document) اللي كتبته على الأوردر، والصنف بالـ Material = كود الصنف (SKU).</p>
   <input type="file" id="file" accept=".xlsx"> <span class="muted" id="info"></span>
@@ -89,7 +89,7 @@ function compare(sap) {
   em.forEach((o, no) => { if (!sap.orders.has(no)) onlyErp.push({ o, cust: (custs.get(o.customerId) || {}).name || '', no }); });
   return { onlySap, onlyErp, qtyDiff, valDiff, rates: impliedRates(sap, custs), noNo: noNo.length, matched: sap.orders.size - onlySap.length };
 }
-const tbl = (h, rows) => rows.length ? `<table><thead><tr>${h.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>` : '<p class="good">✔ مفيش</p>';
+const tbl = (h, rows) => rows.length ? `<table><thead><tr>${h.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>` : '<p class="good"><i class="ic" data-ic="check"></i> مفيش</p>';
 function render(sap) {
   const r = compare(sap);
   LAST_RATES = r.rates || [];
@@ -112,12 +112,12 @@ document.addEventListener('click', (e) => {
   updateCustomer(cust.id, { discountRate: rate });
   const row = (LAST_RATES || []).find((x) => x.cust && x.cust.id === cust.id);
   logAudit('', 'اعتماد نسبة خصم من مطابقة الساب', `${cust.name} (${cust.code || cust.acc || cust.id}): النسبة من ${before}% لـ ${rate}% — ${row ? row.inl + ' سطر محسوب من ' + row.n + '، الثقة ' + row.conf + '%' : 'من غير تفاصيل سطور'} — اتعملت بكليك إسلام نفسه`);
-  alert(`اتحطت نسبة ${rate}% لـ ${cust.name} ✅ (اتسجلت في سجل التغييرات)`);
+  alert(`اتحطت نسبة ${rate}% لـ ${cust.name}  (اتسجلت في سجل التغييرات)`);
   if (LAST_SAP) render(LAST_SAP);
 });
 $('file').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  try { const sap = parse(await readXlsx(await f.arrayBuffer())); LAST_SAP = sap; $('info').textContent = ' ✔ ' + f.name; render(sap); } catch (err) { alert('⚠ ' + (err.message || err)); }
+  try { const sap = parse(await readXlsx(await f.arrayBuffer())); LAST_SAP = sap; $('info').textContent = '  ' + f.name; render(sap); } catch (err) { alert(' ' + (err.message || err)); }
 });
 </script>
 </body>

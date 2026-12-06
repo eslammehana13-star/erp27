@@ -21,21 +21,21 @@
   .head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; } .head b { font-size: 17px; }
   @media print { body { background: #fff; padding: 0; } .noprint, nav, #nav, aside { display: none !important; } .card { border: none; padding: 0; } }
 </style>
-<link rel="stylesheet" href="theme.css?v=live3">
+<link rel="stylesheet" href="theme.css?v=live4">
 <script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live7"></script>
+<script src="theme.js?v=live9"></script>
 </head>
 <body>
 <nav class="noprint"></nav>
-<h1 class="noprint">🧮 كشف حساب التاجر</h1>
+<h1 class="noprint"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4.5" width="16" height="15" rx="2"/><path d="M8 8v8M12 8v8M16 8v8"/><path d="M6 10.5h12M6 14h12"/></svg> كشف حساب التاجر</h1>
 <div class="card noprint">
   <div class="ctl">
     <label class="f">التاجر<select id="cust" style="min-width:240px"></select></label>
     <label class="f">من<input type="date" id="from"></label>
     <label class="f">إلى<input type="date" id="to"></label>
     <label class="f">شهر سريع<input type="month" id="month"></label>
-    <button id="bPrint">🖨 طباعة / PDF</button>
-    <button id="bCopy" class="secondary">📋 نسخ للواتساب</button>
+    <button id="bPrint"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V4h10v5"/><path d="M5 9h14v7h-3v4H8v-4H5z"/><path d="M8 13h8"/></svg> طباعة / PDF</button>
+    <button id="bCopy" class="secondary"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5H6v15.5h12V5h-2.5"/><path d="M8.5 4.5h7V7h-7z"/><path d="M9 11.5h6M9 15h6"/></svg> نسخ للواتساب</button>
   </div>
   <p class="muted" id="note" style="margin:8px 0 0"></p>
 </div>
@@ -95,7 +95,7 @@ function build() {
   const debit = lines.filter((r) => r.a > 0).reduce((q, r) => q + r.a, 0), credit = -lines.filter((r) => r.a < 0).reduce((q, r) => q + r.a, 0);
   const skipped = all.filter((r) => r.und && r.dt > sapTo && (!from || true));
   const skipSum = skipped.reduce((q, r) => q + r.a, 0);
-  const skipHtml = skipped.length ? `<p class="bad" style="white-space:normal">⚠ ${skipped.length} حركة من غير تاريخ في الساب (مجموعها ${fmt(skipSum)}) محسوبة في آخر الشهر (${esc(s.asOf)}) ومش داخلة في الفترة دي، فرصيد الكشف ممكن يختلف عن الساب لحد ما الفترة توصل آخر الشهر.</p>` : '';
+  const skipHtml = skipped.length ? `<p class="bad" style="white-space:normal"><i class="ic" data-ic="warn"></i> ${skipped.length} حركة من غير تاريخ في الساب (مجموعها ${fmt(skipSum)}) محسوبة في آخر الشهر (${esc(s.asOf)}) ومش داخلة في الفترة دي، فرصيد الكشف ممكن يختلف عن الساب لحد ما الفترة توصل آخر الشهر.</p>` : '';
   const name = names.get(s.customerId) || s.sapName;
   const firstReal = all.find((r) => !r.dt.startsWith('0000')) || all.find((r) => r.d);
   const firstDt = from || (firstReal ? (firstReal.dt.startsWith('0000') ? firstReal.d : firstReal.dt) : '');
@@ -121,7 +121,7 @@ $('bCopy').addEventListener('click', async () => {
   const L = [`كشف حساب: ${cur.name}`, cur.source, `الفترة: ${cur.from} إلى ${cur.to}`, `رصيد أول الفترة: ${fmt(cur.opening)}`, ''];
   cur.lines.forEach((r) => L.push(`${r.und ? '(بدون تاريخ)' : r.dt.startsWith('0000') ? (r.d || '') : r.dt === '9999-12-31' ? '' : r.dt} | ${r.src === 'erp' ? r.t : typeLabel(r.t)}${r.doc ? ' ' + r.doc : ''} | ${r.a > 0 ? 'مدين ' + fmt(r.a) : 'دائن ' + fmt(-r.a)} | الرصيد ${fmt(r.run)}`));
   L.push('', `إجمالي مدين: ${fmt(cur.debit)}`, `إجمالي دائن: ${fmt(cur.credit)}`, `رصيد آخر الفترة: ${fmt(cur.closing)}`); if (cur.skipNote) L.push(cur.skipNote); L.push('', CAVEAT);
-  try { await navigator.clipboard.writeText(L.join('\n')); alert('تم النسخ ✅'); } catch { alert('تعذّر النسخ التلقائي'); }
+  try { await navigator.clipboard.writeText(L.join('\n')); alert('تم النسخ '); } catch { alert('تعذّر النسخ التلقائي'); }
 });
 build();
 </script>

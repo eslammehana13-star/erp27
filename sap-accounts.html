@@ -20,13 +20,13 @@
   .tag { display:inline-block; padding:2px 9px; border-radius:10px; font-size:12px; font-weight:700; }
   .t-code { background:#E8F6EF; color:#1B8A5A; } .t-name { background:#FFF4D6; color:#7A5A19; } .t-none { background:#EEE; color:#555; }
 </style>
-<link rel="stylesheet" href="theme.css?v=live3">
+<link rel="stylesheet" href="theme.css?v=live4">
 <script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live7"></script>
+<script src="theme.js?v=live9"></script>
 </head>
 <body>
 <nav></nav>
-<h1>🔄 حسابات الساب الشهرية</h1>
+<h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3"/><path d="M17.5 4v3.5H14"/><path d="M6.5 20v-3.5H10"/></svg> حسابات الساب الشهرية</h1>
 <div class="card">
   <p class="muted" style="margin:0 0 8px">اختار ملف حسابات الساب (xlsx). الملف بيتقرا على جهازك بس ومبيتبعتش ولا بيتحفظ. اللي بيتحفظ بس أرصدة وحركات العملاء اللي إنت تأكدهم.</p>
   <input type="file" id="file" accept=".xlsx">
@@ -35,8 +35,8 @@
 <div class="card" id="matchCard" style="display:none">
   <h2>١) مطابقة العملاء</h2>
   <p class="muted" id="matchSummary"></p>
-  <table><thead><tr><th>✔</th><th>حساب الساب</th><th>اسم الساب</th><th>رصيد الساب</th><th>العميل في البرنامج</th><th>المطابقة</th></tr></thead><tbody id="matchBody"></tbody></table>
-  <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button id="btnSave">💾 احفظ المؤكَّدين فقط</button><span class="muted" id="saveInfo"></span></div>
+  <table><thead><tr><th><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5 9.5 17.5 19.5 6.5"/></svg></th><th>حساب الساب</th><th>اسم الساب</th><th>رصيد الساب</th><th>العميل في البرنامج</th><th>المطابقة</th></tr></thead><tbody id="matchBody"></tbody></table>
+  <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button id="btnSave"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11l3.5 3.5V19.5H5z"/><path d="M8 4.5v5h7v-5"/><path d="M8 19.5v-5h8v5"/></svg> احفظ المؤكَّدين فقط</button><span class="muted" id="saveInfo"></span></div>
 </div>
 <div class="card" id="checkCard" style="display:none">
   <h2>٢) مقارنة الأرصدة: الساب مقابل البرنامج</h2>
@@ -47,7 +47,7 @@
   <h2>٣) الرصيد الافتتاحي من الساب (تاريخ القطع)</h2>
   <p class="muted">رصيد الساب في تاريخ القطع بيبقى الرصيد الافتتاحي للتاجر في البرنامج، وحركات البرنامج بتتحسب فوقه من اليوم اللي بعده. اكتب تاريخ القطع بنفسك (مش بيتحط تلقائي). لازم يكون في حدود ملف الساب.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><label>تاريخ القطع <input type="date" id="cutDate"></label><button id="btnCutPrev" class="secondary">معاينة</button><button id="btnCutApply" disabled>اعتمد الرصيد الافتتاحي</button></div>
-  <table style="display:none" id="cutTable"><thead><tr><th>✔</th><th>العميل</th><th>الافتتاحي الحالي في البرنامج</th><th>الافتتاحي الجديد (الساب)</th><th>تنبيه</th></tr></thead><tbody id="cutBody"></tbody></table>
+  <table style="display:none" id="cutTable"><thead><tr><th><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5 9.5 17.5 19.5 6.5"/></svg></th><th>العميل</th><th>الافتتاحي الحالي في البرنامج</th><th>الافتتاحي الجديد (الساب)</th><th>تنبيه</th></tr></thead><tbody id="cutBody"></tbody></table>
 </div>
 <script type="module">
 import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup } from './erp-data-layer.js?v=fu13';
@@ -70,10 +70,10 @@ const nextDay0 = (d) => new Date(Date.parse(d) + 86400000).toISOString().slice(0
 const erpBalAt = (id, day) => { const st = getCustomerStatementDetailed(id, { to: day }); return st ? Math.round((st.rows.length ? st.closing : st.opening) * 100) / 100 : 0; };
 /* صف الرصيد الافتتاحي (Beg Balance) = افتتاحي بتاريخ -∞ في كل الحسابات */
 const BEGDATE = '0000-01-01';
-const quotaWarn = () => { try { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } return n * 2 > 4 * 1024 * 1024 ? ' ⚠ مساحة التخزين قربت تتملي (' + (Math.round(n * 2 / 1048576 * 10) / 10) + ' ميجا). اعمل نسخة احتياطية.' : ''; } catch { return ''; } };
+const quotaWarn = () => { try { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } return n * 2 > 4 * 1024 * 1024 ? ' <i class="ic" data-ic="warn"></i> مساحة التخزين قربت تتملي (' + (Math.round(n * 2 / 1048576 * 10) / 10) + ' ميجا). اعمل نسخة احتياطية.' : ''; } catch { return ''; } };
 function putStatements(list) {
   try { localStorage.setItem(STORAGE_KEYS.SAP_STATEMENTS, JSON.stringify(list)); localStorage.setItem(STORAGE_KEYS.META, JSON.stringify({ lastUpdated: new Date().toISOString() })); return true; }
-  catch (e) { alert('⚠ تعذّر الحفظ (المساحة ممتلئة؟). اعمل نسخة احتياطية فوراً.'); return false; }
+  catch (e) { alert(' تعذّر الحفظ (المساحة ممتلئة؟). اعمل نسخة احتياطية فوراً.'); return false; }
 }
 const asOfFrom = (label) => {
   const m = /([A-Za-z]{3})[-\s]?(\d{2,4})/.exec(label || ''); if (!m) return null;
@@ -143,10 +143,10 @@ function render() {
     return { acc, cust: best ? best.id : '', how, on: how === 'code' && !acc.bad };
   });
   const opts = (sel) => `<option value="">— مش بتاعي / مش متأكد —</option>${custs.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map((c) => `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}${c.code ? ' (' + esc(c.code) + ')' : ''}</option>`).join('')}`;
-  $('matchBody').innerHTML = rowsUI.map((r, i) => `<tr data-i="${i}"><td><input type="checkbox" class="on" ${r.on ? 'checked' : ''} ${r.acc.bad ? 'disabled' : ''}></td><td dir="ltr">${esc(r.acc.account)}</td><td>${esc(r.acc.name)}</td><td class="num">${fmt(r.acc.balance)}</td><td><select class="sel">${opts(r.cust)}</select></td><td><span class="tag ${r.how === 'code' ? 't-code' : r.how === 'name' ? 't-name' : 't-none'}">${r.how === 'code' ? 'كود' : r.how === 'name' ? 'اسم قريب — أكّد' : 'مفيش'}</span>${r.acc.bad ? `<div class="bad" style="font-size:12px;white-space:normal;max-width:260px">⛔ محظور الحفظ: ${esc(r.acc.bad)}</div>` : ''}</td></tr>`).join('');
+  $('matchBody').innerHTML = rowsUI.map((r, i) => `<tr data-i="${i}"><td><input type="checkbox" class="on" ${r.on ? 'checked' : ''} ${r.acc.bad ? 'disabled' : ''}></td><td dir="ltr">${esc(r.acc.account)}</td><td>${esc(r.acc.name)}</td><td class="num">${fmt(r.acc.balance)}</td><td><select class="sel">${opts(r.cust)}</select></td><td><span class="tag ${r.how === 'code' ? 't-code' : r.how === 'name' ? 't-name' : 't-none'}">${r.how === 'code' ? 'كود' : r.how === 'name' ? 'اسم قريب — أكّد' : 'مفيش'}</span>${r.acc.bad ? `<div class="bad" style="font-size:12px;white-space:normal;max-width:260px"> محظور الحفظ: ${esc(r.acc.bad)}</div>` : ''}</td></tr>`).join('');
   const n = (h) => rowsUI.filter((r) => r.how === h).length;
   const nb = parsed.accounts.filter((a) => a.bad).length;
-  $('matchSummary').textContent = (parsed.dateFixes ? `ℹ ${parsed.dateFixes} تاريخ في الملف كان مكتوب كنص أو رقم واتحوّل لتاريخ. ` : '') + (nb ? `⛔ ${nb} حساب فشل فحص السلامة (الافتتاحي + الحركات ≠ رصيد الملخص) ومحظور حفظه، السبب جنب كل واحد. ` : '') + `${parsed.accounts.length} حساب في الملف (رصيد لحد ${parsed.asOf || parsed.label}). متطابق بالكود: ${n('code')}، اسم قريب محتاج تأكيدك: ${n('name')}، مفيش مطابقة: ${n('none')}. مفيش عميل بيتعمل من الملف، وغير المؤكَّد مبيتحفظش.`;
+  $('matchSummary').textContent = (parsed.dateFixes ? ` ${parsed.dateFixes} تاريخ في الملف كان مكتوب كنص أو رقم واتحوّل لتاريخ. ` : '') + (nb ? ` ${nb} حساب فشل فحص السلامة (الافتتاحي + الحركات ≠ رصيد الملخص) ومحظور حفظه، السبب جنب كل واحد. ` : '') + `${parsed.accounts.length} حساب في الملف (رصيد لحد ${parsed.asOf || parsed.label}). متطابق بالكود: ${n('code')}، اسم قريب محتاج تأكيدك: ${n('name')}، مفيش مطابقة: ${n('none')}. مفيش عميل بيتعمل من الملف، وغير المؤكَّد مبيتحفظش.`;
   $('matchCard').style.display = '';
 }
 $('matchBody').addEventListener('change', (e) => {
@@ -155,17 +155,17 @@ $('matchBody').addEventListener('change', (e) => {
 });
 $('file').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  try { parsed = parse(await readXlsx(await f.arrayBuffer())); $('fileInfo').textContent = ' ✔ ' + f.name; render(); }
-  catch (err) { alert('⚠ ' + (err.message || err)); }
+  try { parsed = parse(await readXlsx(await f.arrayBuffer())); $('fileInfo').textContent = '  ' + f.name; render(); }
+  catch (err) { alert(' ' + (err.message || err)); }
 });
 $('btnSave').addEventListener('click', () => {
   const chosen = [...$('matchBody').querySelectorAll('tr')].map((tr) => ({ tr, r: rowsUI[Number(tr.dataset.i)] })).filter((x) => x.tr.querySelector('.on').checked && x.tr.querySelector('.sel').value && !x.r.acc.bad);
   if (!chosen.length) { alert('اختار عميل واحد على الأقل وعلّم عليه'); return; }
   const ids = chosen.map((x) => x.tr.querySelector('.sel').value);
-  if (new Set(ids).size !== ids.length) { alert('⚠ في عميل مختار لأكتر من حساب. راجع الاختيارات.'); return; }
+  if (new Set(ids).size !== ids.length) { alert(' في عميل مختار لأكتر من حساب. راجع الاختيارات.'); return; }
   const old = getAll(STORAGE_KEYS.SAP_STATEMENTS);
   const clash = chosen.filter((x) => old.some((o) => o.customerId === x.tr.querySelector('.sel').value && o.account !== x.r.acc.account));
-  if (clash.length) { alert('⚠ العملاء دول متأكدين قبل كده على حساب ساب تاني: ' + clash.map((x) => x.r.acc.name).join('، ') + '. عميل البرنامج لازم يبقى له حساب ساب واحد. فك الأول وبعدين أكّد.'); return; }
+  if (clash.length) { alert(' العملاء دول متأكدين قبل كده على حساب ساب تاني: ' + clash.map((x) => x.r.acc.name).join('، ') + '. عميل البرنامج لازم يبقى له حساب ساب واحد. فك الأول وبعدين أكّد.'); return; }
   if (!confirm(`حفظ ${chosen.length} عميل مؤكَّد؟ الحساب اللي اتحفظ قبل كده بيتبدل بالكامل بدل ما يتضاف. (الباقي مبيتحفظش)`)) return;
   const keep = old.filter((o) => !chosen.some((x) => x.r.acc.account === o.account));
   const add = chosen.map((x) => ({ id: 'sap_' + x.r.acc.account, customerId: x.tr.querySelector('.sel').value, account: x.r.acc.account, sapName: x.r.acc.name, asOf: parsed.asOf, balance: x.r.acc.balance, rows: x.r.acc.rows, savedAt: new Date().toISOString() }));
@@ -238,13 +238,13 @@ $('btnCutPrev').addEventListener('click', () => {
   cutPlan = null; $('btnCutApply').disabled = true;
   if (!cut) { alert('اكتب تاريخ القطع'); return; }
   const over = list.filter((s) => cut > s.asOf);
-  if (over.length) { alert('⚠ تاريخ القطع بعد آخر تاريخ في ملف الساب (' + list[0].asOf + '). محتاج ملف أحدث.'); return; }
+  if (over.length) { alert(' تاريخ القطع بعد آخر تاريخ في ملف الساب (' + list[0].asOf + '). محتاج ملف أحدث.'); return; }
   const firsts = list.flatMap((s) => s.rows.filter((r) => r.t !== 'B').map((r) => sapDate(r, s))).filter((d) => d && d >= '1990');
   const first = firsts.sort()[0];
-  if (first && cut < first) { alert('⚠ تاريخ القطع قبل أول حركة في ملف الساب (' + first + '). مش هينفع.'); return; }
+  if (first && cut < first) { alert(' تاريخ القطع قبل أول حركة في ملف الساب (' + first + '). مش هينفع.'); return; }
   const cm = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c]));
   cutPlan = { cut, items: list.filter((s) => cm.has(s.customerId)).map((s) => ({ s, c: cm.get(s.customerId), nv: sapAt(s, cut), soa: soaOpenSum(s.customerId, cut) })) };
-  $('cutBody').innerHTML = cutPlan.items.map((x, i) => `<tr data-i="${i}"><td><input type="checkbox" class="cinc" checked></td><td>${esc(x.c.name)}</td><td class="num">${fmt(x.c.openingBalance)} <span class="muted">${esc(x.c.openingBalanceDate || '')}</span></td><td class="num"><b>${fmt(x.nv)}</b> <span class="muted">${esc(cut)}</span></td><td>${x.soa.n ? `<span class="bad">⚠ ${x.soa.n} تسوية SOA-OPEN قبل القطع بمجموع ${fmt(x.soa.sum)}. بعد الاعتماد بتتجاهل لأن أثرها جوه رصيد الساب.</span>` : '<span class="muted">—</span>'}</td></tr>`).join('');
+  $('cutBody').innerHTML = cutPlan.items.map((x, i) => `<tr data-i="${i}"><td><input type="checkbox" class="cinc" checked></td><td>${esc(x.c.name)}</td><td class="num">${fmt(x.c.openingBalance)} <span class="muted">${esc(x.c.openingBalanceDate || '')}</span></td><td class="num"><b>${fmt(x.nv)}</b> <span class="muted">${esc(cut)}</span></td><td>${x.soa.n ? `<span class="bad"><i class="ic" data-ic="warn"></i> ${x.soa.n} تسوية SOA-OPEN قبل القطع بمجموع ${fmt(x.soa.sum)}. بعد الاعتماد بتتجاهل لأن أثرها جوه رصيد الساب.</span>` : '<span class="muted">—</span>'}</td></tr>`).join('');
   $('cutTable').style.display = ''; $('btnCutApply').disabled = false;
 });
 $('btnCutApply').addEventListener('click', () => {
@@ -252,10 +252,10 @@ $('btnCutApply').addEventListener('click', () => {
   const chosen = [...$('cutBody').querySelectorAll('tr')].filter((tr) => tr.querySelector('.cinc').checked).map((tr) => cutPlan.items[Number(tr.dataset.i)]);
   if (!chosen.length) { alert('علّم عميل واحد على الأقل'); return; }
   if (!confirm(`هتتبدل الأرصدة الافتتاحية لـ ${chosen.length} عميل بأرصدة الساب بتاريخ ${cutPlan.cut}، وحركات البرنامج قبل التاريخ ده مش هتتحسب. هننزّل نسخة احتياطية الأول. نكمل؟`)) return;
-  try { downloadBackup(); } catch (e) { alert('⚠ النسخة الاحتياطية فشلت، اتوقفت العملية'); return; }
+  try { downloadBackup(); } catch (e) { alert(' النسخة الاحتياطية فشلت، اتوقفت العملية'); return; }
   let ok = 0;
   chosen.forEach((x) => { if (updateCustomer(x.c.id, { openingBalance: x.nv, openingBalanceDate: cutPlan.cut, openingSource: 'sap' })) ok++; });
-  alert(ok === chosen.length ? 'اتثبّت الرصيد الافتتاحي لـ ' + ok + ' عميل بتاريخ ' + cutPlan.cut + '. القيمة القديمة متسجلة في سجل العميل.' : `⚠ اتثبّت ${ok} من ${chosen.length} بس. راجع.`); $('btnCutApply').disabled = true; renderCheck();
+  alert(ok === chosen.length ? 'اتثبّت الرصيد الافتتاحي لـ ' + ok + ' عميل بتاريخ ' + cutPlan.cut + '. القيمة القديمة متسجلة في سجل العميل.' : ` اتثبّت ${ok} من ${chosen.length} بس. راجع.`); $('btnCutApply').disabled = true; renderCheck();
 });
 renderCut();
 renderCheck();

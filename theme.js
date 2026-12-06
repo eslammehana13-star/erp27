@@ -2,7 +2,7 @@ if (location.protocol === 'file:') {
   document.addEventListener('DOMContentLoaded', () => {
     const d = document.createElement('div');
     d.style.cssText = 'background:#FFF3CD;border:2px solid #FFB100;border-radius:14px;padding:12px;margin-bottom:14px;font-weight:700';
-    d.textContent = '⚠ الصفحة مفتوحة كملف مباشر، والمتصفح بيمنع تشغيل الـ modules كده. شغّل المجلد بسيرفر محلي (مثلاً: python -m http.server) أو ارفعه على استضافة.';
+    d.textContent = ' الصفحة مفتوحة كملف مباشر، والمتصفح بيمنع تشغيل الـ modules كده. شغّل المجلد بسيرفر محلي (مثلاً: python -m http.server) أو ارفعه على استضافة.';
     document.body.prepend(d);
   });
 }
@@ -31,9 +31,9 @@ if (location.protocol === 'file:') {
     }
 
     const kind = type || (
-      /✅/.test(s)
+      /تم|اتحفظ|نجح|خلص|اتسجل|اتظبط|اتضاف|اتحذف/.test(s)
         ? 'ok'
-        : /⚠|⛔|مينفعش|لازم|اكتب|الصق|أدخل|اختار|أضف|حدد/.test(s)
+        : /مينفعش|لازم|اكتب|الصق|أدخل|اختار|أضف|حدد|تعذّر|مقدرتش|غلط|خطأ/.test(s)
           ? 'warn'
           : 'info'
     );
@@ -48,7 +48,7 @@ if (location.protocol === 'file:') {
     const x = document.createElement('button');
     x.type = 'button';
     x.className = 'toast-x';
-    x.textContent = '✕';
+    x.innerHTML = (window.erpIcon ? window.erpIcon('x') : 'x');
 
     const close = () => {
       t.classList.add('out');
@@ -95,33 +95,33 @@ if (location.protocol === 'file:') {
     const HIDDEN = ['analytics.html', 'manager.html', 'supply.html', 'dealer360.html'];
     const NAV_GROUPS = [
       ['الشغل اليومي', [
-        ['index.html', '🏠 الرئيسية'],
-        ['invoices.html', '📄 الفواتير'],
-        ['customers.html', '💰 العملاء'],
-        ['balances.html', '⚖️ أرصدة البداية'],
-        ['visit.html', '🧭 زيارة تاجر'],
-        ['followups.html', '📝 سجل المتابعة'],
-        ['sap-accounts.html', '🔄 حسابات الساب'],
-        ['dealer-stock.html', '🏬 مخزون التجار'],
-        ['inventory.html', '📦 المخزون'],
-        ['checks.html', '🧾 الشيكات'],
-        ['promos.html', '🏷 العروض'],
-        ['prices.html', '💲 قايمة الأسعار'],
-        ['history.html', '📊 تاريخ المبيعات'],
+        ['index.html', ' الرئيسية'],
+        ['invoices.html', ' الفواتير'],
+        ['customers.html', ' العملاء'],
+        ['balances.html', ' أرصدة البداية'],
+        ['visit.html', ' زيارة تاجر'],
+        ['followups.html', ' سجل المتابعة'],
+        ['sap-accounts.html', ' حسابات الساب'],
+        ['dealer-stock.html', ' مخزون التجار'],
+        ['inventory.html', ' المخزون'],
+        ['checks.html', ' الشيكات'],
+        ['promos.html', ' العروض'],
+        ['prices.html', ' قايمة الأسعار'],
+        ['history.html', ' تاريخ المبيعات'],
         ['reports.html', 'التقارير'],
-        ['sap-orders.html', '🔄 مطابقة الساب'],
-        ['statement.html', '🧾 كشف الحساب'],
-        ['sellout.html', '📤 سيل أوت'],
+        ['sap-orders.html', ' مطابقة الساب'],
+        ['statement.html', ' كشف الحساب'],
+        ['sellout.html', ' سيل أوت'],
       ]],
       ['إعدادات', [
-        ['backup.html', '💾 نسخة احتياطية'],
+        ['backup.html', ' نسخة احتياطية'],
       ]],
       ['التحليل والأرقام', [
-        ['analysis.html', '🔎 نقاط الضعف'],
-        ['price-protection.html', '🛡 حماية السعر'],
-        ['targets.html', '📊 KPIs الشهر'],
-        ['dealer-targets.html', '🎯 تارجت التجار'],
-        ['present.html', '📊 عرض سريع'],
+        ['analysis.html', ' نقاط الضعف'],
+        ['price-protection.html', ' حماية السعر'],
+        ['targets.html', ' KPIs الشهر'],
+        ['dealer-targets.html', ' تارجت التجار'],
+        ['present.html', ' عرض سريع'],
       ]],
     ];
     const NAV = NAV_GROUPS.flatMap(([, items]) => items).filter(([h]) => !HIDDEN.includes(h));
@@ -375,7 +375,7 @@ if (location.protocol === 'file:') {
       async () => {
         try {
           (await load()).downloadBackup();
-          toast('تم تنزيل النسخة الاحتياطية ✅');
+          toast('تم تنزيل النسخة الاحتياطية ');
         } catch (e) {
           nativeAlert('تعذّر تنزيل النسخة الاحتياطية');
         }
@@ -404,9 +404,9 @@ if (location.protocol === 'file:') {
 
         if (r.ok && (r.added || r.voids)) {
           toast(
-            '📤 اتسحب ' +
+            ' اتسحب ' +
             r.added +
-            ' عملية جديدة من شيت البروموتر ✅'
+            ' عملية جديدة من شيت البروموتر '
           );
 
           window.dispatchEvent(
@@ -439,12 +439,12 @@ if (location.protocol === 'file:') {
           const mod = await load();
 
           if (mod.importBackup(JSON.parse(reader.result))) {
-            toast('تم استعادة النسخة الاحتياطية بنجاح ✅');
+            toast('تم استعادة النسخة الاحتياطية بنجاح ');
 
             setTimeout(() => location.reload(), 900);
           }
         } catch (err) {
-          toast('⚠ ملف غير صالح');
+          toast(' ملف غير صالح');
         }
 
         fileInput.value = '';
@@ -475,7 +475,7 @@ if (location.protocol === 'file:') {
       bar.id = 'preupdateBar';
       bar.style.cssText = 'position:sticky;top:0;z-index:9998;background:#0F5132;color:#fff;padding:8px 12px;font:600 13px Cairo,sans-serif;text-align:center;display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap';
       const when = new Date(mark).toLocaleString('en-GB');
-      bar.innerHTML = '<span>✅ أخدنا نسخة احتياطية من بياناتك قبل التحديث (' + when + ') — تقدر ترجّعها في أي وقت.</span>'
+      bar.innerHTML = '<span> أخدنا نسخة احتياطية من بياناتك قبل التحديث (' + when + ') — تقدر ترجّعها في أي وقت.</span>'
         + '<a href="backup.html" style="color:#fff;text-decoration:underline;">استعادة النسخة الاحتياطية</a>'
         + '<a href="old/index.html" style="color:#fff;text-decoration:underline;">رجوع للنسخة القديمة</a>'
         + '<button type="button" id="preupdateOk" style="background:#fff;color:#0F5132;border:none;border-radius:6px;padding:4px 10px;font-weight:700;cursor:pointer;">تم</button>';
@@ -777,4 +777,71 @@ if (location.protocol === 'file:') {
 
   window.erpIcon = svgFor;
   window.erpIconSweep = run;
+})();
+
+/* ===== رسم <i class="ic" data-ic="..."> كأيقونة SVG ===== */
+(function () {
+  function paint(el) {
+    var k = el.getAttribute && el.getAttribute('data-ic');
+    if (!k) return;
+    el.innerHTML = (window.erpIcon ? window.erpIcon(k) : '');
+    el.removeAttribute('data-ic');
+    el.setAttribute('aria-hidden', 'true');
+  }
+  var MARK = /(?:<i class="ic" data-ic="([a-z_]+)"><\/i>)|(?:&lt;i class="ic" data-ic="([a-z_]+)"&gt;&lt;\/i&gt;)/g;
+
+  // بعض الرسائل بتتحط كنص (textContent) فالماركب بيظهر زي ما هو — بنحوّله لأيقونة هنا
+  function cleanText(node) {
+    var v = node.nodeValue;
+    if (!v || v.indexOf('class="ic"') < 0) return;
+    var frag = document.createDocumentFragment(), last = 0, m;
+    MARK.lastIndex = 0;
+    while ((m = MARK.exec(v))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(v.slice(last, m.index)));
+      var k = m[1] || m[2];
+      var sp = document.createElement('i');
+      sp.className = 'ic';
+      sp.innerHTML = (window.erpIcon ? window.erpIcon(k) : '');
+      sp.setAttribute('aria-hidden', 'true');
+      frag.appendChild(sp);
+      last = m.index + m[0].length;
+    }
+    if (!last) return;
+    if (last < v.length) frag.appendChild(document.createTextNode(v.slice(last)));
+    if (node.parentNode) node.parentNode.replaceChild(frag, node);
+  }
+
+  function run(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { cleanText(root); return; }
+    if (!root.querySelectorAll) return;
+    if (root.nodeType === 1 && root.matches && root.matches('i.ic[data-ic]')) paint(root);
+    var list = root.querySelectorAll('i.ic[data-ic]');
+    for (var i = 0; i < list.length; i++) paint(list[i]);
+    var tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        return (n.nodeValue && n.nodeValue.indexOf('class="ic"') >= 0) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    var found = [], n2;
+    while ((n2 = tw.nextNode())) found.push(n2);
+    for (var j = 0; j < found.length; j++) cleanText(found[j]);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { run(document.body); });
+  } else {
+    run(document.body);
+  }
+  try {
+    var mo = new MutationObserver(function (muts) {
+      for (var i = 0; i < muts.length; i++) {
+        var add = muts[i].addedNodes;
+        for (var j = 0; j < add.length; j++) if (add[j].nodeType === 1 || add[j].nodeType === 3) run(add[j]);
+      }
+    });
+    document.addEventListener('DOMContentLoaded', function () {
+      if (document.body) mo.observe(document.body, { childList: true, subtree: true });
+    });
+    if (document.body) mo.observe(document.body, { childList: true, subtree: true });
+  } catch (e) {}
 })();

@@ -49,17 +49,17 @@
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
   nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
 </style>
-<link rel="stylesheet" href="theme.css?v=live3">
+<link rel="stylesheet" href="theme.css?v=live4">
 <script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live7"></script>
+<script src="theme.js?v=live9"></script>
 </head>
 <body>
 <nav>
-  <a href="index.html">🏠 الرئيسية</a>
-  <a href="customers.html" class="active">💰 العملاء</a>
+  <a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a>
+  <a href="customers.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7h6l1.5-3h-9z"/><path d="M8.5 7C6.5 9.5 5 11.6 5 14a7 7 0 0 0 14 0c0-2.4-1.5-4.5-3.5-7z"/></svg> العملاء</a>
 </nav>
 
-<h1>📝 سجل المتابعة</h1>
+<h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 9-9-3-3-9 9z"/><path d="M14 6l3 3"/></svg> سجل المتابعة</h1>
 
 <div class="kpis">
   <div class="kpi"><div class="label">متابعات النهاردة</div><div class="value" id="kToday">0</div></div>
@@ -69,7 +69,7 @@
 </div>
 
 <div class="card">
-  <h2>📌 متابعات النهاردة والمتأخرة</h2>
+  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s6-5.5 6-10a6 6 0 1 0-12 0c0 4.5 6 10 6 10z"/><circle cx="12" cy="10" r="2.2"/></svg> متابعات النهاردة والمتأخرة</h2>
   <div id="dueBox"></div>
 </div>
 
@@ -77,10 +77,10 @@
   <div class="row" style="margin-bottom:8px;">
     <select id="fDealer" style="min-width:200px;"></select>
     <select id="fStatus"><option value="">كل الحالات</option><option value="open">مفتوح</option><option value="waiting">مستني رد التاجر</option><option value="done">اتحلت</option></select>
-    <button type="button" id="btnAdd">➕ سجل متابعة</button>
-    <button type="button" class="secondary" id="btnExport">📋 تصدير المتابعات</button>
+    <button type="button" id="btnAdd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> سجل متابعة</button>
+    <button type="button" class="secondary" id="btnExport"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5H6v15.5h12V5h-2.5"/><path d="M8.5 4.5h7V7h-7z"/><path d="M9 11.5h6M9 15h6"/></svg> تصدير المتابعات</button>
   </div>
-  <h2>📜 السجل</h2>
+  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 9h6M9 12.5h6M9 16h4"/></svg> السجل</h2>
   <table>
     <thead><tr><th>التاريخ</th><th>التاجر</th><th>النوع</th><th>اللي اتعمل</th><th>الخطوة الجاية</th><th>موعدها</th><th>الحالة</th><th></th></tr></thead>
     <tbody id="logBody"></tbody>
@@ -117,7 +117,7 @@ function render() {
     <td>${esc(String(f.date || '').slice(0, 10))}</td><td>${esc(names.get(f.customerId) || '(محذوف)')}</td><td>${esc(f.type)}</td>
     <td style="white-space:normal;min-width:160px;">${esc(f.done || '-')}</td><td style="white-space:normal;min-width:160px;">${esc(f.next || '-')}</td>
     <td>${esc(f.nextDate || '-')}</td><td><span class="badge ${f.status === 'done' ? 'cash' : f.status === 'waiting' ? 'late' : 'credit'}">${esc(FU_STATUS[f.status] || f.status)}</span></td>
-    <td class="row-actions">${f.status !== 'done' ? `<button data-done="${esc(f.id)}">✔ اتحلت</button>` : `<button class="secondary" data-reopen="${esc(f.id)}">↩ إعادة فتح</button>`}<button class="danger" data-del="${esc(f.id)}">حذف</button></td></tr>`).join('');
+    <td class="row-actions">${f.status !== 'done' ? `<button data-done="${esc(f.id)}"> اتحلت</button>` : `<button class="secondary" data-reopen="${esc(f.id)}"> إعادة فتح</button>`}<button class="danger" data-del="${esc(f.id)}">حذف</button></td></tr>`).join('');
 }
 $('logBody').addEventListener('click', (e) => {
   const d = e.target.closest('[data-done]'), x = e.target.closest('[data-del]');

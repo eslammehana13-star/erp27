@@ -35,14 +35,14 @@ function withdrawals(customerId, from, to, ctx) {
   });
 }
 
-const titleBlock = (name, code, year, from, to, extra) => [['تقرير تارجت التاجر', name], ['كود التاجر', code || ''], ['السنة', year], ['المدة (للمسحوبات)', `${from || 'البداية'} ← ${to || today()}`], ['أساس القيم', 'صافي بعد خصم التاجر ÷1.14 (والـ Slabs صافية زي ما هي)'], ...(extra || []), []];
+const titleBlock = (name, code, year, from, to, extra) => [['تقرير تارجت التاجر', name], ['كود التاجر', code || ''], ['السنة', year], ['المدة (للمسحوبات)', `${from || 'البداية'} <i class="ic" data-ic="left"></i> ${to || today()}`], ['أساس القيم', 'صافي بعد خصم التاجر ÷1.14 (والـ Slabs صافية زي ما هي)'], ...(extra || []), []];
 const W_COLS = [12, 14, 14, 16, 46, 9, 14, 16, 8];
 const W_HEAD = ['تاريخ التسليم', 'رقم الفاتورة', 'رقم الطلبية', 'الكود', 'الصنف', 'الكمية', 'سعر الوحدة بعد الخصم (شامل)', 'القيمة صافي', 'النوع'];
 const wRow = (w) => [w.date, w.invoiceNo, w.orderNo, w.code, w.name, w.qty, w.unit, w.net, w.kind];
 const monthsOf = (p) => Array.from({ length: 12 }, (_, i) => [MONTHS[i], p.target.monthly[0][i] || '', p.target.monthly[1][i] || '', p.target.monthly[2][i] || '', p.achieved.monthly[i] || 0]);
 const reachedTxt = (p) => (p.reachedCount ? DEALER_SLAB_NAMES[p.reachedCount - 1] : 'لسه تحت Slab 1');
 
-/** ← { error } أو { sheets, fileName, info } */
+/** <i class="ic" data-ic="left"></i> { error } أو { sheets, fileName, info } */
 export function buildDealerReport({ scope, customerId, year, from, to }) {
   const ctx = ctxBuild(), cMap = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c])), sheets = [];
 

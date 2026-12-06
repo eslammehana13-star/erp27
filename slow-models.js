@@ -117,7 +117,7 @@ export function getSlowModels(opts = {}) {
       const countAge = daysBetween(countDate, today);
       const sale = lastSale.get(`${c.id}|${r.productId}`) || null;
       const daysSinceSale = sale ? daysBetween(sale, today) : null;
-      if (daysSinceSale !== null && daysSinceSale < win) return; // بيتباع في المدة → مش بطيء
+      if (daysSinceSale !== null && daysSinceSale < win) return; // بيتباع في المدة  مش بطيء
       if (!(price > 0)) noPrice++;
       const row = {
         customerId: c.id, dealerName: c.name, trade: isTrade(c),

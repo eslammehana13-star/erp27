@@ -1,12 +1,12 @@
 /**
- * قارئ قايمة الأسعار الشهرية (xlsx → أصناف بسعر).
+ * قارئ قايمة الأسعار الشهرية (xlsx <i class="ic" data-ic="right"></i> أصناف بسعر).
  *
  * الفكرة: شيتات القايمة مش متساوية — فيها صفوف عناوين أقسام مدمجة، وصفوف هيدر بتتكرر
  * بأعمدة مختلفة (Size / Capacity / Gross Litre …)، وشيت المسحوب فيه عمود PXX زيادة.
  * فبنكتشف صف الهيدر من وجود خلية اسمها Model، ونربط الأعمدة بالاسم مش بالترتيب،
  * وأي عمود زيادة بنتجاهله. مفيش أي خرائط أعمدة يدوية.
  *
- * parseWorkbook(sheets, {fileName}) ← {
+ * parseWorkbook(sheets, {fileName}) <i class="ic" data-ic="left"></i> {
  *   fileName, listDate, entries: [...], sheets: [{ name, entries, skipped, sections }], warnings
  * }
  * مطابقة الأكواد بالظبط: مفيش lowercase ولا قص حروف ولا أقرب موديل. كود مالوش مثيل = «مش في القايمة».

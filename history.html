@@ -30,13 +30,13 @@
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
   .box { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: #fff; }
 </style>
-<link rel="stylesheet" href="theme.css?v=live3">
+<link rel="stylesheet" href="theme.css?v=live4">
 <script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live7"></script>
+<script src="theme.js?v=live9"></script>
 </head>
 <body>
 <nav></nav>
-<h1>📊 تاريخ المبيعات</h1>
+<h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V13M9 20V9M14 20V15M19 20V6"/><path d="M3 20h18"/></svg> تاريخ المبيعات</h1>
 
 <div class="card">
   <h2>١) استيراد ملف التاريخ</h2>
@@ -51,8 +51,8 @@
 </div>
 
 <div class="tabs" id="hTabs">
-  <button type="button" class="secondary fbtn on" data-htab="hCmpPanel">📈 المقارنة</button>
-  <button type="button" class="secondary fbtn" data-htab="hFcPanel">🔮 التوقع</button>
+  <button type="button" class="secondary fbtn on" data-htab="hCmpPanel"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18l5-5 3.5 3 7-8"/><path d="M15 8h4.5v4.5"/></svg> المقارنة</button>
+  <button type="button" class="secondary fbtn" data-htab="hFcPanel"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="11" r="6"/><path d="M6.5 19.5h11"/><path d="M9.5 9a3.2 3.2 0 0 1 4-1.6"/></svg> التوقع</button>
 </div>
 
 <div class="card panel on" id="hCmpPanel">
@@ -70,7 +70,7 @@
   <div class="row">
     <label class="f" style="max-width:170px;">شهر التوقع<input type="month" id="fMonth"></label>
     <span class="muted" id="fNote"></span>
-    <button type="button" id="fDl">⬇ نزّل التوقع (xlsx)</button>
+    <button type="button" id="fDl"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> نزّل التوقع (xlsx)</button>
   </div>
   <div id="fOut"></div>
 </div>
@@ -92,7 +92,7 @@ $('hFile').addEventListener('change', async (e) => {
     const json = JSON.parse(txt);
     PENDING = json;
     const v = validateSalesHistory(json);
-    $('hMsg').textContent = ' ✔ ' + f.name;
+    $('hMsg').textContent = '  ' + f.name;
     const months = v.months;
     $('hPrev').innerHTML = `
       <div class="kpis">
@@ -100,15 +100,15 @@ $('hFile').addEventListener('change', async (e) => {
         <div class="kpi"><div class="label">عميل-شهر</div><div class="value">${fmt(v.counts.dealerMonth)}</div></div>
         <div class="kpi"><div class="label">موديل-شهر</div><div class="value">${fmt(v.counts.modelMonth)}</div></div>
         <div class="kpi"><div class="label">عميل-موديل-شهر</div><div class="value">${fmt(v.counts.dealerModelMonth)}</div></div>
-        <div class="kpi"><div class="label">المدة</div><div class="value" style="font-size:14px">${esc(v.range ? v.range[0] + ' ← ' + v.range[1] : '—')}</div></div>
+        <div class="kpi"><div class="label">المدة</div><div class="value" style="font-size:14px">${esc(v.range ? v.range[0] + ' <i class="ic" data-ic="left"></i> ' + v.range[1] : '—')}</div></div>
         <div class="kpi"><div class="label">حجمه في التخزين</div><div class="value" style="font-size:16px">${Math.round(v.bytes / 1024)} كيلو</div></div>
       </div>
-      ${v.errors.length ? `<div class="box"><b class="bad">⚠ الملف فيه مشاكل:</b><ul>${v.errors.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-      ${v.badKeys.length ? `<div class="box"><b class="bad">⚠ ${v.badKeys.length} مفتاح/قيمة مش بالشكل الصح (اتخطّى):</b> <span class="muted">${esc(v.badKeys.slice(0, 5).map((b) => b.map + ':' + b.key).join('، '))}</span></div>` : ''}
+      ${v.errors.length ? `<div class="box"><b class="bad"><i class="ic" data-ic="warn"></i> الملف فيه مشاكل:</b><ul>${v.errors.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+      ${v.badKeys.length ? `<div class="box"><b class="bad"><i class="ic" data-ic="warn"></i> ${v.badKeys.length} مفتاح/قيمة مش بالشكل الصح (اتخطّى):</b> <span class="muted">${esc(v.badKeys.slice(0, 5).map((b) => b.map + ':' + b.key).join('، '))}</span></div>` : ''}
       ${v.ok ? `<div class="row"><label class="muted"><input type="checkbox" id="hTrade" checked> اعتبر الـ${v.counts.dealers} كود دول لستة تجار البرنامج (فلتر «التجارة بس»)</label></div>
-      <div class="row"><button type="button" id="hApply">✔ احفظ التاريخ (${Math.round(v.bytes / 1024)} كيلو)</button><span class="muted">مفيش أي صف خام بيتخزن. البيانات القديمة بتتبدل مرة واحدة، ولو الحفظ فشل بتفضل زي ما هي.</span></div>` : ''}`;
+      <div class="row"><button type="button" id="hApply"><i class="ic" data-ic="check"></i> احفظ التاريخ (${Math.round(v.bytes / 1024)} كيلو)</button><span class="muted">مفيش أي صف خام بيتخزن. البيانات القديمة بتتبدل مرة واحدة، ولو الحفظ فشل بتفضل زي ما هي.</span></div>` : ''}`;
     const btn = $('hApply'); if (btn) btn.addEventListener('click', doApply);
-  } catch (err) { $('hMsg').textContent = ''; $('hPrev').innerHTML = `<div class="box bad">⚠ ${esc(err.message || String(err))}</div>`; }
+  } catch (err) { $('hMsg').textContent = ''; $('hPrev').innerHTML = `<div class="box bad"> ${esc(err.message || String(err))}</div>`; }
 });
 
 function doApply() {
@@ -116,14 +116,14 @@ function doApply() {
   try {
     const r = applySalesHistory(PENDING);
     if ($('hTrade') && $('hTrade').checked) setTradeDealers(Object.keys(PENDING.dealers || {}));
-    alert(`تم ✅\nعميل-شهر: ${r.counts.dealerMonth}\nموديل-شهر: ${r.counts.modelMonth}\n\nقبل: ${Math.round((r.prevBytes || 0) / 1024)} كيلو ← بعد: ${Math.round(r.bytes / 1024)} كيلو\nإجمالي التخزين بعد: ${Math.round(r.storedBytes / 1024)} كيلو\n\nنسخة اللي قبل الاستيراد محفوظة — تقدر ترجّعها من تحت.`);
+    alert(`تم \nعميل-شهر: ${r.counts.dealerMonth}\nموديل-شهر: ${r.counts.modelMonth}\n\nقبل: ${Math.round((r.prevBytes || 0) / 1024)} كيلو  بعد: ${Math.round(r.bytes / 1024)} كيلو\nإجمالي التخزين بعد: ${Math.round(r.storedBytes / 1024)} كيلو\n\nنسخة اللي قبل الاستيراد محفوظة — تقدر ترجّعها من تحت.`);
     PENDING = null; $('hPrev').innerHTML = ''; $('hFile').value = '';
     renderStored(); renderCmp();
 if (!document.querySelector('#fMonth').value) { const hh = getSalesHistory(); const last = hh && hh.months && hh.months.length ? hh.months[hh.months.length - 1] : ''; if (last) document.querySelector('#fMonth').value = monthAdd(last, 1); }
 buildForecast();
 $('fMonth').addEventListener('change', buildForecast);
 $('fDl').addEventListener('click', downloadForecast);
-  } catch (err) { alert('⚠ ' + (err.message || err)); }
+  } catch (err) { alert(' ' + (err.message || err)); }
 }
 
 function renderStored() {
@@ -133,25 +133,25 @@ function renderStored() {
   const snap = getSalesHistorySnapshot();
   $('hStored').innerHTML = `
     <div class="kpis">
-      <div class="kpi"><div class="label">المدة</div><div class="value" style="font-size:14px">${esc((h.range || []).join(' ← '))}</div></div>
+      <div class="kpi"><div class="label">المدة</div><div class="value" style="font-size:14px">${esc((h.range || []).join(' <i class="ic" data-ic="left"></i> '))}</div></div>
       <div class="kpi"><div class="label">تجار</div><div class="value">${Object.keys(h.dealers || {}).length}</div></div>
       <div class="kpi"><div class="label">شهور</div><div class="value">${(h.months || []).length}</div></div>
       <div class="kpi"><div class="label">حجمه</div><div class="value" style="font-size:16px">${Math.round((JSON.stringify(h).length * 2) / 1024)} كيلو</div></div>
       <div class="kpi"><div class="label">إجمالي تخزين البرنامج</div><div class="value" style="font-size:16px">${Math.round(storageUsage() / 1024)} كيلو</div></div>
     </div>
-    <p class="muted">المصدر: ${esc(h.source || '—')} · استُورد: ${esc(String(h.importedAt || '').slice(0, 16).replace('T', ' '))} · لستة تجار البرنامج: ${td.length ? td.length + ' كود' : 'كل العملاء (مفيش فلتر)'}${h.prevBytes !== undefined ? ` · آخر استيراد: قبل ${Math.round(Number(h.prevBytes) / 1024)} كيلو ← بعد ${Math.round((JSON.stringify(h).length * 2) / 1024)} كيلو` : ''}</p>
+    <p class="muted">المصدر: ${esc(h.source || '—')} · استُورد: ${esc(String(h.importedAt || '').slice(0, 16).replace('T', ' '))} · لستة تجار البرنامج: ${td.length ? td.length + ' كود' : 'كل العملاء (مفيش فلتر)'}${h.prevBytes !== undefined ? ` · آخر استيراد: قبل ${Math.round(Number(h.prevBytes) / 1024)} كيلو  بعد ${Math.round((JSON.stringify(h).length * 2) / 1024)} كيلو` : ''}</p>
     ${snap ? `<div class="box"><b>نسخة اللي قبل آخر استيراد محفوظة</b>
-      <div class="muted" style="margin-top:4px">اتحفظت: ${esc(String(snap.at || '').slice(0, 16).replace('T', ' '))} · المدة: ${esc((snap.data.range || []).join(' ← ') || '—')} · حجمها: ${Math.round((Number(snap.bytes) || 0) / 1024)} كيلو</div>
-      <div class="row" style="margin-top:8px"><button type="button" id="hRestore">↩ رجّع النسخة اللي قبل الاستيراد</button><span class="muted">بيرجّع اللي كان قبل آخر استيراد بالظبط، بنفس الحجم اللي كان.</span></div></div>`
+      <div class="muted" style="margin-top:4px">اتحفظت: ${esc(String(snap.at || '').slice(0, 16).replace('T', ' '))} · المدة: ${esc((snap.data.range || []).join(' <i class="ic" data-ic="left"></i> ') || '—')} · حجمها: ${Math.round((Number(snap.bytes) || 0) / 1024)} كيلو</div>
+      <div class="row" style="margin-top:8px"><button type="button" id="hRestore"><i class="ic" data-ic="back"></i> رجّع النسخة اللي قبل الاستيراد</button><span class="muted">بيرجّع اللي كان قبل آخر استيراد بالظبط، بنفس الحجم اللي كان.</span></div></div>`
     : '<p class="muted">مفيش نسخة محفوظة من اللي قبل استيراد (لسه محصلش استيراد فوق استيراد).</p>'}`;
   const rb = $('hRestore');
   if (rb) rb.addEventListener('click', () => {
     if (!confirm('ترجّع تاريخ المبيعات لنسخة اللي قبل آخر استيراد؟')) return;
     try {
       const r2 = restoreSalesHistory();
-      alert(`تم ✅ رجعنا نسخة ${String(r2.at || '').slice(0, 10)}\nالمدة: ${(r2.range || []).join(' ← ')}\nالحجم: ${Math.round(r2.bytes / 1024)} كيلو\nإجمالي التخزين: ${Math.round(r2.storedBytes / 1024)} كيلو`);
+      alert(`تم  رجعنا نسخة ${String(r2.at || '').slice(0, 10)}\nالمدة: ${(r2.range || []).join('  ')}\nالحجم: ${Math.round(r2.bytes / 1024)} كيلو\nإجمالي التخزين: ${Math.round(r2.storedBytes / 1024)} كيلو`);
       renderStored(); renderCmp(); buildForecast();
-    } catch (err) { alert('⚠ ' + (err.message || err)); }
+    } catch (err) { alert(' ' + (err.message || err)); }
   });
 }
 
@@ -207,8 +207,8 @@ function renderCmp() {
       <div class="kpi"><div class="label">الفرق</div><div class="value ${tCur >= tPrev ? 'good' : 'bad'}">${tPrev ? ((tCur - tPrev) / tPrev * 100 >= 0 ? '+' : '') + Math.round((tCur - tPrev) / tPrev * 1000) / 10 + '%' : '—'}</div></div>
       <div class="kpi"><div class="label">تجار جديدين السنة دي</div><div class="value">${rows.filter((r) => !r.prev && r.cur).length}</div></div>
     </div>
-    <p class="muted" style="margin:0 0 6px">مقارنة شهور مقفولة بس (${esc(curMonths.join('، '))}) مقابل ${esc(yPrev)} نفس الشهور.${partial ? ` ⚠ ${esc(pMonth)} لسه لحد ${esc(lastDate)}، فمعزول تحت ومش داخل في النسبة دي.` : ''}</p>
-    ${partial ? `<div class="box"><b>⚠ ${esc(pMonth)} شهر جزئي — بيتعرض لوحده</b>
+    <p class="muted" style="margin:0 0 6px">مقارنة شهور مقفولة بس (${esc(curMonths.join('، '))}) مقابل ${esc(yPrev)} نفس الشهور.${partial ? ` <i class="ic" data-ic="warn"></i> ${esc(pMonth)} لسه لحد ${esc(lastDate)}، فمعزول تحت ومش داخل في النسبة دي.` : ''}</p>
+    ${partial ? `<div class="box"><b><i class="ic" data-ic="warn"></i> ${esc(pMonth)} شهر جزئي — بيتعرض لوحده</b>
       <table><thead><tr><th>الفترة</th><th>${y}</th><th>${yPrev}</th><th>ملاحظة</th></tr></thead><tbody>
       <tr><td>${esc(pMonth)}</td><td class="num">${fmt2(monthTotal(h.dealerMonth || {}, pMonth))}</td><td class="num">${fmt2(monthTotal(h.dealerMonth || {}, yPrev + pMonth.slice(4)))}</td><td class="muted">${esc(pMonth)} لحد ${esc(lastDate)} مقابل ${esc(yPrev + pMonth.slice(4))} كامل — مش مقارنة متكافئة</td></tr>
       </tbody></table></div>` : ''}
@@ -260,7 +260,7 @@ function buildForecast() {
     return { code, name, prevSame, runAvg, growth, sug: sug === null ? null : Math.round(sug), basis, thin, partialVal, sub: Number(submitted[code + '|' + ym]) || 0 };
   }).sort((a, b) => (b.sug || 0) - (a.sug || 0));
   const tSug = rows.reduce((a, r) => a + (r.sug || 0), 0), tSub = rows.reduce((a, r) => a + r.sub, 0), tPrev = rows.reduce((a, r) => a + r.prevSame, 0);
-  $('fNote').innerHTML = hasPrev ? `فيه بيانات ${esc(ymPrev)} لنفس الشهر.` : `⚠ مفيش بيانات ${esc(ymPrev)} في التاريخ، فالتوقع بيتحسب من معدل آخر 3 شهور.`;
+  $('fNote').innerHTML = hasPrev ? `فيه بيانات ${esc(ymPrev)} لنفس الشهر.` : `<i class="ic" data-ic="warn"></i> مفيش بيانات ${esc(ymPrev)} في التاريخ، فالتوقع بيتحسب من معدل آخر 3 شهور.`;
   $('fOut').innerHTML = `
     <div class="kpis">
       <div class="kpi"><div class="label">${esc(ymPrev)} نفس الشهر</div><div class="value">${fmt(tPrev)}</div></div>

@@ -213,13 +213,13 @@ export function getTodayAlerts({ tradeOnly = true, settings = null } = {}) {
   };
 
   const groups = [
-    group('credit', '💳 قربوا من حد الائتمان', creditAll,
-      custs.some((c) => customerPayType(c) !== 'cash' && Number(c.creditLimit) > 0) ? '✅ مفيش تاجر وصل للنسبة اللي حددتها.' : 'مفيش حد ائتمان مكتوب لأي تاجر، فالقسم ده مش هيشتغل.',
+    group('credit', '<i class="ic" data-ic="card"></i> قربوا من حد الائتمان', creditAll,
+      custs.some((c) => customerPayType(c) !== 'cash' && Number(c.creditLimit) > 0) ? ' مفيش تاجر وصل للنسبة اللي حددتها.' : 'مفيش حد ائتمان مكتوب لأي تاجر، فالقسم ده مش هيشتغل.',
       'customers.html?f=over'),
-    group('overdue', '⏰ شيكات فات استحقاقها', overdue, '✅ مفيش شيك مفتوح فات استحقاقه.', 'checks.html'),
-    group('dueSoon', '📅 شيكات مستحقة قريب', dueSoon, '✅ مفيش شيك مستحق في المدة اللي حددتها.', 'checks.html'),
-    group('stopped', '🛑 وقفوا الشراء', stoppedAll,
-      lastBuy.size ? `✅ مفيش تاجر وقف شراء أكتر من ${arMonths(st.noBuyMonths)}.` : 'مفيش مبيعات مسلَّمة متسجلة، فمش قادر أحسب آخر شراء.',
+    group('overdue', '⏰ شيكات فات استحقاقها', overdue, '<i class="ic" data-ic="check"></i> مفيش شيك مفتوح فات استحقاقه.', 'checks.html'),
+    group('dueSoon', '<i class="ic" data-ic="calendar"></i> شيكات مستحقة قريب', dueSoon, '<i class="ic" data-ic="check"></i> مفيش شيك مستحق في المدة اللي حددتها.', 'checks.html'),
+    group('stopped', '<i class="ic" data-ic="stop"></i> وقفوا الشراء', stoppedAll,
+      lastBuy.size ? `<i class="ic" data-ic="check"></i> مفيش تاجر وقف شراء أكتر من ${arMonths(st.noBuyMonths)}.` : 'مفيش مبيعات مسلَّمة متسجلة، فمش قادر أحسب آخر شراء.',
       'customers.html'),
   ];
 

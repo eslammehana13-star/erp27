@@ -45,10 +45,10 @@ export function loadHome(period) {
   const tiles = [];
   const add = (id, label, sev, items) => { if (items.length) tiles.push({ id, label, sev, items }); };
   add('over', 'تعدّي ائتمان', 'bad', getOverCreditLimitCustomers().map((c) => `${c.name} — الرصيد ${f0(c.balance)} (الحد ${f0(c.creditLimit)})`));
-  add('atp', 'تجاوز ATP', 'bad', w.negatives.map((r) => `${r.fs90 ? '🔥 ' : ''}${r.sku || r.name} — المتاح الفعلي ${r.effective}`));
+  add('atp', 'تجاوز ATP', 'bad', w.negatives.map((r) => `${r.fs90 ? '<i class="ic" data-ic="fire"></i> ' : ''}${r.sku || r.name} — المتاح الفعلي ${r.effective}`));
   const ren = getOrdersNeedingRenewal();
   add('renew', 'تجديد حجز', ren.some((o) => o.daysLeft <= 0) ? 'bad' : 'warn', ren.map((o) => `${cName.get(o.customerId) || '?'} — طلبية ${o.orderNumber || 'لسه ماتدخلش'} — ${o.daysLeft <= 0 ? 'فات المعاد' : `باقي ${o.daysLeft} يوم`}`));
-  const DEF = { ready: 'اتوفر ✅', partial: 'اتوفر جزء', wait: 'لسه', unknown: 'مفيش ATP' }, def = getDeferredOrders();
+  const DEF = { ready: 'اتوفر <i class="ic" data-ic="check"></i>', partial: 'اتوفر جزء', wait: 'لسه', unknown: 'مفيش ATP' }, def = getDeferredOrders();
   add('defer', 'كميات مؤجلة', def.some((d) => d.state === 'ready') ? 'warn' : 'info', def.map((d) => `${d.customerName} — ${DEF[d.state]}`));
   add('behind', 'تجار متأخرين عن Slab 1', 'warn', ov.filter((x) => x.progress.behindSlab1).map(({ customer, progress: p }) => `${customer.name} — المحقق ${f0(p.achieved.total)} من المطلوب ${f0(p.slabs[0].ytdTarget)}`));
   const late = getChecksOverdue(), soon = getChecksDueSoon(7);
@@ -117,7 +117,7 @@ export function loadMyNumbers(period) {
   };
 }
 
-/** ← { sheets, fileName } تقرير الشهر (Excel) */
+/** <i class="ic" data-ic="left"></i> { sheets, fileName } تقرير الشهر (Excel) */
 export function buildMonthReport(d) {
   const head = [['تقرير شهر', d.period], ['أساس المبيعات', 'صافي بعد خصم التاجر ÷1.14'], ['أساس المديونيات', 'شامل الضريبة'], []];
   const hr = head.length;
@@ -159,12 +159,12 @@ export function loadSelloutDealer(customerId, period, scope) {
   return getSelloutDetail(customerId, { ...selloutRange(period, scope), vatRate: VAT });
 }
 
-/** ← { sheets, fileName } أو { error }. customerId فاضي = كل التجار: ملخص + شيت بكل الأصناف لكل تاجر + شيت لكل تاجر */
+/** <i class="ic" data-ic="left"></i> { sheets, fileName } أو { error }. customerId فاضي = كل التجار: ملخص + شيت بكل الأصناف لكل تاجر + شيت لكل تاجر */
 export function buildSelloutReport(period, scope, customerId) {
   const rg = selloutRange(period, scope), s = loadSellout(period, scope);
   const dealers = customerId ? s.dealers.filter((d) => d.customerId === customerId) : s.dealers;
   if (!dealers.length) return { error: 'مفيش سيل أوت في الفترة دي' };
-  const head = (t, name) => [[t, name], ['الفترة', `${rg.from} ← ${rg.to}`], ['أساس القيمة', 'تقديرية بسعر اللست الحالي ÷1.14'], []];
+  const head = (t, name) => [[t, name], ['الفترة', `${rg.from} <i class="ic" data-ic="left"></i> ${rg.to}`], ['أساس القيمة', 'تقديرية بسعر اللست الحالي ÷1.14'], []];
   const hAll = head('سيل أوت', customerId ? dealers[0].name : 'كل التجار'), hr = hAll.length;
   const sum = [...hAll, ['التاجر', 'البروموتر', 'قطع سيل أوت', 'قيمة تقديرية', 'سيل إن (مسلَّم)', 'سيل إن − سيل أوت']];
   const flat = [...hAll, ['التاجر', 'كود الصنف', 'الصنف', 'الفاميلي', 'كمية سيل أوت', 'قيمة تقديرية']];

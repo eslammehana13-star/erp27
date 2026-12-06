@@ -89,7 +89,7 @@ export async function copyExport(customerId) {
   const body = exportText(customerId);
   if (!body) { alert('مفيش متابعات تتصدّر'); return; }
   const text = head + '\n' + body;
-  try { await navigator.clipboard.writeText(text); alert('اتنسخت المتابعات ✅ تقدر تلصقها في إكسل أو واتساب.'); }
+  try { await navigator.clipboard.writeText(text); alert('اتنسخت المتابعات  تقدر تلصقها في إكسل أو واتساب.'); }
   catch (e) { prompt('انسخ النص:', text); }
 }
 
@@ -121,8 +121,8 @@ export function openFollowupDialog(customerId, opts = {}) {
   const back = document.createElement('div');
   back.id = 'fuBack';
   back.innerHTML = `<div id="fuBox" role="dialog" aria-modal="true">
-    <h3>📝 سجل متابعة — ${esc(c.name || '')}</h3>
-    ${prev ? `<p class="muted" style="margin:0 0 8px;font-size:12.5px;">آخر متابعة (${esc(dayOf(prev.date))} · ${esc(prev.type)}): ${esc(prev.done || '-')}${prev.next ? ' ← الجاي: ' + esc(prev.next) : ''}</p>` : ''}
+    <h3><i class="ic" data-ic="pencil"></i> سجل متابعة — ${esc(c.name || '')}</h3>
+    ${prev ? `<p class="muted" style="margin:0 0 8px;font-size:12.5px;">آخر متابعة (${esc(dayOf(prev.date))} · ${esc(prev.type)}): ${esc(prev.done || '-')}${prev.next ? ' <i class="ic" data-ic="left"></i> الجاي: ' + esc(prev.next) : ''}</p>` : ''}
     <div class="two">
       <label class="fr">التاريخ<input type="date" id="fuDate" value="${today}"></label>
       <label class="fr">النوع<select id="fuType">${FU_TYPES.map((t) => `<option ${t === (opts.type || 'زيارة') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -134,7 +134,7 @@ export function openFollowupDialog(customerId, opts = {}) {
         <span class="quick"><button type="button" class="secondary" data-add="1">بكرة</button><button type="button" class="secondary" data-add="3">+٣ أيام</button><button type="button" class="secondary" data-add="7">+أسبوع</button></span></label>
       <label class="fr">الحالة<select id="fuStatus"><option value="open">${FU_STATUS.open}</option><option value="waiting">${FU_STATUS.waiting}</option><option value="done">${FU_STATUS.done}</option></select></label>
     </div>
-    <div class="acts"><button type="button" id="fuSave">💾 حفظ</button><button type="button" class="secondary" id="fuCancel">إلغاء</button></div>
+    <div class="acts"><button type="button" id="fuSave"><i class="ic" data-ic="save"></i> حفظ</button><button type="button" class="secondary" id="fuCancel">إلغاء</button></div>
   </div>`;
   document.body.appendChild(back);
   const q = (id) => back.querySelector('#' + id);
@@ -150,7 +150,7 @@ export function openFollowupDialog(customerId, opts = {}) {
       saveFollowup({ customerId, date: q('fuDate').value, type: q('fuType').value, done: q('fuDone').value, next: q('fuNext').value, nextDate: q('fuNextDate').value, status: q('fuStatus').value });
       close();
       if (opts.onSave) opts.onSave();
-    } catch (err) { alert('⚠ ' + err.message); }
+    } catch (err) { alert(' ' + err.message); }
   });
   q('fuDone').focus();
 }
@@ -160,12 +160,12 @@ export function renderDueList(container, onChange) {
   const today = localToday();
   const names = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c.name || '(محذوف)']));
   const list = dueFollowups(today);
-  if (!list.length) { container.innerHTML = '<p class="muted">مفيش متابعات النهاردة أو متأخرة 🎉</p>'; return; }
+  if (!list.length) { container.innerHTML = '<p class="muted">مفيش متابعات النهاردة أو متأخرة <i class="ic" data-ic="party"></i></p>'; return; }
   container.innerHTML = `<table><thead><tr><th>التاجر</th><th>الخطوة الجاية</th><th>الموعد</th><th></th></tr></thead><tbody>${list.map((f) => `<tr>
     <td>${esc(names.get(f.customerId))}</td>
     <td style="white-space:normal;min-width:180px;">${esc(f.next || f.done || '-')}</td>
     <td>${f.nextDate < today ? `<span class="badge stop">متأخر ${Math.round((new Date(today) - new Date(f.nextDate)) / 86400000)} يوم</span>` : '<span class="badge late">النهاردة</span>'}</td>
-    <td class="row-actions"><button data-fu-done="${esc(f.id)}">✔ اتحلت</button><button class="secondary" data-fu-push="${esc(f.id)}" data-d="1">بكرة</button><button class="secondary" data-fu-push="${esc(f.id)}" data-d="3">+٣ أيام</button><button class="secondary" data-fu-push="${esc(f.id)}" data-d="7">+أسبوع</button></td></tr>`).join('')}</tbody></table>`;
+    <td class="row-actions"><button data-fu-done="${esc(f.id)}"><i class="ic" data-ic="check"></i> اتحلت</button><button class="secondary" data-fu-push="${esc(f.id)}" data-d="1">بكرة</button><button class="secondary" data-fu-push="${esc(f.id)}" data-d="3">+٣ أيام</button><button class="secondary" data-fu-push="${esc(f.id)}" data-d="7">+أسبوع</button></td></tr>`).join('')}</tbody></table>`;
   container.onclick = (e) => {
     const d = e.target.closest('[data-fu-done]');
     const p = e.target.closest('[data-fu-push]');

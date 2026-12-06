@@ -27,22 +27,22 @@
   .badge.act { background: #E8F6EF; color: var(--ok); } .badge.up { background: #FFF4D6; color: #7A5A19; } .badge.end { background: #EEE; color: #555; }
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
 </style>
-<link rel="stylesheet" href="theme.css?v=live3">
+<link rel="stylesheet" href="theme.css?v=live4">
 <script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live7"></script>
+<script src="theme.js?v=live9"></script>
 </head>
 <body>
-<nav><a href="index.html">🏠 الرئيسية</a><a href="promos.html" class="active">🏷 العروض</a></nav>
+<nav><a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="promos.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 3.5H20v7.5l-9 9-7.5-7.5z"/><circle cx="16.5" cy="7" r="1.4"/></svg> العروض</a></nav>
 
-<h1>🏷 العروض</h1>
+<h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 3.5H20v7.5l-9 9-7.5-7.5z"/><circle cx="16.5" cy="7" r="1.4"/></svg> العروض</h1>
 <div class="kpis" id="kpis"></div>
 
 <div class="tabs" id="tabs">
-  <button type="button" class="secondary fbtn on" data-tab="t_list">📋 العروض الحالية</button>
-  <button type="button" class="secondary fbtn" data-tab="t_add">➕ إضافة عروض</button>
-  <button type="button" class="secondary fbtn" data-tab="t_perf">📈 أداء العروض</button>
-  <button type="button" class="secondary fbtn" data-tab="t_apply">🧾 تطبيق على أوردرات الشهر</button>
-  <button type="button" class="secondary fbtn" data-tab="t_promo">📄 مراجعة البرومو</button>
+  <button type="button" class="secondary fbtn on" data-tab="t_list"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5H6v15.5h12V5h-2.5"/><path d="M8.5 4.5h7V7h-7z"/><path d="M9 11.5h6M9 15h6"/></svg> العروض الحالية</button>
+  <button type="button" class="secondary fbtn" data-tab="t_add"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> إضافة عروض</button>
+  <button type="button" class="secondary fbtn" data-tab="t_perf"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18l5-5 3.5 3 7-8"/><path d="M15 8h4.5v4.5"/></svg> أداء العروض</button>
+  <button type="button" class="secondary fbtn" data-tab="t_apply"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7h17v10h-17z"/><path d="M7 11.5h6M7 14h4"/><path d="M15.5 13.5l1.5 1.5 3-3"/></svg> تطبيق على أوردرات الشهر</button>
+  <button type="button" class="secondary fbtn" data-tab="t_promo"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 9h6M9 12.5h6M9 16h4"/></svg> مراجعة البرومو</button>
 </div>
 
 <!-- ============ العروض الحالية ============ -->
@@ -57,14 +57,14 @@
 <!-- ============ إضافة ============ -->
 <div class="panel" id="t_add">
   <div class="card">
-    <h2>➕ إضافة عروض</h2>
-    <p class="muted">الصق من إكسل: سطر لكل صنف، والأعمدة بالترتيب: <b>الكود ← سعر اللست (اختياري) ← سعر العرض</b>. الأسعار شاملة الضريبة زي القايمة. لو الكود عليه عرض بنفس تاريخ البداية بيتستبدل.</p>
+    <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> إضافة عروض</h2>
+    <p class="muted">الصق من إكسل: سطر لكل صنف، والأعمدة بالترتيب: <b>الكود <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"/><path d="M11 6 5 12l6 6"/></svg> سعر اللست (اختياري) <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"/><path d="M11 6 5 12l6 6"/></svg> سعر العرض</b>. الأسعار شاملة الضريبة زي القايمة. لو الكود عليه عرض بنفس تاريخ البداية بيتستبدل.</p>
     <textarea id="addText" rows="6" style="width:100%;font-family:monospace;font-size:13px;"></textarea>
     <div class="row" style="margin-top:8px;">
       <label class="f" style="max-width:170px;">تاريخ البداية<input type="date" id="addFrom"></label>
       <label class="f" style="max-width:170px;">تاريخ النهاية (اختياري)<input type="date" id="addTo"></label>
       <label class="f">اسم العرض (اختياري)<input type="text" id="addLabel"></label>
-      <button type="button" id="btnAdd">➕ إضافة العروض</button>
+      <button type="button" id="btnAdd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> إضافة العروض</button>
     </div>
   </div>
 </div>
@@ -72,7 +72,7 @@
 <!-- ============ الأداء ============ -->
 <div class="panel" id="t_perf">
   <div class="card">
-    <h2>📈 أداء العروض</h2>
+    <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18l5-5 3.5 3 7-8"/><path d="M15 8h4.5v4.5"/></svg> أداء العروض</h2>
     <p class="muted">كمية وقيمة الطلبيات (بتاريخ الطلب) في فترة كل عرض مقابل نفس المدة قبله. القيمة صافي ÷1.14 بعد خصم التاجر. "% من المبيعات" = قيمة الصنف في العرض ÷ إجمالي مبيعات نفس الفترة.</p>
     <table><thead><tr><th>الكود</th><th>الفترة</th><th>الحالة</th><th>أيام</th><th>كمية العرض</th><th>كمية قبله</th><th>الزيادة</th><th>قيمة (صافي)</th><th>% من المبيعات</th><th>تجار</th><th>مكررين</th><th>الخصم</th></tr></thead><tbody id="perfBody"></tbody></table>
     <p class="muted" id="perfEmpty" style="display:none">لا توجد عروض.</p>
@@ -82,9 +82,9 @@
 <!-- ============ تطبيق على أوردرات الشهر ============ -->
 <div class="panel" id="t_apply">
   <div class="card">
-    <h2>🧾 تطبيق سعر العرض على أوردرات اتسلمت</h2>
+    <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7h17v10h-17z"/><path d="M7 11.5h6M7 14h4"/><path d="M15.5 13.5l1.5 1.5 3-3"/></svg> تطبيق سعر العرض على أوردرات اتسلمت</h2>
     <p class="muted">بيستبدل سعر اللست بسعر العرض على الأصناف <b>المسلَّمة</b> في الشهر المختار بس (بتاريخ التسليم)، للعروض اللي فترتها بتلمس الشهر ده. خصم التاجر بيفضل فوق سعر العرض، والإجمالي بيتعاد حسابه. المعاينة لوحدها ما بتغيّرش حاجة، وبتتنزّل نسخة احتياطية قبل التطبيق.</p>
-    <div class="row"><label class="f" style="max-width:170px;">الشهر<input type="month" id="apMonth"></label><button type="button" id="btnPrev">🔍 معاينة</button><span class="muted" id="apMsg"></span></div>
+    <div class="row"><label class="f" style="max-width:170px;">الشهر<input type="month" id="apMonth"></label><button type="button" id="btnPrev"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20.5 20.5"/></svg> معاينة</button><span class="muted" id="apMsg"></span></div>
     <div id="apOut"></div>
   </div>
 </div>
@@ -93,7 +93,7 @@
 <!-- ============ مراجعة مبيعات البرومو ============ -->
 <div class="panel" id="t_promo">
   <div class="card">
-    <h2>📄 مراجعة مبيعات البرومو</h2>
+    <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 9h6M9 12.5h6M9 16h4"/></svg> مراجعة مبيعات البرومو</h2>
     <p class="muted" style="margin:0 0 8px">اختار الشهر وارفع تصدير طلبيات الساب مرة واحدة، وبعدها كل تاجر اشترى في الشهر هيبان في جدول واحد: قطع، قيمة القايمة، وعلم البرومو. دوس على التاجر تشوف موديلاته بسعره وسعر العرض. الملف بينزل بزرار لو احتجته.</p>
     <div class="row">
       <label class="f" style="max-width:170px;">الشهر<input type="month" id="prMonth"></label>
@@ -128,7 +128,7 @@ function renderList() {
   const list = loadPromoList(), cnt = (s) => list.filter((p) => p.status === s).length;
   $('kpis').innerHTML = [['عروض نشطة', cnt('نشط')], ['قادمة', cnt('قادم')], ['منتهية', cnt('منتهي')]].map(([l, v]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div></div>`).join('');
   $('listEmpty').style.display = list.length ? 'none' : 'block';
-  $('listBody').innerHTML = list.map((p) => `<tr><td dir="ltr"><b>${esc(p.sku)}</b>${p.label ? ` <span class="muted">${esc(p.label)}</span>` : ''}</td><td>${f2(p.rrp)}</td><td><b>${f2(p.promo)}</b></td><td>${p.discountPct === null ? '-' : p.discountPct + '%'}</td><td>${esc(p.from)}</td><td>${esc(p.to || 'مفتوح')}</td><td><span class="badge ${BADGE[p.status]}">${p.status}</span></td><td><a href="price-protection.html?p=${esc(p.id)}" style="text-decoration:none;"><button type="button" class="secondary">🛡 حماية السعر</button></a> <button type="button" class="danger" data-del="${esc(p.id)}">حذف</button></td></tr>`).join('');
+  $('listBody').innerHTML = list.map((p) => `<tr><td dir="ltr"><b>${esc(p.sku)}</b>${p.label ? ` <span class="muted">${esc(p.label)}</span>` : ''}</td><td>${f2(p.rrp)}</td><td><b>${f2(p.promo)}</b></td><td>${p.discountPct === null ? '-' : p.discountPct + '%'}</td><td>${esc(p.from)}</td><td>${esc(p.to || 'مفتوح')}</td><td><span class="badge ${BADGE[p.status]}">${p.status}</span></td><td><a href="price-protection.html?p=${esc(p.id)}" style="text-decoration:none;"><button type="button" class="secondary"> حماية السعر</button></a> <button type="button" class="danger" data-del="${esc(p.id)}">حذف</button></td></tr>`).join('');
 }
 $('listBody').addEventListener('click', (e) => { const b = e.target.closest('[data-del]'); if (!b) return; if (!confirm('تأكيد حذف العرض ده؟')) return; deletePromo(b.dataset.del); refresh(); });
 
@@ -138,11 +138,11 @@ $('btnAdd').addEventListener('click', () => {
   const text = $('addText').value;
   if (!text.trim()) { alert('الصق العروض الأول'); return; }
   let r;
-  try { r = importPromos(text, { from: $('addFrom').value, to: $('addTo').value, label: $('addLabel').value.trim() }); } catch (err) { alert('⚠ ' + err.message); return; }
+  try { r = importPromos(text, { from: $('addFrom').value, to: $('addTo').value, label: $('addLabel').value.trim() }); } catch (err) { alert(' ' + err.message); return; }
   $('addText').value = ''; refresh();
-  let msg = `تم ✅ عروض اتضافت: ${r.added}${r.replaced ? `، اتستبدلت: ${r.replaced}` : ''}`;
-  if (r.notFound.length) msg += `\n⚠ ${r.notFound.length} كود مش موجود في الكتالوج (اتخطّى): ${r.notFound.slice(0, 10).join('، ')}`;
-  if (r.bad.length) msg += `\n⚠ ${r.bad.length} سطر سعره مش مفهوم: ${r.bad.slice(0, 10).join('، ')}`;
+  let msg = `تم <i class="ic" data-ic="check"></i> عروض اتضافت: ${r.added}${r.replaced ? `، اتستبدلت: ${r.replaced}` : ''}`;
+  if (r.notFound.length) msg += `\n<i class="ic" data-ic="warn"></i> ${r.notFound.length} كود مش موجود في الكتالوج (اتخطّى): ${r.notFound.slice(0, 10).join('، ')}`;
+  if (r.bad.length) msg += `\n<i class="ic" data-ic="warn"></i> ${r.bad.length} سطر سعره مش مفهوم: ${r.bad.slice(0, 10).join('، ')}`;
   alert(msg);
 });
 
@@ -150,7 +150,7 @@ $('btnAdd').addEventListener('click', () => {
 function renderPerf() {
   const rows = loadPromoPerformance();
   $('perfEmpty').style.display = rows.length ? 'none' : 'block';
-  $('perfBody').innerHTML = rows.map((p) => `<tr><td dir="ltr"><b>${esc(p.sku)}</b></td><td>${esc(p.from)} ← ${esc(p.to || 'مفتوح')}</td><td><span class="badge ${BADGE[p.status]}">${p.status}</span></td><td>${p.days}</td><td><b>${fmt(p.qty)}</b></td><td>${fmt(p.prevQty)}</td><td class="${p.uplift === null ? '' : p.uplift >= 0 ? 'good' : 'bad'}">${p.uplift === null ? '-' : (p.uplift >= 0 ? '▲ ' : '▼ ') + Math.abs(p.uplift) + '%'}</td><td>${fmt(p.net)}</td><td>${p.share === null ? '-' : p.share + '%'}</td><td>${p.dealers}</td><td title="تاجر اشترى الصنف أكتر من مرة في فترة العرض">${p.repeat === undefined ? '-' : p.repeat}</td><td>${p.discountPct === null ? '-' : p.discountPct + '%'}</td></tr>`).join('');
+  $('perfBody').innerHTML = rows.map((p) => `<tr><td dir="ltr"><b>${esc(p.sku)}</b></td><td>${esc(p.from)}  ${esc(p.to || 'مفتوح')}</td><td><span class="badge ${BADGE[p.status]}">${p.status}</span></td><td>${p.days}</td><td><b>${fmt(p.qty)}</b></td><td>${fmt(p.prevQty)}</td><td class="${p.uplift === null ? '' : p.uplift >= 0 ? 'good' : 'bad'}">${p.uplift === null ? '-' : (p.uplift >= 0 ? '▲ ' : '▼ ') + Math.abs(p.uplift) + '%'}</td><td>${fmt(p.net)}</td><td>${p.share === null ? '-' : p.share + '%'}</td><td>${p.dealers}</td><td title="تاجر اشترى الصنف أكتر من مرة في فترة العرض">${p.repeat === undefined ? '-' : p.repeat}</td><td>${p.discountPct === null ? '-' : p.discountPct + '%'}</td></tr>`).join('');
 }
 
 // ---------- تطبيق على أوردرات الشهر ----------
@@ -162,11 +162,11 @@ function runPreview() {
   const r = PREV, out = $('apOut');
   if (!r.promoCount) { out.innerHTML = '<p class="muted">مفيش عروض فترتها بتلمس الشهر ده.</p>'; $('apMsg').textContent = ''; return; }
   $('apMsg').textContent = `${r.promoCount} عرض — ${r.rows.length} صنف مسلَّم في الشهر`;
-  const warn = (r.notInCatalog.length ? `<div class="note">⚠ أكواد مش في الكتالوج: ${r.notInCatalog.map(esc).join('، ')}</div>` : '') + (r.noItems.length ? `<div class="muted">أكواد ماتباعتش ولا اتسلّمت في الشهر ده: ${r.noItems.slice(0, 15).map(esc).join('، ')}</div>` : '');
-  out.innerHTML = `${warn}<div class="row"><button type="button" class="secondary" id="apAll">تحديد كل الجاهز</button><button type="button" class="secondary" id="apNone">إلغاء التحديد</button><button type="button" id="apGo" disabled>✅ طبّق المحدد (0)</button><span class="muted" id="apDelta"></span></div>
-    <table><thead><tr><th></th><th>التاجر</th><th>فاتورة</th><th>تسليم</th><th>الكود</th><th>الكمية</th><th>السعر الحالي</th><th>سعر العرض</th><th>الأثر على الإجمالي</th><th>الحالة</th></tr></thead><tbody>${r.rows.map((x, k) => `<tr><td>${['already', 'hist', 'ret'].includes(x.status) ? '' : `<input type="checkbox" class="ap-chk" data-k="${k}" ${x.status === 'apply' ? 'checked' : ''}>`}</td><td>${esc(x.customerName)}</td><td>#${esc(x.invoiceNo || '-')}</td><td>${esc(x.date)}</td><td dir="ltr">${esc(x.sku)}</td><td>${fmt(x.qty)}</td><td>${f2(x.oldPrice)}</td><td><b>${f2(x.newPrice)}</b></td><td class="${x.delta < 0 ? 'bad' : ''}">${f2(x.delta)}</td><td class="${ST[x.status][1]}">${ST[x.status][0]}${x.hasReturn ? ' ⚠ عليه مرتجع' : ''}</td></tr>`).join('') || '<tr><td colspan="10" class="muted">مفيش أصناف مسلَّمة بالعروض دي في الشهر ده.</td></tr>'}</tbody></table>`;
+  const warn = (r.notInCatalog.length ? `<div class="note"><i class="ic" data-ic="warn"></i> أكواد مش في الكتالوج: ${r.notInCatalog.map(esc).join('، ')}</div>` : '') + (r.noItems.length ? `<div class="muted">أكواد ماتباعتش ولا اتسلّمت في الشهر ده: ${r.noItems.slice(0, 15).map(esc).join('، ')}</div>` : '');
+  out.innerHTML = `${warn}<div class="row"><button type="button" class="secondary" id="apAll">تحديد كل الجاهز</button><button type="button" class="secondary" id="apNone">إلغاء التحديد</button><button type="button" id="apGo" disabled><i class="ic" data-ic="check"></i> طبّق المحدد (0)</button><span class="muted" id="apDelta"></span></div>
+    <table><thead><tr><th></th><th>التاجر</th><th>فاتورة</th><th>تسليم</th><th>الكود</th><th>الكمية</th><th>السعر الحالي</th><th>سعر العرض</th><th>الأثر على الإجمالي</th><th>الحالة</th></tr></thead><tbody>${r.rows.map((x, k) => `<tr><td>${['already', 'hist', 'ret'].includes(x.status) ? '' : `<input type="checkbox" class="ap-chk" data-k="${k}" ${x.status === 'apply' ? 'checked' : ''}>`}</td><td>${esc(x.customerName)}</td><td>#${esc(x.invoiceNo || '-')}</td><td>${esc(x.date)}</td><td dir="ltr">${esc(x.sku)}</td><td>${fmt(x.qty)}</td><td>${f2(x.oldPrice)}</td><td><b>${f2(x.newPrice)}</b></td><td class="${x.delta < 0 ? 'bad' : ''}">${f2(x.delta)}</td><td class="${ST[x.status][1]}">${ST[x.status][0]}${x.hasReturn ? '  عليه مرتجع' : ''}</td></tr>`).join('') || '<tr><td colspan="10" class="muted">مفيش أصناف مسلَّمة بالعروض دي في الشهر ده.</td></tr>'}</tbody></table>`;
   const sel = () => [...out.querySelectorAll('.ap-chk:checked')].map((c) => r.rows[Number(c.dataset.k)]);
-  const upd = () => { const s = sel(), b = $('apGo'); if (!b) return; b.textContent = `✅ طبّق المحدد (${s.length})`; b.disabled = !s.length; $('apDelta').textContent = s.length ? `الأثر الكلي على الإجمالي: ${f2(s.reduce((t, x) => t + x.delta, 0))}` : ''; };
+  const upd = () => { const s = sel(), b = $('apGo'); if (!b) return; b.textContent = ` طبّق المحدد (${s.length})`; b.disabled = !s.length; $('apDelta').textContent = s.length ? `الأثر الكلي على الإجمالي: ${f2(s.reduce((t, x) => t + x.delta, 0))}` : ''; };
   out.querySelectorAll('.ap-chk').forEach((c) => c.addEventListener('change', upd));
   const all = $('apAll'); if (all) {
     all.addEventListener('click', () => { out.querySelectorAll('.ap-chk').forEach((c) => { c.checked = r.rows[Number(c.dataset.k)].status === 'apply'; }); upd(); });
@@ -176,7 +176,7 @@ function runPreview() {
       if (!confirm(`هتطبّق سعر العرض على ${s.length} صنف. هننزّل نسخة احتياطية الأول تلقائياً، وإجمالي الفواتير هيتغيّر (والرصيد معاه). تكمل؟`)) return;
       downloadBackup();
       const res = applyPromoPrices(s);
-      alert(`تم ✅\nفواتير اتعدّلت: ${res.orders}\nأصناف: ${res.items}\nالتغيير في الإجمالي: ${f2(res.valueChange)}` + (res.skipped.length ? `\n⚠ اتخطّى:\n${res.skipped.slice(0, 8).join('\n')}` : ''));
+      alert(`تم \nفواتير اتعدّلت: ${res.orders}\nأصناف: ${res.items}\nالتغيير في الإجمالي: ${f2(res.valueChange)}` + (res.skipped.length ? `\n اتخطّى:\n${res.skipped.slice(0, 8).join('\n')}` : ''));
       runPreview();
     });
   }
@@ -199,8 +199,8 @@ const monthEnd = (ym) => { const [y, m] = ym.split('-').map(Number); const d = n
 $('prFile').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
   $('prMsg').textContent = '… بقرا';
-  try { const wb = await readXlsx(await f.arrayBuffer()); PROMO_SAP = parseSapOrders(wb); $('prMsg').textContent = ' ✔ ' + f.name; buildPromoReport(); }
-  catch (err) { $('prMsg').textContent = ''; alert('⚠ ' + (err.message || err)); }
+  try { const wb = await readXlsx(await f.arrayBuffer()); PROMO_SAP = parseSapOrders(wb); $('prMsg').textContent = '  ' + f.name; buildPromoReport(); }
+  catch (err) { $('prMsg').textContent = ''; alert(' ' + (err.message || err)); }
 });
 $('prMonth').addEventListener('change', buildPromoReport);
 
@@ -276,11 +276,11 @@ function renderPromoReport() {
   const shownOther = shown.reduce((a, d) => a + d.otherN, 0);
   const shownMissingItems = shown.flatMap((d) => d.items.filter((i) => i.noList).map((i) => i.mat));
   const warn = [];
-  if (shownOther) warn.push(`<div class="note"><b>⚠ ${shownOther} سطر مسعّر من قايمة مش قايمة الشهر</b> — قايمة ${esc(r.ym)} نفسها مش مرفوعة، فالسعر جاي من أقرب قايمة معروفة. الأسطر دي متوسمة في التفاصيل، وسعرها مش سعر الشهر ده.</div>`);
-  if (shownMissingItems.length) warn.push(`<div class="note"><b>⚠ ${shownMissingItems.length} سطر موديله مش في قايمة الأسعار</b> — السعر فاضي مش صفر: ${esc(shownMissingItems.slice(0, 6).join('، '))}${shownMissingItems.length > 6 ? '…' : ''}</div>`);
+  if (shownOther) warn.push(`<div class="note"><b><i class="ic" data-ic="warn"></i> ${shownOther} سطر مسعّر من قايمة مش قايمة الشهر</b> — قايمة ${esc(r.ym)} نفسها مش مرفوعة، فالسعر جاي من أقرب قايمة معروفة. الأسطر دي متوسمة في التفاصيل، وسعرها مش سعر الشهر ده.</div>`);
+  if (shownMissingItems.length) warn.push(`<div class="note"><b><i class="ic" data-ic="warn"></i> ${shownMissingItems.length} سطر موديله مش في قايمة الأسعار</b> — السعر فاضي مش صفر: ${esc(shownMissingItems.slice(0, 6).join('، '))}${shownMissingItems.length > 6 ? '…' : ''}</div>`);
   const detail = (d) => `<tr class="pr-det"><td colspan="8">
       <table><thead><tr><th>Code</th><th>Quantity</th><th>List Price</th><th>سعر العرض</th><th>Total</th><th>المصدر</th><th>العرض ساري</th></tr></thead><tbody>
-      ${d.items.map((i) => `<tr><td dir="ltr">${esc(i.mat)}</td><td class="num">${fmt(i.qty)}</td><td class="num">${i.noList ? '<span class="bad">مش في القايمة</span>' : f2(i.price)}</td><td class="num">${i.promo ? `<b>${f2(i.pPrice)}</b>` : '<span class="muted">—</span>'}</td><td class="num">${i.noList ? '—' : f2(i.tot)}</td><td>${i.noList ? 'مش في القايمة' : (i.otherList ? `قايمة تانية${i.from ? ' ' + esc(i.from) : ''}` : 'قايمة الشهر')}</td><td class="muted">${i.promo ? esc(i.prFrom) + ' ← ' + esc(i.prTo || 'مفتوح') : '—'}</td></tr>`).join('')}
+      ${d.items.map((i) => `<tr><td dir="ltr">${esc(i.mat)}</td><td class="num">${fmt(i.qty)}</td><td class="num">${i.noList ? '<span class="bad">مش في القايمة</span>' : f2(i.price)}</td><td class="num">${i.promo ? `<b>${f2(i.pPrice)}</b>` : '<span class="muted">—</span>'}</td><td class="num">${i.noList ? '—' : f2(i.tot)}</td><td>${i.noList ? 'مش في القايمة' : (i.otherList ? `قايمة تانية${i.from ? ' ' + esc(i.from) : ''}` : 'قايمة الشهر')}</td><td class="muted">${i.promo ? esc(i.prFrom) + ' <i class="ic" data-ic="left"></i> ' + esc(i.prTo || 'مفتوح') : '—'}</td></tr>`).join('')}
       </tbody></table>
       <div class="muted" style="margin-top:4px">${d.promoLines ? `${d.promoLines} سطر برومو (${fmt(d.promoPieces)} قطعة) بقيمة عرض ${f2(d.promoVal)}.` : 'مفيش سطور بعرض ساري في الشهر ده للتاجر.'}</div>
     </td></tr>`;
@@ -297,7 +297,7 @@ function renderPromoReport() {
     <table><thead><tr><th>التاجر</th><th>كود الحساب</th><th>موديلات</th><th>قطع</th><th>إجمالي القايمة</th><th>سطور برومو</th><th>قيمة البرومو</th><th>العلم</th></tr></thead><tbody>
     ${shown.map((d, i) => `<tr data-i="${i}" style="cursor:pointer;"><td><b>${esc(d.name)}</b></td><td class="num">${esc(d.acc)}</td><td class="num">${d.items.length}</td><td class="num">${fmt(d.pieces)}</td><td class="num">${f2(d.val)}</td><td class="num">${d.promoLines || '—'}</td><td class="num">${d.promoVal ? f2(d.promoVal) : '—'}</td><td>${promoFlag(d)}${d.missN ? ` <span class="bad">${d.missN} مش في القايمة</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">مفيش مبيعات في الشهر ده</td></tr>'}
     </tbody></table>
-    <div class="row" style="margin-top:10px;"><button type="button" id="prDl" ${all.length ? '' : 'disabled'}>⬇ نزّل الملف (xlsx)</button><span class="muted">شيت ملخص + شيت لكل تاجر، بنفس شكل الملف اللي بتستخدمه — كل تجار الملف، مش الظاهرين بس.</span></div>`;
+    <div class="row" style="margin-top:10px;"><button type="button" id="prDl" ${all.length ? '' : 'disabled'}><i class="ic" data-ic="down"></i> نزّل الملف (xlsx)</button><span class="muted">شيت ملخص + شيت لكل تاجر، بنفس شكل الملف اللي بتستخدمه — كل تجار الملف، مش الظاهرين بس.</span></div>`;
   $('prOut').querySelectorAll('tbody tr[data-i]').forEach((tr) => tr.addEventListener('click', () => {
     const nx = tr.nextElementSibling;
     if (nx && nx.classList.contains('pr-det')) { nx.remove(); return; }
@@ -346,7 +346,7 @@ function downloadPromoReport() {
   a.download = `تقرير-البرومو-${r.ym}.xlsx`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  alert(`تم ✅ ${all.length} شيت تاجر + شيت ملخص — كل تجار الملف، مهما كان المعروض على الشاشة`);
+  alert(`تم  ${all.length} شيت تاجر + شيت ملخص — كل تجار الملف، مهما كان المعروض على الشاشة`);
 }
 
 

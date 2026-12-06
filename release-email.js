@@ -68,15 +68,15 @@ export function openReleaseEmail(opts = {}) {
   const noNo = all.filter((o) => !String(o.orderNumber || '').trim());
   const back = document.createElement('div');
   back.id = 'reBack';
-  back.innerHTML = `<div id="reBox" role="dialog" aria-modal="true"><h3>✉️ إيميل الريليز</h3>
+  back.innerHTML = `<div id="reBox" role="dialog" aria-modal="true"><h3><i class="ic" data-ic="mail"></i> إيميل الريليز</h3>
   <p class="muted" style="margin:0 0 6px;font-size:12.5px">اختار الأوردرات المؤكدة وحدد حالة كل واحد. الرقم بيتاخد من رقم الساب اللي كتبته بعد الحفظ.</p>
-  ${noNo.length ? `<div class="warn">⚠ <b>لسه من غير رقم ساب</b> (مش داخلين في الإيميل): ${noNo.map((o) => esc(custs.get(o.customerId)?.name || '(محذوف)')).join('، ')}</div>` : ''}
+  ${noNo.length ? `<div class="warn"><i class="ic" data-ic="warn"></i> <b>لسه من غير رقم ساب</b> (مش داخلين في الإيميل): ${noNo.map((o) => esc(custs.get(o.customerId)?.name || '(محذوف)')).join('، ')}</div>` : ''}
   ${withNo.length ? `<table><thead><tr><th></th><th>التاجر</th><th>رقم الساب</th><th>الحالة</th><th>عنده رصيد؟</th><th>ملاحظة (اختياري)</th></tr></thead><tbody>${withNo.map((o, i) => `<tr data-i="${i}">
     <td><input type="checkbox" class="rSel"></td><td>${esc(custs.get(o.customerId)?.name || '(محذوف)')}</td><td dir="ltr">${esc(String(o.orderNumber).trim())}</td>
     <td><select class="rCase">${Object.entries(CASES).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></td>
     <td><input type="checkbox" class="rBal" ${(opts.getBalance ? opts.getBalance(o.customerId) > 0 : true) ? 'checked' : ''} title="بيأثر على جملة التحويل بس"></td><td><input type="text" class="rNote" style="width:140px"></td></tr>`).join('')}</tbody></table>` : '<p>مفيش أوردرات مؤكدة برقم ساب.</p>'}
   <div id="reOut"></div>
-  <div class="acts"><button type="button" id="reGen">إنشاء الإيميل</button><button type="button" class="secondary" id="reCopy" disabled>نسخ الإيميل (للإيميل بجدول)</button><button type="button" class="secondary" id="reCopyTxt" disabled>نسخ نص عادي</button><button type="button" class="secondary" id="reRelease" disabled title="بيحوّل الأوردرات اللي في الإيميل لحالة Release عشان ما تتكررش">↪ حوّل المختارين لـ Release</button><button type="button" class="secondary" id="reClose">إغلاق</button></div></div>`;
+  <div class="acts"><button type="button" id="reGen">إنشاء الإيميل</button><button type="button" class="secondary" id="reCopy" disabled>نسخ الإيميل (للإيميل بجدول)</button><button type="button" class="secondary" id="reCopyTxt" disabled>نسخ نص عادي</button><button type="button" class="secondary" id="reRelease" disabled title="بيحوّل الأوردرات اللي في الإيميل لحالة Release عشان ما تتكررش"><i class="ic" data-ic="right"></i> حوّل المختارين لـ Release</button><button type="button" class="secondary" id="reClose">إغلاق</button></div></div>`;
   document.body.appendChild(back);
   const q = (s) => back.querySelector(s);
   let cur = null;
@@ -93,10 +93,10 @@ export function openReleaseEmail(opts = {}) {
     q('#reOut').innerHTML = `<div class="out">${cur.html}</div>`;
     q('#reCopy').disabled = false; q('#reRelease').disabled = !opts.setRelease; q('#reCopyTxt').disabled = false;
   });
-  q('#reCopy').addEventListener('click', async () => { alert((await copyRich(cur.html, cur.text)) ? 'تم نسخ الإيميل ✅' : 'تعذّر النسخ التلقائي'); });
-  q('#reCopyTxt').addEventListener('click', async () => { try { await navigator.clipboard.writeText(cur.text); alert('تم نسخ النص ✅'); } catch { alert('تعذّر النسخ التلقائي'); } });
+  q('#reCopy').addEventListener('click', async () => { alert((await copyRich(cur.html, cur.text)) ? 'تم نسخ الإيميل ' : 'تعذّر النسخ التلقائي'); });
+  q('#reCopyTxt').addEventListener('click', async () => { try { await navigator.clipboard.writeText(cur.text); alert('تم نسخ النص '); } catch { alert('تعذّر النسخ التلقائي'); } });
   q('#reRelease').addEventListener('click', () => {
     if (!cur || !confirm(`تحويل ${cur.orders.length} أوردر لحالة Release؟ (بيختفوا من الاختيار هنا)`)) return;
-    try { cur.orders.forEach((o) => opts.setRelease(o.id)); alert('اتحوّلوا لـ Release ✅'); back.remove(); if (opts.onDone) opts.onDone(); } catch (e) { alert('⚠ ' + (e.message || e)); }
+    try { cur.orders.forEach((o) => opts.setRelease(o.id)); alert('اتحوّلوا لـ Release '); back.remove(); if (opts.onDone) opts.onDone(); } catch (e) { alert(' ' + (e.message || e)); }
   });
 }

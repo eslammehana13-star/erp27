@@ -119,7 +119,7 @@ function saveAll(key, data) {
     return true;
   } catch (e) {
     console.error(`فشل حفظ ${key}:`, e);
-    if (typeof alert === "function") alert("⚠ تعذّر حفظ البيانات (المساحة ممتلئة؟) — اعمل نسخة احتياطية فوراً");
+    if (typeof alert === "function") alert(" تعذّر حفظ البيانات (المساحة ممتلئة؟) — اعمل نسخة احتياطية فوراً");
     return false;
   }
 }
@@ -1023,7 +1023,7 @@ function activePromoFor(product, date = localToday()) {
   const hits = getPromos().filter((x) => x.sku.toLowerCase() === sku && x.from <= date && (!x.to || x.to >= date)).sort((a, b) => b.from.localeCompare(a.from));
   return hits[0] || null;
 }
-/** سطر لكل صنف: الكود ← (سعر اللست اختياري) ← سعر العرض. from/to: YYYY-MM-DD ("to" فاضي = مفتوح لحد ما تمسحه) */
+/** سطر لكل صنف: الكود <i class="ic" data-ic="left"></i> (سعر اللست اختياري) <i class="ic" data-ic="left"></i> سعر العرض. from/to: YYYY-MM-DD ("to" فاضي = مفتوح لحد ما تمسحه) */
 function importPromos(text, { from, to = '', label = '' } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from || '')) throw new Error('حدد تاريخ بداية العرض');
   if (to && to < from) throw new Error('تاريخ النهاية قبل البداية');
@@ -1178,7 +1178,7 @@ function getLatestStockStatus(productId) {
 // بتتسجل بالعدّ وقت الزيارة (سجل تاريخي زي ATP، مش رقم بيتكتب فوقه).
 // ------------------------------------------------------------
 
-/** الأعمدة: الكود ← الكمية. المطابقة بالكود (SKU) حصراً. */
+/** الأعمدة: الكود <i class="ic" data-ic="left"></i> الكمية. المطابقة بالكود (SKU) حصراً. */
 function importDealerStock(customerId, text) {
   const products = getAll(STORAGE_KEYS.PRODUCTS);
   const byCode = new Map(products.filter((p) => p.sku).map((p) => [p.sku.trim().toLowerCase(), p]));
@@ -1343,8 +1343,8 @@ function parseHistRows(text, { useDeliveryDate = false } = {}) {
  * - حماية من التكرار: أي "Sales Document" موجود أصلاً برقم طلبية (orderNumber) في النظام بيتخطى.
  * - Net Price بيتضرب × (1 + vatRate/100) عشان يتسق مع تسعير النظام (سعر لست شامل الضريبة)،
  *   ليتوافق مع خصم الضريبة اللي بيتطبق وقت حساب التارجت والـ KPIs.
- * - حالة التسليم: Completed → delivered | Not Delivered → confirmed | Partially Delivered → release
- *   | أي قيمة تانية غير معروفة → confirmed (افتراضي آمن). صف الطلبية اللي كل بنودها Not Relevant بيتستبعد بالكامل.
+ * - حالة التسليم: Completed <i class="ic" data-ic="right"></i> delivered | Not Delivered <i class="ic" data-ic="right"></i> confirmed | Partially Delivered <i class="ic" data-ic="right"></i> release
+ *   | أي قيمة تانية غير معروفة <i class="ic" data-ic="right"></i> confirmed (افتراضي آمن). صف الطلبية اللي كل بنودها Not Relevant بيتستبعد بالكامل.
  * - الصنف اللي كوده مش موجود في الكتالوج الحالي بيتسجّل تلقائياً كمنتج "مؤرشف" (بسعر الاستيراد كسعر مبدئي)
  *   عشان القيمة متضيعش، وبيترجع في autoCreatedProducts عشان تراجعه.
  */
@@ -1640,7 +1640,7 @@ function updateOrderItemStatus(orderId, itemIndex, status, deliveredAt = null) {
   const order = getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === orderId);
   if (!order) return null;
   const items = order.items.map((it, idx) => (idx === itemIndex ? applyDeliveryStamp(it, status, deliveredAt) : it));
-  // حالة الطلبية بتتبع أصنافها: كلها Delivered ← Delivered، وغير كده بعد ما كانت Delivered ← Confirmed
+  // حالة الطلبية بتتبع أصنافها: كلها Delivered <i class="ic" data-ic="left"></i> Delivered، وغير كده بعد ما كانت Delivered <i class="ic" data-ic="left"></i> Confirmed
   let orderStatus = order.status;
   if (items.every((it) => it.status === 'delivered')) orderStatus = 'delivered';
   else if (order.status === 'delivered') orderStatus = 'confirmed';
@@ -2070,7 +2070,7 @@ function isProductHidden(p) { return !!(p && (p.discontinued || p.historicalImpo
 function getActiveProducts() { return getAll(STORAGE_KEYS.PRODUCTS).filter((p) => !isProductHidden(p)); }
 
 // ------------------------------------------------------------
-// شجرة التصنيف: القسم (بوتاجازات / MDA / SDA) ← الفاميلي. بتتخزن في category بصيغة "قسم | فاميلي"
+// شجرة التصنيف: القسم (بوتاجازات / MDA / SDA) <i class="ic" data-ic="left"></i> الفاميلي. بتتخزن في category بصيغة "قسم | فاميلي"
 // (والبوتاجازات وحدها "بوتاجازات") وعلامة Traditional بتفضل علامة جانبية مش مستوى في الشجرة.
 // أي مستوى في الشجرة بيشتغل كهدف أو KPI، لأن hasCat بيطابق أي وسم في المسار.
 // ------------------------------------------------------------
@@ -2583,7 +2583,7 @@ function resolvePeriodRange(year, periodType, params, lines) {
     from = `${year}-${pad(minM)}-01`;
     const lastDay = new Date(year, maxM, 0).getDate();
     to = `${year}-${pad(maxM)}-${pad(lastDay)}`;
-    label = months.length === 1 ? periodLabel(`${year}-${pad(minM)}`, 'month') : `${periodLabel(`${year}-${pad(minM)}`, 'month')} → ${periodLabel(`${year}-${pad(maxM)}`, 'month')}`;
+    label = months.length === 1 ? periodLabel(`${year}-${pad(minM)}`, 'month') : `${periodLabel(`${year}-${pad(minM)}`, 'month')}  ${periodLabel(`${year}-${pad(maxM)}`, 'month')}`;
   } else if (periodType === 'quarter') {
     const qs = (params.quarters && params.quarters.length) ? params.quarters : [1, 2, 3, 4];
     const minQ = Math.min(...qs), maxQ = Math.max(...qs);
@@ -2599,7 +2599,7 @@ function resolvePeriodRange(year, periodType, params, lines) {
     label = hs.length === 1 ? `H${minH} ${year}` : `H1-H2 ${year}`;
   } else if (periodType === 'custom') {
     from = params.from || ANALYTICS_RANGE.from || `${year}-01-01`; to = params.to || ANALYTICS_RANGE.to || `${year}-12-31`;
-    label = `${from} → ${to}`;
+    label = `${from} <i class="ic" data-ic="right"></i> ${to}`;
   } else {
     from = `${year}-01-01`; to = `${year}-12-31`; label = String(year);
   }
@@ -2607,7 +2607,7 @@ function resolvePeriodRange(year, periodType, params, lines) {
   // نفس الفترة بالظبط سنة قبل كده
   const shiftYear = (dateStr, delta) => { const [y, m, d] = dateStr.split('-'); return `${Number(y) + delta}-${m}-${d}`; };
   const o = ANALYTICS_RANGE;
-  if (o.cmpFrom && o.cmpTo) return { from, to, label, prevFrom: o.cmpFrom, prevTo: o.cmpTo, prevYear: `${o.cmpFrom} → ${o.cmpTo}` };
+  if (o.cmpFrom && o.cmpTo) return { from, to, label, prevFrom: o.cmpFrom, prevTo: o.cmpTo, prevYear: `${o.cmpFrom} <i class="ic" data-ic="right"></i> ${o.cmpTo}` };
   const delta = o.cmpYear ? Number(o.cmpYear) - Number(from.slice(0, 4)) : -1;
   return { from, to, label, prevFrom: shiftYear(from, delta), prevTo: shiftYear(to, delta), prevYear: Number(from.slice(0, 4)) + delta };
 }
@@ -3297,7 +3297,7 @@ function previewSapSync(text, { vatRate = 14, priceTolerancePct = 1, comparePric
       if (l.qty !== s.qty) push({ ...item, kind: 'qty', label: 'كمية مختلفة', localText: sapFmt(l.qty), sapText: sapFmt(s.qty), productId: l.productId, newQty: s.qty, canApply, note });
       if (comparePrice && Math.abs(l.net - s.net) > Math.max(0.5, (s.net * tol) / 100)) push({ ...item, kind: 'price', label: 'سعر مختلف', localText: `${sapFmt(l.net)} صافي/وحدة`, sapText: `${sapFmt(s.net)} صافي/وحدة`, productId: l.productId, newNet: s.net, canApply, note });
       if (compareStatus && s.state === 'delivered' && !l.allDelivered) push({ ...item, kind: 'status', label: 'حالة تسليم مختلفة', localText: STATE_TXT.pending, sapText: STATE_TXT.delivered, productId: l.productId, newState: 'delivered', canApply, note: note || 'هيتسجّل Delivered بتاريخ التسليم اللي تحدده تحت' });
-      else if (compareStatus && s.state !== 'delivered' && l.allDelivered) push({ ...item, kind: 'status', label: 'حالة تسليم مختلفة', localText: STATE_TXT.delivered, sapText: STATE_TXT[s.state], productId: l.productId, newState: s.state === 'partial' ? 'release' : 'confirmed', canApply, note: note || '⚠ تطبيقه بيشيل الصنف من التارجت والمحقق' });
+      else if (compareStatus && s.state !== 'delivered' && l.allDelivered) push({ ...item, kind: 'status', label: 'حالة تسليم مختلفة', localText: STATE_TXT.delivered, sapText: STATE_TXT[s.state], productId: l.productId, newState: s.state === 'partial' ? 'release' : 'confirmed', canApply, note: note || ' تطبيقه بيشيل الصنف من التارجت والمحقق' });
     });
     lm.forEach((l, k) => {
       if (sapAgg.has(k)) return;
@@ -3400,7 +3400,7 @@ function applySapSync(diffs, { deliveryDate = null, vatRate = 14 } = {}) {
     });
     const link = list.find((d) => d.kind === 'link');
     if (link) { updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, { orderNumber: link.doc, orderNumberUpdatedAt: `${link.sapDate}T12:00:00`, deferred: false }); res.linked++; }
-    logAudit(orderId, 'مزامنة الساب', list.map((d) => `${d.label}${d.sku ? ' (' + d.sku + ')' : ''}: ${d.localText} ← ${d.sapText}`).join(' | '));
+    logAudit(orderId, 'مزامنة الساب', list.map((d) => `${d.label}${d.sku ? ' (' + d.sku + ')' : ''}: ${d.localText} <i class="ic" data-ic="left"></i> ${d.sapText}`).join(' | '));
     res.updatedOrders++; res.applied += list.length;
   });
   return res;
@@ -3514,7 +3514,7 @@ function addProductsFromAtpRows(rows) {
   return out;
 }
 
-/** خريطة productId ← {remaining, atp, incoming, pending, effective, date, pxxGroup} (الأصناف اللي ليها Remaining من الساب بس) */
+/** خريطة productId <i class="ic" data-ic="left"></i> {remaining, atp, incoming, pending, effective, date, pxxGroup} (الأصناف اللي ليها Remaining من الساب بس) */
 function buildAtpMap() {
   const latest = getLatestAtpPerProduct();
   const pending = new Map(), unbooked = new Map();
@@ -3729,7 +3729,7 @@ function getOrderAtpAvailability(orderId) {
 // previewPromoPrices للقراءة بس، وapplyPromoPrices هو اللي بيغيّر. خصم التاجر بيفضل متطبق فوق سعر العرض، والإجمالي بيتعاد حسابه.
 // ------------------------------------------------------------
 
-/** text: سطر لكل صنف: الكود ← RRP ← سعر العرض (تاب أو مسافتين أو ;). fromDate: YYYY-MM-DD شامل. */
+/** text: سطر لكل صنف: الكود <i class="ic" data-ic="left"></i> RRP <i class="ic" data-ic="left"></i> سعر العرض (تاب أو مسافتين أو ;). fromDate: YYYY-MM-DD شامل. */
 function previewPromoPrices(text, { fromDate = '', includeUndelivered = false, tolerance = 1 } = {}) {
   const promos = new Map();
   String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((l) => {
@@ -3800,7 +3800,7 @@ function applyPromoPrices(chosen) {
     const total = subtotal - discountAmount;
     if (!updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, { items, subtotal, discountAmount, total, editedAt: new Date().toISOString() })) { res.skipped.push(`فاتورة ${o.invoiceNo || '-'}: تعذّر الحفظ`); return; }
     syncCashSettlement(orderId);
-    logAudit(orderId, 'تطبيق سعر عرض', `${done.map((r) => `${r.sku}: ${r.oldPrice.toLocaleString()} ← ${r.newPrice.toLocaleString()}`).join(' | ')} — الإجمالي كان ${o.total.toLocaleString()} وبقى ${total.toLocaleString()}`);
+    logAudit(orderId, 'تطبيق سعر عرض', `${done.map((r) => `${r.sku}: ${r.oldPrice.toLocaleString()} <i class="ic" data-ic="left"></i> ${r.newPrice.toLocaleString()}`).join(' | ')} — الإجمالي كان ${o.total.toLocaleString()} وبقى ${total.toLocaleString()}`);
     res.orders++; res.items += done.length; res.valueChange += total - o.total;
   });
   res.valueChange = Math.round(res.valueChange * 100) / 100;
@@ -4161,7 +4161,7 @@ function getDaysSinceLastBackup() {
 function importBackup(jsonData) {
   const known = jsonData && typeof jsonData === 'object' ? Object.keys(jsonData).filter((k) => Object.values(STORAGE_KEYS).includes(k)) : [];
   if (known.length === 0) throw new Error('invalid backup');
-  if (typeof confirm === 'function' && !confirm('⚠ الاستعادة هتستبدل الجداول الموجودة في الملف ده بس (اللي مش موجود في الملف هيفضل زي ما هو). هنعمل نسخة احتياطية من وضعك الحالي أول قبل ما نبدأ، احتياطاً. متأكد إنك عايز تكمل؟')) return false;
+  if (typeof confirm === 'function' && !confirm(' الاستعادة هتستبدل الجداول الموجودة في الملف ده بس (اللي مش موجود في الملف هيفضل زي ما هو). هنعمل نسخة احتياطية من وضعك الحالي أول قبل ما نبدأ، احتياطاً. متأكد إنك عايز تكمل؟')) return false;
   downloadBackup(); // نسخة أمان تلقائية من الوضع الحالي قبل الاستبدال
   Object.entries(jsonData).forEach(([key, value]) => {
     if (Object.values(STORAGE_KEYS).includes(key)) {
@@ -4233,7 +4233,7 @@ function getListPriceInfo(model, date) {
   const sorted = h.slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
   let pick = null;
   sorted.forEach((x) => { if (!d || x.d <= d) pick = x; });
-  const fallback = !pick;                 // مفيش سعر ساري في تاريخ المستند → بنستخدم أقدم سعر معروف
+  const fallback = !pick;                 // مفيش سعر ساري في تاريخ المستند <i class="ic" data-ic="right"></i> بنستخدم أقدم سعر معروف
   const p = pick || sorted[0];
   return { price: p.p, from: p.d, fallback };
 }
@@ -4400,7 +4400,7 @@ function applySalesHistory(json, { safeBytes = HISTORY_SAFE_BYTES } = {}) {
   const payload = { source: String(json.source || ''), range: v.range, months: v.months, dealers: json.dealers || {}, dealerMonth: json.dealerMonth || {}, modelMonth: json.modelMonth || {}, dealerModelMonth: json.dealerModelMonth || {}, importedAt: new Date().toISOString(), counts: v.counts };
   const prev = getSalesHistory();
   const prevSize = prev ? JSON.stringify(prev).length * 2 : 0;
-  payload.prevBytes = prevSize;   // عشان الصفحة تعرض «قبل ← بعد» بعد كده من غير ما تحتاج النسخة
+  payload.prevBytes = prevSize;   // عشان الصفحة تعرض «قبل <i class="ic" data-ic="left"></i> بعد» بعد كده من غير ما تحتاج النسخة
   const size = JSON.stringify(payload).length * 2;
   const projected = storageUsage() - prevSize + size;
   if (projected > safeBytes) {

@@ -35,14 +35,14 @@
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
   @media (max-width: 720px) { .gauge-card { width: 46%; } }
 </style>
-<link rel="stylesheet" href="theme.css?v=live3">
+<link rel="stylesheet" href="theme.css?v=live4">
 <script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live7"></script>
+<script src="theme.js?v=live9"></script>
 </head>
 <body>
-<nav><a href="index.html">🏠 الرئيسية</a><a href="targets.html" class="active">🎯 نسبة التحقيق</a></nav>
+<nav><a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="targets.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg> نسبة التحقيق</a></nav>
 
-<h1>🎯 نسبة التحقيق</h1>
+<h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg> نسبة التحقيق</h1>
 
 <div class="card">
   <div class="row" style="margin:0;">
@@ -54,9 +54,9 @@
 </div>
 
 <div class="tabs" id="tabs">
-  <button type="button" class="secondary fbtn on" data-tab="t_dash">📊 اللوحة</button>
-  <button type="button" class="secondary fbtn" data-tab="t_setup">⚙ إعداد الشهر</button>
-  <button type="button" class="secondary fbtn" data-tab="t_ws">🧩 فاميلي White Space</button>
+  <button type="button" class="secondary fbtn on" data-tab="t_dash"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V13M9 20V9M14 20V15M19 20V6"/><path d="M3 20h18"/></svg> اللوحة</button>
+  <button type="button" class="secondary fbtn" data-tab="t_setup"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg> إعداد الشهر</button>
+  <button type="button" class="secondary fbtn" data-tab="t_ws"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="4.5" width="6.5" height="6.5" rx="1.2"/><rect x="13" y="4.5" width="6.5" height="6.5" rx="1.2"/><rect x="4.5" y="13" width="6.5" height="6.5" rx="1.2"/><rect x="13" y="13" width="6.5" height="6.5" rx="1.2"/></svg> فاميلي White Space</button>
 </div>
 
 <!-- ============ اللوحة ============ -->
@@ -81,27 +81,27 @@
 <!-- ============ إعداد الشهر ============ -->
 <div class="panel" id="t_setup">
   <div class="card">
-    <h2>⚙ KPIs شهر <span id="edPeriod"></span></h2>
+    <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg> KPIs شهر <span id="edPeriod"></span></h2>
     <p class="muted">كل شهر ببنيه بنفسك: أضف، احذف، رتّب، أو انسخ من شهر سابق. اختار النوع (قيمة، قطع، Promo، تجار نشطين، White Space، يدوي) والفئات (تقدر تختار أكتر من فئة زي MDA + SDA)، والهدف والوزن. الضريبة ثابتة 14% لأنواع القيمة. الأشهر التانية ما بتتأثرش.</p>
     <div class="row">
       <button type="button" class="secondary" id="edAdd">+ إضافة KPI</button>
-      <button type="button" class="secondary" id="edCopy">📋 نسخ من آخر شهر محفوظ</button>
-      <button type="button" class="secondary" id="edTpl">🧱 القالب الافتراضي</button>
+      <button type="button" class="secondary" id="edCopy"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5H6v15.5h12V5h-2.5"/><path d="M8.5 4.5h7V7h-7z"/><path d="M9 11.5h6M9 15h6"/></svg> نسخ من آخر شهر محفوظ</button>
+      <button type="button" class="secondary" id="edTpl"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1"/><path d="M4 12h16M12 6v6M8 12v6M16 12v6"/></svg> القالب الافتراضي</button>
     </div>
     <div id="edList"></div>
-    <div class="row"><span class="muted" id="edSum"></span><button type="button" id="edSave">💾 حفظ KPIs الشهر</button></div>
+    <div class="row"><span class="muted" id="edSum"></span><button type="button" id="edSave"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11l3.5 3.5V19.5H5z"/><path d="M8 4.5v5h7v-5"/><path d="M8 19.5v-5h8v5"/></svg> حفظ KPIs الشهر</button></div>
   </div>
 </div>
 
 <!-- ============ White Space ============ -->
 <div class="panel" id="t_ws">
   <div class="card">
-    <h2>🧩 فاميلي الـWhite Space</h2>
+    <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="4.5" width="6.5" height="6.5" rx="1.2"/><rect x="13" y="4.5" width="6.5" height="6.5" rx="1.2"/><rect x="4.5" y="13" width="6.5" height="6.5" rx="1.2"/><rect x="13" y="13" width="6.5" height="6.5" rx="1.2"/></svg> فاميلي الـWhite Space</h2>
     <p class="muted">كل مجموعة ليها اسم وفئات من شجرة التصنيف. التاجر بيتحسب في الـKPI لو اشترى (مسلَّم) من <b>العدد اللي إنت محدده في الـKPI</b> من المجموعات دي في الشهر. المجموعات دي بتتطبق على كل الأشهر.</p>
     <div id="wsList"></div>
     <div class="row">
       <button type="button" class="secondary" id="wsAdd">+ مجموعة جديدة</button>
-      <button type="button" id="wsSave">💾 حفظ المجموعات</button>
+      <button type="button" id="wsSave"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11l3.5 3.5V19.5H5z"/><path d="M8 4.5v5h7v-5"/><path d="M8 19.5v-5h8v5"/></svg> حفظ المجموعات</button>
       <button type="button" class="secondary" id="wsReset">استرجاع الافتراضي</button>
     </div>
   </div>
@@ -138,14 +138,14 @@ function detailBlock(k, d) {
   const unit = (x) => k.metricType === 'category_count' ? `${x.qty.toLocaleString('en-US')} قطعة` : `${Math.round(x.value).toLocaleString('en-US')} (${x.qty.toLocaleString('en-US')} قطعة)`;
   return `<details style="margin-bottom:6px;"><summary style="cursor:pointer;">تفاصيل ${esc(k.name)}</summary><div style="display:flex;gap:24px;flex-wrap:wrap;font-size:13px;"><div><b>العملاء (${d.byCustomer.length})</b><ul>${d.byCustomer.slice(0, 15).map((x) => `<li>${esc(x.name)} — ${unit(x)}</li>`).join('') || '<li class="muted">لا يوجد</li>'}</ul></div><div><b>أعلى منتجات</b><ul>${d.byProduct.slice(0, 10).map((x) => `<li>${esc(x.name)} — ${unit(x)}</li>`).join('') || '<li class="muted">لا يوجد</li>'}</ul></div></div></details>`;
 }
-const APPROX = '⚠ الشهر ده فيه أصناف مسلَّمة من الأوردرات التاريخية (مفيهاش تاريخ تسليم فعلي)، فبتتحسب بتاريخ الطلب — الأرقام تقريبية.';
+const APPROX = '<i class="ic" data-ic="warn"></i> الشهر ده فيه أصناف مسلَّمة من الأوردرات التاريخية (مفيهاش تاريخ تسليم فعلي)، فبتتحسب بتاريخ الطلب — الأرقام تقريبية.';
 function gapCell(k) {
   if (k.metricType === 'manual_percent') return '—';
   const g = Math.round(((Number(k.targetValue) || 0) - (Number(k.achieved) || 0)) * 100) / 100;
-  if (g === 0) return '<span style="color:var(--ok)">✔ تحقق بالظبط</span>';
-  return g > 0 ? `<span class="bad" style="color:var(--danger)">ناقص ${fmtKpi(k, g)}</span>` : `<span style="color:var(--ok)">✔ تحقق (زيادة ${fmtKpi(k, -g)})</span>`;
+  if (g === 0) return '<span style="color:var(--ok)"> تحقق بالظبط</span>';
+  return g > 0 ? `<span class="bad" style="color:var(--danger)">ناقص ${fmtKpi(k, g)}</span>` : `<span style="color:var(--ok)"><i class="ic" data-ic="check"></i> تحقق (زيادة ${fmtKpi(k, -g)})</span>`;
 }
-const weightText = (sum) => { const r = Math.round((100 - sum) * 100) / 100; return Math.abs(r) < 0.01 ? 'مجموع الأوزان 100% ✔' : r > 0 ? `مجموع الأوزان ${Math.round(sum * 100) / 100}% — الباقي ${r}% لحد ما توصل 100%` : `مجموع الأوزان ${Math.round(sum * 100) / 100}% — زيادة ${-r}% عن 100%`; };
+const weightText = (sum) => { const r = Math.round((100 - sum) * 100) / 100; return Math.abs(r) < 0.01 ? 'مجموع الأوزان 100% <i class="ic" data-ic="check"></i>' : r > 0 ? `مجموع الأوزان ${Math.round(sum * 100) / 100}% — الباقي ${r}% لحد ما توصل 100%` : `مجموع الأوزان ${Math.round(sum * 100) / 100}% — زيادة ${-r}% عن 100%`; };
 function renderAchievedOnly(period) {
   const rows = getAchievedOnlyKpis(period, { vatRate: VAT }), box = $('dashAchieved');
   box.style.display = '';
@@ -164,7 +164,7 @@ function renderDashboard() {
   $('overallOf').textContent = Math.abs(sc.totalWeight - 100) < 0.01 ? ''
     : `من مجموع أوزان ${sc.totalWeight}% (يعني ${sc.overallScoreNormalized}% من الأوزان المسجّلة)`;
   $('scoreBody').innerHTML = kpis.map((k) => `<tr><td>${esc(k.name)}</td><td>${k.weight}%</td><td>${fmtKpi(k, k.achieved)}</td><td>${k.metricType === 'manual_percent' ? '—' : fmtKpi(k, k.targetValue)}</td><td>${gapCell(k)}</td><td>${k.percentage}%</td><td><b>${k.weightedScore}%</b></td></tr>`).join('') + `<tr><td colspan="6"><b>الإجمالي</b></td><td><b>${sc.scoreLabel}</b></td></tr>`;
-  $('weightNote').textContent = (Math.abs(sc.totalWeight - 100) > 0.01 ? `⚠ ${weightText(sc.totalWeight)}. ` : '') + (isPeriodApproximate(period) ? APPROX : '');
+  $('weightNote').textContent = (Math.abs(sc.totalWeight - 100) > 0.01 ? ` ${weightText(sc.totalWeight)}. ` : '') + (isPeriodApproximate(period) ? APPROX : '');
   $('dashDetails').innerHTML = kpis.map((k) => detailBlock(k, getKpiDetails(k.id))).join('');
 }
 function shiftPeriod(delta) { const [y, m] = dashPeriod().split('-').map(Number), d = new Date(y, m - 1 + delta, 1); $('dash_period').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; loadMonth(); }
@@ -185,7 +185,7 @@ function renderEditor() {
     return `<div class="ked" data-i="${i}">
       <div class="row"><b>${i + 1}</b><input class="k-name" value="${esc(k.name)}" placeholder="اسم الـKPI" style="flex:1;min-width:130px;">
         <select class="k-type">${KPI_TYPES.map((x) => `<option value="${x.key}" ${x.key === k.metricType ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select>
-        <button type="button" class="secondary k-up" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="secondary k-dn" ${i === ED.length - 1 ? 'disabled' : ''}>▼</button><button type="button" class="danger k-del">🗑</button></div>
+        <button type="button" class="secondary k-up" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="secondary k-dn" ${i === ED.length - 1 ? 'disabled' : ''}>▼</button><button type="button" class="danger k-del"></button></div>
       <div class="row">
         ${t.cats ? `<details class="cats"><summary>${catSummary(k)}</summary><div class="chips">${TAGS.map((tag) => `<label><input type="checkbox" class="k-cat" value="${esc(tag)}" ${k.categories.includes(tag) ? 'checked' : ''}> ${esc(tag)}</label>`).join('')}</div></details>` : ''}
         ${t.manual ? `<label class="f">الإنجاز % (بتدخله بإيدك)<input type="number" class="k-manual" min="0" step="0.5" value="${k.manualPercent}"></label>` : `<label class="f">الهدف (${esc(t.unit)})<input type="number" class="k-target" min="0" step="any" value="${k.targetValue || ''}"></label>`}
@@ -195,7 +195,7 @@ function renderEditor() {
   }).join('') : '<p class="muted">لسه مفيش KPIs للشهر ده. اضغط "+ إضافة KPI" أو انسخ من شهر سابق أو استخدم القالب الافتراضي.</p>';
   updateSum();
 }
-function updateSum() { const s = ED.reduce((t, k) => t + (Number(k.weight) || 0), 0); $('edSum').textContent = (Math.abs(s - 100) > 0.01 ? '⚠ ' : '') + weightText(s); }
+function updateSum() { const s = ED.reduce((t, k) => t + (Number(k.weight) || 0), 0); $('edSum').textContent = (Math.abs(s - 100) > 0.01 ? ' ' : '') + weightText(s); }
 $('edList').addEventListener('input', (e) => {
   const row = e.target.closest('.ked'); if (!row) return; const k = ED[Number(row.dataset.i)], c = e.target.classList;
   if (c.contains('k-name')) k.name = e.target.value;
@@ -220,7 +220,7 @@ $('edTpl').addEventListener('click', () => { if (ED.length && !confirm('القا
 $('edCopy').addEventListener('click', () => {
   const p = getPreviousKpis(dashPeriod()); if (!p || !p.list.length) { alert('مفيش شهر سابق فيه KPIs محفوظة'); return; }
   if (ED.length && !confirm(`هتنسخ KPIs شهر ${p.period} (${p.list.length}) وتستبدل القايمة اللي بتعدّلها دلوقتي. تكمل؟`)) return;
-  ED = p.list.map(norm); renderEditor(); alert(`اتنسخت ${p.list.length} KPI من ${p.period} — عدّل الأهداف واحفظ ✅`);
+  ED = p.list.map(norm); renderEditor(); alert(`اتنسخت ${p.list.length} KPI من ${p.period} — عدّل الأهداف واحفظ `);
 });
 $('edSave').addEventListener('click', () => {
   if (!ED.length) { if (confirm('القايمة فاضية: ده هيمسح KPIs الشهر ده. تكمل؟')) { saveMonthKpis(dashPeriod(), []); loadMonth(); } return; }
@@ -234,14 +234,14 @@ $('edSave').addEventListener('click', () => {
   }
   const sum = ED.reduce((s, k) => s + (Number(k.weight) || 0), 0);
   if (Math.abs(sum - 100) > 0.01 && !confirm(`${weightText(sum)}. تحفظ برضه؟`)) return;
-  saveMonthKpis(dashPeriod(), ED); loadMonth(); alert(`تم حفظ ${ED.length} KPI لشهر ${dashPeriod()} ✅`);
+  saveMonthKpis(dashPeriod(), ED); loadMonth(); alert(`تم حفظ ${ED.length} KPI لشهر ${dashPeriod()} `);
 });
 
 // ---------------- White Space ----------------
 function loadWs() { WSG = getWhiteSpaceGroups().map((g) => ({ name: g.name, tags: [...g.tags] })); renderWs(); }
 function renderWs() {
   const TAGS = getCategoryTags();
-  $('wsList').innerHTML = WSG.map((g, i) => `<div class="ked" data-i="${i}"><div class="row"><input class="g-name" value="${esc(g.name)}" placeholder="اسم المجموعة" style="flex:1;min-width:140px;"><button type="button" class="danger g-del">🗑</button></div>
+  $('wsList').innerHTML = WSG.map((g, i) => `<div class="ked" data-i="${i}"><div class="row"><input class="g-name" value="${esc(g.name)}" placeholder="اسم المجموعة" style="flex:1;min-width:140px;"><button type="button" class="danger g-del"><i class="ic" data-ic="trash"></i></button></div>
     <details class="cats" open><summary>الفئات: ${g.tags.length ? esc(g.tags.join(' + ')) : 'اختار'}</summary><div class="chips">${TAGS.map((t) => `<label><input type="checkbox" class="g-tag" value="${esc(t)}" ${g.tags.includes(t) ? 'checked' : ''}> ${esc(t)}</label>`).join('')}</div></details></div>`).join('') || '<p class="muted">مفيش مجموعات.</p>';
 }
 $('wsList').addEventListener('input', (e) => { const row = e.target.closest('.ked'); if (row && e.target.classList.contains('g-name')) WSG[Number(row.dataset.i)].name = e.target.value; });
@@ -252,7 +252,7 @@ $('wsSave').addEventListener('click', () => {
   const groups = WSG.map((g) => ({ name: g.name.trim(), tags: g.tags })).filter((g) => g.name || g.tags.length);
   if (!groups.length) { alert('أضف مجموعة واحدة على الأقل'); return; }
   if (groups.some((g) => !g.name || !g.tags.length)) { alert('كل مجموعة لازم يكون ليها اسم وفئة واحدة على الأقل'); return; }
-  setWhiteSpaceGroups(groups); loadWs(); renderDashboard(); alert('تم حفظ مجموعات الـWhite Space ✅');
+  setWhiteSpaceGroups(groups); loadWs(); renderDashboard(); alert('تم حفظ مجموعات الـWhite Space ');
 });
 $('wsReset').addEventListener('click', () => { if (!confirm('استرجاع مجموعات الـWhite Space الافتراضية؟')) return; setSetting('whiteSpaceGroups', undefined); loadWs(); renderDashboard(); });
 

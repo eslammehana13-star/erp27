@@ -26,15 +26,15 @@
   .two { display: flex; gap: 14px; flex-wrap: wrap; } .two > div { flex: 1; min-width: 300px; }
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
 </style>
-<link rel="stylesheet" href="theme.css?v=live3">
+<link rel="stylesheet" href="theme.css?v=live4">
 <script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live7"></script>
+<script src="theme.js?v=live9"></script>
 </head>
 <body>
-<nav><a href="index.html" class="active">🏠 الرئيسية</a><a href="slow-models.html">🐢 الأصناف البطيئة</a></nav>
+<nav><a href="index.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="slow-models.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="11" cy="14" rx="7" ry="4.5"/><path d="M18 12.5h2.5"/><circle cx="7" cy="19" r="1.3"/><circle cx="12" cy="19" r="1.3"/><circle cx="16" cy="19" r="1.3"/></svg> الأصناف البطيئة</a></nav>
 
 <div class="card" id="todayCard">
-  <h2>📌 النهاردة — ٣ حاجات بس</h2>
+  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s6-5.5 6-10a6 6 0 1 0-12 0c0 4.5 6 10 6 10z"/><circle cx="12" cy="10" r="2.2"/></svg> النهاردة — ٣ حاجات بس</h2>
   <div id="todayList" class="muted">بيتحسب…</div>
 </div>
 
@@ -47,7 +47,7 @@
     <label class="muted">حد الائتمان %<br><input type="number" id="al_ratio" min="1" max="100" step="1" style="width:90px;"></label>
     <label class="muted">قبل استحقاق الشيك (يوم)<br><input type="number" id="al_days" min="0" max="365" step="1" style="width:90px;"></label>
     <label class="muted">شهور بدون شراء<br><input type="number" id="al_months" min="1" max="36" step="1" style="width:90px;"></label>
-    <button type="button" id="al_save" class="secondary" disabled>💾 حفظ الحدود</button>
+    <button type="button" id="al_save" class="secondary" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11l3.5 3.5V19.5H5z"/><path d="M8 4.5v5h7v-5"/><path d="M8 19.5v-5h8v5"/></svg> حفظ الحدود</button>
     <button type="button" id="al_reset" class="secondary">رجّع الافتراضي</button>
     <span class="muted" id="al_saved"></span>
   </div>
@@ -59,51 +59,51 @@
 
 <div class="card">
   <div class="row" style="margin:0;justify-content:space-between;">
-    <h1 style="margin:0;border:none;">أهلاً، إسلام مهنا 👋</h1>
+    <h1 style="margin:0;border:none;">أهلاً، إسلام مهنا <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 12V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M14 12V7.5a1.5 1.5 0 0 1 3 0V15a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5v-3.5"/></svg></h1>
     <div class="row" style="margin:0;">
       <span class="muted">الشهر</span><input type="month" id="f_month">
-      <button type="button" id="btnReport">⬇ تقرير الشهر</button>
+      <button type="button" id="btnReport"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> تقرير الشهر</button>
     </div>
   </div>
 </div>
 
 <div class="card" id="myNumbersCard">
   <div class="row" style="justify-content:space-between;margin:0 0 8px;">
-    <h2 style="margin:0;">📊 أرقامي</h2>
-    <button type="button" id="btnBaseline">➕ إدخال مبيعات شهر قديم</button>
+    <h2 style="margin:0;"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V13M9 20V9M14 20V15M19 20V6"/><path d="M3 20h18"/></svg> أرقامي</h2>
+    <button type="button" id="btnBaseline"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> إدخال مبيعات شهر قديم</button>
   </div>
   <div class="kpis" id="myNumTiles" style="margin-bottom:0;"></div>
   <div id="baselineBox" style="display:none;margin-top:10px;">
     <div class="row">
       <span class="muted">الشهر</span><input type="month" id="bl_month">
       <span class="muted">مبيعات الشهر (صافي)</span><input type="number" id="bl_value" min="0" step="0.01" style="max-width:180px;">
-      <button type="button" id="btnBlSave">💾 حفظ</button>
+      <button type="button" id="btnBlSave"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11l3.5 3.5V19.5H5z"/><path d="M8 4.5v5h7v-5"/><path d="M8 19.5v-5h8v5"/></svg> حفظ</button>
     </div>
     <p class="muted" style="margin:0;">بيتستخدم للمقارنة بس لما مفيش تاريخ في البرنامج للشهر ده.</p>
   </div>
 </div>
 
 <details class="card" id="allTodayCard">
-  <summary style="cursor:pointer;font-weight:700;font-size:16px;">📋 كل المطلوب النهارده (بالتفصيل)</summary>
+  <summary style="cursor:pointer;font-weight:700;font-size:16px;"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5H6v15.5h12V5h-2.5"/><path d="M8.5 4.5h7V7h-7z"/><path d="M9 11.5h6M9 15h6"/></svg> كل المطلوب النهارده (بالتفصيل)</summary>
   <div class="today-tiles" id="tiles"></div>
   <div class="today-panel" id="tilePanel"></div>
 </details>
 
 <div class="two">
-  <div class="card"><h2>📦 توزيع المبيعات حسب الفئة</h2><p class="muted">صافي ÷1.14، المسلَّم في الشهر المختار.</p><table><tbody id="divBody"></tbody></table></div>
-  <div class="card"><h2>🏆 أكبر 5 تجار</h2><table><thead><tr><th>التاجر</th><th>مبيعات الشهر</th><th>الـ Slab الشغال عليه</th><th>النسبة</th></tr></thead><tbody id="topBody"></tbody></table></div>
+  <div class="card"><h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z"/><path d="M4 7.5 12 11.5l8-4"/><path d="M12 11.5v9"/></svg> توزيع المبيعات حسب الفئة</h2><p class="muted">صافي ÷1.14، المسلَّم في الشهر المختار.</p><table><tbody id="divBody"></tbody></table></div>
+  <div class="card"><h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0z"/><path d="M8 5.5H5.5V7a3 3 0 0 0 3 3"/><path d="M16 5.5h2.5V7a3 3 0 0 1-3 3"/><path d="M12 12v4"/><path d="M8.5 20h7"/><path d="M10 16.5h4l.5 3.5h-5z"/></svg> أكبر 5 تجار</h2><table><thead><tr><th>التاجر</th><th>مبيعات الشهر</th><th>الـ Slab الشغال عليه</th><th>النسبة</th></tr></thead><tbody id="topBody"></tbody></table></div>
 </div>
 
 <div class="card" id="soCard">
   <div class="row" style="justify-content:space-between;margin-bottom:4px;">
-    <h2 style="margin:0;">📤 سيل أوت: كل تاجر باع كام، وكل صنف كام</h2>
-    <a href="sellout.html" class="muted" style="font-weight:700;">فتح صفحة سيل أوت الكاملة (يومي وعمليات) ↗</a>
+    <h2 style="margin:0;"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M8 8l4-4 4 4"/><path d="M4 15v5h16v-5"/></svg> سيل أوت: كل تاجر باع كام، وكل صنف كام</h2>
+    <a href="sellout.html" class="muted" style="font-weight:700;">فتح صفحة سيل أوت الكاملة (يومي وعمليات) <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6"/><path d="M9 6h9v9"/></svg></a>
   </div>
   <p class="muted">من شيت البروموتر، بتاريخ تسجيل البروموتر. القيمة تقديرية بسعر اللست ÷1.14. اضغط على تاجر لتفاصيل أصنافه.</p>
   <div class="row">
     <select id="so_scope"><option value="month">الشهر المختار</option><option value="year">من أول السنة لحد النهارده</option></select>
     <select id="so_dealer" style="min-width:220px;"></select>
-    <button type="button" id="btnSoExport">⬇ سحب Excel</button><span class="muted" id="so_msg"></span>
+    <button type="button" id="btnSoExport"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> سحب Excel</button><span class="muted" id="so_msg"></span>
   </div>
   <div id="so_warn"></div>
   <div class="kpis" id="so_kpis"></div>
@@ -112,7 +112,7 @@
 </div>
 
 <div class="card">
-  <h2>🚨 أصناف ATP الحرجة</h2>
+  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17a5 5 0 0 1 10 0"/><path d="M4.5 17h15v2.5h-15z"/><path d="M12 5v2.5"/><path d="M5.5 8 7 9.5M18.5 8 17 9.5"/></svg> أصناف ATP الحرجة</h2>
   <div id="atpAge"></div>
   <table><thead><tr><th>الصنف</th><th>المتاح الفعلي</th><th>الساب</th><th>الجاي</th><th>الحالة</th></tr></thead><tbody id="atpBody"></tbody></table>
 </div>
@@ -152,11 +152,11 @@ $('btnBaseline').addEventListener('click', () => {
 $('btnBlSave').addEventListener('click', () => {
   try {
     saveBaselineSales($('bl_month').value, $('bl_value').value);
-    alert('اتحفظ ✅ — المقارنة هتستخدمه لو مفيش تاريخ للشهر ده');
+    alert('اتحفظ  — المقارنة هتستخدمه لو مفيش تاريخ للشهر ده');
     $('bl_value').value = '';
     render();
   } catch (e) {
-    alert('⚠ ' + e.message);
+    alert(' ' + e.message);
   }
 });
 
@@ -164,21 +164,21 @@ function render() {
   const period = $('f_month').value || $('f_month').defaultValue;
   D = loadHome(period);
   renderMyNumbers(period);
-  $('tiles').innerHTML = D.tiles.length ? D.tiles.map((t) => `<button type="button" class="today-tile sev-${t.sev} ${openTile === t.id ? 'open' : ''}" data-tile="${t.id}"><span class="n">${t.items.length}</span><span>${t.label}</span></button>`).join('') : '<div class="all-clear">✅ مفيش حاجة مطلوبة النهارده.</div>';
+  $('tiles').innerHTML = D.tiles.length ? D.tiles.map((t) => `<button type="button" class="today-tile sev-${t.sev} ${openTile === t.id ? 'open' : ''}" data-tile="${t.id}"><span class="n">${t.items.length}</span><span>${t.label}</span></button>`).join('') : '<div class="all-clear"> مفيش حاجة مطلوبة النهارده.</div>';
   renderPanel();
 
   const tot = D.divs.reduce((a, x) => a + x.value, 0) || 1;
   $('divBody').innerHTML = D.divs.map((x) => `<tr><td>${esc(x.name)}</td><td><b>${fmt(x.value)}</b></td><td>${Math.round((x.value / tot) * 1000) / 10}%</td><td style="width:40%;"><div class="bar"><span style="width:${(x.value / tot) * 100}%"></span></div></td></tr>`).join('');
-  $('topBody').innerHTML = D.top.length ? D.top.map((x) => `<tr><td>${esc(x.name)}</td><td><b>${fmt(x.value)}</b></td><td>${x.slab ? esc(x.slab) : '<span class="muted">مفيش تارجت</span>'}</td><td class="${x.reached ? 'good' : ''}">${x.pct === null ? '-' : x.pct + '%'}${x.reached ? ' ✅' : ''}</td></tr>`).join('') : '<tr><td colspan="4" class="muted">مفيش مبيعات مسلَّمة في الشهر ده.</td></tr>';
-  $('atpAge').innerHTML = D.atpAge === null ? '<p class="bad">⚠ لسه ماستوردتش ملف ATP (من المخزون ← الأدوات).</p>' : D.atpAge >= 2 ? `<p class="bad">⚠ آخر تحديث ATP من ${D.atpAge} يوم.</p>` : '';
+  $('topBody').innerHTML = D.top.length ? D.top.map((x) => `<tr><td>${esc(x.name)}</td><td><b>${fmt(x.value)}</b></td><td>${x.slab ? esc(x.slab) : '<span class="muted">مفيش تارجت</span>'}</td><td class="${x.reached ? 'good' : ''}">${x.pct === null ? '-' : x.pct + '%'}${x.reached ? ' ' : ''}</td></tr>`).join('') : '<tr><td colspan="4" class="muted">مفيش مبيعات مسلَّمة في الشهر ده.</td></tr>';
+  $('atpAge').innerHTML = D.atpAge === null ? '<p class="bad"> لسه ماستوردتش ملف ATP (من المخزون  الأدوات).</p>' : D.atpAge >= 2 ? `<p class="bad"> آخر تحديث ATP من ${D.atpAge} يوم.</p>` : '';
   renderSellout();
-  $('atpBody').innerHTML = D.atp.length ? D.atp.map((x) => `<tr><td dir="ltr">${x.fs90 ? '🔥 ' : ''}${esc(x.sku || x.name)}</td><td class="${x.effective < 0 ? 'bad' : ''}">${x.effective}</td><td>${x.remaining}</td><td>${x.incoming || 0}</td><td>${esc(x.st)}</td></tr>`).join('') : '<tr><td colspan="5" class="good">✅ مفيش أصناف حرجة.</td></tr>';
+  $('atpBody').innerHTML = D.atp.length ? D.atp.map((x) => `<tr><td dir="ltr">${x.fs90 ? '<i class="ic" data-ic="fire"></i> ' : ''}${esc(x.sku || x.name)}</td><td class="${x.effective < 0 ? 'bad' : ''}">${x.effective}</td><td>${x.remaining}</td><td>${x.incoming || 0}</td><td>${esc(x.st)}</td></tr>`).join('') : '<tr><td colspan="5" class="good"><i class="ic" data-ic="check"></i> مفيش أصناف حرجة.</td></tr>';
 }
 function renderPanel() {
   const t = D.tiles.find((x) => x.id === openTile), box = $('tilePanel');
   if (!t) { box.innerHTML = ''; return; }
-  box.innerHTML = `<h2 style="margin-top:8px;">${t.label}</h2><ul>${t.items.slice(0, 40).map((i) => `<li>${esc(i)}</li>`).join('')}</ul>${t.items.length > 40 ? `<p class="muted">… و${t.items.length - 40} كمان</p>` : ''}${t.id === 'backup' ? '<button type="button" id="btnBk">⬇ نزّل نسخة احتياطية دلوقتي</button>' : ''}`;
-  const b = $('btnBk'); if (b) b.addEventListener('click', () => { downloadBackup(); alert('تم تنزيل النسخة الاحتياطية ✅'); render(); });
+  box.innerHTML = `<h2 style="margin-top:8px;">${t.label}</h2><ul>${t.items.slice(0, 40).map((i) => `<li>${esc(i)}</li>`).join('')}</ul>${t.items.length > 40 ? `<p class="muted">… و${t.items.length - 40} كمان</p>` : ''}${t.id === 'backup' ? '<button type="button" id="btnBk"> نزّل نسخة احتياطية دلوقتي</button>' : ''}`;
+  const b = $('btnBk'); if (b) b.addEventListener('click', () => { downloadBackup(); alert('تم تنزيل النسخة الاحتياطية '); render(); });
 }
 $('tiles').addEventListener('click', (e) => { const b = e.target.closest('[data-tile]'); if (!b) return; openTile = openTile === b.dataset.tile ? null : b.dataset.tile; render(); });
 // ---------- سيل أوت: تاجر تاجر وصنف صنف ----------
@@ -186,7 +186,7 @@ const soKpi = (l, v) => `<div class="kpi"><div class="label">${l}</div><div clas
 function renderSellout() {
   const period = $('f_month').value, scope = $('so_scope').value, S = loadSellout(period, scope), T = S.totals;
   $('so_kpis').innerHTML = soKpi('قطع سيل أوت', fmt(T.units)) + soKpi('قيمة تقديرية', fmt(T.value)) + soKpi('تجار', T.dealers) + soKpi('أصناف', T.skus) + soKpi('بروموترز', T.promoters);
-  $('so_warn').innerHTML = (S.unknown.dealers.length ? `<p class="bad">⚠ أكواد تجار مش مسجلين في العملاء: ${S.unknown.dealers.map(esc).join('، ')}</p>` : '') + (S.unknown.skus.length ? `<p class="bad">⚠ أكواد أصناف مش في المخزون (قيمتها صفر): ${S.unknown.skus.slice(0, 12).map(esc).join('، ')}</p>` : '');
+  $('so_warn').innerHTML = (S.unknown.dealers.length ? `<p class="bad"><i class="ic" data-ic="warn"></i> أكواد تجار مش مسجلين في العملاء: ${S.unknown.dealers.map(esc).join('، ')}</p>` : '') + (S.unknown.skus.length ? `<p class="bad"><i class="ic" data-ic="warn"></i> أكواد أصناف مش في المخزون (قيمتها صفر): ${S.unknown.skus.slice(0, 12).map(esc).join('، ')}</p>` : '');
   const keep = $('so_dealer').value;
   $('so_dealer').innerHTML = '<option value="">كل التجار</option>' + S.dealers.filter((d) => d.customerId).map((d) => `<option value="${esc(d.customerId)}">${esc(d.name)} (${fmt(d.units)} قطعة)</option>`).join('');
   if (keep && S.dealers.some((d) => d.customerId === keep)) $('so_dealer').value = keep;
@@ -200,7 +200,7 @@ function renderSoDetail(period, scope) {
   const d = loadSelloutDealer(soSel, period, scope);
   if (!d) { box.innerHTML = ''; return; }
   const rows = d.items.filter((i) => i.qty > 0);
-  box.innerHTML = `<h2>🔍 ${esc(d.customer.name)} <span class="muted">${esc(d.customer.code || '')}</span></h2><table><thead><tr><th>كود الصنف</th><th>الصنف</th><th>الفاميلي</th><th>قطع اتباعت</th><th>قيمة تقديرية</th><th>عمليات</th><th>أول بيع</th><th>آخر بيع</th></tr></thead><tbody>${rows.map((i) => `<tr><td dir="ltr">${esc(i.sku)}</td><td style="white-space:normal;min-width:180px;">${esc(String(i.name).split(' — ').pop())}</td><td>${esc(i.family)}</td><td><b>${fmt(i.qty)}</b></td><td>${fmt(i.value)}</td><td>${i.ops}</td><td>${esc(i.first || '-')}</td><td>${esc(i.last || '-')}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">مفيش أصناف اتباعت.</td></tr>'}</tbody><tfoot><tr><td colspan="3"><b>الإجمالي</b></td><td><b>${fmt(d.totals.qty)}</b></td><td><b>${fmt(d.totals.value)}</b></td><td><b>${d.totals.ops}</b></td><td colspan="2"></td></tr></tfoot></table>`;
+  box.innerHTML = `<h2><i class="ic" data-ic="search"></i> ${esc(d.customer.name)} <span class="muted">${esc(d.customer.code || '')}</span></h2><table><thead><tr><th>كود الصنف</th><th>الصنف</th><th>الفاميلي</th><th>قطع اتباعت</th><th>قيمة تقديرية</th><th>عمليات</th><th>أول بيع</th><th>آخر بيع</th></tr></thead><tbody>${rows.map((i) => `<tr><td dir="ltr">${esc(i.sku)}</td><td style="white-space:normal;min-width:180px;">${esc(String(i.name).split(' — ').pop())}</td><td>${esc(i.family)}</td><td><b>${fmt(i.qty)}</b></td><td>${fmt(i.value)}</td><td>${i.ops}</td><td>${esc(i.first || '-')}</td><td>${esc(i.last || '-')}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">مفيش أصناف اتباعت.</td></tr>'}</tbody><tfoot><tr><td colspan="3"><b>الإجمالي</b></td><td><b>${fmt(d.totals.qty)}</b></td><td><b>${fmt(d.totals.value)}</b></td><td><b>${d.totals.ops}</b></td><td colspan="2"></td></tr></tfoot></table>`;
 }
 $('so_body').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (!tr || !tr.dataset.id) return; soSel = soSel === tr.dataset.id ? null : tr.dataset.id; $('so_dealer').value = soSel || ''; renderSellout(); });
 $('so_dealer').addEventListener('change', (e) => { soSel = e.target.value || null; renderSellout(); });
@@ -210,14 +210,14 @@ $('btnSoExport').addEventListener('click', () => {
   if (r.error) { alert(r.error); return; }
   const blob = buildXlsxMulti(r.sheets), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = r.fileName; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  $('so_msg').textContent = `✅ اتسحب ${r.sheets.length} شيت`; alert(`تم سحب سيل أوت ✅ (${r.sheets.length} شيت)`);
+  $('so_msg').textContent = ` اتسحب ${r.sheets.length} شيت`; alert(`تم سحب سيل أوت  (${r.sheets.length} شيت)`);
 });
 
 $('f_month').addEventListener('change', render);
 $('btnReport').addEventListener('click', () => {
   const r = buildMonthReport(D), blob = buildXlsxMulti(r.sheets), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = r.fileName; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  alert(`تم سحب تقرير الشهر ✅ (${r.sheets.length} شيت)`);
+  alert(`تم سحب تقرير الشهر  (${r.sheets.length} شيت)`);
 });
 render();
 </script>
@@ -262,13 +262,13 @@ function renderAlerts() {
   const A = getTodayAlerts({ tradeOnly: alTrade });
   paintInputs(SAVED);
   const scopeNote = alTrade ? `التجارة بس${A.hidden ? ` — وفيه ${fmtA(A.hidden)} تنبيه برّه التجارة، شيل علامة «التجارة بس» تشوفهم` : ''}` : 'كل التجار';
-  const undated = A.undated.length ? `<div class="alert" style="margin-bottom:10px;"><strong>⏸ ${fmtA(A.undated.length)} شيك مفتوح من غير تاريخ استحقاق — دول مش هيطلع لهم تنبيه:</strong><ul style="margin:6px 0 0;padding-inline-start:18px;">${A.undated.slice(0, 8).map((u) => `<li><a href="${u.href}" style="color:inherit;">${esc(u.name)} — ${esc(u.text)} ↗</a></li>`).join('')}</ul>${A.undated.length > 8 ? `<div class="muted">… و${fmtA(A.undated.length - 8)} كمان</div>` : ''}</div>` : '';
-  $a('al_summary').innerHTML = (A.missing.length ? `<div class="alert danger-alert" style="margin-bottom:10px;"><strong>⚠ الداتا الناقصة:</strong><ul style="margin:6px 0 0;padding-inline-start:18px;">${A.missing.map((m) => `<li>${esc(m)}</li>`).join('')}</ul></div>` : '')
+  const undated = A.undated.length ? `<div class="alert" style="margin-bottom:10px;"><strong>⏸ ${fmtA(A.undated.length)} شيك مفتوح من غير تاريخ استحقاق — دول مش هيطلع لهم تنبيه:</strong><ul style="margin:6px 0 0;padding-inline-start:18px;">${A.undated.slice(0, 8).map((u) => `<li><a href="${u.href}" style="color:inherit;">${esc(u.name)} — ${esc(u.text)} <i class="ic" data-ic="upright"></i></a></li>`).join('')}</ul>${A.undated.length > 8 ? `<div class="muted">… و${fmtA(A.undated.length - 8)} كمان</div>` : ''}</div>` : '';
+  $a('al_summary').innerHTML = (A.missing.length ? `<div class="alert danger-alert" style="margin-bottom:10px;"><strong><i class="ic" data-ic="warn"></i> الداتا الناقصة:</strong><ul style="margin:6px 0 0;padding-inline-start:18px;">${A.missing.map((m) => `<li>${esc(m)}</li>`).join('')}</ul></div>` : '')
     + undated
-    + `<p style="margin:0 0 4px;font-weight:700;">${A.total ? `${fmtA(A.total)} تنبيه` : '✅ مفيش تنبيهات النهاردة'} <span class="muted" style="font-weight:400;">— ${esc(scopeNote)}${A.dismissed ? ` · ${fmtA(A.dismissed)} متنحّى` : ''}</span>${A.dismissed ? ' <button type="button" id="al_restore" class="secondary" style="padding:2px 8px;font-size:12px;">رجّع المتنحّى</button>' : ''}</p>`;
+    + `<p style="margin:0 0 4px;font-weight:700;">${A.total ? `${fmtA(A.total)} تنبيه` : '<i class="ic" data-ic="check"></i> مفيش تنبيهات النهاردة'} <span class="muted" style="font-weight:400;">— ${esc(scopeNote)}${A.dismissed ? ` · ${fmtA(A.dismissed)} متنحّى` : ''}</span>${A.dismissed ? ' <button type="button" id="al_restore" class="secondary" style="padding:2px 8px;font-size:12px;">رجّع المتنحّى</button>' : ''}</p>`;
   $a('al_body').innerHTML = A.groups.map((g) => `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px;">
     <div style="font-weight:800;font-size:14px;">${g.label} <span class="muted" style="font-weight:400;">(${fmtA(g.items.length)})</span></div>
-    ${g.items.length ? `<ul style="margin:6px 0 0;padding-inline-start:18px;">${g.items.slice(0, 8).map((i) => `<li style="margin-bottom:5px;"><a href="${i.href}" style="color:inherit;text-decoration:none;"><b>${esc(i.name)}</b> — ${esc(i.text)} <span class="muted">↗</span></a> <button type="button" class="secondary" data-dismiss="${esc(i.key)}" data-fp="${esc(i.fp)}" title="تنحّى لحد ما الرقم يتغير" style="padding:0 6px;font-size:11px;">✕</button></li>`).join('')}</ul>` : `<div class="muted" style="margin:4px 0 0;">${esc(g.empty)}</div>`}
+    ${g.items.length ? `<ul style="margin:6px 0 0;padding-inline-start:18px;">${g.items.slice(0, 8).map((i) => `<li style="margin-bottom:5px;"><a href="${i.href}" style="color:inherit;text-decoration:none;"><b>${esc(i.name)}</b> — ${esc(i.text)} <span class="muted"><i class="ic" data-ic="upright"></i></span></a> <button type="button" class="secondary" data-dismiss="${esc(i.key)}" data-fp="${esc(i.fp)}" title="تنحّى لحد ما الرقم يتغير" style="padding:0 6px;font-size:11px;"><i class="ic" data-ic="x"></i></button></li>`).join('')}</ul>` : `<div class="muted" style="margin:4px 0 0;">${esc(g.empty)}</div>`}
     ${g.items.length > 8 ? `<div class="muted" style="margin-top:4px;">… و${fmtA(g.items.length - 8)} كمان — <a href="${g.moreHref}">افتح الصفحة</a></div>` : ''}
     ${g.dismissed ? `<div class="muted" style="margin-top:4px;">${fmtA(g.dismissed)} متنحّى في القسم ده</div>` : ''}
     ${alTrade && g.hidden ? `<div class="muted" style="margin-top:4px;">+ ${fmtA(g.hidden)} برّه التجارة</div>` : ''}
@@ -282,15 +282,15 @@ Object.keys(FIELD).forEach((id) => $a(id).addEventListener('change', renderPrevi
 $a('al_save').addEventListener('click', () => {
   SAVED = setAlertSettings(typed());
   renderAlerts();
-  savedMsg('اتحفظ ✅');
+  savedMsg('اتحفظ <i class="ic" data-ic="check"></i>');
 });
-$a('al_reset').addEventListener('click', () => { SAVED = setAlertSettings({ ...ALERT_DEFAULTS }); renderAlerts(); savedMsg('رجعت للافتراضي ✅'); });
+$a('al_reset').addEventListener('click', () => { SAVED = setAlertSettings({ ...ALERT_DEFAULTS }); renderAlerts(); savedMsg('رجعت للافتراضي <i class="ic" data-ic="check"></i>'); });
 $a('al_body').addEventListener('click', (e) => {
   const b = e.target.closest('[data-dismiss]');
-  if (b) { e.preventDefault(); dismissAlert(b.dataset.dismiss, b.dataset.fp); renderAlerts(); savedMsg('اتنحّى لحد ما الرقم يتغير ✅'); return; }
-  if (e.target.closest('#al_restore')) { clearDismissed(); renderAlerts(); savedMsg('رجّع كل المتنحّى ✅'); }
+  if (b) { e.preventDefault(); dismissAlert(b.dataset.dismiss, b.dataset.fp); renderAlerts(); savedMsg('اتنحّى لحد ما الرقم يتغير <i class="ic" data-ic="check"></i>'); return; }
+  if (e.target.closest('#al_restore')) { clearDismissed(); renderAlerts(); savedMsg('رجّع كل المتنحّى <i class="ic" data-ic="check"></i>'); }
 });
-$a('al_summary').addEventListener('click', (e) => { if (e.target.closest('#al_restore')) { clearDismissed(); renderAlerts(); savedMsg('رجّع كل المتنحّى ✅'); } });
+$a('al_summary').addEventListener('click', (e) => { if (e.target.closest('#al_restore')) { clearDismissed(); renderAlerts(); savedMsg('رجّع كل المتنحّى <i class="ic" data-ic="check"></i>'); } });
 renderAlerts();
 </script>
 
@@ -305,17 +305,17 @@ try {
     overdue: (r.aging.buckets.d31_60 || 0) + (r.aging.buckets.d61_90 || 0) + (r.aging.buckets.d90plus || 0)
   })).filter((x) => x.overdue > 0.5).sort((a, b) => b.overdue - a.overdue);
   const totalOverdue = ag.reduce((s, x) => s + x.overdue, 0);
-  if (ag.length) items.push({ icon: '💸', title: `متأخر أكتر من ٣٠ يوم: ${fmt(totalOverdue)}`, sub: `أكبر واحد: ${ag[0].name} — ${fmt(ag[0].overdue)}`, href: 'customers.html' });
-  else items.push({ icon: '✅', title: 'مفيش متأخرات أكتر من ٣٠ يوم', sub: 'كله جوّه المدة', href: 'customers.html' });
+  if (ag.length) items.push({ icon: '<i class="ic" data-ic="spend"></i>', title: `متأخر أكتر من ٣٠ يوم: ${fmt(totalOverdue)}`, sub: `أكبر واحد: ${ag[0].name} — ${fmt(ag[0].overdue)}`, href: 'customers.html' });
+  else items.push({ icon: '<i class="ic" data-ic="check"></i>', title: 'مفيش متأخرات أكتر من ٣٠ يوم', sub: 'كله جوّه المدة', href: 'customers.html' });
   const pend = getActiveOrders().filter((o) => o.status === 'confirmed');
   items.push(pend.length
-    ? { icon: '📦', title: `أوردرات مؤكدة مستنية تسليم: ${fmt(pend.length)}`, sub: `بقيمة ${fmt(pend.reduce((s, o) => s + (Number(o.total) || 0), 0))}`, href: 'invoices.html' }
-    : { icon: '📦', title: 'مفيش أوردرات مؤكدة مستنية تسليم', sub: 'كله اتسلّم', href: 'invoices.html' });
+    ? { icon: '<i class="ic" data-ic="box"></i>', title: `أوردرات مؤكدة مستنية تسليم: ${fmt(pend.length)}`, sub: `بقيمة ${fmt(pend.reduce((s, o) => s + (Number(o.total) || 0), 0))}`, href: 'invoices.html' }
+    : { icon: '<i class="ic" data-ic="box"></i>', title: 'مفيش أوردرات مؤكدة مستنية تسليم', sub: 'كله اتسلّم', href: 'invoices.html' });
   const promos = getPromos().filter((x) => x.from <= today && (!x.to || x.to >= today));
   items.push(promos.length
-    ? { icon: '🏷', title: `عروض شغالة النهاردة: ${fmt(promos.length)}`, sub: promos.slice(0, 3).map((x) => x.sku).join(' · '), href: 'promos.html' }
-    : { icon: '🏷', title: 'مفيش عروض شغالة النهاردة', sub: 'التحليل الكامل في «العروض»', href: 'promos.html' });
-} catch (e) { items.push({ icon: '⚠', title: 'مش قادر أحسب الحاجات النهاردة', sub: String(e.message || e), href: '#' }); }
+    ? { icon: '<i class="ic" data-ic="tag"></i>', title: `عروض شغالة النهاردة: ${fmt(promos.length)}`, sub: promos.slice(0, 3).map((x) => x.sku).join(' · '), href: 'promos.html' }
+    : { icon: '<i class="ic" data-ic="tag"></i>', title: 'مفيش عروض شغالة النهاردة', sub: 'التحليل الكامل في «العروض»', href: 'promos.html' });
+} catch (e) { items.push({ icon: '<i class="ic" data-ic="warn"></i>', title: 'مش قادر أحسب الحاجات النهاردة', sub: String(e.message || e), href: '#' }); }
 const box = document.getElementById('todayList');
 box.className = '';
 box.innerHTML = items.slice(0, 3).map((x) => `<a href="${x.href}" style="display:flex;gap:10px;align-items:center;text-decoration:none;color:inherit;border-bottom:1px solid var(--border);padding:9px 0;">

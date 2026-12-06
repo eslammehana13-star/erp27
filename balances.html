@@ -30,12 +30,12 @@
   .hist td { font-size: 12.5px; }
   a.lnk { color: #111; }
 </style>
-<link rel="stylesheet" href="theme.css?v=live3">
+<link rel="stylesheet" href="theme.css?v=live4">
 <script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live7"></script>
+<script src="theme.js?v=live9"></script>
 </head>
-<h1>⚖️ أرصدة البداية</h1>
-<nav><a href="index.html">🏠 الرئيسية</a><a href="balances.html" class="active">⚖️ أرصدة البداية</a></nav>
+<h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16"/><path d="M6 8h12"/><path d="M6 8 3 14h6z"/><path d="M18 8l-3 6h6z"/><path d="M8 20h8"/></svg> أرصدة البداية</h1>
+<nav><a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="balances.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16"/><path d="M6 8h12"/><path d="M6 8 3 14h6z"/><path d="M18 8l-3 6h6z"/><path d="M8 20h8"/></svg> أرصدة البداية</a></nav>
 
 <div class="card">
   <p class="muted" style="margin:0">لكل تاجر رصيد بداية بتاريخ. البرنامج بيحسب اللي التاجر باعه <b>بعد</b> التاريخ ده ويضيفه على الرصيد، وبيخصم التحصيلات والمرتجعات اللي بعده. الصفوف بتتضاف بس — التصحيح بيبقى صف جديد لنفس التاجر، والصف القديم بيفضل في السجل متوسم «متجاوَز».</p>
@@ -48,7 +48,7 @@
     <label class="muted">الرصيد<input type="number" id="bAmount" step="0.01" placeholder="0" style="width:130px;margin-inline-start:6px"></label>
     <label class="muted">تاريخ الرصيد<input type="date" id="bDate" style="margin-inline-start:6px"></label>
     <label class="muted">ملاحظة (اختياري)<input type="text" id="bNote" placeholder="مثلاً: رصيد كشف الساب" style="width:220px;margin-inline-start:6px"></label>
-    <button type="button" id="bSave">✔ احفظ الرصيد</button>
+    <button type="button" id="bSave"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5 9.5 17.5 19.5 6.5"/></svg> احفظ الرصيد</button>
   </div>
   <div id="bResult"></div>
 </div>
@@ -58,7 +58,7 @@
   <p class="muted" style="margin:0 0 8px">ملف إكسل بأعمدة: كود التاجر (أو الاسم) + الرصيد + التاريخ. أو الصق السطور هنا: كود، الرصيد، التاريخ.</p>
   <div class="row"><input type="file" id="bFile" accept=".xlsx,.csv"><span class="muted" id="bFileMsg"></span></div>
   <div class="row"><textarea id="bPaste" rows="4" placeholder="8200100030	123456.78	2026-11-30" style="flex:1;min-width:320px"></textarea></div>
-  <div class="row"><button type="button" id="bPasteGo">⬆ استورد السطور الملصوقة</button><span class="muted">السطر: كود أو اسم ← رصيد ← تاريخ. لو التاريخ ناقص، مش هيتسجل السطر.</span></div>
+  <div class="row"><button type="button" id="bPasteGo"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V7"/><path d="M6.5 12.5 12 7l5.5 5.5"/><path d="M4 4h16"/></svg> استورد السطور الملصوقة</button><span class="muted">السطر: كود أو اسم <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"/><path d="M11 6 5 12l6 6"/></svg> رصيد <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"/><path d="M11 6 5 12l6 6"/></svg> تاريخ. لو التاريخ ناقص، مش هيتسجل السطر.</span></div>
   <div id="bImportOut"></div>
 </div>
 
@@ -115,12 +115,12 @@ $('bSave').addEventListener('click', () => {
   try {
     addBalanceEntry({ customerId: id, amount: Number(amount), date, note: $('bNote').value });
     const st = getBalanceOverview().find((x) => x.id === id);
-    $('bResult').innerHTML = `<div class="box"><b>اتسجل ✅</b> — ${esc(st.name)}${st.code ? ' (' + esc(st.code) + ')' : ''}
+    $('bResult').innerHTML = `<div class="box"><b>اتسجل <i class="ic" data-ic="check"></i></b> — ${esc(st.name)}${st.code ? ' (' + esc(st.code) + ')' : ''}
       <div style="margin-top:6px">الرصيد <b class="num">${f2(st.amount)}</b> بتاريخ <b>${esc(st.date)}</b>، والمبيعات بعده <b class="num">${f2(st.salesSince)}</b>، والرصيد الحالي <b class="num">${f2(st.balance)}</b>.</div>
       <div class="muted" style="margin-top:4px">لو الرصيد اللي كتبته بيشمل حركات بعد التاريخ ده، هتلاقي «المبيعات بعده» أقل من اللي متوقع — عدّل التاريخ أو ضيف صف صحّحه.</div></div>`;
     $('bAmount').value = ''; $('bNote').value = '';
     render();
-  } catch (err) { alert('⚠ ' + (err.message || err)); }
+  } catch (err) { alert(' ' + (err.message || err)); }
 });
 
 // ---------- استيراد ----------
@@ -155,10 +155,10 @@ $('bFile').addEventListener('change', async (e) => {
     const wb = await readXlsx(await f.arrayBuffer());
     const rows = parseSheet(wb);
     const r = importBalanceEntries(rows);
-    $('bFileMsg').textContent = ' ✔ ' + f.name;
+    $('bFileMsg').textContent = '  ' + f.name;
     showImport(r, rows.length);
     render();
-  } catch (err) { $('bFileMsg').textContent = ''; alert('⚠ ' + (err.message || err)); }
+  } catch (err) { $('bFileMsg').textContent = ''; alert(' ' + (err.message || err)); }
 });
 $('bPasteGo').addEventListener('click', () => {
   const txt = $('bPaste').value || '';
