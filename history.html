@@ -234,9 +234,11 @@ function buildForecast() {
     if (prevSame > 0 && growth !== null) { sug = prevSame * Math.min(Math.max(growth, 0.5), 2); basis = 'نفس الشهر × نمو السنة'; }
     else if (runAvg > 0) { sug = runAvg; basis = 'معدل آخر 3 شهور'; }
     else if (prevSame > 0) { sug = prevSame; basis = 'نفس الشهر (مفيش نمو محسوب)'; }
-    return { code, name, prevSame, runAvg, growth, sug: sug === null ? 0 : Math.round(sug), basis, sub: Number(submitted[code + '|' + ym]) || 0 };
-  }).filter((r) => r.prevSame || r.runAvg || r.sub).sort((a, b) => b.sug - a.sug);
-  const tSug = rows.reduce((a, r) => a + r.sug, 0), tSub = rows.reduce((a, r) => a + r.sub, 0), tPrev = rows.reduce((a, r) => a + r.prevSame, 0);
+    const partialVal = pMonth ? dealerMonthVal(h, code, pMonth) : 0;
+    if (sug === null) basis = partialVal > 0 ? 'مفيش شهور مكتملة — بيبيع في الشهر الجزئي بس' : 'مفيش تاريخ مبيعات';
+    return { code, name, prevSame, runAvg, growth, sug: sug === null ? null : Math.round(sug), basis, partialVal, sub: Number(submitted[code + '|' + ym]) || 0 };
+  }).sort((a, b) => (b.sug || 0) - (a.sug || 0));
+  const tSug = rows.reduce((a, r) => a + (r.sug || 0), 0), tSub = rows.reduce((a, r) => a + r.sub, 0), tPrev = rows.reduce((a, r) => a + r.prevSame, 0);
   $('fNote').innerHTML = hasPrev ? `فيه بيانات ${esc(ymPrev)} لنفس الشهر.` : `⚠ مفيش بيانات ${esc(ymPrev)} في التاريخ، فالتوقع بيتحسب من معدل آخر 3 شهور.`;
   $('fOut').innerHTML = `
     <div class="kpis">
@@ -246,7 +248,7 @@ function buildForecast() {
       <div class="kpi"><div class="label">الفرق عن المقترح</div><div class="value ${tSub > tSug ? 'bad' : 'good'}">${tSub ? fmt(tSub - tSug) : '—'}</div></div>
     </div>
     <table><thead><tr><th>التاجر</th><th>كود</th><th>نفس الشهر ${esc(ymPrev)}</th><th>معدل آخر 3 شهور</th><th>نمو السنة</th><th>المقترح</th><th>أساس المقترح</th><th>الرقم اللي هتقدمه</th></tr></thead><tbody>
-    ${rows.map((r) => `<tr data-code="${esc(r.code)}"><td>${esc(r.name)}</td><td class="num">${esc(r.code)}</td><td class="num">${fmt(r.prevSame)}</td><td class="num">${fmt(r.runAvg)}</td><td>${(r.growth === null || !/نمو السنة/.test(r.basis)) ? '<span class="muted">—</span>' : `<span class="${r.growth >= 1 ? 'good' : 'bad'}">${Math.round((r.growth - 1) * 1000) / 10}%</span>`}</td><td class="num"><b>${fmt(r.sug)}</b></td><td class="muted" style="font-size:12px">${esc(r.basis)}</td><td><input type="number" class="f-sub" data-code="${esc(r.code)}" value="${r.sub || ''}" placeholder="${r.sug}" style="width:120px"></td></tr>`).join('') || '<tr><td colspan="8" class="muted">مفيش بيانات كفاية</td></tr>'}
+    ${rows.map((r) => `<tr data-code="${esc(r.code)}"><td>${esc(r.name)}</td><td class="num">${esc(r.code)}</td><td class="num">${fmt(r.prevSame)}</td><td class="num">${fmt(r.runAvg)}</td><td>${(r.growth === null || !/نمو السنة/.test(r.basis)) ? '<span class="muted">—</span>' : `<span class="${r.growth >= 1 ? 'good' : 'bad'}">${Math.round((r.growth - 1) * 1000) / 10}%</span>`}</td><td class="num"><b>${r.sug === null ? '—' : fmt(r.sug)}</b></td><td class="muted" style="font-size:12px">${esc(r.basis)}</td><td><input type="number" class="f-sub" data-code="${esc(r.code)}" value="${r.sub || ''}" placeholder="${r.sug === null ? '' : r.sug}" style="width:120px"></td></tr>`).join('') || '<tr><td colspan="8" class="muted">مفيش بيانات كفاية</td></tr>'}
     </tbody></table>`;
   $('fOut').querySelectorAll('.f-sub').forEach((inp) => inp.addEventListener('change', () => {
     const sub = forecastSubmitted();
@@ -273,7 +275,7 @@ function downloadForecast() {
     const runAvg = rm.map((x) => dealerMonthVal(h, code, x)).reduce((a, b) => a + b, 0) / 3;
     const sub = Number(submitted[code + '|' + ym]) || 0;
     return { code, name, prevSame, runAvg, sub };
-  }).filter((r) => r.prevSame || r.runAvg || r.sub);
+  });
   const out = [['التاجر', 'كود الحساب', 'نفس الشهر السنة اللي فاتت', 'معدل آخر 3 شهور', 'الرقم المقدم'], ...rows.map((r) => [r.name, r.code, Math.round(r.prevSame), Math.round(r.runAvg), r.sub]), ['الإجمالي', '', Math.round(rows.reduce((a, r) => a + r.prevSame, 0)), Math.round(rows.reduce((a, r) => a + r.runAvg, 0)), rows.reduce((a, r) => a + r.sub, 0)]];
   const blob = buildXlsxMulti([{ name: 'توقع ' + ym, rows: out, moneyCols: [2, 3, 4], widths: [34, 14, 22, 20, 16], totalRow: out.length - 1 }]);
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `توقع-${ym}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
