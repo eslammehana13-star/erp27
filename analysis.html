@@ -42,6 +42,7 @@
 </style>
 <link rel="stylesheet" href="theme.css?v=live1">
 <script src="preupdate-backup.js?v=1"></script>
+<script src="cities.js?v=1"></script>
 <script src="theme.js?v=live1"></script>
 </head>
 <body>
@@ -98,27 +99,11 @@ import {
 const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const pct = (v) => (v === null || v === undefined || !isFinite(v)) ? '—' : `${v > 0 ? '+' : ''}${Math.round(v)}%`;
 
-const CITIES = [
-  ['طنطا', ['طنطا', 'tanta']],
-  ['المحلة', ['المحلة', 'محلة', 'mahalla', 'mahala']],
-  ['كفر الزيات', ['كفر الزيات', 'كفرالزيات', 'زيات', 'zayat']],
-  ['زفتى', ['زفتى', 'زفتي', 'zefta']],
-  ['سمنود', ['سمنود', 'samanoud', 'samanod']],
-  ['بسيون', ['بسيون', 'basyoun', 'basyon']],
-  ['قطور', ['قطور', 'qutur', 'kutur']],
-  ['السنطة', ['السنطة', 'سنطة', 'santa']],
-  ['كفر شكر', ['كفر شكر', 'shokr']],
-  ['ميت غمر', ['ميت غمر', 'ghamr']],
-  ['المعاهد', ['المعاهد']],
-  ['أخرى', []]
-];
-// المدينة من حقل صريح في سجل العميل — مفيش تخمين من الاسم
-const cityOf = (customer) => {
-  const raw = String((customer && customer.city) || '').trim();
-  if (!raw) return 'غير محدد';
-  const hit = CITIES.find(([city]) => city === raw);
-  return hit ? hit[0] : raw;
-};
+// المدينة من حقل صريح في سجل العميل — مفيش تخمين من الاسم.
+// القايمة الرسمية (٦ مدن) جايه من cities.js، وأي مدينة مكتوبة بحرّها بتفضل زي ما هي.
+const cityOf = (customer) => (window.erpCityLabel
+  ? window.erpCityLabel(customer && customer.city)
+  : (String((customer && customer.city) || '').trim() || 'غير محدد'));
 
 const state = { year: null, city: 'all' };
 
