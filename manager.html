@@ -7,14 +7,14 @@ table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}th,td{pa
 select,input{padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit}.muted{color:var(--muted);font-size:12.5px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.up{color:var(--ok);font-weight:700}.dn{color:var(--danger);font-weight:700}.wn{color:var(--warn);font-weight:700}
 nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid #D99100}nav a{text-decoration:none;background:#fff;color:var(--primary-dark);padding:7px 14px;border-radius:20px;font-size:13px;font-weight:600;border:1px solid var(--border)}nav a.active{background:var(--primary);color:#fff}</style>
 <link rel="stylesheet" href="theme.css?v=live1"><script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live2"></script></head><body>
+<script src="theme.js?v=live3"></script></head><body>
 <nav><a href="index.html">🏠 الرئيسية</a><a href="inventory.html">📦 المخزون</a><a href="customers.html">💰 العملاء</a><a href="dealer-stock.html">🏬 مخزون التجار</a><a href="invoices.html">📄 الفواتير</a><a href="targets.html">🎯 الأهداف</a><a href="dealer-targets.html">🎯 تارجت التجار</a><a href="analytics.html">📊 تحليل البيانات</a><a href="supply.html">🚚 الإمداد</a><a href="dealer360.html">🧑‍💼 تاجر 360</a><a href="manager.html" class="active">📈 لوحة المدير</a><a href="promos.html">🏷 العروض</a></nav>
 <h1>📈 لوحة المدير</h1>
 <p class="muted">المسلَّم بتاريخ التسليم، صافي بعد خصم التاجر ÷<span id="vt">1.14</span>. المقارنة YTD عادلة (نفس المدى في السنة اللي فاتت). الأوردرات التاريخية بتاريخ الطلب فأرقام السنة اللي فاتت تقريبية.</p>
 <div class="card"><div class="row"><select id="yr"></select><span class="muted">قارن بـ</span><select id="cy"></select><span class="muted">ضريبة %</span><input type="number" id="vat" value="14" min="0" readonly title="ثابتة 14% (قاعدة الأرقام في erp27)" style="width:70px"></div></div>
 <div class="card" id="s1"></div><div class="card" id="s2"></div><div class="card" id="s3"></div><div class="card" id="s4"></div><div class="card" id="s5"></div><div class="card" id="s6"></div>
 <script type="module">
-import { esc, initStorage, getFactRows, getDealerTargetsOverview, getMonthlyScorecard, getSupplyAnalysis, getSelloutAnalysis, getDealerSellThrough } from './erp-data-layer.js?v=fu3';
+import { esc, initStorage, getFactRows, getDealerTargetsOverview, getMonthlyScorecard, getSupplyAnalysis, getSelloutAnalysis, getDealerSellThrough } from './erp-data-layer.js?v=fu4';
 initStorage();
 const $=i=>document.getElementById(i),n=v=>Math.round(v||0).toLocaleString('en-US'),pc=(a,b)=>b>0?Math.round(a/b*1000)/10:null,sg=v=>`<span class="${v>=0?'up':'dn'}">${v>=0?'+':''}${n(v)}</span>`;
 const kp=(l,v,s='')=>`<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="label">${s}</div></div>`;

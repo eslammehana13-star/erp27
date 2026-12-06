@@ -37,7 +37,7 @@
 </style>
 <link rel="stylesheet" href="theme.css?v=live1">
 <script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live2"></script>
+<script src="theme.js?v=live3"></script>
 </head>
 <body>
 <nav><a href="index.html">🏠 الرئيسية</a><a href="targets.html" class="active">🎯 نسبة التحقيق</a></nav>
@@ -71,7 +71,7 @@
         <div id="gauges" style="display:flex;gap:12px;flex-wrap:wrap;flex:1;min-width:300px;"></div>
         <div class="overall"><div class="muted">Overall KPI Achievement</div><div class="num" id="overallNum">0%</div></div>
       </div>
-      <div style="overflow-x:auto;"><table><thead><tr><th>KPI</th><th>الوزن</th><th>المحقق</th><th>الهدف</th><th>الإنجاز</th><th>السكور</th></tr></thead><tbody id="scoreBody"></tbody></table></div>
+      <div style="overflow-x:auto;"><table><thead><tr><th>KPI</th><th>الوزن</th><th>المحقق</th><th>الهدف</th><th>الفرق (الهدف − المحقق)</th><th>الإنجاز</th><th>السكور</th></tr></thead><tbody id="scoreBody"></tbody></table></div>
       <div id="weightNote" class="muted" style="margin-top:6px;"></div>
       <div id="dashDetails" style="margin-top:10px;"></div>
     </div>
@@ -112,7 +112,7 @@ import {
   esc, initStorage, getMonthlyScorecard, getKpiDetails, getKpiDetailsFor, getAchievedOnlyKpis, isPeriodApproximate, getPeriodTotalValue,
   KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis,
   getWhiteSpaceGroups, setWhiteSpaceGroups, setSetting, getTargetCap, setTargetCap,
-} from './erp-data-layer.js?v=fu3';
+} from './erp-data-layer.js?v=fu4';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
@@ -139,6 +139,12 @@ function detailBlock(k, d) {
   return `<details style="margin-bottom:6px;"><summary style="cursor:pointer;">تفاصيل ${esc(k.name)}</summary><div style="display:flex;gap:24px;flex-wrap:wrap;font-size:13px;"><div><b>العملاء (${d.byCustomer.length})</b><ul>${d.byCustomer.slice(0, 15).map((x) => `<li>${esc(x.name)} — ${unit(x)}</li>`).join('') || '<li class="muted">لا يوجد</li>'}</ul></div><div><b>أعلى منتجات</b><ul>${d.byProduct.slice(0, 10).map((x) => `<li>${esc(x.name)} — ${unit(x)}</li>`).join('') || '<li class="muted">لا يوجد</li>'}</ul></div></div></details>`;
 }
 const APPROX = '⚠ الشهر ده فيه أصناف مسلَّمة من الأوردرات التاريخية (مفيهاش تاريخ تسليم فعلي)، فبتتحسب بتاريخ الطلب — الأرقام تقريبية.';
+function gapCell(k) {
+  if (k.metricType === 'manual_percent') return '—';
+  const g = (Number(k.targetValue) || 0) - (Number(k.achieved) || 0);
+  return g > 0 ? `<span class="bad" style="color:var(--danger)">ناقص ${fmtKpi(k, g)}</span>` : `<span style="color:var(--ok)">✔ تحقق (زيادة ${fmtKpi(k, -g)})</span>`;
+}
+const weightText = (sum) => { const r = Math.round((100 - sum) * 100) / 100; return Math.abs(r) < 0.01 ? 'مجموع الأوزان 100% ✔' : r > 0 ? `مجموع الأوزان ${Math.round(sum * 100) / 100}% — الباقي ${r}% لحد ما توصل 100%` : `مجموع الأوزان ${Math.round(sum * 100) / 100}% — زيادة ${-r}% عن 100%`; };
 function renderAchievedOnly(period) {
   const rows = getAchievedOnlyKpis(period, { vatRate: VAT }), box = $('dashAchieved');
   box.style.display = '';
@@ -154,8 +160,8 @@ function renderDashboard() {
   $('dashStrip').innerHTML = kpis.map((k) => `<div class="kpi"><div class="label">${esc(k.name)} (الهدف)</div><div class="value">${k.metricType === 'manual_percent' ? '—' : fmtKpi(k, k.targetValue)}</div></div>`).join('') + `<div class="kpi"><div class="label">Total Value (المحقق)</div><div class="value">${fmtNum(getPeriodTotalValue(period, VAT))}</div></div>`;
   $('gauges').innerHTML = kpis.filter((k) => k.metricType !== 'manual_percent').map((k) => `<div class="gauge-card"><h3>${esc(k.name)}</h3>${gaugeSvg(k.percentage, fmtKpi(k, k.achieved), fmtKpi(k, k.targetValue))}</div>`).join('');
   $('overallNum').textContent = `${sc.overallScore}%`;
-  $('scoreBody').innerHTML = kpis.map((k) => `<tr><td>${esc(k.name)}</td><td>${k.weight}%</td><td>${fmtKpi(k, k.achieved)}</td><td>${k.metricType === 'manual_percent' ? '—' : fmtKpi(k, k.targetValue)}</td><td>${k.percentage}%</td><td><b>${k.weightedScore}%</b></td></tr>`).join('') + `<tr><td colspan="5"><b>الإجمالي</b></td><td><b>${sc.overallScore}%</b></td></tr>`;
-  $('weightNote').textContent = (sc.totalWeight !== 100 ? `⚠ مجموع الأوزان ${sc.totalWeight}% — المفروض يكون 100%. ` : '') + (isPeriodApproximate(period) ? APPROX : '');
+  $('scoreBody').innerHTML = kpis.map((k) => `<tr><td>${esc(k.name)}</td><td>${k.weight}%</td><td>${fmtKpi(k, k.achieved)}</td><td>${k.metricType === 'manual_percent' ? '—' : fmtKpi(k, k.targetValue)}</td><td>${gapCell(k)}</td><td>${k.percentage}%</td><td><b>${k.weightedScore}%</b></td></tr>`).join('') + `<tr><td colspan="6"><b>الإجمالي</b></td><td><b>${sc.overallScore}%</b></td></tr>`;
+  $('weightNote').textContent = (Math.abs(sc.totalWeight - 100) > 0.01 ? `⚠ ${weightText(sc.totalWeight)}. ` : '') + (isPeriodApproximate(period) ? APPROX : '');
   $('dashDetails').innerHTML = kpis.map((k) => detailBlock(k, getKpiDetails(k.id))).join('');
 }
 function shiftPeriod(delta) { const [y, m] = dashPeriod().split('-').map(Number), d = new Date(y, m - 1 + delta, 1); $('dash_period').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; loadMonth(); }
@@ -186,7 +192,7 @@ function renderEditor() {
   }).join('') : '<p class="muted">لسه مفيش KPIs للشهر ده. اضغط "+ إضافة KPI" أو انسخ من شهر سابق أو استخدم القالب الافتراضي.</p>';
   updateSum();
 }
-function updateSum() { const s = ED.reduce((t, k) => t + (Number(k.weight) || 0), 0); $('edSum').textContent = `مجموع الأوزان: ${Math.round(s * 100) / 100}%${Math.abs(s - 100) > 0.01 ? ' ⚠ المفروض 100%' : ' ✔'}`; }
+function updateSum() { const s = ED.reduce((t, k) => t + (Number(k.weight) || 0), 0); $('edSum').textContent = (Math.abs(s - 100) > 0.01 ? '⚠ ' : '') + weightText(s); }
 $('edList').addEventListener('input', (e) => {
   const row = e.target.closest('.ked'); if (!row) return; const k = ED[Number(row.dataset.i)], c = e.target.classList;
   if (c.contains('k-name')) k.name = e.target.value;
@@ -222,7 +228,7 @@ $('edSave').addEventListener('click', () => {
     if (t.min && !(Number(k.minFamilies) >= 1)) { alert(`"${n}": أقل عدد فاميلي لازم 1 أو أكتر`); return; }
   }
   const sum = ED.reduce((s, k) => s + (Number(k.weight) || 0), 0);
-  if (Math.abs(sum - 100) > 0.01 && !confirm(`مجموع الأوزان ${Math.round(sum * 100) / 100}% (المفروض 100%). تحفظ برضه؟`)) return;
+  if (Math.abs(sum - 100) > 0.01 && !confirm(`${weightText(sum)}. تحفظ برضه؟`)) return;
   saveMonthKpis(dashPeriod(), ED); loadMonth(); alert(`تم حفظ ${ED.length} KPI لشهر ${dashPeriod()} ✅`);
 });
 

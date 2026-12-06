@@ -2318,49 +2318,6 @@ function getPeriodTotalValue(period, vatRate = 14) {
   return Math.round(computeKpiAchieved({ period, metricType: 'total_value', vatRate }) * 100) / 100;
 }
 
-/** قالب KPIs الشهرية: نفس لوحة الـ Power BI */
-const TARGET_TEMPLATE = [
-  { key: 'dealers', name: 'Dealers', metricType: 'active_dealers', defaultWeight: 0, unit: 'تاجر' },
-  { key: 'fs90', name: 'FS90', metricType: 'category_count', category: 'بوتاجازات', defaultWeight: 0, unit: 'قطعة' },
-  { key: 'promo', name: 'Promo', metricType: 'promo_value', defaultWeight: 0, defaultTarget: 2284800, unit: 'ج.م' },
-  { key: 'nonpromo', name: 'NonPromo', metricType: 'nonpromo_value', defaultWeight: 0, defaultTarget: 4435200, unit: 'ج.م' },
-  { key: 'overdue', name: 'OverDue', metricType: 'manual_percent', defaultWeight: 0, unit: '%' },
-  { key: 'whitespace', name: 'WhiteSpace', metricType: 'white_space_dealers', defaultWeight: 0, unit: 'تاجر' },
-];
-
-function previousPeriod(period) {
-  const [y, m] = period.split('-').map(Number);
-  const d = new Date(y, m - 2, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
-
-/** صفوف فورم تارجت الشهر: المحفوظ للشهر ده، وإلا أرقام الشهر اللي فات كنقطة بداية */
-function getMonthlyTargetsForm(period) {
-  const all = getAll(STORAGE_KEYS.KPIS);
-  const cur = all.filter((k) => k.period === period), prev = all.filter((k) => k.period === previousPeriod(period));
-  return TARGET_TEMPLATE.map((t) => {
-    const saved = cur.find((k) => k.name === t.name), src = saved || prev.find((k) => k.name === t.name);
-    return { ...t, weight: src ? src.weight : t.defaultWeight, targetValue: src ? src.targetValue : (t.defaultTarget !== undefined ? t.defaultTarget : ''), manualPercent: src && src.manualPercent !== undefined && src.manualPercent !== null ? src.manualPercent : 100, saved: !!saved, fromPrev: !saved && !!src };
-  });
-}
-
-/** حفظ تارجت الشهر: بيستبدل KPIs القالب بتاعة الشهر ده (الـ KPIs المخصصة بتفضل زي ما هي) */
-function saveMonthlyTargets(period, rows, { vatRate = 14 } = {}) {
-  const names = [...TARGET_TEMPLATE.map((t) => t.name), 'MDA', 'SDA']; // MDA/SDA القديمين بيتشالوا لو الشهر اتحفظ تاني
-  saveAll(STORAGE_KEYS.KPIS, getAll(STORAGE_KEYS.KPIS).filter((k) => !(k.period === period && names.includes(k.name))));
-  rows.forEach((r) => {
-    const t = TARGET_TEMPLATE.find((x) => x.key === r.key);
-    if (!t) return;
-    addKpi({
-      period, name: t.name, metricType: t.metricType, category: t.category || null, weight: Number(r.weight) || 0,
-      targetValue: t.metricType === 'manual_percent' ? 100 : Number(r.targetValue) || 0,
-      vatRate: ['category_value', 'promo_value', 'nonpromo_value'].includes(t.metricType) ? vatRate : 0, minFamilies: 4,
-      manualPercent: t.metricType === 'manual_percent' ? (r.manualPercent === '' || r.manualPercent === undefined ? 100 : Number(r.manualPercent)) : null,
-    });
-  });
-  return rows.length;
-}
-
 // ------------------------------------------------------------
 // تحليل المبيعات (Sales Analysis) — المرحلة 1: KPIs + نمو + تحليل زمني + فلاتر حقيقية
 // مقارنة عادلة (YTD مقابل نفس الفترة بالظبط في السنة اللي فاتت)، مبني فوق getAnalyticsLines.
@@ -3980,7 +3937,7 @@ export {
   // التارجت الشهري (KPIs)
   addKpi, getKpiProgress, getMonthlyScorecard, productFamily,
   getFamilies, isProductHidden, getActiveProducts, syncCatalogToList,
-  getSetting, setSetting, getWhiteSpaceGroups, setWhiteSpaceGroups, getTargetCap, setTargetCap, getDeliveredLines, getDeliveredReturns, getKpiDetails, getPeriodTotalValue, TARGET_TEMPLATE, getMonthlyTargetsForm, saveMonthlyTargets, setOrderItemDeliveredAt,
+  getSetting, setSetting, getWhiteSpaceGroups, setWhiteSpaceGroups, getTargetCap, setTargetCap, getDeliveredLines, getDeliveredReturns, getKpiDetails, getPeriodTotalValue, setOrderItemDeliveredAt,
   DIVISIONS, productDivision, productPath, productSubPath, isClassified, setProductClassification, importClassification, getCategoryTree, applyAutoClassification, archiveOrDeleteCatalog,
   getSalesYears, getSalesOverview, getSalesTimeBreakdown, clearHistoricalImports,
   getCustomerAnalysisRows, getFamilyAnalysisRows, getProductAnalysisRows, getCustomerFamilyMatrix, getDetailedSalesLines,

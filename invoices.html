@@ -112,7 +112,7 @@
 </style>
 <link rel="stylesheet" href="theme.css?v=live1">
 <script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live2"></script>
+<script src="theme.js?v=live3"></script>
 </head>
 <body>
 <nav>
@@ -329,7 +329,7 @@ import {
   previewSapSync, applySapSync, buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
   splitOrder, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   localDay, customerPayType, getCustomerBalance, createCookerCreditOrder, settleCookerCredit, getCookerCreditOrders,
-} from './erp-data-layer.js?v=fu3';
+} from './erp-data-layer.js?v=fu4';
 import { buildXlsx } from './xlsx-writer.js';
 import { openReleaseEmail } from './release-email.js?v=5';
 document.getElementById('btnReleaseEmail').addEventListener('click', () => openReleaseEmail({ getBalance: getCustomerBalance, setRelease: (id) => updateOrderStatus(id, 'release', null), onDone: () => refresh() }));

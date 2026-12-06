@@ -92,7 +92,7 @@ if (location.protocol === 'file:') {
     // ===== قايمة التنقل المركزية: نفس الصفحات ونفس ترتيبها =====
     // ===== قايمة التنقل المبسّطة (معاينة): مجموعتين =====
     // صفحات مخفية من القايمة بس لسه بتفتح بالرابط (مش محذوفة)
-    const HIDDEN = ['targets.html', 'analytics.html', 'manager.html', 'supply.html', 'dealer360.html'];
+    const HIDDEN = ['analytics.html', 'manager.html', 'supply.html', 'dealer360.html'];
     const NAV_GROUPS = [
       ['الشغل اليومي', [
         ['index.html', '🏠 الرئيسية'],
@@ -110,6 +110,7 @@ if (location.protocol === 'file:') {
       ['التحليل والأرقام', [
         ['analysis.html', '🔎 نقاط الضعف'],
         ['price-protection.html', '🛡 حماية السعر'],
+        ['targets.html', '📊 KPIs الشهر'],
         ['dealer-targets.html', '🎯 تارجت التجار'],
         ['present.html', '📊 عرض سريع'],
       ]],
@@ -345,7 +346,7 @@ if (location.protocol === 'file:') {
       } catch (e) {}
     });
 
-    const load = () => import('./erp-data-layer.js?v=fu3');
+    const load = () => import('./erp-data-layer.js?v=fu4');
 
     document.getElementById('navBackup').addEventListener(
       'click',

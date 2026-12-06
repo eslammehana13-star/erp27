@@ -7,7 +7,7 @@ body{font-family:'Dubai','Segoe UI',Tahoma,Arial,sans-serif;background:var(--bg)
 select,input,button{padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit}button{background:var(--primary);color:#fff;border:none;font-weight:600;cursor:pointer}.muted{color:var(--muted);font-size:12.5px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.bad{color:var(--danger);font-weight:700}.ok{color:var(--ok);font-weight:700}
 nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid #D99100}nav a{text-decoration:none;background:#fff;color:var(--primary-dark);padding:7px 14px;border-radius:20px;font-size:13px;font-weight:600;border:1px solid var(--border)}nav a.active{background:var(--primary);color:#fff}</style>
 <link rel="stylesheet" href="theme.css?v=live1"><script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live2"></script></head><body>
+<script src="theme.js?v=live3"></script></head><body>
 <nav><a href="index.html">🏠 الرئيسية</a><a href="inventory.html">📦 المخزون</a><a href="customers.html">💰 العملاء</a><a href="dealer-stock.html">🏬 مخزون التجار</a><a href="invoices.html">📄 الفواتير</a><a href="targets.html">🎯 الأهداف</a><a href="dealer-targets.html">🎯 تارجت التجار</a><a href="analytics.html">📊 تحليل البيانات</a><a href="supply.html" class="active">🚚 الإمداد</a><a href="dealer360.html">🧑‍💼 تاجر 360</a><a href="manager.html">📈 لوحة المدير</a><a href="promos.html">🏷 العروض</a></nav>
 <h1>🚚 لوحة الإمداد: الفرص الضايعة</h1>
 <p class="muted">إيه اللي طلبه التجار ومتسلّمش (مؤجَّل / مفتوح / Backorder على الساب) ونسب التلبية. القيم صافي ÷<span id="vt">1.14</span> بعد خصم التاجر، بتاريخ الطلب.</p>
@@ -18,7 +18,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:12px;b
 <div class="card"><h2>🔴 Backorder على الساب (المتاح الفعلي أقل من صفر)</h2><table id="bo"></table></div>
 <div class="card"><h2>📦 أكتر أصناف معلّقة (مؤجَّل + مفتوح)</h2><table id="prods"></table></div>
 <script type="module">
-import { esc, initStorage, getSupplyAnalysis } from './erp-data-layer.js?v=fu3';
+import { esc, initStorage, getSupplyAnalysis } from './erp-data-layer.js?v=fu4';
 initStorage();
 const $=i=>document.getElementById(i),n=v=>Math.round(v||0).toLocaleString('en-US'),p=v=>v===null?'-':v+'%',y=new Date().getFullYear();
 $('from').value=`${y}-01-01`;let last=null;
