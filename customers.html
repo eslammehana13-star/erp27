@@ -402,7 +402,15 @@ function renderCustomers() {
       <td>${t === 'cash' ? '<span class="muted">—</span>' : fmt(c.creditLimit)}</td>
       <td>${c.discountRate || 0}%</td>
       <td style="white-space:normal;"><select class="city-inline" data-city="${esc(c.id)}" title="حدّد مدينة التاجر">${erpCityOptionsHtml(c.city)}</select>${String(c.city || '').trim() && !erpCityListed(c.city) ? ` <span class="muted">${esc(c.city)}</span>` : ''}</td>
-      <td class="${b > 0 ? 'debt' : b < 0 ? 'credit' : ''}">${fmt(b)}${overIds.has(c.id) ? ' 🚫' : ''}${balMeta.has(c.id) ? `<div class="muted" style="white-space:normal;font-size:11.5px;font-weight:400;">رصيد بداية ${fmt(balMeta.get(c.id).amount)} من ${esc(balMeta.get(c.id).date)} · باع بعده ${fmt(balMeta.get(c.id).salesSince)}</div>` : ''}</td>
+      <td class="${b > 0 ? 'debt' : b < 0 ? 'credit' : ''}">${fmt(b)}${overIds.has(c.id) ? ' 🚫' : ''}${(() => {
+        // المتاح من الحد الائتماني = الحد − الرصيد الحالي. أحمر لما يعدّي الحد أو يفضل أقل من 20% منه.
+        const lim = Number(c.creditLimit) || 0;
+        if (t === 'cash' || !(lim > 0)) return '';
+        const rem = Math.round((lim - b) * 100) / 100;
+        const low = rem < 0 || rem <= lim * 0.2;
+        const txt = rem < 0 ? `متعدّي الحد بـ ${fmt(-rem)} من ${fmt(lim)}` : `المتاح ${fmt(rem)} من ${fmt(lim)}`;
+        return `<div style="white-space:normal;font-size:11.5px;font-weight:${low ? 700 : 400};color:${low ? '#C8102E' : '#5F6A73'};">${txt}</div>`;
+      })()}${balMeta.has(c.id) ? `<div class="muted" style="white-space:normal;font-size:11.5px;font-weight:400;">رصيد بداية ${fmt(balMeta.get(c.id).amount)} من ${esc(balMeta.get(c.id).date)} · باع بعده ${fmt(balMeta.get(c.id).salesSince)}</div>` : ''}</td>
       <td style="white-space:normal; min-width:190px;">${(() => {
         const bu = agingMap.get(c.id) || {};
         const late = (bu.d31_60 || 0) + (bu.d61_90 || 0) + (bu.d90plus || 0);
