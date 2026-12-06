@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مطابقة طلبيات الساب</title>
+<style>
+  :root { --bg:#F4F5F6; --card:#fff; --text:#1B1F23; --muted:#5F6A73; --primary:#111; --danger:#C8102E; --ok:#1B8A5A; --border:#DDE1E4; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+  h1 { font-size: 22px; margin: 0 0 12px; } h2 { font-size: 16px; margin: 0 0 10px; }
+  .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13.5px; }
+  th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-size: 12.5px; } .muted { color: var(--muted); font-size: 12.5px; }
+  .bad { color: var(--danger); font-weight: 700; } .good { color: var(--ok); font-weight: 700; }
+  select { padding: 5px 8px; font-size: 13px; max-width: 260px; }
+  button { padding: 8px 14px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .num { direction: ltr; text-align: left; }
+  .tag { display:inline-block; padding:2px 9px; border-radius:10px; font-size:12px; font-weight:700; }
+  .t-code { background:#E8F6EF; color:#1B8A5A; } .t-name { background:#FFF4D6; color:#7A5A19; } .t-none { background:#EEE; color:#555; }
+</style>
+<link rel="stylesheet" href="theme.css?v=live1">
+<script src="preupdate-backup.js?v=1"></script>
+<script src="theme.js?v=live2"></script>
+</head>
+<body>
+<h1>📦 مطابقة طلبيات الساب مع البرنامج</h1>
+<div class="card">
+  <p class="muted" style="margin:0 0 8px">اختار ملف الطلبيات (xlsx). بيتقرا شيت Format بس، على جهازك، ومبيتبعتش ولا بيتحفظ. المطابقة برقم الساب (Sales Document) اللي كتبته على الأوردر، والصنف بالـ Material = كود الصنف (SKU).</p>
+  <input type="file" id="file" accept=".xlsx"> <span class="muted" id="info"></span>
+</div>
+<div id="out"></div>
+<script type="module">
+import { esc, initStorage, getAll, STORAGE_KEYS } from './erp-data-layer.js?v=fu2';
+import { readXlsx } from './xlsx-reader.js';
+initStorage();
+const $ = (i) => document.getElementById(i);
+const fmt = (n) => (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const norm = (v) => String(v == null ? '' : v).trim().replace(/\.0+$/, '');
+function parse(wb) {
+  const sh = wb.sheets.find((s) => s.name === 'Format');
+  if (!sh) throw new Error('مفيش شيت اسمه Format');
+  const H = sh.rows[0].map((x) => String(x).trim()); const ix = (n) => H.findIndex((h) => h.toLowerCase().startsWith(n.toLowerCase()));
+  const c = { doc: ix('Sales Document'), acc: ix('Sold-to Party'), name: ix('Sold-To Party Name'), mat: ix('Material'), desc: ix('Material Description'), qty: ix('Order Quantity'), st: ix('Overall Delivery'), rej: ix('Reason for Rejection'), val: ix('Net Value'), dt: ix('Document Date') };
+  if (c.doc < 0 || c.mat < 0 || c.qty < 0 || c.val < 0) throw new Error('أعمدة ناقصة في شيت Format');
+  const orders = new Map(); let rejected = [];
+  sh.rows.slice(1).forEach((r) => {
+    const doc = norm(r[c.doc]); if (!doc) return;
+    const line = { doc, acc: norm(r[c.acc]), name: String(r[c.name] || ''), mat: norm(r[c.mat]), desc: String(r[c.desc] || ''), qty: Number(r[c.qty]) || 0, st: String(r[c.st] || ''), rej: String(r[c.rej] || '').trim(), val: Number(r[c.val]) || 0, dt: String(r[c.dt] || '') };
+    if (line.rej) { rejected.push(line); return; }
+    if (!orders.has(doc)) orders.set(doc, { doc, acc: line.acc, name: line.name, dt: line.dt, lines: new Map(), val: 0 });
+    const o = orders.get(doc); const l = o.lines.get(line.mat) || { qty: 0, val: 0, desc: line.desc }; l.qty += line.qty; l.val += line.val; o.lines.set(line.mat, l); o.val += line.val;
+  });
+  return { orders, rejected };
+}
+function compare(sap) {
+  const prods = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
+  const custs = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c]));
+  const erp = getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => !o.voided && !o.cookerCredit);
+  const withNo = erp.filter((o) => norm(o.orderNumber)); const noNo = erp.filter((o) => !norm(o.orderNumber));
+  const em = new Map(); withNo.forEach((o) => em.set(norm(o.orderNumber), o));
+  const onlySap = [], onlyErp = [], qtyDiff = [], valDiff = [];
+  sap.orders.forEach((s) => {
+    const o = em.get(s.doc);
+    if (!o) { onlySap.push(s); return; }
+    const m = new Map();
+    (o.items || []).forEach((it) => { const p = prods.get(it.productId); const k = norm(p && p.sku) || ('؟' + it.productId); const x = m.get(k) || { qty: 0, val: 0, name: p ? p.name : '' }; x.qty += it.qty; x.val += it.qty * it.unitPrice; m.set(k, x); });
+    const keys = new Set([...m.keys(), ...s.lines.keys()]);
+    keys.forEach((k) => { const a = s.lines.get(k), b = m.get(k); const sq = a ? a.qty : 0, eq = b ? b.qty : 0; if (sq !== eq) qtyDiff.push({ doc: s.doc, cust: (custs.get(o.customerId) || {}).name || s.name, mat: k, desc: (a && a.desc) || (b && b.name) || '', sq, eq }); });
+    const ev = (o.items || []).reduce((q, it) => q + it.qty * it.unitPrice, 0);
+    if (Math.abs(ev - s.val) > 1) valDiff.push({ doc: s.doc, cust: (custs.get(o.customerId) || {}).name || s.name, sv: s.val, ev, ratio: ev ? s.val / ev : 0, disc: o.discountRate || 0 });
+  });
+  em.forEach((o, no) => { if (!sap.orders.has(no)) onlyErp.push({ o, cust: (custs.get(o.customerId) || {}).name || '', no }); });
+  return { onlySap, onlyErp, qtyDiff, valDiff, noNo: noNo.length, matched: sap.orders.size - onlySap.length };
+}
+const tbl = (h, rows) => rows.length ? `<table><thead><tr>${h.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>` : '<p class="good">✔ مفيش</p>';
+function render(sap) {
+  const r = compare(sap);
+  const rejDocs = new Set(sap.rejected.map((x) => x.doc));
+  $('out').innerHTML = `<div class="card"><b>الملخص:</b> طلبيات الساب ${sap.orders.size} | متطابقة بالرقم ${r.matched} | في الساب بس ${r.onlySap.length} | في البرنامج بس ${r.onlyErp.length} | فرق كمية ${r.qtyDiff.length} | فرق قيمة ${r.valDiff.length} | سطور مرفوضة ${sap.rejected.length} | أوردرات في البرنامج من غير رقم ساب ${r.noNo}<p class="muted">"Not Delivered" مش بيتحسب مشكلة. السطور اللي ليها Reason for Rejection بتتعرض لوحدها وبتتشال من المقارنة.</p></div>
+  <div class="card"><h2>١) في الساب ومش في البرنامج (${r.onlySap.length})</h2>${tbl(['رقم الساب', 'كود الحساب', 'العميل', 'التاريخ', 'عدد الأصناف', 'القيمة'], r.onlySap.map((s) => `<tr><td>${esc(s.doc)}</td><td>${esc(s.acc)}</td><td>${esc(s.name)}</td><td>${esc(s.dt)}</td><td>${s.lines.size}</td><td class="num">${fmt(s.val)}</td></tr>`))}</div>
+  <div class="card"><h2>٢) في البرنامج ومش في الساب (${r.onlyErp.length})</h2>${tbl(['رقم الساب', 'العميل', 'التاريخ', 'الحالة', 'الإجمالي'], r.onlyErp.map((x) => `<tr><td>${esc(x.no)}</td><td>${esc(x.cust)}</td><td>${esc(String(x.o.date).slice(0, 10))}</td><td>${esc(x.o.status || '')}</td><td class="num">${fmt(x.o.total)}</td></tr>`))}</div>
+  <div class="card"><h2>٣) متطابقة بس الكمية مختلفة (${r.qtyDiff.length})</h2>${tbl(['رقم الساب', 'العميل', 'الصنف', 'الوصف', 'كمية الساب', 'كمية البرنامج'], r.qtyDiff.map((x) => `<tr><td>${esc(x.doc)}</td><td>${esc(x.cust)}</td><td>${esc(x.mat)}</td><td>${esc(x.desc)}</td><td class="num bad">${x.sq}</td><td class="num bad">${x.eq}</td></tr>`))}</div>
+  <div class="card"><h2>٤) متطابقة بس القيمة مختلفة (${r.valDiff.length})</h2><p class="muted">قيمة الساب = مجموع Net Value لسطور الأوردر. قيمة البرنامج = الكمية × السعر قبل الخصم. النسبة (ساب ÷ برنامج) بتكشف لو الفرق ضريبة أو خصم ثابت.</p>${tbl(['رقم الساب', 'العميل', 'قيمة الساب', 'قيمة البرنامج', 'الفرق', 'النسبة', 'خصم الأوردر'], r.valDiff.map((x) => `<tr><td>${esc(x.doc)}</td><td>${esc(x.cust)}</td><td class="num">${fmt(x.sv)}</td><td class="num">${fmt(x.ev)}</td><td class="num bad">${fmt(x.sv - x.ev)}</td><td class="num">${x.ratio.toFixed(4)}</td><td>${x.disc}%</td></tr>`))}</div>
+  <div class="card"><h2>مرفوضة في الساب (${sap.rejected.length} سطر)</h2>${tbl(['رقم الساب', 'العميل', 'الصنف', 'الكمية', 'سبب الرفض'], sap.rejected.map((x) => `<tr><td>${esc(x.doc)}</td><td>${esc(x.name)}</td><td>${esc(x.mat)}</td><td class="num">${x.qty}</td><td>${esc(x.rej)}${rejDocs.has(x.doc) && sap.orders.has(x.doc) ? ' <span class="muted">(باقي الأوردر شغال)</span>' : ''}</td></tr>`))}</div>`;
+}
+$('file').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const sap = parse(await readXlsx(await f.arrayBuffer())); $('info').textContent = ' ✔ ' + f.name; render(sap); } catch (err) { alert('⚠ ' + (err.message || err)); }
+});
+</script>
+</body>
+</html>
