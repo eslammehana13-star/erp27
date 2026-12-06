@@ -1,7 +1,7 @@
 import {
   localDay, localToday, getAll, STORAGE_KEYS, DEALER_SLAB_NAMES, getDealerTargetProgress, getDealerTargetsOverview,
   getDeliveredLines, getDeliveredReturns, getReportOrders, getSupplyAnalysis, productCodeAndDesc,
-} from './erp-data-layer.js?v=fu2';
+} from './erp-data-layer.js?v=fu3';
 
 export const NET = 1.14;
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'إبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];

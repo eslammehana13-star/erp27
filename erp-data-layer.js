@@ -82,7 +82,7 @@ function isSoaOpen(docNumber) { return String(docNumber || '').startsWith('SOA-O
 function afterOpen(c, date, docNumber) {
   const od = openDay(c);
   if (!od) return true;
-  if (isSoaOpen(docNumber)) return true;
+  if (isSoaOpen(docNumber) && c.openingSource !== 'sap') return true; // بعد لقطة الساب: تسويات SOA-OPEN القديمة جوه رصيد الساب أصلاً
   return localDay(date) > od;
 }
 
