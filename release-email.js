@@ -60,7 +60,7 @@ async function copyRich(html, text) {
   } catch { return false; }
 }
 
-export function openReleaseEmail() {
+export function openReleaseEmail(opts = {}) {
   css();
   const custs = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c]));
   const all = getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => !o.voided && !o.deferred && o.status === 'confirmed')
@@ -75,9 +75,9 @@ export function openReleaseEmail() {
   ${withNo.length ? `<table><thead><tr><th></th><th>التاجر</th><th>رقم الساب</th><th>الحالة</th><th>عنده رصيد؟</th><th>ملاحظة (اختياري)</th></tr></thead><tbody>${withNo.map((o, i) => `<tr data-i="${i}">
     <td><input type="checkbox" class="rSel"></td><td>${esc(custs.get(o.customerId)?.name || '(محذوف)')}</td><td dir="ltr">${esc(String(o.orderNumber).trim())}</td>
     <td><select class="rCase">${Object.entries(CASES).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></td>
-    <td><input type="checkbox" class="rBal" checked title="بيأثر على جملة التحويل بس"></td><td><input type="text" class="rNote" style="width:140px"></td></tr>`).join('')}</tbody></table>` : '<p>مفيش أوردرات مؤكدة برقم ساب.</p>'}
+    <td><input type="checkbox" class="rBal" ${(opts.getBalance ? opts.getBalance(o.customerId) > 0 : true) ? 'checked' : ''} title="بيأثر على جملة التحويل بس"></td><td><input type="text" class="rNote" style="width:140px"></td></tr>`).join('')}</tbody></table>` : '<p>مفيش أوردرات مؤكدة برقم ساب.</p>'}
   <div id="reOut"></div>
-  <div class="acts"><button type="button" id="reGen">إنشاء الإيميل</button><button type="button" class="secondary" id="reCopy" disabled>نسخ الإيميل (للإيميل بجدول)</button><button type="button" class="secondary" id="reCopyTxt" disabled>نسخ نص عادي</button><button type="button" class="secondary" id="reClose">إغلاق</button></div></div>`;
+  <div class="acts"><button type="button" id="reGen">إنشاء الإيميل</button><button type="button" class="secondary" id="reCopy" disabled>نسخ الإيميل (للإيميل بجدول)</button><button type="button" class="secondary" id="reCopyTxt" disabled>نسخ نص عادي</button><button type="button" class="secondary" id="reRelease" disabled title="بيحوّل الأوردرات اللي في الإيميل لحالة Release عشان ما تتكررش">↪ حوّل المختارين لـ Release</button><button type="button" class="secondary" id="reClose">إغلاق</button></div></div>`;
   document.body.appendChild(back);
   const q = (s) => back.querySelector(s);
   let cur = null;
@@ -90,10 +90,14 @@ export function openReleaseEmail() {
   q('#reGen').addEventListener('click', () => {
     const rows = gather();
     if (!rows.length) { alert('اختار أوردر واحد على الأقل'); return; }
-    cur = buildEmail(rows);
+    cur = buildEmail(rows); cur.orders = [...back.querySelectorAll('tbody tr[data-i]')].filter((tr) => tr.querySelector('.rSel').checked).map((tr) => withNo[Number(tr.dataset.i)]);
     q('#reOut').innerHTML = `<div class="out">${cur.html}</div>`;
-    q('#reCopy').disabled = false; q('#reCopyTxt').disabled = false;
+    q('#reCopy').disabled = false; q('#reRelease').disabled = !opts.setRelease; q('#reCopyTxt').disabled = false;
   });
   q('#reCopy').addEventListener('click', async () => { alert((await copyRich(cur.html, cur.text)) ? 'تم نسخ الإيميل ✅' : 'تعذّر النسخ التلقائي'); });
   q('#reCopyTxt').addEventListener('click', async () => { try { await navigator.clipboard.writeText(cur.text); alert('تم نسخ النص ✅'); } catch { alert('تعذّر النسخ التلقائي'); } });
+  q('#reRelease').addEventListener('click', () => {
+    if (!cur || !confirm(`تحويل ${cur.orders.length} أوردر لحالة Release؟ (بيختفوا من الاختيار هنا)`)) return;
+    try { cur.orders.forEach((o) => opts.setRelease(o.id)); alert('اتحوّلوا لـ Release ✅'); back.remove(); if (opts.onDone) opts.onDone(); } catch (e) { alert('⚠ ' + (e.message || e)); }
+  });
 }
