@@ -246,6 +246,7 @@
 import {
   esc, initStorage, addCustomer, updateCustomer, getAll, STORAGE_KEYS, importCustomers,
   getAllCustomerBalances, getCustomerBalance, getOverCreditLimitCustomers, getAgingReport, customerPayType, getBalanceOverview,
+  closeCheck, previewCloseCheck, reopenCheck, checkStatusLabel, CHECK_CLOSE_REASONS, CHECK_CLOSE_STATUSES,
   recordReceipt, updateCheckDelivery, markCheckCleared, markCheckBounced, getChecksDueSoon, getChecksOverdue, getCookerCreditOrders,
   getCustomerStatementDetailed, productCodeAndDesc, localDay, getCashLegacyPreview, applyCashSettlement, deleteRecord, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup,
   zeroCustomerBalances, undoCustomerZero, getCustomerZeroInfo,
@@ -259,7 +260,9 @@ initStorage();
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-const CK_LABELS = { holding: 'في الحيازة', delivered_office: 'تم التسليم للمكتب', deposited_bank: 'تم الإيداع بالبنك', cleared: 'تم التحصيل', bounced: 'مرتد', covered_deposit: 'اتغطّى بإيداع', cancelled: 'اتلغى', returned: 'مترجع' };
+const CK_LABELS = new Proxy({}, { get: (_, k) => checkStatusLabel(k) });
+const CK_CLOSED = CHECK_CLOSE_STATUSES;
+let closingId = null;
 const PAY_LABEL = { cash: 'كاش', credit: 'ائتمان' };
 const FIELD_LABEL = { city: 'المدينة', payType: 'النوع', openingBalance: 'الرصيد الافتتاحي', openingBalanceDate: 'تاريخ الرصيد الافتتاحي', creditLimit: 'الحد الائتماني', discountRate: 'الخصم', checkDays: 'أيام الشيك' };
 let editingId = null;
@@ -501,13 +504,27 @@ function renderCollect() {
   const checks = getAll(STORAGE_KEYS.CHECKS).sort((a, b) => new Date(a.dueDate || 0) - new Date(b.dueDate || 0));
   $('checksEmpty').style.display = checks.length ? 'none' : 'block';
   $('checksBody').innerHTML = checks.map((c) => {
+    if (closingId === c.id) {
+      const opts = Object.entries(CHECK_CLOSE_REASONS).map(([kk, v]) => `<option value="${kk}">${esc(v.label)}</option>`).join('');
+      return `<tr data-id="${esc(c.id)}"><td colspan="10" style="white-space:normal;"><div class="row">
+        <label class="f" style="min-width:180px;">سبب الإغلاق<select class="c-reason">${opts}</select></label>
+        <label class="f">تاريخ الإغلاق<input type="date" class="c-date" value="${today()}"></label>
+        <label class="f" style="min-width:220px;">ملاحظة<input type="text" class="c-note" placeholder="مثال: إيداع 20/12 بنك مصر"></label>
+        <label class="f c-keepwrap" style="min-width:240px;display:none;flex-direction:row;align-items:center;gap:6px;">الإيداع اتسجل كسند قبض لوحده — متحسبوش مرتين<input type="checkbox" class="c-keep"></label>
+        <div class="muted" id="c_prev" style="min-width:290px;"></div>
+        <div class="row-actions"><button data-close-save="${esc(c.id)}">اقفل الشيك</button><button class="secondary" data-close-cancel="1">إلغاء</button></div>
+      </div><div class="muted">الشيك مش بيتمسح: السبب والتاريخ والملاحظة بيتسجلوا، والرصيد بيتحسب من السبب.</div></td></tr>`;
+    }
     const lt = late.get(c.id);
     let act = '';
     if (c.status === 'holding') act = `<button class="secondary" data-ck="office" data-id="${esc(c.id)}">تسليم للمكتب</button><button class="secondary" data-ck="bank" data-id="${esc(c.id)}">إيداع بالبنك</button>`;
     else if (c.status === 'delivered_office' || c.status === 'deposited_bank') act = `<button data-ck="clear" data-id="${esc(c.id)}">تحصيل</button><button class="danger" data-ck="bounce" data-id="${esc(c.id)}">ارتجاع</button>`;
-    return `<tr><td>${esc(custName(c.customerId))}</td><td>${esc(c.checkNumber || '-')}</td><td>${esc(c.bankName || '-')}</td><td>${fmt(c.amount)}</td><td>${esc(c.dueDate || '-')}</td>
+    if (['holding', 'delivered_office', 'deposited_bank'].includes(c.status)) act += `<button class="danger" data-ck="close" data-id="${esc(c.id)}">اقفله ❌</button>`;
+    else if (CK_CLOSED.includes(c.status)) act = `<button class="secondary" data-ck="reopen" data-id="${esc(c.id)}">تراجع</button>`;
+    const why = c.closedReason ? `<div class="muted">السبب: ${esc((CHECK_CLOSE_REASONS[c.closedReason] || {}).label || c.closedReason)} · ${esc(c.closedDate || localDay(c.closedAt) || '')}${c.closedNote ? ' — ' + esc(c.closedNote) : ''} · ${c.receiptVoided ? 'سند القبض اتلغى' : 'سند القبض فضل (الفلوس وصلت)'}</div>` : '';
+    return `<tr data-id="${esc(c.id)}"><td>${esc(custName(c.customerId))}</td><td>${esc(c.checkNumber || '-')}</td><td>${esc(c.bankName || '-')}</td><td>${fmt(c.amount)}</td><td>${esc(c.dueDate || '-')}</td>
       <td>${c.deliveryType === 'bank' ? 'إيداع بالبنك' : 'تسليم بالمكتب'}</td><td>${esc(c.deliveryDate || '-')}${c.actualDeliveryDate ? ` <span class="muted">✔ ${esc(localDay(c.actualDeliveryDate))}</span>` : ''}</td>
-      <td><span class="badge ${esc(c.status)}">${esc(CK_LABELS[c.status] || c.status)}</span></td>
+      <td><span class="badge ${esc(c.status)}">${esc(checkStatusLabel(c.status))}</span>${why}</td>
       <td>${lt ? `<span class="debt">${lt.lateDays} يوم</span>` : '<span class="muted">—</span>'}</td><td class="row-actions">${act}</td></tr>`;
   }).join('');
 }
@@ -525,9 +542,44 @@ $('receiptForm').addEventListener('submit', (e) => {
   e.target.reset(); $('checkFields').style.display = 'none'; $('r_date').value = today(); refresh();
   alert('تم تسجيل التحصيل ✅');
 });
+function refreshClosePreview(row) {
+  if (!row) return;
+  const sel = row.querySelector('.c-reason'), keepEl = row.querySelector('.c-keep'), wrap = row.querySelector('.c-keepwrap'), out = row.querySelector('#c_prev');
+  if (!sel || !out) return;
+  const reason = sel.value, isDep = reason === 'covered_deposit';
+  if (wrap) wrap.style.display = isDep ? '' : 'none';
+  // نفس منطق صفحة الشيكات: العلامة معناها «الإيداع متسجل كسند لوحده» فسند الشيك بيتلغي
+  const keep = isDep ? !(keepEl && keepEl.checked) : false;
+  const pv = previewCloseCheck(row.dataset.id, { reason, keepReceipt: keep });
+  if (!pv) { out.textContent = ''; return; }
+  out.innerHTML = `<b>رصيد العميل: ${fmt(pv.before)} → ${fmt(pv.after)}</b><br>${pv.keepReceipt ? 'الفلوس بتتحسب مرة واحدة على سند الشيك' : 'سند الشيك هيتلغي (الإيداع متسجل لوحده)'} · الشيك هيخرج من المفتوح والسجل بيفضل.`;
+}
+$('checksBody').addEventListener('change', (e) => {
+  if (!closingId) return;
+  const row = e.target.closest('tr');
+  if (row && row.dataset.id === closingId) refreshClosePreview(row);
+});
 $('checksBody').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-ck]'); if (!b) return;
+  const b = e.target.closest('[data-ck], [data-close-save], [data-close-cancel]'); if (!b) return;
   const id = b.dataset.id;
+  if (b.dataset.closeCancel) { closingId = null; refresh(); return; }
+  if (b.dataset.closeSave) {
+    const row = b.closest('tr'), q = (x) => row.querySelector(x);
+    const reason = q('.c-reason').value, note = q('.c-note').value.trim(), date = q('.c-date').value;
+    const keep = reason === 'covered_deposit' ? !q('.c-keep').checked : false;
+    try {
+      const res = closeCheck(b.dataset.closeSave, { reason, keepReceipt: keep, date, note });
+      closingId = null; refresh();
+      alert(`اتقفل: ${res.label} ✅\nرصيد العميل: ${fmt(res.before)} → ${fmt(res.after)}`);
+    } catch (err) { alert('⚠ ' + err.message); }
+    return;
+  }
+  if (b.dataset.ck === 'close') { closingId = id; refresh(); const r0 = document.querySelector(`#checksBody tr[data-id="${CSS.escape(id)}"]`); refreshClosePreview(r0); return; }
+  if (b.dataset.ck === 'reopen') {
+    if (!confirm('ترجع الشيك مفتوح تاني؟ (سند القبض يرجع زي ما كان)')) return;
+    try { reopenCheck(id); } catch (err) { alert('⚠ ' + err.message); return; }
+    refresh(); return;
+  }
   if (b.dataset.ck === 'office') updateCheckDelivery(id, { status: 'delivered_office' });
   else if (b.dataset.ck === 'bank') updateCheckDelivery(id, { status: 'deposited_bank' });
   else if (b.dataset.ck === 'clear') { if (!confirm('تأكيد تحصيل الشيك فعلياً من البنك؟')) return; markCheckCleared(id); }

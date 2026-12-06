@@ -1973,6 +1973,14 @@ function closeCheck(checkId, { reason, keepReceipt = null, date = null, note = '
     updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { voided: true, voidedReason: reason, voidedDate: when, voidedNote: patch.closedNote });
   } else if (ck.receiptId && keep) {
     updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { settledBy: 'deposit', settledNote: patch.closedNote || 'اتغطّى بإيداع' });
+  } else if (!ck.receiptId && keep) {
+    // شيك مستورد أو قديم من غير سند قبض: قفله كـ«اتغطّى بإيداع» هو اللي بيسجل الفلوس — مرة واحدة بس
+    const rc = addRecord(STORAGE_KEYS.RECEIPTS, {
+      customerId: ck.customerId, amount: Number(ck.amount) || 0, method: 'bank_transfer',
+      date: `${patch.closedDate}T12:00:00`, note: `اتغطّى بإيداع — شيك ${ck.checkNumber || '-'}${patch.closedNote ? ' — ' + patch.closedNote : ''}`,
+      fromCheckClose: checkId,
+    });
+    if (rc) patch.receiptId = rc.id;
   }
   const upd = updateRecord(STORAGE_KEYS.CHECKS, checkId, patch);
   const after = Math.round(getCustomerBalance(ck.customerId) * 100) / 100;
