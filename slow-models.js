@@ -145,8 +145,9 @@ export function getSlowModels(opts = {}) {
   const models = [...mMap.values()].map((x) => {
     const sale = lastAny.get(x.productId) || null;
     const daysSinceSale = sale ? daysBetween(sale, today) : null;
-    return { ...x, lastSale: sale, daysSinceSale, staleCount: x.oldestCount ? daysBetween(x.oldestCount, today) > staleDays : false };
-  }).sort((a, b) => (b.daysSinceSale === null ? 1e9 : b.daysSinceSale) - (a.daysSinceSale === null ? 1e9 : a.daysSinceSale) || b.value - a.value);
+    const soldRecently = daysSinceSale !== null && daysSinceSale < win;
+    return { ...x, lastSale: sale, daysSinceSale, soldRecently, staleCount: x.oldestCount ? daysBetween(x.oldestCount, today) > staleDays : false };
+  }).sort((a, b) => (Number(a.soldRecently) - Number(b.soldRecently)) || (b.daysSinceSale === null ? 1e9 : b.daysSinceSale) - (a.daysSinceSale === null ? 1e9 : a.daysSinceSale) || b.value - a.value);
 
   if (!prods.length) missing.push('مفيش أصناف في الكتالوج لسه.');
   if (!custs.length) missing.push('مفيش تجار مسجلين.');

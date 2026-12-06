@@ -84,14 +84,14 @@
 <div class="panel" id="t_model">
   <div class="card">
     <h2 id="sm_mh">الأصناف اللي واقفة عند التجار</h2>
-    <p class="muted" style="margin:0 0 6px;">الترتيب بالأقدم بيعاً في أي مكان. «تجار شايلينه» = عدد التجار اللي عندهم منه كمية من آخر عدّ.</p>
+    <p class="muted" style="margin:0 0 6px;">الترتيب بالأقدم بيعاً في أي مكان. «تجار شايلينه» = عدد التجار اللي عندهم منه كمية من آخر عدّ. الصنف اللي لسه بيتباع عند تاجر تاني بيتعلّم «بيتباع عند حد تاني» — يعني مش مرشح برومو، المشكلة عند تاجر واحد بس.</p>
     <div id="sm_models"></div>
   </div>
 </div>
 
 <script type="module">
 import { esc } from './erp-data-layer.js?v=fu11';
-import { getSlowModels, getSlowSettings, setSlowSettings } from './slow-models.js?v=1';
+import { getSlowModels, getSlowSettings, setSlowSettings } from './slow-models.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -149,7 +149,7 @@ function render() {
       <td data-label="الكمية">${fmt(m.qty)}</td>
       <td data-label="القيمة">${fmt(m.value)}</td>
       <td data-label="آخر بيع">${m.lastSale ? dmy(m.lastSale) : '<span class="muted">مفيش بيع مسجل</span>'}</td>
-      <td data-label="من غير بيع">${agoDays(m.daysSinceSale)}</td>
+      <td data-label="من غير بيع">${agoDays(m.daysSinceSale)}${m.soldRecently ? ' <span class="badge none">بيتباع عند حد تاني</span>' : ''}</td>
       <td data-label="أقدم عدّ">${dmy(m.oldestCount)} ${m.staleCount ? '<span class="badge stale">قديم</span>' : ''}${m.staleDealers ? ` <span class="muted">${fmt(m.staleDealers)} تاجر</span>` : ''}</td>
     </tr>`).join('')}</tbody></table>`
     : `<p class="muted">مفيش صنف بطيء في المدة دي.</p>`;
