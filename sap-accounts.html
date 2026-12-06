@@ -82,7 +82,24 @@ const asOfFrom = (label) => {
   return `${y}-${String(mon + 1).padStart(2, '0')}-${String(last).padStart(2, '0')}`;
 };
 const typeCode = (t) => /beg/i.test(t) ? 'B' : /invoice/i.test(t) ? 'I' : /collect/i.test(t) ? 'C' : String(t || '');
+/* تواريخ الساب: ISO جاهز، أو نص M/D/YYYY و D/M/YYYY و D.M.YYYY، أو رقم إكسل. أي حاجة تانية (نص ملخبط) = من غير تاريخ */
+let dateFixes = 0;
+function normDate(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'number') { if (v > 20000 && v < 80000) { dateFixes++; return new Date(Date.UTC(1899, 11, 30) + Math.round(v * 86400000)).toISOString().slice(0, 10); } return ''; }
+  const t = String(v).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10);
+  let m = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/.exec(t); if (!m) return '';
+  let a = Number(m[1]), b = Number(m[2]); const y = Number(m[3]);
+  const dot = t.includes('.');
+  let d, mo;
+  if (dot) { d = a; mo = b; } else if (a > 12) { d = a; mo = b; } else if (b > 12) { mo = a; d = b; } else { mo = a; d = b; }
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+  dateFixes++;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
 function parse(wb) {
+  dateFixes = 0;
   const sum = wb.sheets.find((s) => /summary/i.test(s.name)); if (!sum) throw new Error('مفيش شيت Summary في الملف');
   const head = sum.rows.find((r) => r.some((c) => /balance as of/i.test(String(c))));
   const label = head ? String(head.find((c) => /balance as of/i.test(String(c)))) : '';
@@ -105,7 +122,7 @@ function parse(wb) {
       if (a && a !== main[0]) return;
       const ty = String(r[cTy] || '').trim();
       if (!a && (!ty || /^(ending\s+)?balance$/i.test(ty))) return; /* صف الإجمالي مش حركة */
-      acc.rows.push({ d: String((cPD >= 0 && r[cPD]) || (cDD >= 0 && r[cDD]) || '').slice(0, 10), t: typeCode(ty), doc: String(r[cDoc] || ''), ref: String(r[cRef] || ''), a: r[cAm], x: String((cTx >= 0 && r[cTx]) || '').slice(0, 60), adj: a ? 0 : 1 });
+      acc.rows.push({ d: (cPD >= 0 && normDate(r[cPD])) || (cDD >= 0 && normDate(r[cDD])) || '', t: typeCode(ty), doc: String(r[cDoc] || ''), ref: String(r[cRef] || ''), a: r[cAm], x: String((cTx >= 0 && r[cTx]) || '').slice(0, 60), adj: a ? 0 : 1 });
     });
   });
   accounts.forEach((acc) => {
@@ -113,7 +130,7 @@ function parse(wb) {
     if (!acc.rows.length) acc.bad = 'مفيش حركات تفصيلية في الملف للحساب ده';
     else if (Math.abs(sum - acc.balance) > 1) acc.bad = `مجموع الحركات ${fmt(sum)} مش بيساوي رصيد الملخص ${fmt(acc.balance)} (فرق ${fmt(Math.round((sum - acc.balance) * 100) / 100)})`;
   });
-  return { asOf: asOfFrom(label), label, accounts: [...accounts.values()] };
+  return { asOf: asOfFrom(label), label, accounts: [...accounts.values()], dateFixes };
 }
 function render() {
   const custs = getAll(STORAGE_KEYS.CUSTOMERS);
@@ -128,7 +145,7 @@ function render() {
   $('matchBody').innerHTML = rowsUI.map((r, i) => `<tr data-i="${i}"><td><input type="checkbox" class="on" ${r.on ? 'checked' : ''} ${r.acc.bad ? 'disabled' : ''}></td><td dir="ltr">${esc(r.acc.account)}</td><td>${esc(r.acc.name)}</td><td class="num">${fmt(r.acc.balance)}</td><td><select class="sel">${opts(r.cust)}</select></td><td><span class="tag ${r.how === 'code' ? 't-code' : r.how === 'name' ? 't-name' : 't-none'}">${r.how === 'code' ? 'كود' : r.how === 'name' ? 'اسم قريب — أكّد' : 'مفيش'}</span>${r.acc.bad ? `<div class="bad" style="font-size:12px;white-space:normal;max-width:260px">⛔ محظور الحفظ: ${esc(r.acc.bad)}</div>` : ''}</td></tr>`).join('');
   const n = (h) => rowsUI.filter((r) => r.how === h).length;
   const nb = parsed.accounts.filter((a) => a.bad).length;
-  $('matchSummary').textContent = (nb ? `⛔ ${nb} حساب فشل فحص السلامة (الافتتاحي + الحركات ≠ رصيد الملخص) ومحظور حفظه، السبب جنب كل واحد. ` : '') + `${parsed.accounts.length} حساب في الملف (رصيد لحد ${parsed.asOf || parsed.label}). متطابق بالكود: ${n('code')}، اسم قريب محتاج تأكيدك: ${n('name')}، مفيش مطابقة: ${n('none')}. مفيش عميل بيتعمل من الملف، وغير المؤكَّد مبيتحفظش.`;
+  $('matchSummary').textContent = (parsed.dateFixes ? `ℹ ${parsed.dateFixes} تاريخ في الملف كان مكتوب كنص أو رقم واتحوّل لتاريخ. ` : '') + (nb ? `⛔ ${nb} حساب فشل فحص السلامة (الافتتاحي + الحركات ≠ رصيد الملخص) ومحظور حفظه، السبب جنب كل واحد. ` : '') + `${parsed.accounts.length} حساب في الملف (رصيد لحد ${parsed.asOf || parsed.label}). متطابق بالكود: ${n('code')}، اسم قريب محتاج تأكيدك: ${n('name')}، مفيش مطابقة: ${n('none')}. مفيش عميل بيتعمل من الملف، وغير المؤكَّد مبيتحفظش.`;
   $('matchCard').style.display = '';
 }
 $('matchBody').addEventListener('change', (e) => {
