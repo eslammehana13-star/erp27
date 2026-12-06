@@ -40,12 +40,14 @@ export function saveFollowup(data) {
 
 export function markDone(id) { return updateRecord(KEY, id, { status: 'done', closedAt: new Date().toISOString() }); }
 export function pushDate(id, nextDate) { return updateRecord(KEY, id, { nextDate, status: 'open' }); }
+export function reopen(id) { return updateRecord(KEY, id, { status: 'open', closedAt: null }); }
 export function removeFollowup(id) { return deleteRecord(KEY, id); }
 
 /** المتابعات المفتوحة اللي معادها النهاردة أو فات */
 export function dueFollowups(today = localToday()) {
+  const live = new Set(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => c.id));
   return getAll(KEY)
-    .filter((f) => f.status !== 'done' && isDate(f.nextDate) && f.nextDate <= today)
+    .filter((f) => live.has(f.customerId) && f.status !== 'done' && isDate(f.nextDate) && f.nextDate <= today)
     .sort((a, b) => a.nextDate.localeCompare(b.nextDate));
 }
 

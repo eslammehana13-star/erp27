@@ -90,7 +90,7 @@
 
 <script type="module">
 import { esc, initStorage, getAll, STORAGE_KEYS, localToday } from './erp-data-layer.js?v=fu1';
-import { FU_STATUS, listFollowups, openFollowupDialog, renderDueList, copyExport, markDone, removeFollowup, dueFollowups } from './followups.js?v=1';
+import { FU_STATUS, listFollowups, openFollowupDialog, renderDueList, copyExport, markDone, reopen, removeFollowup, dueFollowups } from './followups.js?v=2';
 initStorage();
 const $ = (id) => document.getElementById(id);
 const today = localToday();
@@ -117,10 +117,12 @@ function render() {
     <td>${esc(String(f.date || '').slice(0, 10))}</td><td>${esc(names.get(f.customerId) || '(محذوف)')}</td><td>${esc(f.type)}</td>
     <td style="white-space:normal;min-width:160px;">${esc(f.done || '-')}</td><td style="white-space:normal;min-width:160px;">${esc(f.next || '-')}</td>
     <td>${esc(f.nextDate || '-')}</td><td><span class="badge ${f.status === 'done' ? 'cash' : f.status === 'waiting' ? 'late' : 'credit'}">${esc(FU_STATUS[f.status] || f.status)}</span></td>
-    <td class="row-actions">${f.status !== 'done' ? `<button data-done="${esc(f.id)}">✔ اتحلت</button>` : ''}<button class="danger" data-del="${esc(f.id)}">حذف</button></td></tr>`).join('');
+    <td class="row-actions">${f.status !== 'done' ? `<button data-done="${esc(f.id)}">✔ اتحلت</button>` : `<button class="secondary" data-reopen="${esc(f.id)}">↩ إعادة فتح</button>`}<button class="danger" data-del="${esc(f.id)}">حذف</button></td></tr>`).join('');
 }
 $('logBody').addEventListener('click', (e) => {
   const d = e.target.closest('[data-done]'), x = e.target.closest('[data-del]');
+  const ro = e.target.closest('[data-reopen]');
+  if (ro) { reopen(ro.dataset.reopen); render(); return; }
   if (d) { markDone(d.dataset.done); render(); }
   else if (x && confirm('تأكيد حذف المتابعة؟')) { removeFollowup(x.dataset.del); render(); }
 });
