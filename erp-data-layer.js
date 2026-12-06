@@ -3909,8 +3909,119 @@ function addVisitNote(customerId, text, date) {
   return rec;
 }
 
+// ------------------------------------------------------------
+// قايمة الأسعار الشهرية
+// القاعدة الأساسية: الفاتورة القديمة ما بتتغيّرش — كل سطر فاتورة شايل سعره وقت البيع،
+// والقايمة بتحدّث سعر الصنف الحالي بس. وبنحتفظ بتاريخ سعر لكل موديل عشان المقارنة
+// مع الساب وتقرير البرومو يستخدموا القايمة اللي كانت سارية وقت الأوردر.
+// مطابقة الأكواد بالظبط: BGS412234 و BGS412234A صنفين مختلفين.
+// ------------------------------------------------------------
+const PRICE_LIST_KEY = 'erp_price_list'; // { listDate, appliedAt, source, counts, models: [..] }
+const PRICE_HISTORY_KEY = 'erp_price_history'; // { models: { CODE: [{ d: 'YYYY-MM-DD', p: 12999 }] } }
+
+function getPriceListInfo() { return getSetting(PRICE_LIST_KEY, null); }
+
+/** أولوية السعر لما الموديل يبقى في أكتر من شيت: big = القايمة الكبيرة تكسب، trade = قايمة التجارة (MDA-SDA) تكسب على المسحوب */
+function getPriceListPrecedence() { return getSetting('priceListPrecedence', 'trade') === 'big' ? 'big' : 'trade'; }
+function setPriceListPrecedence(v) { setSetting('priceListPrecedence', v === 'trade' ? 'trade' : 'big'); }
+
+function getPriceHistory() {
+  const h = getSetting(PRICE_HISTORY_KEY, null);
+  return h && h.models && typeof h.models === 'object' ? h : { models: {} };
+}
+
+/** سعر القايمة السارية لموديل في تاريخ معيّن (آخر سعر تاريخه ≤ التاريخ، وإلا أقدم سعر معروف) */
+function getListPriceAt(model, date) {
+  const h = getPriceHistory().models[String(model || '').trim()];
+  if (!h || !h.length) return null;
+  const d = localDay(date) || '';
+  const sorted = h.slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+  let pick = null;
+  sorted.forEach((x) => { if (!d || x.d <= d) pick = x; });
+  return (pick || sorted[0]).p;
+}
+
+/** سعر القايمة الحالي لموديل (آخر سعر معروف) */
+function getListPrice(model) {
+  const h = getPriceHistory().models[String(model || '').trim()];
+  if (!h || !h.length) return null;
+  return h.slice().sort((a, b) => (a.d < b.d ? -1 : 1))[h.length - 1].p;
+}
+
+/** المنتج بكوده بالظبط (trim بس، مفيش lowercase) */
+function getProductBySku(sku) {
+  const k = String(sku || '').trim();
+  if (!k) return null;
+  return getAll(STORAGE_KEYS.PRODUCTS).find((p) => String(p.sku || '').trim() === k) || null;
+}
+
+/** معاينة قبل الحفظ: الجديد، تغيّرات السعر (من كام لكام)، اللي اتشال من القايمة، والمش في القايمة */
+function previewPriceList(entries) {
+  const list = (entries || []).filter((e) => e && String(e.model || '').trim() && Number(e.price) > 0);
+  const seen = new Set(), added = [], changes = [];
+  let unchanged = 0;
+  list.forEach((e) => {
+    const model = String(e.model).trim(); seen.add(model);
+    const p = getProductBySku(model);
+    if (!p) { added.push({ model, price: Number(e.price), description: e.description || '', sheet: e.sheet || '', discontinued: !!e.discontinued }); return; }
+    const old = Number(p.basePrice) || 0;
+    if (Math.abs(old - Number(e.price)) > 0.009) changes.push({ model, name: p.name || '', from: old, to: Number(e.price), diff: Math.round((Number(e.price) - old) * 100) / 100, pct: old ? Math.round(((Number(e.price) - old) / old) * 1000) / 10 : null, sheet: e.sheet || '', discontinued: !!e.discontinued });
+    else unchanged++;
+  });
+  const info = getPriceListInfo();
+  const prevModels = info && Array.isArray(info.models) ? info.models : [];
+  const gone = prevModels.filter((m) => !seen.has(m)).map((m) => { const p = getProductBySku(m); return { model: m, name: p ? p.name : '', price: p ? Number(p.basePrice) || 0 : null }; });
+  return { added, changes, unchanged, gone, total: list.length, hasPrev: !!info, prevDate: info ? info.listDate : '' };
+}
+
+/** تطبيق القايمة: بيضيف الموديلات الجديدة ويحدّث أسعار الموجود، ويسجّل تاريخ السعر. مبيلمسش أي فاتورة قديمة. */
+function applyPriceList(entries, { listDate = '', source = '' } = {}) {
+  const list = (entries || []).filter((e) => e && String(e.model || '').trim() && Number(e.price) > 0);
+  const date = localDay(listDate) || localToday();
+  const hist = getPriceHistory();
+  const out = { added: 0, updated: 0, unchanged: 0, changes: [], models: [] };
+  list.forEach((e) => {
+    const model = String(e.model).trim(), price = Math.round(Number(e.price) * 100) / 100;
+    if (!(price > 0)) return;
+    out.models.push(model);
+    // تاريخ السعر: بنكتب/بنحدّث سعر نفس اليوم، وبنحتفظ بالقديم
+    const h = Array.isArray(hist.models[model]) ? hist.models[model].slice() : [];
+    const same = h.findIndex((x) => x.d === date);
+    if (same >= 0) h[same] = { d: date, p: price };
+    else h.push({ d: date, p: price });
+    hist.models[model] = h.sort((a, b) => (a.d < b.d ? -1 : 1));
+    const p = getProductBySku(model);
+    const meta = { listPrice: price, listDate: date, listModel: model, listOrigin: e.origin || '', listBarcode: e.barcode || '', listPromo: e.promo || '', listSheet: e.sheet || '', listDiscontinued: !!e.discontinued };
+    if (!p) {
+      const created = addProduct({ name: String(e.description || model).trim() || model, sku: model, basePrice: price, description: String(e.description || '').trim(), category: '' });
+      if (created) { updateRecord(STORAGE_KEYS.PRODUCTS, created.id, meta); out.added++; }
+      return;
+    }
+    const old = Number(p.basePrice) || 0;
+    if (Math.abs(old - price) > 0.009) {
+      updateRecord(STORAGE_KEYS.PRODUCTS, p.id, { ...meta, basePrice: price });
+      out.changes.push({ model, from: old, to: price });
+      out.updated++;
+    } else {
+      updateRecord(STORAGE_KEYS.PRODUCTS, p.id, meta);
+      out.unchanged++;
+    }
+  });
+  setSetting(PRICE_HISTORY_KEY, hist);
+  setSetting(PRICE_LIST_KEY, { listDate: date, appliedAt: new Date().toISOString(), source: String(source || ''), counts: { total: list.length, added: out.added, updated: out.updated, unchanged: out.unchanged }, models: out.models });
+  return out;
+}
+
+/** موديلات في البرنامج مش في قايمة الشهر الحالية (حالة «مش في القايمة»، مش سعر صفر) */
+function getProductsNotInList() {
+  const info = getPriceListInfo();
+  const set = new Set((info && info.models) || []);
+  return getAll(STORAGE_KEYS.PRODUCTS).filter((p) => { const k = String(p.sku || '').trim(); return k && !isProductHidden(p) && !set.has(k); });
+}
+
 export {
   STORAGE_KEYS,
+  getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPrice, getProductBySku, previewPriceList, applyPriceList, getProductsNotInList,
   initStorage, localDay, localToday, syncCashSettlement, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
   // عام
   getAll, addRecord, updateRecord, deleteRecord,

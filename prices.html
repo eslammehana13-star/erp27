@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>قايمة الأسعار</title>
+<style>
+  :root { --bg:#F4F5F6; --card:#fff; --text:#1B1F23; --muted:#5F6A73; --primary:#111; --danger:#C8102E; --ok:#1B8A5A; --border:#DDE1E4; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+  h1 { font-size: 22px; margin: 0 0 12px; } h2 { font-size: 16px; margin: 0 0 10px; }
+  .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); overflow-x: auto; }
+  .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; flex: 1; min-width: 120px; }
+  .kpi .label { font-size: 12px; color: var(--muted); } .kpi .value { font-size: 20px; font-weight: 700; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .panel { display: none; } .panel.on { display: block; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  input, select, textarea { padding: 8px 10px; font-size: 14px; background: #fff; color: var(--text); border: 1px solid var(--border); border-radius: 8px; }
+  button { padding: 8px 14px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13.5px; }
+  th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--border); }
+  th { font-size: 12.5px; color: var(--muted); }
+  .muted { color: var(--muted); font-size: 13px; }
+  .bad { color: var(--danger); font-weight: 700; } .good { color: var(--ok); font-weight: 700; }
+  .tag { display:inline-block; padding:2px 9px; border-radius:10px; font-size:12px; font-weight:700; }
+  .t-new { background:#E8F6EF; color:#1B8A5A; } .t-up { background:#FFF4D6; color:#7A5A19; } .t-down { background:#FDECEE; color:#C8102E; } .t-arch { background:#EEE; color:#555; }
+  .num { direction: ltr; text-align: left; }
+  .scroll { max-height: 420px; overflow: auto; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
+  .box { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: #fff; }
+</style>
+<link rel="stylesheet" href="theme.css?v=live1">
+<script src="preupdate-backup.js?v=1"></script>
+<script src="theme.js?v=live4"></script>
+</head>
+<body>
+<nav><a href="index.html">🏠 الرئيسية</a><a href="prices.html" class="active">💲 قايمة الأسعار</a></nav>
+
+<h1>💲 قايمة الأسعار</h1>
+
+<div class="tabs" id="tabs">
+  <button type="button" class="secondary fbtn on" data-tab="t_up">📥 رفع القايمة</button>
+  <button type="button" class="secondary fbtn" data-tab="t_cur">📋 القايمة الحالية</button>
+</div>
+
+<!-- ============ رفع القايمة ============ -->
+<div class="panel on" id="t_up">
+  <div class="card">
+    <h2>١) اختار ملف القايمة</h2>
+    <p class="muted" style="margin:0 0 10px">ارفع قايمة الشهر (الملف الكبير + MDA-SDA لو معاك). الملفات بتتقرا على جهازك بس ومبيتبعتش. البرنامج بيطلّع الموديل والوصف والبلد والسعر وعلامة العرض والباركود لوحده، مفيش خرائط أعمدة يدوية. الأكواد بتتطابق بالظبط — أي كود مش موجود بيتحسب «مش في القايمة» ومش بيتخمّن.</p>
+    <div class="row"><input type="file" id="files" accept=".xlsx" multiple> <span class="muted" id="fileInfo"></span></div>
+    <div class="row" id="precRow" style="display:none;">
+      <span class="muted">لما الكود يبقى في القايمة الكبيرة وفي قايمة التجارة (MDA-SDA) بسعرين:</span>
+      <label class="muted"><input type="radio" name="prec" value="trade" style="width:auto"> قايمة التجارة تكسب (الافتراضي — زي ما الساب بيبيع)</label>
+      <label class="muted"><input type="radio" name="prec" value="big" style="width:auto"> القايمة الكبيرة تكسب</label>
+    </div>
+  </div>
+  <div id="preview"></div>
+</div>
+
+<!-- ============ القايمة الحالية ============ -->
+<div class="panel" id="t_cur">
+  <div class="card" id="curStatus"></div>
+  <div class="card">
+    <div class="row"><h2 style="margin:0;flex:1">أسعار القايمة الحالية</h2><input type="search" id="q" placeholder="دوّر بكود أو وصف…" style="max-width:260px"></div>
+    <div class="scroll"><table><thead><tr><th>الكود</th><th>الوصف</th><th>السعر</th><th>البلد</th><th>الباركود</th><th>الشيت</th><th>تاريخ السعر</th></tr></thead><tbody id="curBody"></tbody></table></div>
+  </div>
+  <div class="card">
+    <h2>أكواد في البرنامج ومش في القايمة (<span id="notInCount">0</span>)</h2>
+    <p class="muted" style="margin:0 0 6px">دي حالة «مش في القايمة» — مش سعر صفر. لو ظهرت في أوردر، لازم تتضاف للقايمة الأول.</p>
+    <div id="notInList" class="scroll"></div>
+  </div>
+</div>
+
+<script type="module">
+import { esc, initStorage, getAll, STORAGE_KEYS, getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPrice, previewPriceList, applyPriceList, getProductsNotInList } from './erp-data-layer.js?v=fu6';
+import { readXlsx } from './xlsx-reader.js';
+import { parseWorkbook, mergePriceLists } from './price-list.js?v=1';
+
+initStorage();
+const $ = (i) => document.getElementById(i);
+const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+let PARSED = [], MERGED = null;
+
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab));
+  if (b.dataset.tab === 't_cur') renderCurrent();
+});
+
+function tbl(head, rows) {
+  if (!rows.length) return '<p class="good">✔ مفيش</p>';
+  return `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+}
+
+function renderPreview() {
+  if (!MERGED) { $('preview').innerHTML = ''; return; }
+  const m = MERGED, pv = previewPriceList(m.entries);
+  const perSheet = m.stats.bySheet.map((s) => `<div class="kpi"><div class="label">${esc(s.sheet)}</div><div class="value">${s.count}</div><div class="muted" style="font-size:11px">${esc(s.file || '')}</div></div>`).join('');
+  const conflicts = m.stats.conflicts;
+  const conflictHtml = conflicts.length ? `<div class="box"><b>⚠ ${conflicts.length} كود موجود في أكتر من شيت بسعرين مختلفين</b>
+    <table><thead><tr><th>الكود</th><th>السعر الأول</th><th>الشيت</th><th>السعر التاني</th><th>الشيت</th><th>هيتحسب بكام</th></tr></thead><tbody>
+    ${conflicts.map((c) => { const win = m.entries.find((e) => e.model === c.model); return `<tr><td><b>${esc(c.model)}</b></td><td class="num">${fmt(c.a.price)}</td><td>${esc(c.a.sheet)}</td><td class="num">${fmt(c.b.price)}</td><td>${esc(c.b.sheet)}</td><td class="good num">${win ? fmt(win.price) : '—'} (${esc(win ? win.sheet : '')})</td></tr>`; }).join('')}
+    </tbody></table><p class="muted" style="margin:6px 0 0">القاعدة الحالية: ${getPriceListPrecedence() === 'trade' ? 'قايمة التجارة (MDA-SDA) تكسب على شيت المسحوب' : 'القايمة الكبيرة تكسب'}. تقدر تغيّرها من فوق.</p></div>` : '';
+
+  const addedRows = pv.added.map((a) => `<tr><td>${esc(a.model)}</td><td>${esc(a.description || '')}</td><td class="num">${fmt(a.price)}</td><td>${esc(a.sheet || '')}</td><td><span class="tag t-new">جديد</span></td></tr>`);
+  const changeRows = pv.changes.map((c) => `<tr><td>${esc(c.model)}</td><td>${esc(c.name || '')}</td><td class="num">${fmt(c.from)}</td><td class="num"><b>${fmt(c.to)}</b></td><td class="num ${c.diff > 0 ? 'bad' : 'good'}">${c.diff > 0 ? '+' : ''}${fmt(c.diff)}${c.pct === null ? '' : ` (${c.pct > 0 ? '+' : ''}${c.pct}%)`}</td><td><span class="tag ${c.diff > 0 ? 't-up' : 't-down'}">${c.diff > 0 ? 'زيادة' : 'نقص'}</span></td></tr>`);
+  const goneRows = pv.gone.map((g) => `<tr><td>${esc(g.model)}</td><td>${esc(g.name || '')}</td><td class="num">${g.price === null ? '—' : fmt(g.price)}</td><td><span class="tag t-arch">مش في القايمة الجديدة</span></td></tr>`);
+  const skipRows = m.stats.skipped.map((s) => `<tr><td>${esc(s.sheet || '')}</td><td class="num">${s.row}</td><td>${esc(s.model || '')}</td><td>${esc(s.reason || '')}</td></tr>`);
+
+  $('preview').innerHTML = `
+    <div class="card"><h2>٢) اللي هيتعمل (قبل الحفظ)</h2>
+      <div class="kpis">${perSheet}<div class="kpi"><div class="label">إجمالي الموديلات في القايمة</div><div class="value">${pv.total}</div></div></div>
+      <p class="muted">تاريخ القايمة اللي في الملف: <b>${esc(m.listDate || 'مش مكتوب')}</b> · الملف الأساسي: ${esc((m.stats.primary || []).join('، '))}${(m.stats.fill || []).length ? ` · بيكمّل الناقص: ${esc(m.stats.fill.join('، '))}` : ''}</p>
+      ${conflictHtml}
+      <div class="kpis" style="margin-top:10px;">
+        <div class="kpi"><div class="label">موديلات جديدة</div><div class="value">${pv.added.length}</div></div>
+        <div class="kpi"><div class="label">أسعار هتتغيّر</div><div class="value">${pv.changes.length}</div></div>
+        <div class="kpi"><div class="label">زيادة سعر</div><div class="value bad">${pv.changes.filter((c) => c.diff > 0).length}</div></div>
+        <div class="kpi"><div class="label">نقص سعر</div><div class="value good">${pv.changes.filter((c) => c.diff < 0).length}</div></div>
+        <div class="kpi"><div class="label">زي ما هو</div><div class="value">${pv.unchanged}</div></div>
+        <div class="kpi"><div class="label">اتشال من القايمة</div><div class="value">${pv.gone.length}</div></div>
+      </div>
+      <div class="row"><button type="button" id="btnApply">✔ طبّق القايمة (${pv.total} موديل)</button>
+        <span class="muted">مفيش أي فاتورة قديمة هتتغيّر — أسعار الفواتير محفوظة مع كل سطر.</span></div>
+    </div>
+    <div class="card"><h2>موديلات جديدة (${pv.added.length})</h2><div class="scroll">${tbl(['الكود', 'الوصف', 'السعر', 'الشيت', ''], addedRows)}</div></div>
+    <div class="card"><h2>أسعار هتتغيّر (${pv.changes.length})</h2><div class="scroll">${tbl(['الكود', 'الاسم', 'السعر القديم', 'السعر الجديد', 'الفرق', ''], changeRows)}</div></div>
+    <div class="card"><h2>موديلات كانت في القايمة القديمة ومش في الجديدة (${pv.gone.length})</h2><p class="muted" style="margin:0 0 6px">مش بيتشالوا من البرنامج — بس بيتعرضوا هنا عشان تشوفهم. لو نزلوا من القايمة فعلاً، وقّفهم من صفحة المخزون.</p><div class="scroll">${tbl(['الكود', 'الاسم', 'السعر الحالي', ''], goneRows)}</div></div>
+    <div class="card"><h2>أسطر اتخطّت (${m.stats.skipped.length})</h2><div class="scroll">${tbl(['الشيت', 'السطر', 'الكود', 'السبب'], skipRows)}</div></div>`;
+
+  $('btnApply').addEventListener('click', () => {
+    if (!confirm(`هيتحدّث ${pv.changes.length} سعر ويتضاف ${pv.added.length} موديل جديد. تكمل؟`)) return;
+    const r = applyPriceList(m.entries, { listDate: m.listDate, source: (m.stats.primary || []).concat(m.stats.fill || []).join(' + ') });
+    alert(`تم ✅\nموديلات جديدة: ${r.added}\nأسعار اتغيّرت: ${r.updated}\nزي ما هو: ${r.unchanged}`);
+    renderPreview(); renderCurrent();
+  });
+}
+
+$('files').addEventListener('change', async (e) => {
+  const fs = [...e.target.files]; if (!fs.length) return;
+  $('fileInfo').textContent = '… بقرا';
+  PARSED = [];
+  try {
+    for (const f of fs) {
+      const wb = await readXlsx(await f.arrayBuffer());
+      PARSED.push(parseWorkbook(wb.sheets, { fileName: f.name }));
+    }
+    $('fileInfo').textContent = ' ✔ ' + fs.map((f) => f.name).join(' + ');
+    $('precRow').style.display = 'flex';
+    document.querySelectorAll('input[name=prec]').forEach((r) => { r.checked = r.value === getPriceListPrecedence(); });
+    rebuild();
+  } catch (err) { $('fileInfo').textContent = ''; alert('⚠ ' + (err.message || err)); }
+});
+
+function rebuild() {
+  MERGED = mergePriceLists(PARSED, { precedence: getPriceListPrecedence() });
+  renderPreview();
+}
+
+document.querySelectorAll('input[name=prec]').forEach((r) => r.addEventListener('change', () => {
+  setPriceListPrecedence(r.value); rebuild();
+}));
+
+// ---------------- القايمة الحالية ----------------
+function renderCurrent() {
+  const info = getPriceListInfo(), hist = getPriceHistory();
+  const models = Object.keys(hist.models || {});
+  $('curStatus').innerHTML = info ? `<h2>القايمة المطبّقة</h2>
+    <div class="kpis">
+      <div class="kpi"><div class="label">تاريخ القايمة</div><div class="value">${esc(info.listDate || '—')}</div></div>
+      <div class="kpi"><div class="label">موديلات</div><div class="value">${(info.models || []).length}</div></div>
+      <div class="kpi"><div class="label">اتطبّقت</div><div class="value" style="font-size:14px">${esc(String(info.appliedAt || '').slice(0, 16).replace('T', ' '))}</div></div>
+    </div>
+    <p class="muted">المصدر: ${esc(info.source || '—')} · القاعدة: ${getPriceListPrecedence() === 'trade' ? 'قايمة التجارة (MDA-SDA) تكسب على المسحوب' : 'القايمة الكبيرة تكسب'}</p>`
+    : '<p class="muted">لسه مفيش قايمة مطبّقة. ارفع القايمة من التبويب الأول.</p>';
+  const q = ($('q').value || '').trim();
+  const rows = getAll(STORAGE_KEYS.PRODUCTS)
+    .filter((p) => String(p.listModel || '').trim())
+    .map((p) => ({ sku: String(p.listModel).trim(), name: p.name || '', price: Number(p.listPrice ?? p.basePrice) || 0, origin: p.listOrigin || '', barcode: p.listBarcode || '', sheet: p.listSheet || '', date: p.listDate || '', hist: (hist.models[String(p.listModel).trim()] || []).length }))
+    .filter((x) => !q || x.sku.includes(q) || String(x.name).toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => a.sku.localeCompare(b.sku));
+  $('curBody').innerHTML = rows.map((x) => `<tr><td><b>${esc(x.sku)}</b></td><td>${esc(x.name)}</td><td class="num">${fmt(x.price)}</td><td>${esc(x.origin)}</td><td class="num">${esc(x.barcode)}</td><td class="muted">${esc(x.sheet)}</td><td>${esc(x.date)}${x.hist > 1 ? ` <span class="muted">(${x.hist} أسعار)</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">مفيش</td></tr>';
+  const notIn = getProductsNotInList();
+  $('notInCount').textContent = notIn.length;
+  $('notInList').innerHTML = notIn.length ? `<table><thead><tr><th>الكود</th><th>الاسم</th><th>السعر الحالي</th></tr></thead><tbody>${notIn.slice(0, 300).map((p) => `<tr><td><b>${esc(p.sku || '')}</b></td><td>${esc(p.name || '')}</td><td class="num">${fmt(p.basePrice)}</td></tr>`).join('')}</tbody></table>` : '<p class="good">✔ كل الأصناف النشطة في القايمة</p>';
+}
+$('q').addEventListener('input', renderCurrent);
+renderCurrent();
+</script>
+</body>
+</html>

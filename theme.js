@@ -105,6 +105,7 @@ if (location.protocol === 'file:') {
         ['inventory.html', '📦 المخزون'],
         ['checks.html', '🧾 الشيكات'],
         ['promos.html', '🏷 العروض'],
+        ['prices.html', '💲 قايمة الأسعار'],
         ['sellout.html', '📤 سيل أوت'],
       ]],
       ['التحليل والأرقام', [
@@ -346,7 +347,7 @@ if (location.protocol === 'file:') {
       } catch (e) {}
     });
 
-    const load = () => import('./erp-data-layer.js?v=fu5');
+    const load = () => import('./erp-data-layer.js?v=fu6');
 
     document.getElementById('navBackup').addEventListener(
       'click',
