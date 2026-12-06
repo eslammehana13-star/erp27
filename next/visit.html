@@ -48,7 +48,7 @@
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
   nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
   @media (min-width: 1100px) { .card { padding: 14px 16px; } }
-  @media print { #quickCountCard, #typeCard, #todayCard { display: none !important; } }
+  @media print { #quickCountCard, #typeCard, #todayCard, #needCard, #notesCard, nav, #previewBanner { display: none !important; } }
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
@@ -120,7 +120,7 @@
   <p class="muted" id="invEmpty" style="display:none">مفيش فواتير للتاجر ده.</p>
 </div>
 
-<div class="card">
+<div class="card" id="needCard">
   <h2>🛒 أصناف محتاجة أوردر</h2>
   <p class="muted">الأصناف اللي مخزونها التقديري عند التاجر صفر أو خلصت، أو بتتباع عنده ومفيش لها عدّ. الكمية المقترحة = متوسط السيل أوت الشهري (آخر سنة) بحد أدنى 1، وبتتعدّل قبل النسخ.</p>
   <table id="needTable">
@@ -134,7 +134,7 @@
   </div>
 </div>
 
-<div class="card">
+<div class="card" id="notesCard">
   <h2>📝 ملاحظة بعد الزيارة</h2>
   <div class="row">
     <label class="f" style="min-width:100%;">اللي اتفق عليه في الزيارة<textarea id="noteText" rows="3" placeholder="مثال: طلب 20 بوتاجاز 5 شعلة، طلب تأجيل تحصيل شيك 30 يوم، ركّب بانر العرض..."></textarea></label>
