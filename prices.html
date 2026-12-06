@@ -74,9 +74,9 @@
 </div>
 
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPrice, previewPriceList, applyPriceList, getProductsNotInList } from './erp-data-layer.js?v=fu6';
+import { esc, initStorage, getAll, STORAGE_KEYS, getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPrice, previewPriceList, applyPriceList, getProductsNotInList } from './erp-data-layer.js?v=fu7';
 import { readXlsx } from './xlsx-reader.js';
-import { parseWorkbook, mergePriceLists } from './price-list.js?v=1';
+import { parseWorkbook, mergePriceLists } from './price-list.js?v=2';
 
 initStorage();
 const $ = (i) => document.getElementById(i);
@@ -109,32 +109,49 @@ function renderPreview() {
   const changeRows = pv.changes.map((c) => `<tr><td>${esc(c.model)}</td><td>${esc(c.name || '')}</td><td class="num">${fmt(c.from)}</td><td class="num"><b>${fmt(c.to)}</b></td><td class="num ${c.diff > 0 ? 'bad' : 'good'}">${c.diff > 0 ? '+' : ''}${fmt(c.diff)}${c.pct === null ? '' : ` (${c.pct > 0 ? '+' : ''}${c.pct}%)`}</td><td><span class="tag ${c.diff > 0 ? 't-up' : 't-down'}">${c.diff > 0 ? 'زيادة' : 'نقص'}</span></td></tr>`);
   const goneRows = pv.gone.map((g) => `<tr><td>${esc(g.model)}</td><td>${esc(g.name || '')}</td><td class="num">${g.price === null ? '—' : fmt(g.price)}</td><td><span class="tag t-arch">مش في القايمة الجديدة</span></td></tr>`);
   const skipRows = m.stats.skipped.map((s) => `<tr><td>${esc(s.sheet || '')}</td><td class="num">${s.row}</td><td>${esc(s.model || '')}</td><td>${esc(s.reason || '')}</td></tr>`);
+  const discMatchRows = pv.discMatched.map((d) => `<tr><td><b>${esc(d.model)}</b></td><td>${esc(d.name)}</td><td class="num">${fmt(d.currentPrice)}</td><td class="num">${fmt(d.price)}</td><td>${esc(d.sheet || '')}</td><td>${d.already ? '<span class="tag t-arch">متوسم قبل كده</span>' : '<span class="tag t-up">هيتوسم مسحوب</span>'}</td></tr>`);
+  const discNewRows = pv.discNew.map((d) => `<tr><td>${esc(d.model)}</td><td>${esc(d.description || '')}</td><td class="num">${fmt(d.price)}</td><td>${esc(d.sheet || '')}</td><td><span class="tag t-arch">مش هيتعمل منتج</span></td></tr>`);
 
   $('preview').innerHTML = `
     <div class="card"><h2>٢) اللي هيتعمل (قبل الحفظ)</h2>
       <div class="kpis">${perSheet}<div class="kpi"><div class="label">إجمالي الموديلات في القايمة</div><div class="value">${pv.total}</div></div></div>
       <p class="muted">تاريخ القايمة اللي في الملف: <b>${esc(m.listDate || 'مش مكتوب')}</b> · الملف الأساسي: ${esc((m.stats.primary || []).join('، '))}${(m.stats.fill || []).length ? ` · بيكمّل الناقص: ${esc(m.stats.fill.join('، '))}` : ''}</p>
+      ${pv.sizeWarning ? `<div class="box"><b>⚠ القايمة الجديدة أصغر بكتير من اللي قبلها</b><p style="margin:4px 0 0">${esc(pv.sizeWarning)}</p></div>` : ''}
       ${conflictHtml}
       <div class="kpis" style="margin-top:10px;">
-        <div class="kpi"><div class="label">موديلات جديدة</div><div class="value">${pv.added.length}</div></div>
+        <div class="kpi"><div class="label">موديلات حالية جديدة</div><div class="value">${pv.added.length}</div></div>
         <div class="kpi"><div class="label">أسعار هتتغيّر</div><div class="value">${pv.changes.length}</div></div>
         <div class="kpi"><div class="label">زيادة سعر</div><div class="value bad">${pv.changes.filter((c) => c.diff > 0).length}</div></div>
         <div class="kpi"><div class="label">نقص سعر</div><div class="value good">${pv.changes.filter((c) => c.diff < 0).length}</div></div>
         <div class="kpi"><div class="label">زي ما هو</div><div class="value">${pv.unchanged}</div></div>
         <div class="kpi"><div class="label">اتشال من القايمة</div><div class="value">${pv.gone.length}</div></div>
+        <div class="kpi"><div class="label">مسحوب مطابق لصنف موجود</div><div class="value">${pv.discMatched.length}</div></div>
+        <div class="kpi"><div class="label">مسحوب مش في كتالوجه</div><div class="value muted">${pv.discNew.length}</div></div>
       </div>
-      <div class="row"><button type="button" id="btnApply">✔ طبّق القايمة (${pv.total} موديل)</button>
-        <span class="muted">مفيش أي فاتورة قديمة هتتغيّر — أسعار الفواتير محفوظة مع كل سطر.</span></div>
+      <div class="row"><button type="button" id="btnApply">✔ طبّق الموديلات الحالية (${pv.currentCount})</button>
+        <button type="button" id="btnApplyDisc" class="fbtn">🏷 طبّق شيت المسحوب (تاريخ ${pv.discNew.length + pv.discMatched.length} + وسم ${pv.discMatched.length})</button>
+        <span class="muted">المسحوب عمره ما بيتعمل منتج جديد. الموجود في كتالوجه بيتوسم «مسحوب» ويفضل شغال بسعره، والتاريخ بيتسجل للمقارنات القديمة.</span></div>
     </div>
-    <div class="card"><h2>موديلات جديدة (${pv.added.length})</h2><div class="scroll">${tbl(['الكود', 'الوصف', 'السعر', 'الشيت', ''], addedRows)}</div></div>
+    <div class="card"><h2>موديلات حالية جديدة (${pv.added.length})</h2><div class="scroll">${tbl(['الكود', 'الوصف', 'السعر', 'الشيت', ''], addedRows)}</div></div>
     <div class="card"><h2>أسعار هتتغيّر (${pv.changes.length})</h2><div class="scroll">${tbl(['الكود', 'الاسم', 'السعر القديم', 'السعر الجديد', 'الفرق', ''], changeRows)}</div></div>
+    <div class="card"><h2>مسحوب ومطابق لصنف في كتالوجه (${pv.discMatched.length})</h2><p class="muted" style="margin:0 0 6px">دول موجودين في البرنامج، فهيتوسموا «مسحوب» ويفضلوا شغالين — سعره الحالي مش هيتغيّر عشان لو لسه بيبيع باقي المخزون.</p><div class="scroll">${tbl(['الكود', 'الاسم', 'سعره الحالي', 'سعر شيت المسحوب', 'الشيت', ''], discMatchRows)}</div></div>
+    <div class="card"><h2>مسحوب ومش في كتالوجه (${pv.discNew.length})</h2><p class="muted" style="margin:0 0 6px">دول مش هيتعملوا منتجات ولا هيدخلوا الفواتير. بيتسجل سعرهم في التاريخ بس، عشان أي مقارنة قديمة تلاقي سعرهم.</p><div class="scroll">${tbl(['الكود', 'الوصف', 'السعر', 'الشيت', ''], discNewRows)}</div></div>
     <div class="card"><h2>موديلات كانت في القايمة القديمة ومش في الجديدة (${pv.gone.length})</h2><p class="muted" style="margin:0 0 6px">مش بيتشالوا من البرنامج — بس بيتعرضوا هنا عشان تشوفهم. لو نزلوا من القايمة فعلاً، وقّفهم من صفحة المخزون.</p><div class="scroll">${tbl(['الكود', 'الاسم', 'السعر الحالي', ''], goneRows)}</div></div>
     <div class="card"><h2>أسطر اتخطّت (${m.stats.skipped.length})</h2><div class="scroll">${tbl(['الشيت', 'السطر', 'الكود', 'السبب'], skipRows)}</div></div>`;
 
+  const src = (m.stats.primary || []).concat(m.stats.fill || []).join(' + ');
   $('btnApply').addEventListener('click', () => {
-    if (!confirm(`هيتحدّث ${pv.changes.length} سعر ويتضاف ${pv.added.length} موديل جديد. تكمل؟`)) return;
-    const r = applyPriceList(m.entries, { listDate: m.listDate, source: (m.stats.primary || []).concat(m.stats.fill || []).join(' + ') });
+    const warn = pv.sizeWarning ? `\n\n⚠ ${pv.sizeWarning}` : '';
+    if (!confirm(`هيتحدّث ${pv.changes.length} سعر ويتضاف ${pv.added.length} موديل حالي جديد. تكمل؟${warn}`)) return;
+    const r = applyPriceList(m.entries, { listDate: m.listDate, source: src, mode: 'current' });
     alert(`تم ✅\nموديلات جديدة: ${r.added}\nأسعار اتغيّرت: ${r.updated}\nزي ما هو: ${r.unchanged}`);
+    renderPreview(); renderCurrent();
+  });
+  $('btnApplyDisc').addEventListener('click', () => {
+    if (!pv.discMatched.length && !pv.discNew.length) { alert('مفيش أي موديل مسحوب في الملف.'); return; }
+    if (!confirm(`هيتسجل سعر ${pv.discNew.length + pv.discMatched.length} موديل مسحوب في التاريخ، و${pv.discMatched.length} منهم موجود في كتالوجه فهيتوسم «مسحوب» ويفضل شغال بسعره. مفيش منتج جديد هيتعمل. تكمل؟`)) return;
+    const r = applyPriceList(m.entries, { listDate: m.listDate, source: src, mode: 'discontinued' });
+    alert(`تم ✅\nاتوسم مسحوب: ${r.flagged}\nتاريخ بس (مش في الكتالوج): ${r.historyOnly}`);
     renderPreview(); renderCurrent();
   });
 }

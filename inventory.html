@@ -176,7 +176,7 @@ import {
   DIVISIONS, productDivision, productSubPath, isClassified, setProductClassification, getCategoryTree, applyAutoClassification,
   archiveOrDeleteCatalog, clearHistoricalImports, clearAllManualOffers, productCodeAndDesc, downloadBackup, getSetting, setSetting,
   resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpBatch,
-} from './erp-data-layer.js?v=fu6';
+} from './erp-data-layer.js?v=fu7';
 import { buildXlsxMulti } from './xlsx-writer.js';
 
 initStorage();
@@ -314,7 +314,7 @@ function renderItems() {
     const a = r.a, [cls, lbl] = r.status, mm = a ? atpRemainingMismatch(r.st) : null, cat = p.category ? `${esc(productDivision(p.category))}${productSubPath(p.category) ? ' › ' + esc(productSubPath(p.category)) : ''}` : '-';
     const hasOffer = p.offerPrice !== null && p.offerPrice !== undefined;
     return `<tr>
-      <td data-label="الصنف"><span class="code">${esc(r.code)}</span>${isProductHidden(p) ? ' <span class="hint">(مؤرشف)</span>' : ''}<span class="desc" title="${esc(r.desc)}">${esc(r.desc)}</span></td>
+      <td data-label="الصنف"><span class="code">${esc(r.code)}</span>${isProductHidden(p) ? ' <span class="hint">(مؤرشف)</span>' : (p.listDiscontinued ? ' <span class="hint">(مسحوب — لسه بيتباع)</span>' : '')}<span class="desc" title="${esc(r.desc)}">${esc(r.desc)}</span></td>
       <td data-label="التصنيف">${cat}</td>
       <td data-label="السعر">${fmt(hasOffer ? p.offerPrice : p.basePrice)}${hasOffer ? ` <span class="hint">(عرض يدوي، الأصلي ${fmt(p.basePrice)})</span>` : ''}</td>
       <td data-label="ATP">${a ? (r.st.atp ?? '-') : '-'}</td><td data-label="الجاي">${a ? (r.st.incoming ?? '-') : '-'}</td><td data-label="محجوز (الساب)">${a ? (r.st.orders ?? '-') : '-'}</td>
@@ -451,7 +451,7 @@ function renderCls() {
   const all = getAll(STORAGE_KEYS.PRODUCTS), showAll = $('clsAll').checked;
   const rows = (showAll ? all : all.filter((p) => !isClassified(p))).slice().sort((a, b) => (a.sku || a.name).localeCompare(b.sku || b.name));
   $('clsBody').innerHTML = rows.map((p) => { const div = productDivision(p.category), fam = isClassified(p) ? productSubPath(p.category) : '';
-    return `<tr data-id="${esc(p.id)}"><td>${esc(p.sku || '-')}</td><td>${esc(p.name)}</td><td class="muted">${isProductHidden(p) ? 'مؤرشف' : 'نشط'}</td>
+    return `<tr data-id="${esc(p.id)}"><td>${esc(p.sku || '-')}</td><td>${esc(p.name)}</td><td class="muted">${isProductHidden(p) ? 'مؤرشف' : (p.listDiscontinued ? 'مسحوب' : 'نشط')}</td>
       <td><select class="cls-div"><option value="">—</option>${DIVISIONS.map((d) => `<option ${d === div ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></td>
       <td><select class="cls-fam">${famOpts(isClassified(p) ? div : DIVISIONS[1], fam)}</select></td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">كل المنتجات مصنفة ✅</td></tr>';
 }

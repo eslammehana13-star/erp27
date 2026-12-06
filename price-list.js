@@ -15,14 +15,22 @@
 
 const isBlank = (v) => v === null || v === undefined || String(v).trim() === '';
 
-/** رقم من خلية: رقم، أو نص فيه فواصل/مسافات/ج.م */
-function toPrice(v) {
-  if (typeof v === 'number') return v > 0 ? v : null;
-  if (isBlank(v)) return null;
-  const t = String(v).replace(/[,\s]/g, '').replace(/ج\.?م/g, '').replace(/[^\d.\-]/g, '');
-  if (!/\d/.test(t)) return null;
-  const n = Number(t);
-  return Number.isFinite(n) && n > 0 ? n : null;
+/** خلية سعر: بترجّع الرقم، أو بتقول إن فيها أكتر من رقم (زي «12999 بدل 11999») فمينفعش تتجمع */
+function priceParts(v) {
+  if (typeof v === 'number') return { n: v > 0 ? v : null, multi: false };
+  if (isBlank(v)) return { n: null, multi: false };
+  const nums = String(v).replace(/ج\.?م/g, ' ').match(/\d[\d,]*(?:\.\d+)?/g) || [];
+  if (nums.length > 1) return { n: null, multi: true, nums };
+  if (!nums.length) return { n: null, multi: false };
+  const n = Number(nums[0].replace(/,/g, ''));
+  return { n: Number.isFinite(n) && n > 0 ? n : null, multi: false };
+}
+function toPrice(v) { return priceParts(v).n; }
+
+/** الكود شكله كود صنف (حروف وأرقام، من غير مسافات) — مايتعاملش أبدًا كعنوان قسم */
+function looksLikeCode(s) {
+  const t = String(s || '').trim();
+  return /^[A-Za-z0-9][A-Za-z0-9._\/-]{3,}$/.test(t) && /\d/.test(t);
 }
 
 /** تاريخ من خلية: 'YYYY-MM-DD' من القارئ، أو نص/رقم إكسل */
@@ -69,7 +77,7 @@ export function parseWorkbook(sheets, { fileName = '' } = {}) {
   const out = { fileName, listDate: '', entries: [], sheets: [], warnings: [] };
   (sheets || []).forEach((sh) => {
     const rows = sh.rows || [];
-    const res = { name: sh.name, entries: [], skipped: [], sections: [] };
+    const res = { name: sh.name, entries: [], skipped: [], sections: [], conflicts: [] };
     const discontinued = /discontin|مسحوب|موقوف/i.test(sh.name);
     let header = null, section = '', type = '', pxx = '', seen = new Map();
     rows.forEach((r, ri) => {
@@ -85,12 +93,17 @@ export function parseWorkbook(sheets, { fileName = '' } = {}) {
       }
       const cell = (k) => (header[k] !== undefined ? cells[header[k]] : '');
       const model = String(cell('model') || '').trim();
-      const price = toPrice(cell('price'));
+      const parts = priceParts(cell('price'));
+      const price = parts.n;
       if (!model) {
         if (looksLikeSection(cells)) section = String(cells.find((c) => !isBlank(c)) || '').trim();
         return;
       }
       if (!price) {
+        // خلية السعر فيها أكتر من رقم: تعارض بيتعرض، مفيش جمع
+        if (parts.multi) { res.skipped.push({ row: ri + 1, model, reason: `السعر فيه أكتر من رقم (${parts.nums.join(' / ')}) — راجعه` }); return; }
+        // سطر شكله كود صنف وعنده سعر فاضي = سطر حقيقي لازم يتعرض، مش عنوان قسم
+        if (looksLikeCode(model)) { res.skipped.push({ row: ri + 1, model, reason: 'مفيش سعر' }); return; }
         // سطر نص في عمود الموديل من غير سعر = عنوان قسم (زي «Beverages - مشروبات»)
         if (looksLikeSection(cells)) { section = model; res.sections.push(model); return; }
         res.skipped.push({ row: ri + 1, model, reason: 'مفيش سعر' });
@@ -99,8 +112,16 @@ export function parseWorkbook(sheets, { fileName = '' } = {}) {
       if (cell('type') && !isBlank(cell('type'))) type = String(cell('type')).trim();
       if (cell('pxx') && !isBlank(cell('pxx'))) pxx = String(cell('pxx')).trim();
       const key = model; // مطابقة الكود بالظبط: BGS412234 و BGS412234A صنفين مختلفين
-      if (seen.has(key)) { res.skipped.push({ row: ri + 1, model, reason: `مكرر في نفس الشيت (أول سطر ${seen.get(key)})` }); return; }
-      seen.set(key, ri + 1);
+      if (seen.has(key)) {
+        const first = seen.get(key);
+        // نفس الموديل مرتين في نفس الشيت بسعرين مختلفين = تعارض سعر، مش «مكرر» يتخطى
+        if (Math.abs(first.price - price) > 0.009) {
+          res.conflicts.push({ model, a: { price: first.price, sheet: sh.name, row: first.row, file: fileName }, b: { price, sheet: sh.name, row: ri + 1, file: fileName }, sameSheet: true });
+          res.skipped.push({ row: ri + 1, model, reason: `نفس الموديل بسعر مختلف في نفس الشيت (أول سطر ${first.row} بـ${first.price})` });
+        } else res.skipped.push({ row: ri + 1, model, reason: `مكرر في نفس الشيت (أول سطر ${first.row})` });
+        return;
+      }
+      seen.set(key, { row: ri + 1, price });
       const barcode = cell('barcode');
       res.entries.push({
         model, price,
@@ -152,7 +173,7 @@ export function mergePriceLists(files, { precedence = 'big' } = {}) {
   const stats = {
     bySheet: (files || []).flatMap((f) => f.sheets.map((s) => ({ file: f.fileName, sheet: s.name, count: s.entries.length, skipped: s.skipped.length }))),
     skipped: (files || []).flatMap((f) => f.sheets.flatMap((s) => s.skipped.map((k) => ({ ...k, file: f.fileName, sheet: s.name })))),
-    conflicts,
+    conflicts: conflicts.concat((files || []).flatMap((f) => f.sheets.flatMap((s) => (s.conflicts || []).map((c) => ({ ...c, file: f.fileName }))))),
     primary: primary.map((f) => f.fileName),
     fill: fill.map((f) => f.fileName),
   };

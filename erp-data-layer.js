@@ -3941,6 +3941,19 @@ function getListPriceAt(model, date) {
   return (pick || sorted[0]).p;
 }
 
+/** سعر القايمة في تاريخ + تاريخ القايمة اللي السعر جاي منها + هل ده سعر قايمة تانية (مفيش سعر في تاريخ المستند) */
+function getListPriceInfo(model, date) {
+  const h = getPriceHistory().models[String(model || '').trim()];
+  if (!h || !h.length) return null;
+  const d = localDay(date) || '';
+  const sorted = h.slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+  let pick = null;
+  sorted.forEach((x) => { if (!d || x.d <= d) pick = x; });
+  const fallback = !pick;                 // مفيش سعر ساري في تاريخ المستند → بنستخدم أقدم سعر معروف
+  const p = pick || sorted[0];
+  return { price: p.p, from: p.d, fallback };
+}
+
 /** سعر القايمة الحالي لموديل (آخر سعر معروف) */
 function getListPrice(model) {
   const h = getPriceHistory().models[String(model || '').trim()];
@@ -3955,35 +3968,47 @@ function getProductBySku(sku) {
   return getAll(STORAGE_KEYS.PRODUCTS).find((p) => String(p.sku || '').trim() === k) || null;
 }
 
-/** معاينة قبل الحفظ: الجديد، تغيّرات السعر (من كام لكام)، اللي اتشال من القايمة، والمش في القايمة */
+/** معاينة قبل الحفظ: الجديد، تغيّرات السعر، اللي اتشال، والمسحوب مفصول لوحده (مطابق لصنف موجود / مش في الكتالوج) */
 function previewPriceList(entries) {
   const list = (entries || []).filter((e) => e && String(e.model || '').trim() && Number(e.price) > 0);
-  const seen = new Set(), added = [], changes = [];
+  const seen = new Set(), added = [], changes = [], discMatched = [], discNew = [];
   let unchanged = 0;
   list.forEach((e) => {
     const model = String(e.model).trim(); seen.add(model);
     const p = getProductBySku(model);
-    if (!p) { added.push({ model, price: Number(e.price), description: e.description || '', sheet: e.sheet || '', discontinued: !!e.discontinued }); return; }
+    if (e.discontinued) {
+      // المسحوب عمره ما بيتعمل منتج جديد. لو موجود في كتالوجه بيتوسم بس، ولو مش موجود بيتسجل في التاريخ بس
+      if (p) discMatched.push({ model, name: p.name || '', price: Number(e.price), currentPrice: Number(p.basePrice) || 0, description: e.description || '', sheet: e.sheet || '', already: !!p.listDiscontinued });
+      else discNew.push({ model, price: Number(e.price), description: e.description || '', sheet: e.sheet || '' });
+      return;
+    }
+    if (!p) { added.push({ model, price: Number(e.price), description: e.description || '', sheet: e.sheet || '', discontinued: false }); return; }
     const old = Number(p.basePrice) || 0;
-    if (Math.abs(old - Number(e.price)) > 0.009) changes.push({ model, name: p.name || '', from: old, to: Number(e.price), diff: Math.round((Number(e.price) - old) * 100) / 100, pct: old ? Math.round(((Number(e.price) - old) / old) * 1000) / 10 : null, sheet: e.sheet || '', discontinued: !!e.discontinued });
+    if (Math.abs(old - Number(e.price)) > 0.009) changes.push({ model, name: p.name || '', from: old, to: Number(e.price), diff: Math.round((Number(e.price) - old) * 100) / 100, pct: old ? Math.round(((Number(e.price) - old) / old) * 1000) / 10 : null, sheet: e.sheet || '', discontinued: false });
     else unchanged++;
   });
   const info = getPriceListInfo();
   const prevModels = info && Array.isArray(info.models) ? info.models : [];
   const gone = prevModels.filter((m) => !seen.has(m)).map((m) => { const p = getProductBySku(m); return { model: m, name: p ? p.name : '', price: p ? Number(p.basePrice) || 0 : null }; });
-  return { added, changes, unchanged, gone, total: list.length, hasPrev: !!info, prevDate: info ? info.listDate : '' };
+  // حارس الرفع الجزئي: قايمة أصغر بكتير من اللي قبلها (زي رفع MDA-SDA لوحده) هيبان كل الباقي «اتشال»
+  const currentCount = added.length + changes.length + unchanged;
+  const sizeWarning = prevModels.length >= 10 && currentCount > 0 && currentCount < prevModels.length * 0.7
+    ? `القايمة الجديدة فيها ${currentCount} موديل حالي، واللي قبلها كان فيها ${prevModels.length}. لو الملف جزء من القايمة (زي MDA-SDA لوحده) التطبيق هيخلي الباقي يبان «مش في القايمة».` : '';
+  return { added, changes, unchanged, gone, discMatched, discNew, currentCount, total: list.length, hasPrev: !!info, prevDate: info ? info.listDate : '', sizeWarning };
 }
 
-/** تطبيق القايمة: بيضيف الموديلات الجديدة ويحدّث أسعار الموجود، ويسجّل تاريخ السعر. مبيلمسش أي فاتورة قديمة. */
-function applyPriceList(entries, { listDate = '', source = '' } = {}) {
+/** تطبيق القايمة. mode: current = الموديلات الحالية (إنشاء/تحديث سعر)، discontinued = المسحوب (وسم + تاريخ بس، مفيش إنشاء) */
+function applyPriceList(entries, { listDate = '', source = '', mode = 'current' } = {}) {
   const list = (entries || []).filter((e) => e && String(e.model || '').trim() && Number(e.price) > 0);
   const date = localDay(listDate) || localToday();
   const hist = getPriceHistory();
-  const out = { added: 0, updated: 0, unchanged: 0, changes: [], models: [] };
+  const out = { added: 0, updated: 0, unchanged: 0, flagged: 0, historyOnly: 0, changes: [], models: [] };
   list.forEach((e) => {
     const model = String(e.model).trim(), price = Math.round(Number(e.price) * 100) / 100;
     if (!(price > 0)) return;
-    out.models.push(model);
+    const disc = !!e.discontinued;
+    if (mode === 'current' && disc) return;      // المسحوب ليه تطبيق لوحده
+    if (mode === 'discontinued' && !disc) return;
     // تاريخ السعر: بنكتب/بنحدّث سعر نفس اليوم، وبنحتفظ بالقديم
     const h = Array.isArray(hist.models[model]) ? hist.models[model].slice() : [];
     const same = h.findIndex((x) => x.d === date);
@@ -3991,7 +4016,15 @@ function applyPriceList(entries, { listDate = '', source = '' } = {}) {
     else h.push({ d: date, p: price });
     hist.models[model] = h.sort((a, b) => (a.d < b.d ? -1 : 1));
     const p = getProductBySku(model);
-    const meta = { listPrice: price, listDate: date, listModel: model, listOrigin: e.origin || '', listBarcode: e.barcode || '', listPromo: e.promo || '', listSheet: e.sheet || '', listDiscontinued: !!e.discontinued };
+    const meta = { listPrice: price, listDate: date, listModel: model, listOrigin: e.origin || '', listBarcode: e.barcode || '', listPromo: e.promo || '', listSheet: e.sheet || '', listDiscontinued: disc };
+    if (disc) {
+      // موجود في كتالوجه: يتوسم مسحوب ويفضل شغال بسعره (ممكن يكون بيبيع باقي المخزون). مش موجود: تاريخ بس
+      if (p) { updateRecord(STORAGE_KEYS.PRODUCTS, p.id, meta); out.flagged++; out.models.push(model); }
+      else out.historyOnly++;
+      return;
+    }
+    if (mode === 'discontinued') return;
+    out.models.push(model);
     if (!p) {
       const created = addProduct({ name: String(e.description || model).trim() || model, sku: model, basePrice: price, description: String(e.description || '').trim(), category: '' });
       if (created) { updateRecord(STORAGE_KEYS.PRODUCTS, created.id, meta); out.added++; }
@@ -4008,7 +4041,7 @@ function applyPriceList(entries, { listDate = '', source = '' } = {}) {
     }
   });
   setSetting(PRICE_HISTORY_KEY, hist);
-  setSetting(PRICE_LIST_KEY, { listDate: date, appliedAt: new Date().toISOString(), source: String(source || ''), counts: { total: list.length, added: out.added, updated: out.updated, unchanged: out.unchanged }, models: out.models });
+  if (mode === 'current') setSetting(PRICE_LIST_KEY, { listDate: date, appliedAt: new Date().toISOString(), source: String(source || ''), counts: { total: list.length, added: out.added, updated: out.updated, unchanged: out.unchanged }, models: out.models });
   return out;
 }
 
@@ -4021,7 +4054,7 @@ function getProductsNotInList() {
 
 export {
   STORAGE_KEYS,
-  getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPrice, getProductBySku, previewPriceList, applyPriceList, getProductsNotInList,
+  getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPriceInfo, getListPrice, getProductBySku, previewPriceList, applyPriceList, getProductsNotInList,
   initStorage, localDay, localToday, syncCashSettlement, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
   // عام
   getAll, addRecord, updateRecord, deleteRecord,
