@@ -32,6 +32,8 @@
   .badge.delivered_office, .badge.deposited_bank { background: #E6E9EC; color: #222; }
   .badge.cleared { background: #E8F6EF; color: var(--ok); }
   .badge.bounced { background: #FDE8EA; color: var(--danger); }
+  .badge.covered_deposit { background: #E8F0FE; color: #1A4FA0; }
+  .badge.cancelled, .badge.returned { background: #EFEAF7; color: #4B3A80; }
   .row-actions { display: flex; gap: 4px; flex-wrap: wrap; }
   .row-actions button { padding: 4px 9px; font-size: 12px; }
   .alert { padding: 10px 12px; margin-bottom: 10px; }
@@ -71,7 +73,7 @@
 
 <div class="card">
   <div class="row">
-    <label class="f">الحالة<select id="f_status"><option value="open">المفتوحة (لسه ما اتحصلتش)</option><option value="all">الكل</option><option value="holding">في الحيازة</option><option value="delivered_office">تم التسليم للمكتب</option><option value="deposited_bank">تم الإيداع بالبنك</option><option value="cleared">اتحصلت</option><option value="bounced">مرتدة</option></select></label>
+    <label class="f">الحالة<select id="f_status"><option value="open">المفتوحة (لسه ما اتحصلتش)</option><option value="all">الكل</option><option value="holding">في الحيازة</option><option value="delivered_office">تم التسليم للمكتب</option><option value="deposited_bank">تم الإيداع بالبنك</option><option value="cleared">اتحصلت</option><option value="bounced">مرتدة</option><option value="closed">مقفولة بسبب (اتغطّى / اتلغى / مترجع)</option><option value="covered_deposit">اتغطّى بإيداع</option><option value="cancelled">اتلغى</option><option value="returned">مترجع</option></select></label>
     <label class="f" style="min-width:200px;">العميل<select id="f_customer"></select></label>
     <label class="f">بحث (رقم الشيك أو البنك)<input type="search" id="f_q" placeholder="🔍"></label>
     <label class="f">استحقاق من<input type="date" id="f_from"></label>
@@ -84,6 +86,7 @@
     <tfoot><tr><td colspan="3"><b>الإجمالي (المعروض)</b></td><td id="totCell"><b>0</b></td><td colspan="6" id="cntCell" class="muted"></td></tr></tfoot>
   </table>
   <p class="muted" id="empty" style="display:none">لا توجد شيكات مطابقة.</p>
+  <p class="muted">شيك بيخرج من المفتوح بيتسجل سببه (اتغطّى بإيداع / اتلغى / مترجع) وتاريخه وملاحظته، والرصيد بيتحسب من السبب: «اتغطّى بإيداع» الفلوس وصلت فسند القبض بيفضل (أو بيتلغي لو الإيداع اتسجل كسند لوحده)، و«اتلغى»/«مترجع» سند القبض بيتلغي والمديونية بترجع. الشيك نفسه مش بيتمسح، و«تراجع» بيرجّعه مفتوح لو اتقفل بالغلط.</p>
   <p class="muted">التأخير = أيام زيادة عن مدة تحصيل العميل (بتتحسب من تاريخ التسليم/الإيداع + أيام التحصيل المسجلة في صفحة العملاء). 🔴 معناه تاريخ التحصيل نفسه فات والشيك لسه مفتوح.</p>
 </div>
 
@@ -91,16 +94,19 @@
 import {
   esc, initStorage, getAll, STORAGE_KEYS, recordReceipt, updateCheckDelivery, markCheckCleared, markCheckBounced, updateCheckDetails,
   getChecksOverdue, getChecksDueSoon, localDay,
-} from './erp-data-layer.js?v=fu11';
+  closeCheck, previewCloseCheck, reopenCheck, checkStatusLabel,
+  CHECK_CLOSE_REASONS, CHECK_CLOSE_STATUSES,
+} from './erp-data-layer.js?v=fu12';
 import { buildXlsxMulti } from './xlsx-writer.js';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-const CK = { holding: 'في الحيازة', delivered_office: 'تم التسليم للمكتب', deposited_bank: 'تم الإيداع بالبنك', cleared: 'تم التحصيل', bounced: 'مرتد' };
+const CK = new Proxy({}, { get: (_, k) => checkStatusLabel(k) });
 const OPEN = ['holding', 'delivered_office', 'deposited_bank'];
-let editingId = null;
+const CLOSED = CHECK_CLOSE_STATUSES;
+let editingId = null, closingId = null;
 const customers = () => getAll(STORAGE_KEYS.CUSTOMERS).slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
 
 function fillSelects() {
@@ -113,7 +119,7 @@ function fillSelects() {
 
 function filtered() {
   const st = $('f_status').value, cu = $('f_customer').value, q = $('f_q').value.trim().toLowerCase(), from = $('f_from').value, to = $('f_to').value;
-  return getAll(STORAGE_KEYS.CHECKS).filter((c) => (st === 'all' || (st === 'open' ? OPEN.includes(c.status) : c.status === st))
+  return getAll(STORAGE_KEYS.CHECKS).filter((c) => (st === 'all' || (st === 'open' ? OPEN.includes(c.status) : (st === 'closed' ? CLOSED.includes(c.status) : c.status === st)))
     && (!cu || c.customerId === cu) && (!q || `${c.checkNumber || ''} ${c.bankName || ''}`.toLowerCase().includes(q))
     && (!from || (c.dueDate && c.dueDate >= from)) && (!to || (c.dueDate && c.dueDate <= to)))
     .sort((a, b) => (OPEN.includes(b.status) - OPEN.includes(a.status)) || (OPEN.includes(a.status) ? String(a.dueDate || '9').localeCompare(String(b.dueDate || '9')) : String(b.dueDate || '').localeCompare(String(a.dueDate || ''))));
@@ -123,6 +129,7 @@ function render() {
   const all = getAll(STORAGE_KEYS.CHECKS), cMap = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c]));
   const name = (id) => (cMap.get(id) || {}).name || '(محذوف)';
   const open = all.filter((c) => OPEN.includes(c.status)), t = today();
+  const closedList = all.filter((c) => CLOSED.includes(c.status));
   const late = getChecksOverdue(), lateMap = new Map(late.map((c) => [c.id, c])), soon = getChecksDueSoon(7);
   const pastDue = open.filter((c) => c.dueDate && c.dueDate < t);
   const month = t.slice(0, 7), clearedMonth = all.filter((c) => c.status === 'cleared' && localDay(c.clearedDate).slice(0, 7) === month);
@@ -132,7 +139,8 @@ function render() {
     + k('متأخرة عن مدة العميل', late.length, '', late.length ? 'bad' : '')
     + k('مستحقة خلال 7 أيام (أو فاتت)', soon.length, `بقيمة ${fmt(soon.reduce((s, c) => s + c.amount, 0))}`, soon.length ? 'warn' : '')
     + k('اتحصلت الشهر ده', clearedMonth.length, `بقيمة ${fmt(clearedMonth.reduce((s, c) => s + c.amount, 0))}`)
-    + k('مرتدة', all.filter((c) => c.status === 'bounced').length, '', all.some((c) => c.status === 'bounced') ? 'bad' : '');
+    + k('مرتدة', all.filter((c) => c.status === 'bounced').length, '', all.some((c) => c.status === 'bounced') ? 'bad' : '')
+    + k('خرجت من المفتوح بسبب', closedList.length, `بقيمة ${fmt(closedList.reduce((s, c) => s + c.amount, 0))} — السبب متسجل`);
   let h = '';
   if (late.length) h += `<div class="alert danger-alert"><strong>⏰ شيكات اتأخرت عن مدة التحصيل (${late.length}):</strong><ul>${late.map((c) => `<li>${esc(c.customerName)} — شيك ${esc(c.checkNumber || '-')} بمبلغ ${fmt(c.amount)} — متأخر ${c.lateDays} يوم (المسموح ${c.allowedDays})</li>`).join('')}</ul></div>`;
   if (soon.length) h += `<div class="alert"><strong>⚠ شيكات مستحقة خلال 7 أيام أو فات تاريخها (${soon.length}):</strong><ul>${soon.map((c) => `<li>${esc(name(c.customerId))} — شيك ${esc(c.checkNumber || '-')} بمبلغ ${fmt(c.amount)} — استحقاق ${esc(c.dueDate)}</li>`).join('')}</ul></div>`;
@@ -142,6 +150,17 @@ function render() {
   $('empty').style.display = list.length ? 'none' : 'block';
   $('totCell').innerHTML = `<b>${fmt(list.reduce((s, c) => s + c.amount, 0))}</b>`; $('cntCell').textContent = `${list.length} شيك`;
   $('body').innerHTML = list.map((c) => {
+    if (closingId === c.id) {
+      const opts = Object.entries(CHECK_CLOSE_REASONS).map(([kk, v]) => `<option value="${kk}">${esc(v.label)}</option>`).join('');
+      return `<tr data-id="${esc(c.id)}"><td colspan="10" style="white-space:normal;"><div class="row">
+        <label class="f" style="min-width:190px;">سبب الإغلاق<select class="c-reason">${opts}</select></label>
+        <label class="f">تاريخ الإغلاق<input type="date" class="c-date" value="${today()}"></label>
+        <label class="f" style="min-width:230px;">ملاحظة (بتتسجل مع السبب)<input type="text" class="c-note" placeholder="مثال: إيداع 20/12 بنك مصر"></label>
+        <label class="f c-keepwrap" style="min-width:250px;display:none;flex-direction:row;align-items:center;gap:6px;justify-content:flex-start;"><input type="checkbox" class="c-keep"> الإيداع اتسجل كسند قبض لوحده — متحسبوش مرتين</label>
+        <div class="muted" id="c_prev" style="min-width:300px;"></div>
+        <div class="row-actions"><button data-close-save="${esc(c.id)}">اقفل الشيك</button><button class="secondary" data-close-cancel="1">إلغاء</button></div>
+      </div><div class="muted">الشيك مش بيتمسح: بيتسجل السبب والتاريخ والملاحظة، والرصيد بيتحسب من السبب ده.</div></td></tr>`;
+    }
     if (editingId === c.id) {
       return `<tr data-id="${esc(c.id)}"><td colspan="10"><div class="row">
         <label class="f">رقم الشيك<input class="e-num" value="${esc(c.checkNumber || '')}"></label>
@@ -156,13 +175,17 @@ function render() {
     let act = '';
     if (c.status === 'holding') act = `<button class="secondary" data-ck="office" data-id="${esc(c.id)}">تسليم للمكتب</button><button class="secondary" data-ck="bank" data-id="${esc(c.id)}">إيداع بالبنك</button>`;
     else if (c.status === 'delivered_office' || c.status === 'deposited_bank') act = `<button data-ck="clear" data-id="${esc(c.id)}">تحصيل</button><button class="danger" data-ck="bounce" data-id="${esc(c.id)}">ارتجاع</button>`;
+    if (OPEN.includes(c.status)) act += `<button class="danger" data-ck="close" data-id="${esc(c.id)}">اقفله ❌</button>`;
+    else if (CLOSED.includes(c.status)) act = `<button class="secondary" data-ck="reopen" data-id="${esc(c.id)}">تراجع</button>`;
+    const why = c.closedReason ? `<div class="muted">السبب: ${esc((CHECK_CLOSE_REASONS[c.closedReason] || {}).label || c.closedReason)} · ${esc(c.closedDate || localDay(c.closedAt) || '')}${c.closedNote ? ' — ' + esc(c.closedNote) : ''} · ${c.receiptVoided ? 'سند القبض اتلغى' : 'سند القبض فضل (الفلوس وصلت)'}</div>` : '';
     return `<tr data-id="${esc(c.id)}"><td>${esc(name(c.customerId))}</td><td>${esc(c.checkNumber || '-')}</td><td>${esc(c.bankName || '-')}</td><td>${fmt(c.amount)}</td>
       <td class="${pd ? 'bad' : ''}">${esc(c.dueDate || '-')}${pd ? ' 🔴' : ''}</td><td>${c.deliveryType === 'bank' ? 'إيداع بالبنك' : 'تسليم بالمكتب'}</td>
       <td>${esc(c.deliveryDate || '-')}${c.actualDeliveryDate ? ` <span class="muted">✔ ${esc(localDay(c.actualDeliveryDate))}</span>` : ''}</td>
-      <td><span class="badge ${esc(c.status)}">${esc(CK[c.status] || c.status)}</span></td>
+      <td><span class="badge ${esc(c.status)}">${esc(checkStatusLabel(c.status))}</span>${why}</td>
       <td>${lt ? `<span class="bad">${lt.lateDays} يوم</span>` : '<span class="muted">—</span>'}</td>
       <td class="row-actions">${act}<button class="secondary" data-edit="${esc(c.id)}">تعديل</button></td></tr>`;
   }).join('');
+  if (closingId) refreshClosePreview(document.querySelector(`#body tr[data-id="${CSS.escape(closingId)}"]`));
 }
 
 $('body').addEventListener('click', (e) => {
@@ -177,7 +200,26 @@ $('body').addEventListener('click', (e) => {
     try { updateCheckDetails(b.dataset.save, ch); } catch (err) { alert('⚠ ' + err.message); return; }
     editingId = null; render(); return;
   }
+  if (b.dataset.closeCancel) { closingId = null; render(); return; }
+  if (b.dataset.closeSave) {
+    const row = b.closest('tr'), q = (x) => row.querySelector(x);
+    const reason = q('.c-reason').value, note = q('.c-note').value.trim(), date = q('.c-date').value;
+    // الشيك على «اتغطّى بإيداع»: لو الإيداع اتسجل كسند قبض لوحده، سند الشيك بيتلغي عشان ما يتحسبش مرتين
+    const keep = reason === 'covered_deposit' ? !q('.c-keep').checked : false;
+    try {
+      const res = closeCheck(b.dataset.closeSave, { reason, keepReceipt: keep, date, note });
+      closingId = null; render();
+      alert(`اتقفل: ${res.label} ✅\nرصيد العميل: ${fmt(res.before)} → ${fmt(res.after)}`);
+    } catch (err) { alert('⚠ ' + err.message); }
+    return;
+  }
   const id = b.dataset.id, a = b.dataset.ck; if (!a) return;
+  if (a === 'close') { closingId = id; editingId = null; render(); return; }
+  if (a === 'reopen') {
+    if (!confirm('ترجع الشيك مفتوح تاني؟ (سند القبض يرجع زي ما كان)')) return;
+    try { reopenCheck(id); } catch (err) { alert('⚠ ' + err.message); return; }
+    render(); return;
+  }
   if (a === 'office') updateCheckDelivery(id, { status: 'delivered_office' });
   else if (a === 'bank') updateCheckDelivery(id, { status: 'deposited_bank' });
   else if (a === 'clear') { if (!confirm('تأكيد تحصيل الشيك فعلياً من البنك؟')) return; markCheckCleared(id); }
@@ -185,6 +227,22 @@ $('body').addEventListener('click', (e) => {
   render();
 });
 
+function refreshClosePreview(row) {
+  if (!row) return;
+  const sel = row.querySelector('.c-reason'), keepEl = row.querySelector('.c-keep'), wrap = row.querySelector('.c-keepwrap'), out = row.querySelector('#c_prev');
+  if (!sel || !out) return;
+  const reason = sel.value, isDep = reason === 'covered_deposit';
+  if (wrap) wrap.style.display = isDep ? '' : 'none';
+  const keep = isDep ? !(keepEl && keepEl.checked) : false;
+  const pv = previewCloseCheck(row.dataset.id, { reason, keepReceipt: keep });
+  if (!pv) { out.textContent = ''; return; }
+  out.innerHTML = `<b>رصيد العميل: ${fmt(pv.before)} → ${fmt(pv.after)}</b><br>${pv.keepReceipt ? 'سند القبض بيفضل — الفلوس وصلت' : 'سند القبض هيتلغي والمديونية هترجع'} · الشيك هيخرج من المفتوح والسجل بيفضل.`;
+}
+$('body').addEventListener('change', (e) => {
+  if (!closingId) return;
+  const row = e.target.closest('tr');
+  if (row && row.dataset.id === closingId) refreshClosePreview(row);
+});
 ['f_status', 'f_customer', 'f_from', 'f_to'].forEach((id) => $(id).addEventListener('change', render));
 $('f_q').addEventListener('input', render);
 
@@ -207,7 +265,7 @@ $('btnExport').addEventListener('click', () => {
   const list = filtered(), cMap = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c])), lateMap = new Map(getChecksOverdue().map((c) => [c.id, c]));
   const head = [['الشيكات'], ['تاريخ السحب', today()], ['الحالة', $('f_status').selectedOptions[0].textContent], []];
   const rows = [...head, ['العميل', 'الكود', 'رقم الشيك', 'البنك', 'المبلغ', 'تاريخ الاستلام', 'تاريخ التحصيل', 'الوجهة', 'تاريخ التسليم/الإيداع', 'الحالة', 'التأخير (يوم)']];
-  list.forEach((c) => { const cu = cMap.get(c.customerId) || {}, lt = lateMap.get(c.id); rows.push([cu.name || '(محذوف)', cu.code || '', String(c.checkNumber || ''), c.bankName || '', c.amount, localDay(c.receivedDate || c.createdAt), c.dueDate || '', c.deliveryType === 'bank' ? 'إيداع بالبنك' : 'تسليم بالمكتب', c.deliveryDate || '', CK[c.status] || c.status, lt ? lt.lateDays : '']); });
+  list.forEach((c) => { const cu = cMap.get(c.customerId) || {}, lt = lateMap.get(c.id); rows.push([cu.name || '(محذوف)', cu.code || '', String(c.checkNumber || ''), c.bankName || '', c.amount, localDay(c.receivedDate || c.createdAt), c.dueDate || '', c.deliveryType === 'bank' ? 'إيداع بالبنك' : 'تسليم بالمكتب', c.deliveryDate || '', checkStatusLabel(c.status), lt ? lt.lateDays : '']); });
   rows.push(['الإجمالي', '', '', '', Math.round(list.reduce((s, c) => s + c.amount, 0) * 100) / 100, '', '', '', '', '', '']);
   const blob = buildXlsxMulti([{ name: 'الشيكات', rows, headerRow: head.length, totalRow: rows.length - 1, moneyCols: [4], widths: [26, 12, 14, 18, 14, 13, 13, 16, 16, 18, 12] }]), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `شيكات-${today()}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);

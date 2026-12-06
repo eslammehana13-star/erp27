@@ -38,6 +38,8 @@
   .badge.delivered_office, .badge.deposited_bank { background: #E6E9EC; color: #222; }
   .badge.cleared { background: #E8F6EF; color: var(--ok); }
   .badge.bounced { background: #FDE8EA; color: var(--danger); }
+  .badge.covered_deposit { background: #E8F0FE; color: #1A4FA0; }
+  .badge.cancelled, .badge.returned { background: #EFEAF7; color: #4B3A80; }
   .row-actions { display: flex; gap: 4px; flex-wrap: wrap; }
   .row-actions button { padding: 4px 9px; font-size: 12px; }
   .pick { max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 6px; background: #fff; }
@@ -257,7 +259,7 @@ initStorage();
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-const CK_LABELS = { holding: 'في الحيازة', delivered_office: 'تم التسليم للمكتب', deposited_bank: 'تم الإيداع بالبنك', cleared: 'تم التحصيل', bounced: 'مرتد' };
+const CK_LABELS = { holding: 'في الحيازة', delivered_office: 'تم التسليم للمكتب', deposited_bank: 'تم الإيداع بالبنك', cleared: 'تم التحصيل', bounced: 'مرتد', covered_deposit: 'اتغطّى بإيداع', cancelled: 'اتلغى', returned: 'مترجع' };
 const PAY_LABEL = { cash: 'كاش', credit: 'ائتمان' };
 const FIELD_LABEL = { city: 'المدينة', payType: 'النوع', openingBalance: 'الرصيد الافتتاحي', openingBalanceDate: 'تاريخ الرصيد الافتتاحي', creditLimit: 'الحد الائتماني', discountRate: 'الخصم', checkDays: 'أيام الشيك' };
 let editingId = null;

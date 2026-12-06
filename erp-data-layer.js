@@ -591,7 +591,7 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
   const day = (d) => localDay(d);
   const fm = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
   const METHOD = { cash: 'نقدي', bank_transfer: 'تحويل بنكي', check: 'شيك', visa: 'فيزا / بطاقة' };
-  const CK = { holding: 'في الحيازة', delivered_office: 'تم التسليم للمكتب', deposited_bank: 'تم الإيداع بالبنك', cleared: 'تم التحصيل', bounced: 'مرتد' };
+  const CK = CHECK_STATUS_LABELS;
   const checks = getAll(STORAGE_KEYS.CHECKS).filter((c) => c.customerId === customerId);
   const orders = getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => o.customerId === customerId && !o.voided && afterOpen(customer, o.date));
   const oMap = new Map(getAll(STORAGE_KEYS.SALES_ORDERS).map((o) => [o.id, o]));
@@ -616,7 +616,14 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
     const note = ck ? `شيك رقم ${ck.checkNumber || '-'} — بنك ${ck.bankName || '-'} — تاريخ التحصيل ${ck.dueDate || '-'} — ${CK[ck.status] || ck.status}` : r.autoCashOrderId ? `تحصيل نقدي تلقائي عند استلام فاتورة #${(oMap.get(r.autoCashOrderId) || {}).invoiceNo || '-'} (عميل كاش)` : `سند قبض ${label}`;
     const base = r.autoCashOrderId ? ((oMap.get(r.autoCashOrderId) || {}).date || r.date) : r.date, bd = (ck && ck.bouncedDate) || r.date;
     if (afterOpen(customer, base)) mv.push({ date: r.date, pr: 2, kind: 'receipt', type: `تحصيل (${label})`, doc: ck ? String(ck.checkNumber || '') : (r.autoCashOrderId ? String((oMap.get(r.autoCashOrderId) || {}).invoiceNo || '') : ''), orderNo: '', debit: 0, credit: r.amount, note, auto: !!r.autoCashOrderId, source: 'برنامج' });
-    if (r.voided && afterOpen(customer, bd)) mv.push({ date: bd, pr: 2, kind: 'bounce', type: 'ارتداد شيك', doc: ck ? String(ck.checkNumber || '') : '', orderNo: '', debit: r.amount, credit: 0, note: `ارتد الشيك${ck ? ' رقم ' + (ck.checkNumber || '-') : ''} ورجعت المديونية`, source: 'برنامج' });
+    if (r.voided && afterOpen(customer, bd)) {
+      // سبب الخروج بيتكتب في الكشف: ارتد / اتلغى / مترجع / اتغطّى بإيداع اتسجل كسند لوحده
+      const why = ck && ck.closedReason === 'cancelled' ? { t: 'شيك اتلغى', n: 'الشيك اتلغى ورجعت المديونية' }
+        : ck && ck.closedReason === 'returned' ? { t: 'شيك مترجع', n: 'الشيك رجع للتاجر ورجعت المديونية' }
+        : ck && ck.closedReason === 'covered_deposit' ? { t: 'إيداع بدل الشيك', n: 'الإيداع اتسجل كسند قبض لوحده والشيك اتغطّى' }
+        : { t: 'ارتداد شيك', n: 'ارتد الشيك ورجعت المديونية' };
+      mv.push({ date: bd, pr: 2, kind: 'bounce', type: why.t, doc: ck ? String(ck.checkNumber || '') : '', orderNo: '', debit: r.amount, credit: 0, note: `${why.n}${ck ? ' — شيك رقم ' + (ck.checkNumber || '-') : ''}`, source: 'برنامج' });
+    }
   });
   getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).filter((a) => a.customerId === customerId && afterOpen(customer, a.date, a.docNumber)).forEach((a) => {
     mv.push({ date: a.date, pr: 3, kind: 'adjustment', type: a.docType || 'حركة', doc: String(a.docNumber || ''), orderNo: '', debit: a.amount > 0 ? a.amount : 0, credit: a.amount < 0 ? -a.amount : 0, note: a.note || '', source: (a.historicalImport || a.soaImport) ? 'ساب' : 'برنامج' });
@@ -1909,6 +1916,95 @@ function markCheckBounced(checkId) {
     updateRecord(STORAGE_KEYS.RECEIPTS, check.receiptId, { voided: true });
   }
   return check;
+}
+
+// ------------------------------------------------------------
+// إخراج شيك من المفتوح بسبب متسجّل — من غير حذف أبداً.
+// السبب هو اللي بيحدد الرصيد:
+//  • «اتغطّى بإيداع»: الفلوس وصلت بإيداع. سند القبض بيفضل (أو بيتلغي لو الإيداع
+//    اتسجل كسند قبض لوحده، عشان ما يتحسبش مرتين).
+//  • «اتلغى» و«مترجع»: مفيش فلوس. سند القبض بيتلغي والمديونية بترجع للعميل.
+// الشيك نفسه بيفضل في السجل بحالته وسببه وتاريخه وملاحظته.
+// ------------------------------------------------------------
+const CHECK_OPEN_STATUSES = ['holding', 'delivered_office', 'deposited_bank'];
+const CHECK_CLOSE_REASONS = {
+  covered_deposit: { label: 'اتغطّى بإيداع', moneyArrived: true },
+  cancelled: { label: 'اتلغى', moneyArrived: false },
+  returned: { label: 'مترجع', moneyArrived: false },
+};
+const CHECK_CLOSE_STATUSES = Object.keys(CHECK_CLOSE_REASONS);
+const CHECK_STATUS_LABELS = {
+  holding: 'في الحيازة', delivered_office: 'تم التسليم للمكتب', deposited_bank: 'تم الإيداع بالبنك',
+  cleared: 'تم التحصيل', bounced: 'مرتد',
+  covered_deposit: 'اتغطّى بإيداع', cancelled: 'اتلغى', returned: 'مترجع',
+};
+function checkStatusLabel(s) { return CHECK_STATUS_LABELS[s] || s; }
+function isCheckOpen(c) { return !!c && CHECK_OPEN_STATUSES.includes(c.status); }
+function getOpenChecks() { return getAll(STORAGE_KEYS.CHECKS).filter(isCheckOpen); }
+
+/** معاينة أثر إغلاق الشيك على رصيد العميل قبل ما يتسجل حاجة */
+function previewCloseCheck(checkId, { reason, keepReceipt = null } = {}) {
+  const ck = getAll(STORAGE_KEYS.CHECKS).find((c) => c.id === checkId);
+  if (!ck) return null;
+  const r = CHECK_CLOSE_REASONS[reason];
+  if (!r) throw new Error('اختار سبب الإغلاق');
+  const keep = keepReceipt === null ? r.moneyArrived : !!keepReceipt;
+  const before = Math.round(getCustomerBalance(ck.customerId) * 100) / 100;
+  const after = keep ? before : Math.round((before + (Number(ck.amount) || 0)) * 100) / 100;
+  return { before, after, keepReceipt: keep, label: r.label, open: isCheckOpen(ck) };
+}
+
+/** يقفل الشيك بالسبب المتسجل ويرجّع الرصيد قبل وبعد */
+function closeCheck(checkId, { reason, keepReceipt = null, date = null, note = '' } = {}) {
+  const ck = getAll(STORAGE_KEYS.CHECKS).find((c) => c.id === checkId);
+  if (!ck) throw new Error('الشيك مش موجود');
+  const r = CHECK_CLOSE_REASONS[reason];
+  if (!r) throw new Error('اختار سبب من التلاتة: اتغطّى بإيداع / اتلغى / مترجع');
+  if (!isCheckOpen(ck)) throw new Error(`الشيك ده مش مفتوح (${checkStatusLabel(ck.status)}) — مينفعش يتقفل تاني`);
+  const keep = keepReceipt === null ? r.moneyArrived : !!keepReceipt;
+  const when = new Date().toISOString();
+  const before = Math.round(getCustomerBalance(ck.customerId) * 100) / 100;
+  const patch = {
+    status: reason, closedReason: reason, closedAt: when,
+    closedDate: date || localToday(), closedNote: String(note || '').trim(),
+    receiptVoided: !keep, receiptKept: keep,
+  };
+  if (ck.receiptId && !keep) {
+    updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { voided: true, voidedReason: reason, voidedDate: when, voidedNote: patch.closedNote });
+  } else if (ck.receiptId && keep) {
+    updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { settledBy: 'deposit', settledNote: patch.closedNote || 'اتغطّى بإيداع' });
+  }
+  const upd = updateRecord(STORAGE_KEYS.CHECKS, checkId, patch);
+  const after = Math.round(getCustomerBalance(ck.customerId) * 100) / 100;
+  addRecord(STORAGE_KEYS.AUDIT_LOG, {
+    orderId: checkId, action: 'إغلاق شيك', date: when,
+    details: `شيك ${ck.checkNumber || '-'} بمبلغ ${ck.amount} — ${r.label}`
+      + (patch.closedNote ? ` — ${patch.closedNote}` : '')
+      + (keep ? ' — سند القبض فضل (الفلوس وصلت)' : ' — سند القبض اتلغى والمديونية رجعت'),
+  });
+  return { check: upd, before, after, keepReceipt: keep, label: r.label };
+}
+
+/** تراجع عن إغلاق اتسجل بالغلط: الشيك يرجع مفتوح وسند القبض يرجع زي ما كان */
+function reopenCheck(checkId, { note = '' } = {}) {
+  const ck = getAll(STORAGE_KEYS.CHECKS).find((c) => c.id === checkId);
+  if (!ck) throw new Error('الشيك مش موجود');
+  if (!CHECK_CLOSE_STATUSES.includes(ck.status)) throw new Error('الشيك ده مش مقفول بسبب — التراجع للإغلاقات بالسبب بس');
+  const when = new Date().toISOString();
+  if (ck.receiptId && ck.receiptVoided) {
+    updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { voided: false, voidedReason: null, voidedDate: null, voidedNote: null });
+  }
+  const log = Array.isArray(ck.reopenLog) ? ck.reopenLog.slice() : [];
+  log.push({ date: when, fromReason: ck.status, note: String(note || '').trim() });
+  const upd = updateRecord(STORAGE_KEYS.CHECKS, checkId, {
+    status: 'holding', closedReason: null, closedAt: null, closedDate: null, closedNote: null,
+    receiptVoided: false, receiptKept: false, reopenLog: log,
+  });
+  addRecord(STORAGE_KEYS.AUDIT_LOG, {
+    orderId: checkId, action: 'تراجع عن إغلاق شيك', date: when,
+    details: `شيك ${ck.checkNumber || '-'} رجع مفتوح (كان: ${checkStatusLabel(ck.status)})` + (note ? ` — ${note}` : ''),
+  });
+  return upd;
 }
 
 /** الشيكات المستحقة خلال عدد أيام معيّن ولسه في الحيازة أو مودعة ومنتظرة التحصيل */
@@ -4321,6 +4417,8 @@ export {
   importLedgerAdjustments, importOpeningBalances, getReconciliationReport, getCustomerBalanceAsOf,
   // شيكات
   updateCheckDelivery, markCheckCleared, markCheckBounced, getChecksDueSoon,
+  closeCheck, previewCloseCheck, reopenCheck, getOpenChecks, isCheckOpen, checkStatusLabel,
+  CHECK_OPEN_STATUSES, CHECK_CLOSE_REASONS, CHECK_CLOSE_STATUSES, CHECK_STATUS_LABELS,
   // أهداف
   // التارجت الشهري (KPIs)
   addKpi, getKpiProgress, getMonthlyScorecard, productFamily,
