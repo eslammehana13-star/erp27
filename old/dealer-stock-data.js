@@ -94,7 +94,7 @@ export function saveCount(customerId, entries, date) {
   return { saved: byPid.size, replaced };
 }
  
-/** قراءة نص ملصوق (كود ← كمية) من إكسل: بتتخطى صف العناوين، والسطور المش مفهومة بترجع في bad */
+/** قراءة نص ملصوق (كود  كمية) من إكسل: بتتخطى صف العناوين، والسطور المش مفهومة بترجع في bad */
 export function parseCountText(text) {
   const out = [], bad = [];
   String(text || '').split(/\r?\n/).forEach((l) => {
@@ -109,7 +109,7 @@ export function parseCountText(text) {
   return { rows: out, bad };
 }
  
-/** استيراد عدّ بالنسخ واللصق (كود ← كمية) بتاريخ العدّ. المطابقة بكود الصنف (SKU) حصراً */
+/** استيراد عدّ بالنسخ واللصق (كود  كمية) بتاريخ العدّ. المطابقة بكود الصنف (SKU) حصراً */
 export function importCountText(customerId, text, date) {
   const { rows, bad } = parseCountText(text);
   const bySku = new Map(getAll(STORAGE_KEYS.PRODUCTS).filter((p) => p.sku).map((p) => [p.sku.trim().toLowerCase(), p]));

@@ -78,7 +78,7 @@ export function getDealersOverview360(year, { cmpYear = null, vatRate = 14 } = {
  
 /**
  * ملف إكسل لتاجر أو أكتر بمدة (شهر من/إلى) ومقارنة بنفس الشهور في سنة تانية.
- * customerIds = null → كل التجار اللي ليهم مبيعات في المدة (أو سنة المقارنة). ترجع { sheets, dealers }.
+ * customerIds = null  كل التجار اللي ليهم مبيعات في المدة (أو سنة المقارنة). ترجع { sheets, dealers }.
  * تاجر واحد: الملخص، شهري، الفاميلي، الأصناف، White Space، المسحوبات (اختياري)، مخزونه وسيل أوت.
  * كل التجار: ملخص التجار، كل المسحوبات (اختياري)، وشيت لكل تاجر (ملخص + شهري + فاميلي).
  */
@@ -94,7 +94,7 @@ export function buildDealer360Sheets({ customerIds = null, year, cmpYear = null,
   const inR = (r, y) => yOf(r.date) === y && mOf(r.date) >= monthFrom && mOf(r.date) <= monthTo;
   const customers = getAll(STORAGE_KEYS.CUSTOMERS), bal = getAllCustomerBalances();
   const basis = vatRate ? `صافي بعد خصم التاجر ÷${div}` : 'شامل الضريبة بعد خصم التاجر';
-  const periodTxt = `${year}: ${MONTHS[monthFrom - 1]} ← ${MONTHS[monthTo - 1]} (مقارنة بنفس الشهور في ${cy})`;
+  const periodTxt = `${year}: ${MONTHS[monthFrom - 1]}  ${MONTHS[monthTo - 1]} (مقارنة بنفس الشهور في ${cy})`;
   const title = (t, c) => [[t, c ? c.name : 'كل التجار'], ['كود التاجر', c ? c.code || '' : ''], ['المدة', periodTxt], ['أساس القيم', basis], []];
   const gv = (c, p) => { const v = growth(c, p); return v === null ? '' : v; };
   const calc = (c) => {

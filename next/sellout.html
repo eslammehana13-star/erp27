@@ -59,37 +59,37 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 }
 </style>
 
-<link rel="stylesheet" href="theme.css?v=lock2">
-<script src="theme.js?v=lock2"></script>
+<link rel="stylesheet" href="theme.css?v=live4">
+<script src="theme.js?v=live9"></script>
 </head>
 
 <body>
 <nav>
-<a href="index.html">🏠 الرئيسية</a>
-<a href="sellout.html" class="active">📤 سيل أوت</a>
+<a href="index.html"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a>
+<a href="sellout.html" class="active"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M8 8l4-4 4 4"/><path d="M4 15v5h16v-5"/></svg> سيل أوت</a>
 </nav>
 
-<h1>📤 سيل أوت البروموترز</h1>
+<h1><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M8 8l4-4 4 4"/><path d="M4 15v5h16v-5"/></svg> سيل أوت البروموترز</h1>
 <p class="muted">مبيعات البروموترز للمستهلك من شيت البروموتر، بتاريخ تسجيل البروموتر، ومقارنتها بسيل إن (المسلَّم للتاجر بتاريخ التسليم). القيمة تقديرية بسعر اللست الحالي ÷<span id="vt">1.14</span>.</p>
 
 <details class="card">
-<summary style="cursor:pointer;font-weight:700">🔄 السحب التلقائي من الشيت (الإعداد)</summary>
+<summary style="cursor:pointer;font-weight:700"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3"/><path d="M17.5 4v3.5H14"/><path d="M6.5 20v-3.5H10"/></svg> السحب التلقائي من الشيت (الإعداد)</summary>
 <p class="muted" style="margin-top:8px">أول ما تفتح أي صفحة بيسحب العمليات الجديدة بس (مرة كل 5 دقايق على الأكتر). الإعداد بيتحفظ على الجهاز ده بس.</p>
 <div class="row">
 <input type="text" id="cUrl" placeholder="رابط السكربت https://script.google.com/macros/s/.../exec" style="flex:1;min-width:260px" dir="ltr">
 <input type="password" id="cKey" placeholder="مفتاح القراءة" style="width:170px" dir="ltr">
-<button id="cSave" type="button">💾 حفظ وسحب</button>
+<button id="cSave" type="button"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11l3.5 3.5V19.5H5z"/><path d="M8 4.5v5h7v-5"/><path d="M8 19.5v-5h8v5"/></svg> حفظ وسحب</button>
 </div>
 <div class="row">
-<button id="pNow" type="button">🔄 سحب دلوقتي</button>
+<button id="pNow" type="button"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3"/><path d="M17.5 4v3.5H14"/><path d="M6.5 20v-3.5H10"/></svg> سحب دلوقتي</button>
 <button id="pFull" type="button" class="secondary">سحب كامل من الأول</button>
 <span class="muted" id="pst"></span>
 </div>
 <div class="muted" id="pmsg"></div>
-<p class="muted" style="margin-top:10px"><b>📋 احتياطي:</b> استيراد بالنسخ واللصق لو الجهاز بيمنع الرابط</p>
+<p class="muted" style="margin-top:10px"><b><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5H6v15.5h12V5h-2.5"/><path d="M8.5 4.5h7V7h-7z"/><path d="M9 11.5h6M9 15h6"/></svg> احتياطي:</b> استيراد بالنسخ واللصق لو الجهاز بيمنع الرابط</p>
 <textarea id="txt" rows="4" style="width:100%;font-family:monospace" placeholder="الصق صفوف الشيت بالعناوين"></textarea>
 <div class="row" style="margin-top:6px">
-<button id="imp" type="button">📥 استيراد</button>
+<button id="imp" type="button"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M8 12l4 4 4-4"/><path d="M4 15v5h16v-5"/></svg> استيراد</button>
 <span class="muted" id="msg"></span>
 </div>
 </details>
@@ -111,7 +111,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 <div id="warn"></div>
 
 <div class="card">
-<h2>🏪 حسب التاجر <span class="muted">(اضغط على تاجر لتفاصيله)</span></h2>
+<h2><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5V20h16V9.5"/><path d="M3 9.5 5 4.5h14l2 5"/><path d="M3 9.5h18"/><path d="M9 20v-5h6v5"/></svg> حسب التاجر <span class="muted">(اضغط على تاجر لتفاصيله)</span></h2>
 <div id="dealerChart" class="chart-card" aria-label="رسم بياني لقيمة السيل أوت حسب التاجر"></div>
 <table id="byDealer"></table>
 </div>
@@ -122,7 +122,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 <div class="row" style="justify-content:space-between">
 <h2 id="dTitle" style="margin:0"></h2>
 <div class="row" style="margin:0">
-<button id="dExport" type="button">⬇ سحب تفاصيل التاجر (Excel)</button>
+<button id="dExport" type="button"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> سحب تفاصيل التاجر (Excel)</button>
 </div>
 </div>
 <div class="muted" id="dSub"></div>
@@ -130,7 +130,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 </div>
 
 <div class="card">
-<h2>📦 كل صنف اتباع عند التاجر <span class="muted">(اضغط على صنف لعرض عملياته بس)</span></h2>
+<h2><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z"/><path d="M4 7.5 12 11.5l8-4"/><path d="M12 11.5v9"/></svg> كل صنف اتباع عند التاجر <span class="muted">(اضغط على صنف لعرض عملياته بس)</span></h2>
 <p class="muted">المخزون التقديري = آخر عدّ + المسلَّم بعده − سيل أوت بعده (للأصناف اللي ليها عدّ في مخزون التجار). نسبة البيع للتوريد = سيل أوت ÷ سيل إن في نفس الفترة.</p>
 <div id="merchantItemChart" class="chart-card" aria-label="رسم بياني للسيل أوت حسب الصنف للتاجر"></div>
 <table id="dItems"></table>
@@ -138,7 +138,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 
 <div class="card">
 <div class="row" style="justify-content:space-between">
-<h2 style="margin:0">🧾 كل العمليات <span id="dChip"></span></h2>
+<h2 style="margin:0"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7h17v10h-17z"/><path d="M7 11.5h6M7 14h4"/><path d="M15.5 13.5l1.5 1.5 3-3"/></svg> كل العمليات <span id="dChip"></span></h2>
 <div class="row" style="margin:0">
 <label class="muted"><input type="checkbox" id="showVoid"> إظهار الملغي</label>
 <button id="clrSku" type="button" class="secondary" style="display:none">إلغاء فلتر الصنف</button>
@@ -149,14 +149,14 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 </div>
 
 <div class="card">
-<h2>📅 يومي (التاجر ده)</h2>
+<h2><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5h15V20h-15z"/><path d="M4.5 10.5h15"/><path d="M8.5 4v4M15.5 4v4"/></svg> يومي (التاجر ده)</h2>
 <table id="dDaily"></table>
 </div>
 </div>
 
 <div class="two">
 <div class="card">
-<h2>📦 حسب الفاميلي (الكل)</h2>
+<h2><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z"/><path d="M4 7.5 12 11.5l8-4"/><path d="M12 11.5v9"/></svg> حسب الفاميلي (الكل)</h2>
 <table id="fam"></table>
 </div>
 
@@ -165,7 +165,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 </div>
 
 <div class="card">
-<h2>🏆 أكتر 15 صنف (الكل)</h2>
+<h2><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0z"/><path d="M8 5.5H5.5V7a3 3 0 0 0 3 3"/><path d="M16 5.5h2.5V7a3 3 0 0 1-3 3"/><path d="M12 12v4"/><path d="M8.5 20h7"/><path d="M10 16.5h4l.5 3.5h-5z"/></svg> أكتر 15 صنف (الكل)</h2>
 <table id="sku"></table>
 </div>
 </div>
@@ -187,7 +187,7 @@ function run() {
   const r = getSelloutAnalysis({ ...range(), vatRate: vat }), T = r.totals;
   $('kpis').innerHTML = kpi('قطع سيل أوت', n(T.units)) + kpi('قيمة تقديرية', n(T.value)) + kpi('تجار', T.dealers) + kpi('بروموترز', T.promoters) + kpi('أصناف', T.skus);
   const u = r.unknown;
-  $('warn').innerHTML = (u.dealers.length ? `<p class="bad">⚠ أكواد تجار مش مسجلين في العملاء: ${u.dealers.map(esc).join('، ')}</p>` : '') + (u.skus.length ? `<p class="bad">⚠ أكواد أصناف مش في المخزون (القيمة صفر ليها): ${u.skus.slice(0, 12).map(esc).join('، ')}</p>` : '');
+  $('warn').innerHTML = (u.dealers.length ? `<p class="bad"> أكواد تجار مش مسجلين في العملاء: ${u.dealers.map(esc).join('، ')}</p>` : '') + (u.skus.length ? `<p class="bad"> أكواد أصناف مش في المخزون (القيمة صفر ليها): ${u.skus.slice(0, 12).map(esc).join('، ')}</p>` : '');
   $('byDealer').innerHTML = tb(['التاجر', 'البروموتر', 'سيل أوت', 'قيمة تقديرية', 'سيل إن (مسلَّم)', 'سيل إن − سيل أوت'], r.byDealer.map((d) => `<tr class="${d.customerId ? 'clk' : ''} ${d.customerId && d.customerId === sel ? 'sel' : ''}" data-id="${esc(d.customerId || '')}"><td>${esc(d.name)}</td><td>${d.promoters.map(esc).join('، ') || '-'}</td><td>${n(d.units)}</td><td>${n(d.value)}</td><td>${d.sellIn === null ? '-' : n(d.sellIn)}</td><td class="${d.diff !== null && d.diff < 0 ? 'bad' : ''}">${d.diff === null ? '-' : n(d.diff)}</td></tr>`));
   $('byDealer').querySelectorAll('tr[data-id]').forEach((tr) => tr.onclick = () => { if (!tr.dataset.id) return; pick(tr.dataset.id); });
   const cur = $('dealerSel').value;
@@ -206,12 +206,12 @@ function renderDetail() {
   if (!d) { $('detail').style.display = 'none'; return; }
   $('detail').style.display = '';
   const T = d.totals, c = d.customer;
-  $('dTitle').textContent = `🔍 ${c.name} (${c.code || '-'})`;
-  $('dSub').textContent = `البروموترز: ${T.promoters.join('، ') || '-'} — الفترة ${$('from').value || '…'} ← ${$('to').value || '…'}`;
+  $('dTitle').textContent = ` ${c.name} (${c.code || '-'})`;
+  $('dSub').textContent = `البروموترز: ${T.promoters.join('، ') || '-'} — الفترة ${$('from').value || '…'}  ${$('to').value || '…'}`;
   const sellIn = d.items.reduce((s, r) => s + r.sellIn, 0);
   $('dKpis').innerHTML = kpi('قطع سيل أوت', n(T.qty)) + kpi('قيمة تقديرية', n(T.value)) + kpi('عدد العمليات', T.ops) + kpi('أصناف اتباعت', T.items) + kpi('أيام فيها بيع', T.days) + kpi('سيل إن (مسلَّم)', n(sellIn)) + kpi('نسبة البيع للتوريد', sellIn ? Math.round(T.qty / sellIn * 100) + '%' : '-') + (T.voidedOps ? kpi('عمليات ملغاة', `${T.voidedOps} (${T.voidedQty} قطعة)`) : '');
   $('dItems').innerHTML = tb(['الكود', 'الصنف', 'الفاميلي', 'عمليات', 'سيل أوت', 'قيمة تقديرية', 'أول بيع', 'آخر بيع', 'متوسط/أسبوع', 'سيل إن', 'بيع/توريد', 'آخر عدّ', 'تاريخ العدّ', 'مخزون تقديري'],
-    d.items.map((r) => `<tr class="clk ${skuFilter && skuFilter === String(r.sku).toLowerCase() ? 'sel' : ''}" data-sku="${esc(String(r.sku).toLowerCase())}"><td dir="ltr">${esc(r.sku)}</td><td style="white-space:normal;min-width:180px;">${esc(String(r.name).split(' — ').pop())}</td><td>${esc(r.family)}</td><td>${r.ops}</td><td><b>${n(r.qty)}</b></td><td>${n(r.value)}</td><td>${esc(r.first || '-')}</td><td>${esc(r.last || '-')}</td><td>${r.perWeek || '-'}</td><td>${n(r.sellIn)}</td><td class="${r.sellThrough !== null && r.sellThrough < 50 ? 'bad' : ''}">${r.sellThrough === null ? '-' : r.sellThrough + '%'}</td><td>${r.count === null ? '-' : n(r.count)}</td><td>${esc(r.countDate || '-')}</td><td class="${r.est !== null && r.est <= 0 && r.qty > 0 ? 'bad' : ''}">${r.est === null ? '-' : n(r.est)}${r.est !== null && r.est <= 0 && r.qty > 0 ? ' ⚠' : ''}</td></tr>`));
+    d.items.map((r) => `<tr class="clk ${skuFilter && skuFilter === String(r.sku).toLowerCase() ? 'sel' : ''}" data-sku="${esc(String(r.sku).toLowerCase())}"><td dir="ltr">${esc(r.sku)}</td><td style="white-space:normal;min-width:180px;">${esc(String(r.name).split(' — ').pop())}</td><td>${esc(r.family)}</td><td>${r.ops}</td><td><b>${n(r.qty)}</b></td><td>${n(r.value)}</td><td>${esc(r.first || '-')}</td><td>${esc(r.last || '-')}</td><td>${r.perWeek || '-'}</td><td>${n(r.sellIn)}</td><td class="${r.sellThrough !== null && r.sellThrough < 50 ? 'bad' : ''}">${r.sellThrough === null ? '-' : r.sellThrough + '%'}</td><td>${r.count === null ? '-' : n(r.count)}</td><td>${esc(r.countDate || '-')}</td><td class="${r.est !== null && r.est <= 0 && r.qty > 0 ? 'bad' : ''}">${r.est === null ? '-' : n(r.est)}${r.est !== null && r.est <= 0 && r.qty > 0 ? ' ' : ''}</td></tr>`));
   $('dItems').querySelectorAll('tr[data-sku]').forEach((tr) => tr.onclick = () => { skuFilter = skuFilter === tr.dataset.sku ? null : tr.dataset.sku; renderDetail(); });
   renderOps();
   $('dDaily').innerHTML = tb(['التاريخ', 'عمليات', 'قطع', 'قيمة تقديرية'], d.daily.map((x) => `<tr><td>${esc(x.date)}</td><td>${x.ops}</td><td>${n(x.qty)}</td><td>${n(x.value)}</td></tr>`));
@@ -233,7 +233,7 @@ $('clrSku').addEventListener('click', () => { skuFilter = null; renderDetail(); 
 $('dExport').addEventListener('click', () => {
   if (!DET) return;
   const d = DET, c = d.customer, T = d.totals, p = range();
-  const head = (title) => [[title, c.name], ['كود التاجر', c.code || ''], ['الفترة', `${p.from || 'البداية'} ← ${p.to || t}`], ['أساس القيمة', `تقديرية بسعر اللست الحالي ÷${Math.round((1 + vatOf() / 100) * 1000) / 1000}`], []];
+  const head = (title) => [[title, c.name], ['كود التاجر', c.code || ''], ['الفترة', `${p.from || 'البداية'}  ${p.to || t}`], ['أساس القيمة', `تقديرية بسعر اللست الحالي ÷${Math.round((1 + vatOf() / 100) * 1000) / 1000}`], []];
   const h1 = head('سيل أوت: ملخص الأصناف'), h2 = head('سيل أوت: كل العمليات'), h3 = head('سيل أوت: يومي');
   const items = [...h1, ['الكود', 'الصنف', 'الفاميلي', 'عدد العمليات', 'سيل أوت', 'قيمة تقديرية', 'أول بيع', 'آخر بيع', 'متوسط/أسبوع', 'سيل إن (مسلَّم)', 'بيع/توريد %', 'آخر عدّ', 'تاريخ العدّ', 'مخزون تقديري', 'البروموترز']];
   d.items.forEach((r) => items.push([r.sku, String(r.name).split(' — ').pop(), r.family, r.ops, r.qty, r.value, r.first, r.last, r.perWeek, r.sellIn, r.sellThrough === null ? '' : r.sellThrough, r.count === null ? '' : r.count, r.countDate || '', r.est === null ? '' : r.est, r.promoters.join('، ')]));
@@ -249,15 +249,15 @@ $('dExport').addEventListener('click', () => {
     { name: 'يومي', rows: day, headerRow: h3.length, totalRow: day.length - 1, moneyCols: [3], widths: [13, 12, 10, 14] },
   ]);
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `سيل-أوت-${c.name}-${p.from || 'البداية'}-${p.to || t}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  alert(`تم سحب ${d.ops.length} عملية و${d.items.length} صنف ✅`);
+  alert(`تم سحب ${d.ops.length} عملية و${d.items.length} صنف `);
 });
 
 $('imp').onclick = () => { if (!$('txt').value.trim()) { alert('الصق صفوف الشيت الأول'); return; }
-  try { const r = importSellout($('txt').value); $('msg').textContent = `✅ اتضاف ${r.added} عملية${r.voids ? `، ${r.voids} إلغاء` : ''} — مكرر اتخطى ${r.duplicate}${r.bad ? ` — ⚠ صفوف مش مفهومة: ${r.bad}` : ''}${r.range.from ? ` — من ${r.range.from} إلى ${r.range.to}` : ''}`; $('txt').value = ''; run(); } catch (e) { alert(e.message); } };
+  try { const r = importSellout($('txt').value); $('msg').textContent = ` اتضاف ${r.added} عملية${r.voids ? `، ${r.voids} إلغاء` : ''} — مكرر اتخطى ${r.duplicate}${r.bad ? ` —  صفوف مش مفهومة: ${r.bad}` : ''}${r.range.from ? ` — من ${r.range.from} إلى ${r.range.to}` : ''}`; $('txt').value = ''; run(); } catch (e) { alert(e.message); } };
 const cfgGet = () => getSetting('selloutCfg', {}) || {};
-function drawCfg() { const c = cfgGet(), l = getSetting('selloutLastPull', ''); $('cUrl').value = c.url || ''; $('cKey').value = c.rkey || ''; $('pst').textContent = !c.url || !c.rkey ? '⚠ لسه ماحطيتش الرابط ومفتاح القراءة' : (l ? 'آخر سحب: ' + new Date(l).toLocaleString('en-GB') : 'لسه ماسحبتش'); }
-async function doPull(full) { $('pmsg').textContent = '🔄 جاري السحب...'; const r = await pullSellout({ full });
-  $('pmsg').textContent = r.ok ? `✅ اتسحب ${r.fetched} عملية من الشيت — جديد ${r.added}${r.voids ? `، إلغاء ${r.voids}` : ''}${r.bad ? ` — ⚠ مش مفهومة ${r.bad}` : ''}` : `⚠ فشل السحب (${r.reason === 'not_configured' ? 'احفظ الرابط ومفتاح القراءة الأول' : r.reason}) — لو الجهاز بيمنع script.google.com استخدم اللصق`; drawCfg(); run(); }
+function drawCfg() { const c = cfgGet(), l = getSetting('selloutLastPull', ''); $('cUrl').value = c.url || ''; $('cKey').value = c.rkey || ''; $('pst').textContent = !c.url || !c.rkey ? ' لسه ماحطيتش الرابط ومفتاح القراءة' : (l ? 'آخر سحب: ' + new Date(l).toLocaleString('en-GB') : 'لسه ماسحبتش'); }
+async function doPull(full) { $('pmsg').textContent = ' جاري السحب...'; const r = await pullSellout({ full });
+  $('pmsg').textContent = r.ok ? ` اتسحب ${r.fetched} عملية من الشيت — جديد ${r.added}${r.voids ? `، إلغاء ${r.voids}` : ''}${r.bad ? ` —  مش مفهومة ${r.bad}` : ''}` : ` فشل السحب (${r.reason === 'not_configured' ? 'احفظ الرابط ومفتاح القراءة الأول' : r.reason}) — لو الجهاز بيمنع script.google.com استخدم اللصق`; drawCfg(); run(); }
 $('cSave').onclick = () => { const u = $('cUrl').value.trim(); if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(u)) { alert('الرابط لازم يبدأ بـ https://script.google.com/macros/s/ وينتهي بـ /exec'); return; }
   setSetting('selloutCfg', { url: u, rkey: $('cKey').value.trim() }); setSetting('selloutSeq', 0); doPull(true); };
 $('pNow').onclick = () => doPull(false); $('pFull').onclick = () => doPull(true);
@@ -271,9 +271,9 @@ window.addEventListener('sellout-pulled', () => { drawCfg(); run(); }); drawCfg(
   'use strict';
 
   const chartConfigs = [
-    { tableId: 'byDealer', containerId: 'dealerChart', title: '📊 قيمة السيل أوت حسب التاجر — أعلى 10', nameColumn: 0, valueColumn: 3, limit: 10 },
-    { tableId: 'dItems', containerId: 'merchantItemChart', title: '📦 القيمة التقديرية حسب الصنف — التاجر المحدد', nameColumn: 1, valueColumn: 5, limit: 15 },
-    { tableId: 'sku', containerId: 'overallItemChart', title: '🏆 أعلى 15 صنف (بالكود) — القيمة التقديرية', nameColumn: 0, valueColumn: 2, limit: 15 }
+    { tableId: 'byDealer', containerId: 'dealerChart', title: ' قيمة السيل أوت حسب التاجر — أعلى 10', nameColumn: 0, valueColumn: 3, limit: 10 },
+    { tableId: 'dItems', containerId: 'merchantItemChart', title: ' القيمة التقديرية حسب الصنف — التاجر المحدد', nameColumn: 1, valueColumn: 5, limit: 15 },
+    { tableId: 'sku', containerId: 'overallItemChart', title: ' أعلى 15 صنف (بالكود) — القيمة التقديرية', nameColumn: 0, valueColumn: 2, limit: 15 }
   ];
 
   function parseNumber(value) {

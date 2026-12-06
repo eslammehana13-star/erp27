@@ -45,30 +45,30 @@
     .desc { max-width: 190px; }
   }
 </style>
-<link rel="stylesheet" href="theme.css">
-<script src="theme.js"></script>
+<link rel="stylesheet" href="theme.css?v=live4">
+<script src="theme.js?v=live9"></script>
 </head>
 <body>
-<nav><a href="index.html">🏠 الرئيسية</a><a href="dealer-stock.html" class="active">🏬 مخزون التجار</a></nav>
+<nav><a href="index.html"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="dealer-stock.html" class="active"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5V20h16V9.5"/><path d="M3 9.5 5 4.5h14l2 5"/><path d="M3 9.5h18"/><path d="M9 20v-5h6v5"/></svg> مخزون التجار</a></nav>
  
-<h1>🏬 مخزون التجار</h1>
+<h1><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5V20h16V9.5"/><path d="M3 9.5 5 4.5h14l2 5"/><path d="M3 9.5h18"/><path d="M9 20v-5h6v5"/></svg> مخزون التجار</h1>
 <p class="muted">الكمية الموجودة فعلاً عند كل تاجر من كل صنف، بتتسجل بالعدّ وقت الزيارة. المخزون التقديري = آخر عدّ + المسلَّم للتاجر بعده − سيل أوت البروموتر بعده. القيمة تقديرية بسعر اللست الحالي ÷<span id="vt">1.14</span> (صافي).</p>
  
 <div class="kpis" id="strip"></div>
  
 <div class="card">
   <div class="row" style="margin:0;">
-    <input type="search" id="dSearch" placeholder="🔍 دور باسم أو كود التاجر..." style="flex:1;min-width:180px;">
+    <input type="search" id="dSearch" placeholder=" دور باسم أو كود التاجر..." style="flex:1;min-width:180px;">
     <select id="dealer" style="min-width:230px;"></select>
     <label class="muted">عدّ قديم بعد <input type="number" id="staleDays" min="1" value="30" style="width:70px;"> يوم</label>
   </div>
 </div>
  
 <div class="tabs" id="tabs">
-  <button type="button" class="secondary fbtn on" data-tab="t_all">👥 كل التجار</button>
-  <button type="button" class="secondary fbtn" data-tab="t_one">🧑‍💼 تاجر معيّن</button>
-  <button type="button" class="secondary fbtn" data-tab="t_count">✏ عدّ جديد</button>
-  <button type="button" class="secondary fbtn" data-tab="t_tools">⬇ تصدير</button>
+  <button type="button" class="secondary fbtn on" data-tab="t_all"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 20c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M16 6.5a3 3 0 0 1 0 6"/><path d="M17.5 15.5c2 .7 3.5 2.4 3.5 4.5"/></svg> كل التجار</button>
+  <button type="button" class="secondary fbtn" data-tab="t_one"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.7-3.3 3.3-5.2 6.5-5.2s5.8 1.9 6.5 5.2"/></svg>‍<svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h16V19H4z"/><path d="M9 8.5V6h6v2.5"/><path d="M4 13h16"/></svg> تاجر معيّن</button>
+  <button type="button" class="secondary fbtn" data-tab="t_count"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 9-9-3-3-9 9z"/><path d="M14 6l3 3"/></svg> عدّ جديد</button>
+  <button type="button" class="secondary fbtn" data-tab="t_tools"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> تصدير</button>
 </div>
  
 <!-- ============ كل التجار ============ -->
@@ -103,7 +103,7 @@
         <option value="uncounted">لسه ما اتعدّش</option>
         <option value="counted">المعدود بس</option>
       </select>
-      <button type="button" class="secondary" id="btnGoCount">✏ عدّ جديد للتاجر ده</button>
+      <button type="button" class="secondary" id="btnGoCount"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 9-9-3-3-9 9z"/><path d="M14 6l3 3"/></svg> عدّ جديد للتاجر ده</button>
     </div>
     <table class="cards">
       <thead><tr><th>الصنف</th><th>الفاميلي</th><th>آخر عدّ</th><th>تاريخه</th><th>العدّ السابق</th><th>التغيير</th><th>حركة بعد العدّ</th><th>مخزون تقديري</th><th>سيل إن (12 شهر)</th><th>سيل أوت (12 شهر)</th><th>الحالة</th></tr></thead>
@@ -112,20 +112,20 @@
     <p class="muted" id="oneEmpty" style="display:none">لا توجد أصناف مطابقة. سجّل أول عدّ من تبويب "عدّ جديد".</p>
     <p class="hint">حركة بعد العدّ = المسلَّم للتاجر بعد العدّ ناقص سيل أوت بعده. "رصيد صفر" = فرصة توريد. "تقديري صفر" = الحسبة بتقول خلص (يمكن العدّ قديم، عدّه تاني).</p>
   </div>
-  <details class="sec"><summary>📋 سجل العدّ</summary><div id="hist" style="margin-top:8px;"></div></details>
+  <details class="sec"><summary><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5H6v15.5h12V5h-2.5"/><path d="M8.5 4.5h7V7h-7z"/><path d="M9 11.5h6M9 15h6"/></svg> سجل العدّ</summary><div id="hist" style="margin-top:8px;"></div></details>
 </div>
  
 <!-- ============ عدّ جديد ============ -->
 <div class="panel" id="t_count">
   <div class="card">
-    <h2 id="cntTitle">✏ عدّ جديد</h2>
+    <h2 id="cntTitle"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 9-9-3-3-9 9z"/><path d="M14 6l3 3"/></svg> عدّ جديد</h2>
     <p class="muted">القايمة فيها الأصناف اللي اتعدّت أو اتورّدت أو اتباعت عند التاجر في آخر سنة. اكتب الكمية الفعلية اللي شفتها لكل صنف (الفاضي بيتخطى، وصفر معناه خلصان). لو عدّيت نفس الصنف في نفس اليوم، الجديد بيحل محل القديم.</p>
     <div class="row">
       <label class="f" style="max-width:170px;">تاريخ العدّ<input type="date" id="cntDate"></label>
       <label class="muted"><input type="checkbox" id="cntNeed"> المحتاج عدّ بس</label>
       <input type="text" id="cntAdd" list="skuList" placeholder="كود صنف تضيفه للعدّ" dir="ltr" style="min-width:170px;">
       <button type="button" class="secondary" id="cntAddBtn">+ إضافة صنف</button>
-      <button type="button" id="cntSave" disabled>💾 حفظ العدّ (0)</button>
+      <button type="button" id="cntSave" disabled><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11l3.5 3.5V19.5H5z"/><path d="M8 4.5v5h7v-5"/><path d="M8 19.5v-5h8v5"/></svg> حفظ العدّ (0)</button>
     </div>
     <datalist id="skuList"></datalist>
     <table class="cards">
@@ -134,21 +134,21 @@
     </table>
     <p class="muted" id="cntEmpty" style="display:none">لا توجد أصناف في القايمة. ضيف صنف بالكود من فوق، أو الصق العدّ من الأسفل.</p>
   </div>
-  <details class="sec"><summary>📥 لصق عدّ من إكسل (كود ← كمية)</summary>
+  <details class="sec"><summary><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M8 12l4 4 4-4"/><path d="M4 15v5h16v-5"/></svg> لصق عدّ من إكسل (كود <svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"/><path d="M11 6 5 12l6 6"/></svg> كمية)</summary>
     <p class="muted" style="margin-top:8px;">انسخ عمودين من إكسل (الكود ثم الكمية) والصق، سطر لكل صنف. بيتحفظ بتاريخ العدّ اللي فوق للتاجر المختار.</p>
     <textarea id="cntPaste" rows="5" style="width:100%;font-family:monospace;font-size:13px;" placeholder="مثال:&#10;EG01&#9;5&#10;EG02&#9;0"></textarea>
-    <button type="button" id="cntImport" style="margin-top:8px;">📥 استيراد العدّ</button>
+    <button type="button" id="cntImport" style="margin-top:8px;"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M8 12l4 4 4-4"/><path d="M4 15v5h16v-5"/></svg> استيراد العدّ</button>
   </details>
 </div>
  
 <!-- ============ تصدير ============ -->
 <div class="panel" id="t_tools">
   <div class="card">
-    <h2>⬇ تصدير Excel</h2>
+    <h2><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> تصدير Excel</h2>
     <p class="muted">التاجر المختار: شيت المخزون وشيت سجل العدّ. كل التجار: شيت ملخص وشيت بكل الأصناف المعدودة.</p>
     <div class="row">
-      <button type="button" id="btnExpOne">⬇ مخزون التاجر المختار</button>
-      <button type="button" class="secondary" id="btnExpAll">⬇ ملخص كل التجار</button>
+      <button type="button" id="btnExpOne"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> مخزون التاجر المختار</button>
+      <button type="button" class="secondary" id="btnExpAll"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> ملخص كل التجار</button>
     </div>
   </div>
 </div>
@@ -215,7 +215,7 @@ function renderAll() {
     <td data-label="آخر عدّ">${x.lastDate ? esc(x.lastDate) : '-'}</td><td data-label="عمر العدّ">${ageTxt(x.daysSince, sd)}</td>
     <td data-label="أصناف">${x.items || '-'}</td><td data-label="قطع">${x.hasCount ? fmt(x.units) : '-'}</td><td data-label="القيمة (صافي)">${x.hasCount ? fmt(x.valueNet) : '-'}</td>
     <td data-label="رصيدها صفر" class="${x.zeroItems ? 'bad' : ''}">${x.hasCount ? x.zeroItems : '-'}</td><td data-label="بتتباع ومفيش عدّ" class="${x.uncountedSelling ? 'warn' : ''}">${x.hasCount ? x.uncountedSelling : '-'}</td>
-    <td class="row-actions"><button class="secondary" data-open="${esc(x.customer.id)}">فتح</button><button class="secondary" data-visit="${esc(x.customer.id)}" title="شاشة الزيارة: الرصيد والفواتير والمخزون" aria-label="شاشة الزيارة">🧭 زيارة</button></td></tr>`).join('');
+    <td class="row-actions"><button class="secondary" data-open="${esc(x.customer.id)}">فتح</button><button class="secondary" data-visit="${esc(x.customer.id)}" title="شاشة الزيارة: الرصيد والفواتير والمخزون" aria-label="شاشة الزيارة"> زيارة</button></td></tr>`).join('');
 }
 $('allFlt').addEventListener('change', renderAll);
 $('allBody').addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (!b) return; selectDealer(b.dataset.open); openTab('t_one'); });
@@ -255,7 +255,7 @@ $('hist').addEventListener('click', (e) => {
   if (d) { const r = document.querySelector(`[data-detrow="${d.dataset.det}"]`); if (r) r.style.display = r.style.display === 'none' ? '' : 'none'; }
   else if (x) {
     if (!confirm(`هتمسح عدّ يوم ${x.dataset.delses} للتاجر ده نهائياً. تكمل؟`)) return;
-    const n = deleteCountSession(state.id, x.dataset.delses); alert(`تم مسح ${n} سطر عدّ ✅`); refresh();
+    const n = deleteCountSession(state.id, x.dataset.delses); alert(`تم مسح ${n} سطر عدّ `); refresh();
   }
 });
  
@@ -273,10 +273,10 @@ function countRows() {
   return rows.filter((r) => !need || r.status !== 'ok' || state.draft[r.productId] !== undefined || state.extra.includes(r.productId)).sort((a, b) => a.code.localeCompare(b.code));
 }
 function draftCount() { return Object.values(state.draft).filter((v) => v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0).length; }
-function updateSaveBtn() { const n = draftCount(), b = $('cntSave'); b.textContent = `💾 حفظ العدّ (${n})`; b.disabled = n === 0; }
+function updateSaveBtn() { const n = draftCount(), b = $('cntSave'); b.textContent = ` حفظ العدّ (${n})`; b.disabled = n === 0; }
 function renderCount() {
   const c = customers().find((x) => x.id === state.id);
-  $('cntTitle').textContent = c ? `✏ عدّ جديد — ${c.name}` : '✏ عدّ جديد';
+  $('cntTitle').textContent = c ? ` عدّ جديد — ${c.name}` : ' عدّ جديد';
   $('skuList').innerHTML = listProductCodes().map((s) => `<option value="${esc(s)}">`).join('');
   if (!state.id) { $('cntBody').innerHTML = ''; $('cntEmpty').style.display = 'block'; updateSaveBtn(); return; }
   const rows = countRows();
@@ -298,7 +298,7 @@ $('cntAddBtn').addEventListener('click', () => {
   const code = $('cntAdd').value.trim().toLowerCase(); if (!code) return;
   if (!state.id) { alert('اختار تاجر الأول'); return; }
   const p = getAll(STORAGE_KEYS.PRODUCTS).find((x) => (x.sku || '').trim().toLowerCase() === code);
-  if (!p) { alert('⚠ الكود ده مش موجود في الأصناف'); return; }
+  if (!p) { alert(' الكود ده مش موجود في الأصناف'); return; }
   if (countRows().some((r) => r.productId === p.id)) { alert('الصنف ده موجود في القايمة تحت'); }
   else state.extra.push(p.id);
   $('cntAdd').value = ''; renderCount();
@@ -309,8 +309,8 @@ $('cntSave').addEventListener('click', () => {
   try {
     const r = saveCount(state.id, entries, $('cntDate').value);
     state.draft = {}; state.extra = []; refresh();
-    alert(`تم حفظ عدّ ${r.saved} صنف ✅${r.replaced ? `\n(${r.replaced} صنف اتعدّ قبل كده في نفس اليوم واتستبدل)` : ''}`);
-  } catch (err) { alert('⚠ ' + err.message); }
+    alert(`تم حفظ عدّ ${r.saved} صنف ${r.replaced ? `\n(${r.replaced} صنف اتعدّ قبل كده في نفس اليوم واتستبدل)` : ''}`);
+  } catch (err) { alert(' ' + err.message); }
 });
 $('cntImport').addEventListener('click', () => {
   const box = $('cntPaste'); if (!box.value.trim()) { alert('الصق العدّ الأول'); return; }
@@ -318,18 +318,18 @@ $('cntImport').addEventListener('click', () => {
   try {
     const r = importCountText(state.id, box.value, $('cntDate').value);
     box.value = ''; refresh();
-    let msg = `تم استيراد عدّ ${r.saved} صنف ✅${r.replaced ? `\n${r.replaced} اتستبدل (اتعدّ في نفس اليوم)` : ''}`;
-    if (r.notFound.length) msg += `\n⚠ ${r.notFound.length} كود مش موجود: ${r.notFound.slice(0, 10).join('، ')}`;
-    if (r.bad.length) msg += `\n⚠ ${r.bad.length} سطر مش مفهوم: ${r.bad.slice(0, 5).join(' | ')}`;
+    let msg = `تم استيراد عدّ ${r.saved} صنف ${r.replaced ? `\n${r.replaced} اتستبدل (اتعدّ في نفس اليوم)` : ''}`;
+    if (r.notFound.length) msg += `\n ${r.notFound.length} كود مش موجود: ${r.notFound.slice(0, 10).join('، ')}`;
+    if (r.bad.length) msg += `\n ${r.bad.length} سطر مش مفهوم: ${r.bad.slice(0, 5).join(' | ')}`;
     alert(msg);
-  } catch (err) { alert('⚠ ' + err.message); }
+  } catch (err) { alert(' ' + err.message); }
 });
  
 // ---------- تصدير ----------
 function download(sheets, name, info) {
   const blob = buildXlsxMulti(sheets), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  alert(`تم السحب ✅ (${info})`);
+  alert(`تم السحب  (${info})`);
 }
 const ageOf = (d) => (d === null || d === undefined ? '' : d);
 $('btnExpOne').addEventListener('click', () => {

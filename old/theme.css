@@ -454,3 +454,9 @@ body.theme-dark .bar>span{background:var(--accent)}
   .panel{padding:14px 16px}
   h1{font-size:22px;margin-bottom:14px}
 }
+
+/* أيقونة SVG مضمّنة بدل الإيموجي */
+.ic{display:inline-block;vertical-align:-0.15em;margin-inline-end:.3em;flex:none;overflow:visible}
+
+/* مفيش إيموجي في القايمة، فالأيقونة الفاضية بتتشال بدل ما تبان نقطة */
+.nav-icon:empty{display:none}

@@ -465,3 +465,9 @@ body.theme-dark .bar>span{background:var(--accent)}
   margin:0;
 }
 body.nav-collapsed .nav-group-title{ display:none; }
+
+/* أيقونة SVG مضمّنة بدل الإيموجي */
+.ic{display:inline-block;vertical-align:-0.15em;margin-inline-end:.3em;flex:none;overflow:visible}
+
+/* مفيش إيموجي في القايمة، فالأيقونة الفاضية بتتشال بدل ما تبان نقطة */
+.nav-icon:empty{display:none}

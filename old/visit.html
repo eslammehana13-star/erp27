@@ -49,16 +49,16 @@
   nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
   @media (min-width: 1100px) { .card { padding: 14px 16px; } }
 </style>
-<link rel="stylesheet" href="theme.css">
-<script src="theme.js"></script>
+<link rel="stylesheet" href="theme.css?v=live4">
+<script src="theme.js?v=live9"></script>
 </head>
 <body>
 <nav>
-  <a href="index.html">🏠 الرئيسية</a>
-  <a href="visit.html" class="active">🧭 زيارة تاجر</a>
+  <a href="index.html"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a>
+  <a href="visit.html" class="active"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5 13 13l-4.5 2.5L11 11z"/></svg> زيارة تاجر</a>
 </nav>
 
-<h1>🧭 زيارة تاجر</h1>
+<h1><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5 13 13l-4.5 2.5L11 11z"/></svg> زيارة تاجر</h1>
 
 <div class="card">
   <div class="row">
@@ -71,36 +71,36 @@
       </select>
     </label>
     <label class="f" style="max-width:180px;">تاريخ الزيارة<input type="date" id="visitDate"></label>
-    <button type="button" class="secondary" id="btnPrint">🖨 طباعة ورقة الزيارة</button>
+    <button type="button" class="secondary" id="btnPrint"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V4h10v5"/><path d="M5 9h14v7h-3v4H8v-4H5z"/><path d="M8 13h8"/></svg> طباعة ورقة الزيارة</button>
   </div>
   <p class="muted" id="emptyHint">مفيش تجار مسجلين. ضيفهم من صفحة العملاء الأول.</p>
 </div>
 
 <div class="card">
-  <h2>👥 مين تزوره النهاردة</h2>
+  <h2><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 20c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M16 6.5a3 3 0 0 1 0 6"/><path d="M17.5 15.5c2 .7 3.5 2.4 3.5 4.5"/></svg> مين تزوره النهاردة</h2>
   <p class="muted">مرتّبين حسب الحاجة: مديونية متأخرة، مخزون ناقص، بيع بطيء، ونواقص الانتشار. دوس «افتح» عشان تشوف شاشة الزيارة.</p>
   <table id="todayTable">
     <thead><tr><th>التاجر</th><th>النوع</th><th>سبب الزيارة</th><th>هدف الزيارة</th><th></th></tr></thead>
     <tbody id="todayBody"></tbody>
   </table>
-  <p class="muted" id="todayEmpty" style="display:none">مفيش تجار محتاجين زيارة دلوقتي 🎉</p>
+  <p class="muted" id="todayEmpty" style="display:none">مفيش تجار محتاجين زيارة دلوقتي <svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4.5-11 6.5 6.5z"/><path d="M14 4.5v2M18.5 7l-1.5 1.5M20 12h-2M16.5 3.5l.7 1.6"/></svg></p>
 </div>
 
 <div class="card">
-  <h2>🎯 حالة الزيارة</h2>
+  <h2><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg> حالة الزيارة</h2>
   <div class="status-grid" id="statusGrid"></div>
   <div class="goal" id="goalBox"></div>
 </div>
 
 <div class="card" id="typeCard">
-  <h2 id="typeTitle">📊 تفاصيل حسب نوع التاجر</h2>
+  <h2 id="typeTitle"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V13M9 20V9M14 20V15M19 20V6"/><path d="M3 20h18"/></svg> تفاصيل حسب نوع التاجر</h2>
   <div id="typeBody"></div>
 </div>
 
 <div class="kpis" id="kpis"></div>
 
 <div class="card">
-  <h2>🧾 آخر الفواتير</h2>
+  <h2><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7h17v10h-17z"/><path d="M7 11.5h6M7 14h4"/><path d="M15.5 13.5l1.5 1.5 3-3"/></svg> آخر الفواتير</h2>
   <table id="invTable">
     <thead><tr><th>التاريخ</th><th>رقم الفاتورة</th><th>رقم الطلبية</th><th>الحالة</th><th>أصناف</th><th>الإجمالي</th></tr></thead>
     <tbody id="invBody"></tbody>
@@ -109,27 +109,27 @@
 </div>
 
 <div class="card">
-  <h2>🛒 أصناف محتاجة أوردر</h2>
+  <h2><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.5" cy="18.5" r="1.6"/><circle cx="17" cy="18.5" r="1.6"/><path d="M3.5 5h2.5l2.5 9h10l2-7H7"/></svg> أصناف محتاجة أوردر</h2>
   <p class="muted">الأصناف اللي مخزونها التقديري عند التاجر صفر أو خلصت، أو بتتباع عنده ومفيش لها عدّ. الكمية المقترحة = متوسط السيل أوت الشهري (آخر سنة) بحد أدنى 1، وبتتعدّل قبل النسخ.</p>
   <table id="needTable">
     <thead><tr><th>الكود</th><th>الصنف</th><th>آخر عدّ</th><th>مخزون تقديري</th><th>سيل أوت (سنة)</th><th>الكمية المقترحة</th></tr></thead>
     <tbody id="needBody"></tbody>
   </table>
-  <p class="muted" id="needEmpty" style="display:none">مفيش أصناف محتاجة أوردر للتاجر ده 🎉</p>
+  <p class="muted" id="needEmpty" style="display:none">مفيش أصناف محتاجة أوردر للتاجر ده <svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4.5-11 6.5 6.5z"/><path d="M14 4.5v2M18.5 7l-1.5 1.5M20 12h-2M16.5 3.5l.7 1.6"/></svg></p>
   <div class="row" style="margin-top:10px;">
-    <button type="button" class="secondary" id="btnCopyList">📋 نسخ القايمة (كود + كمية)</button>
-    <a href="invoices.html" style="text-decoration:none;"><button type="button">➕ فاتورة جديدة</button></a>
+    <button type="button" class="secondary" id="btnCopyList"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5H6v15.5h12V5h-2.5"/><path d="M8.5 4.5h7V7h-7z"/><path d="M9 11.5h6M9 15h6"/></svg> نسخ القايمة (كود + كمية)</button>
+    <a href="invoices.html" style="text-decoration:none;"><button type="button"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> فاتورة جديدة</button></a>
   </div>
 </div>
 
 <div class="card">
-  <h2>📝 ملاحظة بعد الزيارة</h2>
+  <h2><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 9-9-3-3-9 9z"/><path d="M14 6l3 3"/></svg> ملاحظة بعد الزيارة</h2>
   <div class="row">
     <label class="f" style="min-width:100%;">اللي اتفق عليه في الزيارة<textarea id="noteText" rows="3" placeholder="مثال: طلب 20 بوتاجاز 5 شعلة، طلب تأجيل تحصيل شيك 30 يوم، ركّب بانر العرض..."></textarea></label>
   </div>
   <div class="row">
     <label class="f" style="max-width:180px;">التاريخ<input type="date" id="noteDate"></label>
-    <button type="button" id="btnSaveNote">💾 حفظ الملاحظة</button>
+    <button type="button" id="btnSaveNote"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11l3.5 3.5V19.5H5z"/><path d="M8 4.5v5h7v-5"/><path d="M8 19.5v-5h8v5"/></svg> حفظ الملاحظة</button>
   </div>
   <div id="notesList" style="margin-top:10px;"></div>
 </div>
@@ -268,13 +268,13 @@ function dealerStatus(id) {
   else if (balance < 0) { debtTone = 'ok'; debtValue = 'ليه رصيد'; debtSub = `${fmt(-balance)} ليه`; }
 
   let goal, why;
-  if (balance > 0 && (overdue > 0 || overLimit)) { goal = '💰 تحصيل'; why = overLimit ? 'الرصيد فوق الحد الائتماني — لمّ الفلوس قبل أي أوردر جديد' : `عليه ${fmt(overdue)} متأخر أكثر من 30 يوم`; }
-  else if (need.length || (coverMonths !== null && coverMonths < 1)) { goal = '🛒 أوردر'; why = need.length ? `${need.length} ${need.length === 1 ? 'صنف محتاج' : 'أصناف محتاجة'} بضاعة عنده` : 'بيبيع أسرع من المخزون اللي عنده'; }
-  else if (counted.length && sellOutTotal === 0 && estTotal > 0) { goal = '📤 تحريك سيل أوت'; why = 'مفيش سيل أوت مسجل خالص — لازم يبدأ يتسجل أو تتحرك البضاعة القاعدة'; }
-  else if (coverMonths !== null && coverMonths > 3) { goal = '📤 تحريك سيل أوت'; why = `بضاعة قاعدة ${coverMonths.toFixed(1)} شهر — رتّب عرض أو نقل بضاعة`; }
-  else if (balance > 0) { goal = '💰 تحصيل'; why = `عليه ${fmt(balance)} جوّه المدة — اتفق على موعد السداد`; }
-  else if (!counted.length) { goal = '📋 عدّ مخزون'; why = 'مفيش عدّ حديث — اعمل عدّ قبل أي قرار'; }
-  else { goal = '👋 متابعة عادية'; why = 'المخزون والبيع والحساب في وضع طبيعي'; }
+  if (balance > 0 && (overdue > 0 || overLimit)) { goal = ' تحصيل'; why = overLimit ? 'الرصيد فوق الحد الائتماني — لمّ الفلوس قبل أي أوردر جديد' : `عليه ${fmt(overdue)} متأخر أكثر من 30 يوم`; }
+  else if (need.length || (coverMonths !== null && coverMonths < 1)) { goal = ' أوردر'; why = need.length ? `${need.length} ${need.length === 1 ? 'صنف محتاج' : 'أصناف محتاجة'} بضاعة عنده` : 'بيبيع أسرع من المخزون اللي عنده'; }
+  else if (counted.length && sellOutTotal === 0 && estTotal > 0) { goal = ' تحريك سيل أوت'; why = 'مفيش سيل أوت مسجل خالص — لازم يبدأ يتسجل أو تتحرك البضاعة القاعدة'; }
+  else if (coverMonths !== null && coverMonths > 3) { goal = ' تحريك سيل أوت'; why = `بضاعة قاعدة ${coverMonths.toFixed(1)} شهر — رتّب عرض أو نقل بضاعة`; }
+  else if (balance > 0) { goal = ' تحصيل'; why = `عليه ${fmt(balance)} جوّه المدة — اتفق على موعد السداد`; }
+  else if (!counted.length) { goal = ' عدّ مخزون'; why = 'مفيش عدّ حديث — اعمل عدّ قبل أي قرار'; }
+  else { goal = ' متابعة عادية'; why = 'المخزون والبيع والحساب في وضع طبيعي'; }
 
   return { stockTone, stockValue, stockSub, sellTone, sellValue, sellSub, debtTone, debtValue, debtSub, goal, why,
     balance, overdue, overLimit, needCount: need.length, coverMonths, counted: counted.length };
@@ -286,9 +286,9 @@ function renderStatus(id) {
   const basisCount = stockRows(id).filter((r) => r.est !== null).length;
   if (st.coverMonths !== null) st.sellSub += ` — على ${basisCount} صنف معاهم عدّ`;
   $('statusGrid').innerHTML = [
-    tile('📦 المخزون عند التاجر', st.stockTone, st.stockValue, st.stockSub),
-    tile('⚡ سرعة البيع (سيل أوت)', st.sellTone, st.sellValue, st.sellSub),
-    tile('💵 المديونية', st.debtTone, st.debtValue, st.debtSub),
+    tile(' المخزون عند التاجر', st.stockTone, st.stockValue, st.stockSub),
+    tile(' سرعة البيع (سيل أوت)', st.sellTone, st.sellValue, st.sellSub),
+    tile(' المديونية', st.debtTone, st.debtValue, st.debtSub),
   ].join('');
   $('goalBox').innerHTML = `هدف الزيارة المقترح: ${st.goal}<span class="why">${st.why}</span>`;
 }
@@ -308,10 +308,10 @@ function renderType(id) {
   const type = dealerTypeOf(id);
   $('dealerType').value = type;
   const body = $('typeBody');
-  if (!id) { $('typeTitle').textContent = '📊 تفاصيل حسب نوع التاجر'; body.innerHTML = '<p class="muted">اختار تاجر.</p>'; return; }
+  if (!id) { $('typeTitle').textContent = ' تفاصيل حسب نوع التاجر'; body.innerHTML = '<p class="muted">اختار تاجر.</p>'; return; }
 
   if (type === 'big') {
-    $('typeTitle').textContent = '📊 تاجر كبير — الحجم مقابل التارجت';
+    $('typeTitle').textContent = ' تاجر كبير — الحجم مقابل التارجت';
     const year = Number($('visitDate').value.slice(0, 4)) || new Date().getFullYear();
     const p = getDealerTargetProgress(id, year);
     if (!p.hasTargets) { body.innerHTML = `<p class="muted">مفيش تارجت محدد للتاجر ده في ${year} — حدده من صفحة «تارجت التجار» عشان تشوف الحجم مقابل المستهدف.</p>`; return; }
@@ -325,19 +325,19 @@ function renderType(id) {
       slab ? k('الباقي على الـSlab', fmt(slab.remaining), slab.remaining > 0 ? 'bad' : 'ok') : '',
       slab && slab.requiredPerMonth !== null ? k('المطلوب شهريًا', fmt(slab.requiredPerMonth)) : '',
     ].join('')}</div>
-    <p class="muted">التارجت محسوب على المسلَّم للتاجر (Sell-in) مش على السيل أوت. المعدل الشهري الحالي ${fmt(p.runRate)}${slab && slab.requiredPerMonth ? ` — ${p.runRate >= slab.requiredPerMonth ? 'ماشي في السكة ✅' : 'أقل من المطلوب ⚠'}` : ''}${p.cookers.annual ? ` — بوتاجازات: ${fmt(p.cookers.achieved)} من ${fmt(p.cookers.annual)}` : ''}</p>`;
+    <p class="muted">التارجت محسوب على المسلَّم للتاجر (Sell-in) مش على السيل أوت. المعدل الشهري الحالي ${fmt(p.runRate)}${slab && slab.requiredPerMonth ? ` — ${p.runRate >= slab.requiredPerMonth ? 'ماشي في السكة ' : 'أقل من المطلوب '}` : ''}${p.cookers.annual ? ` — بوتاجازات: ${fmt(p.cookers.achieved)} من ${fmt(p.cookers.annual)}` : ''}</p>`;
     return;
   }
 
   if (type === 'spread') {
-    $('typeTitle').textContent = '🧩 تاجر انتشار — العائلات والموديلات الناقصة';
+    $('typeTitle').textContent = ' تاجر انتشار — العائلات والموديلات الناقصة';
     const all = getFamilies();
     const carried = carriedFamilies(id);
     const missing = all.filter((f) => !carried.has(f));
     const prods = getActiveProducts();
     const missingProds = prods.filter((pr) => missing.includes(productFamily(pr.category)));
     const famWord = (n) => (n === 1 ? 'عائلة' : 'عائلات'), modWord = (n) => (n === 1 ? 'موديل' : 'موديلات');
-    const head = `<p class="muted">بياخد ${carried.size} ${famWord(carried.size)} من ${all.length}${missing.length ? ` — ناقصه ${missing.length} ${famWord(missing.length)} (${missingProds.length} ${modWord(missingProds.length)})` : ' — بياخد كل العائلات ✅'}</p>`;
+    const head = `<p class="muted">بياخد ${carried.size} ${famWord(carried.size)} من ${all.length}${missing.length ? ` — ناقصه ${missing.length} ${famWord(missing.length)} (${missingProds.length} ${modWord(missingProds.length)})` : ' — بياخد كل العائلات '}</p>`;
     if (!missing.length) { body.innerHTML = head; return; }
     const rows = missing.slice(0, 12).map((f) => {
       const famProds = missingProds.filter((pr) => productFamily(pr.category) === f);
@@ -348,7 +348,7 @@ function renderType(id) {
     return;
   }
 
-  $('typeTitle').textContent = '📊 تفاصيل حسب نوع التاجر';
+  $('typeTitle').textContent = ' تفاصيل حسب نوع التاجر';
   body.innerHTML = '<p class="muted">حدّد نوع التاجر من فوق: «تاجر كبير» لو الشغل عليه بالحجم والتارجت، أو «تاجر انتشار» لو بيفرّش الموديلات والعائلات.</p>';
 }
 
@@ -396,7 +396,7 @@ function renderToday() {
       if (missing > 0) { score += 2; reasons.push(`${missing} ${missing === 1 ? 'عائلة ناقصة' : 'عائلات ناقصة'}`); }
       if (age === null) { score += 1; reasons.push('مفيش عدّ'); }
       else if (age > 30) { score += 1; reasons.push(`آخر عدّ ${age} يوم`); }
-      const goal = overLimit || balance > 0 ? '💰 تحصيل' : zeroItems > 0 ? '🛒 أوردر' : missing > 0 ? '📤 تحريك سيل أوت' : '👋 متابعة';
+      const goal = overLimit || balance > 0 ? ' تحصيل' : zeroItems > 0 ? ' أوردر' : missing > 0 ? ' تحريك سيل أوت' : ' متابعة';
       return { c, score, reasons, goal };
     })
     .filter((x) => x.score > 0)
@@ -441,7 +441,7 @@ $('dealerType').addEventListener('change', () => {
     updateCustomer(dealerId, { dealerType: v });
     renderType(dealerId);
   } catch (e) {
-    alert('⚠ ' + e.message);
+    alert(' ' + e.message);
   }
 });
 
@@ -461,7 +461,7 @@ $('btnCopyList').addEventListener('click', async () => {
   const text = lines.join('\n');
   try {
     await navigator.clipboard.writeText(text);
-    alert(`اتنسخت ${lines.length} صنف (كود + كمية) ✅\nالصقها في تبويب اللصق في صفحة الفواتير.`);
+    alert(`اتنسخت ${lines.length} صنف (كود + كمية) \nالصقها في تبويب اللصق في صفحة الفواتير.`);
   } catch (e) {
     alert('المتصفح منع النسخ — القايمة:\n' + text);
   }
@@ -475,9 +475,9 @@ $('btnSaveNote').addEventListener('click', () => {
     addVisitNote(dealerId, text, $('noteDate').value);
     $('noteText').value = '';
     renderNotes(dealerId);
-    alert('اتحفظت الملاحظة ✅');
+    alert('اتحفظت الملاحظة ');
   } catch (e) {
-    alert('⚠ ' + e.message);
+    alert(' ' + e.message);
   }
 });
 

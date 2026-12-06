@@ -26,10 +26,10 @@ export function loadAnalytics(ui) {
   };
 }
 
-/** ← { sheets, fileName } لملف Excel (أرقام صافي ÷1.14) */
+/**  { sheets, fileName } لملف Excel (أرقام صافي ÷1.14) */
 export function buildAnalyticsReport(d) {
   const r = d.ov.range, g = (x) => x.label;
-  const head = [['تقرير تحليل المبيعات', r.label], ['المقارنة بـ', `${r.prevFrom} ← ${r.prevTo}`], ['أساس القيم', 'صافي بعد خصم التاجر ÷1.14'], ['تاريخ السحب', today()], []];
+  const head = [['تقرير تحليل المبيعات', r.label], ['المقارنة بـ', `${r.prevFrom}  ${r.prevTo}`], ['أساس القيم', 'صافي بعد خصم التاجر ÷1.14'], ['تاريخ السحب', today()], []];
   const c = d.ov.current, p = d.ov.previous;
   const sum = [...head, ['المؤشر', 'الفترة الحالية', 'الفترة المقارنة', 'النمو'],
     ['المبيعات (صافي)', c.value, p.value, g(d.ov.growth.value)], ['الكمية (قطع)', c.qty, p.qty, g(d.ov.growth.qty)], ['تجار نشطين', c.customers, p.customers, g(d.ov.growth.customers)],

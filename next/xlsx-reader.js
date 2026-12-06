@@ -1,6 +1,6 @@
 /**
  * قارئ ملفات Excel (.xlsx) من غير مكتبات: بيفك الـzip بـDecompressionStream (موجود في كل المتصفحات الحديثة) ويقرا الشيتات.
- * readXlsx(arrayBuffer) ← { sheets: [{ name, rows }] } حيث rows مصفوفة صفوف، كل صف مصفوفة خلايا:
+ * readXlsx(arrayBuffer)  { sheets: [{ name, rows }] } حيث rows مصفوفة صفوف، كل صف مصفوفة خلايا:
  * نص، أو رقم، أو تاريخ بصيغة 'YYYY-MM-DD' (لو الخلية منسقة كتاريخ)، أو '' للفاضي.
  */
 async function inflateRaw(bytes) {

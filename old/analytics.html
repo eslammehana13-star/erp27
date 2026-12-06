@@ -29,13 +29,13 @@
   ul.sum { margin: 0; padding-inline-start: 18px; font-size: 14px; line-height: 1.9; }
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
 </style>
-<link rel="stylesheet" href="theme.css">
-<script src="theme.js"></script>
+<link rel="stylesheet" href="theme.css?v=live4">
+<script src="theme.js?v=live9"></script>
 </head>
 <body>
-<nav><a href="index.html">🏠 الرئيسية</a><a href="analytics.html" class="active">📊 تحليل البيانات</a></nav>
+<nav><a href="index.html"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="analytics.html" class="active"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V13M9 20V9M14 20V15M19 20V6"/><path d="M3 20h18"/></svg> تحليل البيانات</a></nav>
 
-<h1>📊 تحليل البيانات</h1>
+<h1><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V13M9 20V9M14 20V15M19 20V6"/><path d="M3 20h18"/></svg> تحليل البيانات</h1>
 <p class="muted">مبيعات <b>صافي ÷1.14</b> بعد خصم التاجر والمرتجعات. المقارنة بنفس الفترة بالظبط في السنة اللي فاتت (YTD عادل).</p>
 
 <div class="card">
@@ -46,27 +46,27 @@
     <select id="f_sub" style="display:none;"></select>
     <span class="muted">أساس التاريخ</span>
     <select id="f_basis"><option value="delivery">تاريخ التسليم</option><option value="order">تاريخ الطلب</option></select>
-    <button type="button" id="btnExport">⬇ تقرير Excel</button>
+    <button type="button" id="btnExport"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> تقرير Excel</button>
   </div>
 </div>
 
 <div id="empty" class="card muted" style="display:none;">مفيش مبيعات في الفترة دي.</div>
 <div id="main">
   <div class="kpis" id="kpis"></div>
-  <div class="card"><h2>🧾 الملخص</h2><ul class="sum" id="summary"></ul><div id="quality"></div></div>
+  <div class="card"><h2><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7h17v10h-17z"/><path d="M7 11.5h6M7 14h4"/><path d="M15.5 13.5l1.5 1.5 3-3"/></svg> الملخص</h2><ul class="sum" id="summary"></ul><div id="quality"></div></div>
 
   <div class="tabs" id="tabs">
-    <button type="button" class="secondary fbtn on" data-tab="t_time">📅 الزمني</button>
-    <button type="button" class="secondary fbtn" data-tab="t_cust">👥 التجار</button>
-    <button type="button" class="secondary fbtn" data-tab="t_fam">📦 الفاميلي</button>
-    <button type="button" class="secondary fbtn" data-tab="t_prod">🛒 المنتجات</button>
-    <button type="button" class="secondary fbtn" data-tab="t_mov">🔄 الحركة (جدد / وقفوا)</button>
+    <button type="button" class="secondary fbtn on" data-tab="t_time"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5h15V20h-15z"/><path d="M4.5 10.5h15"/><path d="M8.5 4v4M15.5 4v4"/></svg> الزمني</button>
+    <button type="button" class="secondary fbtn" data-tab="t_cust"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 20c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M16 6.5a3 3 0 0 1 0 6"/><path d="M17.5 15.5c2 .7 3.5 2.4 3.5 4.5"/></svg> التجار</button>
+    <button type="button" class="secondary fbtn" data-tab="t_fam"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z"/><path d="M4 7.5 12 11.5l8-4"/><path d="M12 11.5v9"/></svg> الفاميلي</button>
+    <button type="button" class="secondary fbtn" data-tab="t_prod"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.5" cy="18.5" r="1.6"/><circle cx="17" cy="18.5" r="1.6"/><path d="M3.5 5h2.5l2.5 9h10l2-7H7"/></svg> المنتجات</button>
+    <button type="button" class="secondary fbtn" data-tab="t_mov"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3"/><path d="M17.5 4v3.5H14"/><path d="M6.5 20v-3.5H10"/></svg> الحركة (جدد / وقفوا)</button>
   </div>
 
   <div class="panel on" id="t_time"><div class="card"><table><thead><tr><th>الفترة</th><th>الحالي</th><th>المقارن</th><th>النمو</th><th>الكمية</th><th></th></tr></thead><tbody id="timeBody"></tbody></table></div></div>
-  <div class="panel" id="t_cust"><div class="card"><div class="row"><input type="search" id="custQ" placeholder="🔍 دور على تاجر..." style="flex:1;min-width:180px;"></div><table><thead><tr><th>#</th><th>التاجر</th><th>الحالي</th><th>المقارن</th><th>النمو</th><th>الكمية</th><th>الحالة</th></tr></thead><tbody id="custBody"></tbody></table></div></div>
+  <div class="panel" id="t_cust"><div class="card"><div class="row"><input type="search" id="custQ" placeholder=" دور على تاجر..." style="flex:1;min-width:180px;"></div><table><thead><tr><th>#</th><th>التاجر</th><th>الحالي</th><th>المقارن</th><th>النمو</th><th>الكمية</th><th>الحالة</th></tr></thead><tbody id="custBody"></tbody></table></div></div>
   <div class="panel" id="t_fam"><div class="card"><table><thead><tr><th>الفاميلي</th><th>الحالي</th><th>% من الإجمالي</th><th>المقارن</th><th>النمو</th><th>الكمية</th><th>التجار</th><th>الأصناف</th></tr></thead><tbody id="famBody"></tbody></table></div></div>
-  <div class="panel" id="t_prod"><div class="card"><div class="row"><input type="search" id="prodQ" placeholder="🔍 دور على صنف..." style="flex:1;min-width:180px;"></div><table><thead><tr><th>#</th><th>الصنف</th><th>الفاميلي</th><th>الحالي</th><th>المقارن</th><th>النمو</th><th>الكمية</th><th>ملاحظة</th></tr></thead><tbody id="prodBody"></tbody></table><p class="hint">أول 100 صنف حسب القيمة، والملف بيطلع بالكل.</p></div></div>
+  <div class="panel" id="t_prod"><div class="card"><div class="row"><input type="search" id="prodQ" placeholder=" دور على صنف..." style="flex:1;min-width:180px;"></div><table><thead><tr><th>#</th><th>الصنف</th><th>الفاميلي</th><th>الحالي</th><th>المقارن</th><th>النمو</th><th>الكمية</th><th>ملاحظة</th></tr></thead><tbody id="prodBody"></tbody></table><p class="hint">أول 100 صنف حسب القيمة، والملف بيطلع بالكل.</p></div></div>
   <div class="panel" id="t_mov"><div class="card" id="movBox"></div></div>
 </div>
 
@@ -112,13 +112,13 @@ function run() {
     + kpi('تجار وقفوا', `<span class="dn">${o.customerClassification.lost}</span>`, 'كانوا بيشتروا السنة اللي فاتت');
   $('summary').innerHTML = (o.summary.length ? o.summary : [`مفيش مقارنة متاحة (الفترة: ${o.range.label}).`]).map((s) => `<li>${esc(s)}</li>`).join('');
   const q = o.dataQuality;
-  $('quality').innerHTML = q.missingFamily || q.missingProduct ? `<div class="note">⚠ جودة البيانات: ${q.missingFamily} سطر من غير تصنيف، ${q.missingProduct} سطر لمنتج محذوف (من ${q.totalRecords} سطر).</div>` : '';
+  $('quality').innerHTML = q.missingFamily || q.missingProduct ? `<div class="note"> جودة البيانات: ${q.missingFamily} سطر من غير تصنيف، ${q.missingProduct} سطر لمنتج محذوف (من ${q.totalRecords} سطر).</div>` : '';
   const mx = Math.max(1, ...D.time.map((x) => Math.max(x.curValue, x.prevValue)));
   $('timeBody').innerHTML = D.time.map((x) => `<tr><td>${esc(x.label)}</td><td><b>${fmt(x.curValue)}</b></td><td>${fmt(x.prevValue)}</td><td>${gh(x.growth)}</td><td>${fmt(x.curQty)} / ${fmt(x.prevQty)}</td><td style="min-width:140px;"><div class="bar"><span style="width:${x.curValue / mx * 100}%"></span></div><div class="bar prev" style="margin-top:3px;"><span style="width:${x.prevValue / mx * 100}%"></span></div></td></tr>`).join('');
   const tot = c.value || 1;
   $('famBody').innerHTML = D.families.map((x) => `<tr><td>${esc(x.family)}</td><td><b>${fmt(x.curValue)}</b></td><td>${Math.round(x.curValue / tot * 1000) / 10}%</td><td>${fmt(x.prevValue)}</td><td>${gh(x.valueGrowth)}</td><td>${fmt(x.curQty)}</td><td>${x.customerCount}</td><td>${x.productCount}</td></tr>`).join('');
   const mv = (st, ttl, cls) => { const l = D.customers.filter((x) => x.status === st).sort((a, b) => Math.abs(b.curValue - b.prevValue) - Math.abs(a.curValue - a.prevValue)); return `<h2 class="${cls}">${ttl} (${l.length})</h2>${l.length ? `<table><thead><tr><th>التاجر</th><th>الحالي</th><th>المقارن</th></tr></thead><tbody>${l.map((x) => `<tr><td>${esc(x.name)}</td><td>${fmt(x.curValue)}</td><td>${fmt(x.prevValue)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">لا يوجد.</p>'}`; };
-  $('movBox').innerHTML = mv('جديد', '🆕 تجار جدد', 'up') + '<br>' + mv('فقدناه', '🚫 تجار وقفوا', 'dn');
+  $('movBox').innerHTML = mv('جديد', ' تجار جدد', 'up') + '<br>' + mv('فقدناه', ' تجار وقفوا', 'dn');
   renderCust(); renderProd();
 }
 function renderCust() {
@@ -137,7 +137,7 @@ $('btnExport').addEventListener('click', () => {
   if (!D) return;
   const r = buildAnalyticsReport(D), blob = buildXlsxMulti(r.sheets), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = r.fileName; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  alert(`تم سحب التقرير ✅ (${r.sheets.length} شيت)`);
+  alert(`تم سحب التقرير  (${r.sheets.length} شيت)`);
 });
 
 initFilters(); fillSub(); run();

@@ -2,7 +2,7 @@ if (location.protocol === 'file:') {
   document.addEventListener('DOMContentLoaded', () => {
     const d = document.createElement('div');
     d.style.cssText = 'background:#FFF3CD;border:2px solid #FFB100;border-radius:14px;padding:12px;margin-bottom:14px;font-weight:700';
-    d.textContent = '⚠ الصفحة مفتوحة كملف مباشر، والمتصفح بيمنع تشغيل الـ modules كده. شغّل المجلد بسيرفر محلي (مثلاً: python -m http.server) أو ارفعه على استضافة.';
+    d.textContent = ' الصفحة مفتوحة كملف مباشر، والمتصفح بيمنع تشغيل الـ modules كده. شغّل المجلد بسيرفر محلي (مثلاً: python -m http.server) أو ارفعه على استضافة.';
     document.body.prepend(d);
   });
 }
@@ -31,9 +31,9 @@ if (location.protocol === 'file:') {
     }
 
     const kind = type || (
-      /✅/.test(s)
+      /تم|اتحفظ|نجح|خلص|اتسجل|اتظبط|اتضاف|اتحذف/.test(s)
         ? 'ok'
-        : /⚠|⛔|مينفعش|لازم|اكتب|الصق|أدخل|اختار|أضف|حدد/.test(s)
+        : /مينفعش|لازم|اكتب|الصق|أدخل|اختار|أضف|حدد|تعذّر|مقدرتش|غلط|خطأ/.test(s)
           ? 'warn'
           : 'info'
     );
@@ -48,7 +48,7 @@ if (location.protocol === 'file:') {
     const x = document.createElement('button');
     x.type = 'button';
     x.className = 'toast-x';
-    x.textContent = '✕';
+    x.textContent = '\u00d7';
 
     const close = () => {
       t.classList.add('out');
@@ -85,21 +85,21 @@ if (location.protocol === 'file:') {
 
     // ===== قايمة التنقل المركزية: نفس الصفحات ونفس ترتيبها =====
     const NAV = [
-      ['index.html', '🏠 الرئيسية'],
-      ['invoices.html', '📄 الفواتير'],
-      ['customers.html', '💰 العملاء'],
-      ['inventory.html', '📦 المخزون'],
-      ['dealer-targets.html', '🎯 تارجت التجار'],
-      ['targets.html', '🎯 نسبة التحقيق'],
-      ['analytics.html', '📊 تحليل البيانات'],
-      ['dealer360.html', '🧑‍💼 تاجر 360'],
-      ['manager.html', '📈 لوحة المدير'],
-      ['promos.html', '🏷 العروض'],
-      ['dealer-stock.html', '🏬 مخزون التجار'],
-      ['visit.html', '🧭 زيارة تاجر'],
-      ['checks.html', '🧾 الشيكات'],
-      ['sellout.html', '📤 سيل أوت'],
-      ['supply.html', '🚚 الإمداد']
+      ['index.html', ' الرئيسية'],
+      ['invoices.html', ' الفواتير'],
+      ['customers.html', ' العملاء'],
+      ['inventory.html', ' المخزون'],
+      ['dealer-targets.html', ' تارجت التجار'],
+      ['targets.html', ' نسبة التحقيق'],
+      ['analytics.html', ' تحليل البيانات'],
+      ['dealer360.html', '‍ تاجر 360'],
+      ['manager.html', ' لوحة المدير'],
+      ['promos.html', ' العروض'],
+      ['dealer-stock.html', ' مخزون التجار'],
+      ['visit.html', ' زيارة تاجر'],
+      ['checks.html', ' الشيكات'],
+      ['sellout.html', ' سيل أوت'],
+      ['supply.html', ' الإمداد']
     ];
 
     const here = (
@@ -109,32 +109,32 @@ if (location.protocol === 'file:') {
     nav.querySelectorAll(':scope > a').forEach((a) => a.remove());
 
     const iconFor = {
-      'index.html': '🏠',
-      'invoices.html': '📄',
-      'customers.html': '💰',
-      'inventory.html': '📦',
-      'dealer-targets.html': '🎯',
-      'targets.html': '🎯',
-      'analytics.html': '📊',
-      'dealer360.html': '🧑‍💼',
-      'manager.html': '📈',
-      'promos.html': '🏷️',
-      'dealer-stock.html': '🏬',
-      'visit.html': '🧭',
-      'checks.html': '🧾',
-      'sellout.html': '📤',
-      'supply.html': '🚚'
+      'index.html': '',
+      'invoices.html': '',
+      'customers.html': '',
+      'inventory.html': '',
+      'dealer-targets.html': '',
+      'targets.html': '',
+      'analytics.html': '',
+      'dealer360.html': '‍',
+      'manager.html': '',
+      'promos.html': '',
+      'dealer-stock.html': '',
+      'visit.html': '',
+      'checks.html': '',
+      'sellout.html': '',
+      'supply.html': ''
     };
 
     function decorateLink(a, href, label) {
       const icon = document.createElement('span');
       icon.className = 'nav-icon';
       icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = iconFor[href] || '•';
+      icon.textContent = iconFor[href] || '';
 
       const text = document.createElement('span');
       text.className = 'nav-label';
-      text.textContent = label;
+      text.textContent = String(label || '').trim();
 
       a.textContent = '';
       a.append(icon, text);
@@ -212,7 +212,7 @@ if (location.protocol === 'file:') {
       const moreIcon = document.createElement('span');
       moreIcon.className = 'nav-icon';
       moreIcon.setAttribute('aria-hidden', 'true');
-      moreIcon.textContent = '☷';
+      moreIcon.textContent = '';
 
       const moreLabel = document.createElement('span');
       moreLabel.className = 'nav-label';
@@ -246,12 +246,12 @@ if (location.protocol === 'file:') {
 
     tools.innerHTML =
       '<button type="button" class="nav-tool" id="navBackup" title="تنزيل نسخة احتياطية من كل البيانات">' +
-        '<span class="tool-icon" aria-hidden="true">⬇</span>' +
+        '<span class="tool-icon" aria-hidden="true"></span>' +
         '<span class="nav-tool-text">نسخة احتياطية</span>' +
       '</button>' +
 
       '<button type="button" class="nav-tool" id="navRestore" title="استعادة نسخة احتياطية">' +
-        '<span class="tool-icon" aria-hidden="true">⬆</span>' +
+        '<span class="tool-icon" aria-hidden="true"></span>' +
         '<span class="nav-tool-text">استعادة</span>' +
       '</button>' +
 
@@ -276,7 +276,7 @@ if (location.protocol === 'file:') {
       const icon = themeButton.querySelector('.tool-icon');
       const label = themeButton.querySelector('.nav-tool-text');
 
-      icon.textContent = dark ? '☀' : '◐';
+      icon.textContent = dark ? '' : '◐';
       label.textContent = dark ? 'الوضع الفاتح' : 'الوضع الداكن';
 
       themeButton.title = dark
@@ -319,7 +319,7 @@ if (location.protocol === 'file:') {
       async () => {
         try {
           (await load()).downloadBackup();
-          toast('تم تنزيل النسخة الاحتياطية ✅');
+          toast('تم تنزيل النسخة الاحتياطية ');
         } catch (e) {
           nativeAlert('تعذّر تنزيل النسخة الاحتياطية');
         }
@@ -348,9 +348,9 @@ if (location.protocol === 'file:') {
 
         if (r.ok && (r.added || r.voids)) {
           toast(
-            '📤 اتسحب ' +
+            ' اتسحب ' +
             r.added +
-            ' عملية جديدة من شيت البروموتر ✅'
+            ' عملية جديدة من شيت البروموتر '
           );
 
           window.dispatchEvent(
@@ -383,12 +383,12 @@ if (location.protocol === 'file:') {
           const mod = await load();
 
           if (mod.importBackup(JSON.parse(reader.result))) {
-            toast('تم استعادة النسخة الاحتياطية بنجاح ✅');
+            toast('تم استعادة النسخة الاحتياطية بنجاح ');
 
             setTimeout(() => location.reload(), 900);
           }
         } catch (err) {
-          toast('⚠ ملف غير صالح');
+          toast(' ملف غير صالح');
         }
 
         fileInput.value = '';

@@ -39,17 +39,17 @@
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
   nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
 </style>
-<link rel="stylesheet" href="theme.css?v=lock2">
-<script src="theme.js?v=lock2"></script>
+<link rel="stylesheet" href="theme.css?v=live4">
+<script src="theme.js?v=live9"></script>
 </head>
 <body>
 <nav>
-  <a href="index.html">🏠 الرئيسية</a>
-  <a href="promos.html">🏷 العروض</a>
-  <a href="price-protection.html" class="active">🛡 حماية السعر</a>
+  <a href="index.html"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a>
+  <a href="promos.html"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 3.5H20v7.5l-9 9-7.5-7.5z"/><circle cx="16.5" cy="7" r="1.4"/></svg> العروض</a>
+  <a href="price-protection.html" class="active"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 19 6v6c0 4-3 7-7 8.5-4-1.5-7-4.5-7-8.5V6z"/><path d="M9 12l2 2 4-4"/></svg> حماية السعر</a>
 </nav>
 
-<h1>🛡 حماية السعر</h1>
+<h1><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 19 6v6c0 4-3 7-7 8.5-4-1.5-7-4.5-7-8.5V6z"/><path d="M9 12l2 2 4-4"/></svg> حماية السعر</h1>
 <p class="hint">لكل تاجر ولكل صنف في عرض: مخزونه أول يوم العرض، ومطالبته، والمستحق = الأقل بينهم. كده محدش يقدر يطالب بأكتر من اللي كان عنده فعلاً.</p>
 
 <div class="rule" id="ruleBox">قاعدة الحساب: فرق السعر الكامل لكل قطعة × الكمية المستحقة، والكمية المستحقة = الأقل بين الكمية اللي بتكتبها ومخزون التاجر أول يوم العرض.</div>
@@ -57,7 +57,7 @@
 <div class="card">
   <div class="row">
     <label class="f" style="min-width:260px;">العرض<select id="promoPick"></select></label>
-    <button type="button" class="secondary" id="btnPrint">🖨 طباعة</button>
+    <button type="button" class="secondary" id="btnPrint"><svg class="ic" width="1em" height="1em" style="vertical-align:-0.15em;margin-inline-end:.3em;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V4h10v5"/><path d="M5 9h14v7h-3v4H8v-4H5z"/><path d="M8 13h8"/></svg> طباعة</button>
   </div>
   <p class="muted" id="emptyHint" style="display:none;">مفيش عروض مسجّلة. ضيف عرض من صفحة العروض الأول (كود الصنف، من، إلى، سعر قبل، سعر العرض).</p>
 </div>
@@ -219,11 +219,11 @@ function render() {
       <td class="${r.comp ? 'ok' : 'muted'}">${r.comp === null ? '—' : f2(r.comp)}</td>
       <td>${r.flags.map((f) => `<span class="badge ${f.cls}">${esc(f.txt)}</span>`).join('')}</td>
     </tr>`).join('')}</tbody></table>
-    <p class="muted" style="margin-top:8px;">العرض: ${esc(p.sku)}${p.label ? ` — ${esc(p.label)}` : ''} · من ${esc(p.from)} لـ ${esc(p.to || 'مفتوح')} · ${d.product ? 'الصنف موجود في الكتالوج' : '⚠ الكود مش في الكتالوج'}</p>`;
+    <p class="muted" style="margin-top:8px;">العرض: ${esc(p.sku)}${p.label ? ` — ${esc(p.label)}` : ''} · من ${esc(p.from)} لـ ${esc(p.to || 'مفتوح')} · ${d.product ? 'الصنف موجود في الكتالوج' : ' الكود مش في الكتالوج'}</p>`;
 }
 
 const sel = document.getElementById('promoPick');
-sel.innerHTML = promos.length ? promos.map((p) => `<option value="${esc(p.id)}">${esc(p.sku)}${p.label ? ' — ' + esc(p.label) : ''} · ${esc(p.from)} ← ${esc(p.to || 'مفتوح')}</option>`).join('') : '<option value="">مفيش عروض</option>';
+sel.innerHTML = promos.length ? promos.map((p) => `<option value="${esc(p.id)}">${esc(p.sku)}${p.label ? ' — ' + esc(p.label) : ''} · ${esc(p.from)}  ${esc(p.to || 'مفتوح')}</option>`).join('') : '<option value="">مفيش عروض</option>';
 sel.value = state.promoId || '';
 sel.addEventListener('change', () => { state.promoId = sel.value; render(); });
 document.getElementById('btnPrint').addEventListener('click', () => window.print());
