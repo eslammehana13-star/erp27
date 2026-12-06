@@ -167,7 +167,7 @@ function compute() {
     if (eligible === 0) flags.push({ cls: '', txt: 'مفيش استحقاق' });
     const sourceText = heldAtStart === null
       ? (count ? `آخر جرد ${count.date} بعد بداية العرض` : 'مفيش جرد للصنف ده عند التاجر')
-      : `جرد ${count.date} = ${fmt(count.qty)} + استلم ${fmt(afterCountIn)} − باع ${fmt(afterCountOut)}`;
+      : `جرد ${String(count.date || '').slice(0, 10)} = ${fmt(count.qty)} + استلم ${fmt(afterCountIn)} − باع ${fmt(afterCountOut)}`;
     rows.push({
       name: c.name, code: c.code || '', countDate, countQty, afterCountIn, afterCountOut,
       heldAtStart, soldDuring, claimed, eligible, comp, basis, flags, sourceText
