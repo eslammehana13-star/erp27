@@ -108,7 +108,7 @@
   .ok-t { color: var(--ok); font-weight: 700; }
   .cc-row td { background: #F3ECFD; }
   .cc-badge { background: #E2D4F7; color: #4B2A82; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 10px; margin-inline-start: 4px; white-space: nowrap; }
-.trk label{display:block;font-size:10.5px;color:var(--muted,#5F6A73);margin-bottom:2px}.trk-in{width:100%;font-size:12px;padding:2px 5px}
+.trk{width:140px}.trk .trk-in{display:block;width:140px;min-width:0;box-sizing:border-box;font-size:12px;padding:3px 6px;margin:0 0 3px;height:26px}.trk .countdown{display:inline-block}
 </style>
 <link rel="stylesheet" href="theme.css?v=live1">
 <script src="preupdate-backup.js?v=1"></script>
@@ -938,9 +938,9 @@ function renderOrdersTable() {
             <button class="secondary" data-save-num="${o.id}">حفظ</button>
           </div>
         </td>
-        <td style="min-width:150px;">${(() => {
+        <td style="width:150px;max-width:150px;">${(() => {
           const late = o.etd && o.status !== 'delivered' && o.etd < localDay() ? Math.round((new Date(localDay()) - new Date(o.etd)) / 86400000) : 0;
-          return `<div class="trk"><label>Finance Release<input type="text" class="trk-in" data-trk="financeRelease" data-id="${o.id}" value="${esc(o.financeRelease || '')}"></label><label>Delivery No<input type="text" class="trk-in" data-trk="deliveryNo" data-id="${o.id}" value="${esc(o.deliveryNo || '')}"></label><label>ETD<input type="date" class="trk-in" data-trk="etd" data-id="${o.id}" value="${esc(o.etd || '')}"></label>${late ? `<span class="countdown expired">متأخر ${late} يوم</span>` : ''}</div>`;
+          return `<div class="trk"><input type="text" class="trk-in" placeholder="Finance Release" title="Finance Release" data-trk="financeRelease" data-id="${o.id}" value="${esc(o.financeRelease || '')}"><input type="text" class="trk-in" placeholder="Delivery No" title="Delivery No" data-trk="deliveryNo" data-id="${o.id}" value="${esc(o.deliveryNo || '')}"><input type="date" class="trk-in" title="ETD" data-trk="etd" data-id="${o.id}" value="${esc(o.etd || '')}">${late ? `<span class="countdown expired">متأخر ${late} يوم</span>` : ''}</div>`;
         })()}</td>
         <td>${o.deferred ? '<span class="countdown warn">⏳ مؤجّل</span>' : `<span class="countdown ${cdClass}">${cdLabel}</span>`}</td>
         <td><select class="status-select ${o.status || 'unconfirmed'}" data-order-status="${o.id}">${statusOptions(o.status || 'unconfirmed')}</select></td>
