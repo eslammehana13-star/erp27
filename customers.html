@@ -757,6 +757,26 @@ $('btnBulk').addEventListener('click', () => {
 });
 
 refresh();
+
+// ---------- لينك مباشر: ?c=<id> يفتح التاجر، و?f=over يفتح فلتر التعدّي — بيستخدمهم «تنبيهات النهاردة» في الرئيسية ----------
+(function deepLink() {
+  const q = new URLSearchParams(location.search);
+  const f = q.get('f');
+  if (f && [...$('custFilter').options].some((o) => o.value === f)) { $('custFilter').value = f; renderCustomers(); }
+  const id = q.get('c');
+  if (!id) return;
+  const c = getAll(STORAGE_KEYS.CUSTOMERS).find((x) => x.id === id);
+  if (!c) return;
+  openTab('t_cust');
+  $('custFilter').value = 'all';
+  $('custSearch').value = c.code || c.name;
+  renderCustomers();
+  let tr = $('custBody').querySelector(`tr[data-id="${CSS.escape(id)}"]`);
+  if (!tr) { $('custSearch').value = ''; renderCustomers(); tr = $('custBody').querySelector(`tr[data-id="${CSS.escape(id)}"]`); }
+  if (!tr) return;
+  tr.style.background = '#FFF4CC';
+  tr.scrollIntoView({ block: 'center' });
+})();
 </script>
 </body>
 </html>

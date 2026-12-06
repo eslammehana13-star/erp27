@@ -156,7 +156,7 @@ function render() {
     let act = '';
     if (c.status === 'holding') act = `<button class="secondary" data-ck="office" data-id="${esc(c.id)}">تسليم للمكتب</button><button class="secondary" data-ck="bank" data-id="${esc(c.id)}">إيداع بالبنك</button>`;
     else if (c.status === 'delivered_office' || c.status === 'deposited_bank') act = `<button data-ck="clear" data-id="${esc(c.id)}">تحصيل</button><button class="danger" data-ck="bounce" data-id="${esc(c.id)}">ارتجاع</button>`;
-    return `<tr><td>${esc(name(c.customerId))}</td><td>${esc(c.checkNumber || '-')}</td><td>${esc(c.bankName || '-')}</td><td>${fmt(c.amount)}</td>
+    return `<tr data-id="${esc(c.id)}"><td>${esc(name(c.customerId))}</td><td>${esc(c.checkNumber || '-')}</td><td>${esc(c.bankName || '-')}</td><td>${fmt(c.amount)}</td>
       <td class="${pd ? 'bad' : ''}">${esc(c.dueDate || '-')}${pd ? ' 🔴' : ''}</td><td>${c.deliveryType === 'bank' ? 'إيداع بالبنك' : 'تسليم بالمكتب'}</td>
       <td>${esc(c.deliveryDate || '-')}${c.actualDeliveryDate ? ` <span class="muted">✔ ${esc(localDay(c.actualDeliveryDate))}</span>` : ''}</td>
       <td><span class="badge ${esc(c.status)}">${esc(CK[c.status] || c.status)}</span></td>
@@ -215,6 +215,19 @@ $('btnExport').addEventListener('click', () => {
 });
 
 fillSelects(); render();
+
+// ---------- لينك مباشر: ?check=<id> يفتح الشيك نفسه (من تنبيهات النهاردة) ----------
+(function deepLink() {
+  const id = new URLSearchParams(location.search).get('check');
+  if (!id) return;
+  if (!getAll(STORAGE_KEYS.CHECKS).some((x) => x.id === id)) return;
+  $('f_status').value = 'all'; $('f_customer').value = ''; $('f_q').value = ''; $('f_from').value = ''; $('f_to').value = '';
+  render();
+  const tr = document.querySelector(`#body tr[data-id="${CSS.escape(id)}"]`);
+  if (!tr) return;
+  tr.style.background = '#FFF4CC';
+  tr.scrollIntoView({ block: 'center' });
+})();
 </script>
 </body>
 </html>

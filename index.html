@@ -38,6 +38,23 @@
   <div id="todayList" class="muted">بيتحسب…</div>
 </div>
 
+<div class="card" id="alertsCard">
+  <div class="row" style="justify-content:space-between;margin:0 0 8px;">
+    <h2 style="margin:0;">⏰ تنبيهات محتاجة تصرّف</h2>
+    <label class="muted" style="display:flex;gap:6px;align-items:center;font-weight:700;cursor:pointer;"><input type="checkbox" id="al_trade" checked> التجارة بس</label>
+  </div>
+  <div class="row" style="margin:0 0 6px;align-items:flex-end;">
+    <label class="muted">حد الائتمان %<br><input type="number" id="al_ratio" min="1" max="100" step="1" style="width:90px;"></label>
+    <label class="muted">قبل استحقاق الشيك (يوم)<br><input type="number" id="al_days" min="0" max="365" step="1" style="width:90px;"></label>
+    <label class="muted">شهور بدون شراء<br><input type="number" id="al_months" min="1" max="36" step="1" style="width:90px;"></label>
+    <button type="button" id="al_reset" class="secondary">رجّع الافتراضي</button>
+    <span class="muted" id="al_saved"></span>
+  </div>
+  <p class="muted" style="margin:0 0 10px;">الافتراضي: 85% من حد الائتمان · 7 أيام قبل استحقاق الشيك · 3 شهور بدون شراء. التلاتة ليك — عدّلهم واتحفظوا على جهازك، والتنبيه بيتحسب من الداتا اللي في البرنامج بس.</p>
+  <div id="al_summary"></div>
+  <div id="al_body"></div>
+</div>
+
 <div class="card">
   <div class="row" style="margin:0;justify-content:space-between;">
     <h1 style="margin:0;border:none;">أهلاً، إسلام مهنا 👋</h1>
@@ -201,6 +218,48 @@ $('btnReport').addEventListener('click', () => {
   alert(`تم سحب تقرير الشهر ✅ (${r.sheets.length} شيت)`);
 });
 render();
+</script>
+
+<script type="module">
+import { getTodayAlerts, getAlertSettings, setAlertSettings, ALERT_DEFAULTS } from './alerts.js?v=1';
+import { esc } from './erp-data-layer.js?v=fu11';
+const $a = (id) => document.getElementById(id);
+const fmtA = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+let alTrade = true;
+
+function paintAlertInputs(st) {
+  $a('al_ratio').value = st.creditRatio;
+  $a('al_days').value = st.checkDays;
+  $a('al_months').value = st.noBuyMonths;
+}
+function savedMsg(txt) {
+  $a('al_saved').textContent = txt;
+  clearTimeout(savedMsg._t);
+  savedMsg._t = setTimeout(() => { $a('al_saved').textContent = ''; }, 2500);
+}
+function renderAlerts() {
+  const A = getTodayAlerts({ tradeOnly: alTrade });
+  paintAlertInputs(A.settings);
+  const scopeNote = alTrade ? `التجارة بس${A.hidden ? ` — وفيه ${fmtA(A.hidden)} تنبيه برّه التجارة، شيل علامة «التجارة بس» تشوفهم` : ''}` : 'كل التجار';
+  $a('al_summary').innerHTML = (A.missing.length ? `<div class="alert danger-alert" style="margin-bottom:10px;"><strong>⚠ الداتا الناقصة:</strong><ul style="margin:6px 0 0;padding-inline-start:18px;">${A.missing.map((m) => `<li>${esc(m)}</li>`).join('')}</ul></div>` : '')
+    + `<p style="margin:0 0 4px;font-weight:700;">${A.total ? `${fmtA(A.total)} تنبيه` : '✅ مفيش تنبيهات النهاردة'} <span class="muted" style="font-weight:400;">— ${esc(scopeNote)}</span></p>`;
+  $a('al_body').innerHTML = A.groups.map((g) => `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px;">
+    <div style="font-weight:800;font-size:14px;">${g.label} <span class="muted" style="font-weight:400;">(${fmtA(g.items.length)})</span></div>
+    ${g.items.length ? `<ul style="margin:6px 0 0;padding-inline-start:18px;">${g.items.slice(0, 8).map((i) => `<li style="margin-bottom:5px;"><a href="${i.href}" style="color:inherit;text-decoration:none;"><b>${esc(i.name)}</b> — ${esc(i.text)} <span class="muted">↗</span></a></li>`).join('')}</ul>` : `<div class="muted" style="margin:4px 0 0;">${esc(g.empty)}</div>`}
+    ${g.items.length > 8 ? `<div class="muted" style="margin-top:4px;">… و${fmtA(g.items.length - 8)} كمان — <a href="${g.moreHref}">افتح الصفحة</a></div>` : ''}
+    ${alTrade && g.hidden ? `<div class="muted" style="margin-top:4px;">+ ${fmtA(g.hidden)} برّه التجارة</div>` : ''}
+  </div>`).join('');
+}
+$a('al_trade').addEventListener('change', (e) => { alTrade = e.target.checked; renderAlerts(); });
+[['al_ratio', 'creditRatio'], ['al_days', 'checkDays'], ['al_months', 'noBuyMonths']].forEach(([id, key]) => {
+  $a(id).addEventListener('change', () => {
+    setAlertSettings({ [key]: $a(id).value });
+    renderAlerts();
+    savedMsg('اتحفظ ✅');
+  });
+});
+$a('al_reset').addEventListener('click', () => { setAlertSettings({ ...ALERT_DEFAULTS }); renderAlerts(); savedMsg('رجعت للافتراضي ✅'); });
+renderAlerts();
 </script>
 
 <script type="module">
