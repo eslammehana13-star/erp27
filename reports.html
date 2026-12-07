@@ -42,6 +42,12 @@
     table { font-size: 12px; }
     thead { display: table-header-group; }
   }
+  tr.rowlink { cursor: pointer; }
+  tr.rowlink:hover td { background: #F7F9FA; }
+  tr.famrow td { font-weight: 700; }
+  tr.famitems details summary { cursor: pointer; font-size: 12.5px; }
+  tr.famitems table { margin: 6px 0 10px; font-size: 12.5px; }
+  tr.famitems table th { font-size: 11.5px; }
 </style>
 <link rel="stylesheet" href="theme.css?v=live4">
 <script src="preupdate-backup.js?v=1"></script>
@@ -98,14 +104,14 @@
 <p class="basis" id="basis"></p>
 
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getFamilies, getRangeReport, getTradeDealers } from './erp-data-layer.js?v=fu13';
+import { esc, initStorage, getAll, STORAGE_KEYS, getFamilies, getRangeReport, getTradeDealers, getDealerFamilyDetail, getDealerTotals, getSalesHistory } from './erp-data-layer.js?v=fu14';
 
 const $ = (id) => document.getElementById(id);
 const n0 = (v) => (Math.round(Number(v) || 0)).toLocaleString('en-US');
 const n2 = (v) => (Math.round((Number(v) || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const today = () => { const d = new Date(); const p = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 
-const S = { from: '', to: '', family: '', productId: '', dealerId: '', scope: 'trade', groupBy: 'dealer', sort: 'qty', dir: -1, zeros: true };
+const S = { from: '', to: '', family: '', productId: '', dealerId: '', scope: 'trade', groupBy: 'dealer', sort: 'qty', dir: -1, zeros: true, detail: '' };
 let TRADE = new Set();
 let CUSTOMERS = [], PRODUCTS = [];
 let LAST = null;
@@ -149,6 +155,13 @@ function scopeIds() {
 function compute() {
   const customerIds = scopeIds();
   const rep = getRangeReport({ from: S.from, to: S.to, family: S.family, productId: S.productId, customerIds, groupBy: S.groupBy });
+  // تاريخ المبيعات هو الأساس لتجميع التجار: أي شهر مالوش صفوف في التاريخ بيتحسب من الفواتير
+  if (S.groupBy === 'dealer' && getSalesHistory()) {
+    const t = getDealerTotals({ from: S.from, to: S.to, customerIds, family: S.family, productId: S.productId, vatRate: 14 });
+    rep.rows = t.rows;
+    rep.totals = { rows: t.rows.length, qty: t.totals.qty, gross: t.totals.gross, net: t.totals.net, orders: 0 };
+    rep.historical = true;
+  }
   let dealersCount = null;
   if (S.groupBy !== 'dealer') {
     const drep = getRangeReport({ from: S.from, to: S.to, family: S.family, productId: S.productId, customerIds, groupBy: 'dealer' });
@@ -186,7 +199,61 @@ function filtersText() {
   return { fam, itemTxt, dealerTxt };
 }
 
+/** تفصيل تاجر واحد: العائلات والأصناف، بنفس الفلاتر اللي اتحددت (الفترة والنطاق) */
+function renderDetail() {
+  const d = getDealerFamilyDetail({ customerId: S.detail, from: S.from, to: S.to, vatRate: 14 });
+  const name = (d.dealer.code ? d.dealer.code + ' — ' : '') + (d.dealer.name || '');
+  const period = `من ${S.from || 'البداية'} إلى ${S.to || 'النهارده'}`;
+  $('tblTitle').textContent = `تفصيل التاجر — ${d.dealer.name || d.dealer.code || ''}`;
+  $('scopeNote').textContent = 'تفصيل تاجر واحد. الفلاتر اللي فوق لسه زي ما هي، وزرار الرجوع بيرجّعك للقائمة بنفس الفلاتر.';
+  $('kpis').innerHTML = [
+    ['القطع', n0(d.totals.qty)],
+    ['القيمة الصافية', n2(d.totals.net)],
+    ['القيمة شامل الضريبة', n2(d.totals.gross)],
+    ['عائلات فيها حركة', n0(d.rows.filter((r) => r.qty || r.gross).length)],
+  ].map(([l, v]) => `<div class="kpi"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div></div>`).join('');
+
+  const monthsNote = `التاريخ شهري: أي فترة جوه الشهر بتتحسب بالشهر كله.${d.historyMonths.length ? ` من تاريخ المبيعات: ${n0(d.historyMonths.length)} شهر.` : ''}${d.orderMonths.length ? ` ومن الفواتير: ${n0(d.orderMonths.length)} شهر (${d.orderMonths.slice(-3).join('، ')}).` : ''}`;
+  const unc = d.unclassified > 0 ? `<div class="basis" style="margin-top:10px">«غير مصنف»: ${n2(d.unclassified)} ج.م (${(d.unclassifiedShare * 100).toFixed(1)}%) — موديلات مش في قايمة الأسعار ولا ليها تصنيف في الكتالوج. بتتعرض لوحدها ومش بتندمج في أي عائلة.</div>` : '';
+
+  const head = `<div class="noPrint" style="margin-bottom:8px"><button type="button" class="secondary" id="bBack">→ رجوع للقائمة</button></div>
+    <div class="muted" style="margin-bottom:8px">${esc(name)} · ${esc(period)} · ${esc(monthsNote)}</div>`;
+
+  if (!d.rows.length) {
+    $('out').innerHTML = `${head}<div class="empty">مفيش حركة للتاجر ده في الفترة دي.</div>`;
+  } else {
+    const body = d.rows.map((r, i) => `<tr class="famrow">
+        <td class="num">${i + 1}</td>
+        <td>${esc(r.family)}</td>
+        <td class="num">${n0(r.qty)}</td>
+        <td class="num">${n2(r.net)}</td>
+        <td class="num">${(r.share * 100).toFixed(1)}%</td>
+      </tr>
+      <tr class="famitems"><td></td><td colspan="4"><details>
+        <summary class="muted">${n0(r.items.length)} صنف — اضغط للتفصيل</summary>
+        <table><thead><tr><th>الكود</th><th>الصنف</th><th>القطع</th><th>القيمة الصافية</th><th>نسبته من التاجر</th></tr></thead>
+        <tbody>${r.items.map((it) => `<tr>
+          <td class="code">${esc(it.key)}</td>
+          <td>${esc(it.name)}</td>
+          <td class="num">${n0(it.qty)}</td>
+          <td class="num">${n2(it.net)}</td>
+          <td class="num">${(it.share * 100).toFixed(1)}%</td>
+        </tr>`).join('')}</tbody></table>
+      </details></td></tr>`).join('');
+    $('out').innerHTML = `${head}
+      <div class="scroll"><table>
+        <thead><tr><th>#</th><th>العائلة</th><th>القطع</th><th>القيمة الصافية</th><th>نسبته من التاجر</th></tr></thead>
+        <tbody>${body}</tbody>
+        <tfoot><tr><td colspan="2">الإجمالي</td><td class="num">${n0(d.totals.qty)}</td><td class="num">${n2(d.totals.net)}</td><td class="num">100%</td></tr></tfoot>
+      </table></div>${unc}`;
+  }
+  $('bBack').addEventListener('click', () => { S.detail = ''; render(); });
+  $('printHead').innerHTML = `<h2 style="margin:0 0 6px">تفصيل تاجر — ${esc(name)}</h2><div class="muted">${esc(period)}</div>`;
+  $('msg').textContent = `${name} · ${period}`;
+}
+
 function render() {
+  if (S.detail) return renderDetail();
   const { rep, dealersCount } = LAST;
   const f = filtersText();
   const rows = sortRows(rep.rows);
@@ -219,7 +286,8 @@ function render() {
     $('out').innerHTML = `<div class="empty">مفيش أي حركة مسلَّمة في الفترة دي بالفلاتر اللي مختارة.${anyData ? ' جرّب توسّع الفترة أو تشيل فلتر.' : ' لسه مفيش فواتير ولا أوردرات في البرنامج — استوردها الأول من صفحة الفواتير.'}</div>`;
   } else {
     const arrow = (k) => (S.sort === k ? (S.dir === -1 ? ' ▾' : ' ▴') : '');
-    const body = rows.map((r, i) => `<tr>
+    const clickable = S.groupBy === 'dealer';
+    const body = rows.map((r, i) => `<tr${clickable ? ` class="rowlink" data-dealer="${esc(r.key)}" title="اضغط تشوف تفصيل التاجر بالعائلات"` : ''}>
       <td class="num">${i + 1}</td>
       <td class="code">${esc(r.code || '')}</td>
       <td>${esc(r.name || '')}${S.groupBy === 'product' && r.family ? ` <span class="muted">· ${esc(r.family)}</span>` : ''}</td>
@@ -244,6 +312,19 @@ function render() {
       if (S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = -1; }
       render();
     }));
+    const hasHist = !!getSalesHistory();
+    if (clickable && hasHist) {
+      const n = document.createElement('div');
+      n.className = 'muted noPrint';
+      n.style.marginTop = '8px';
+      n.textContent = 'أرقام القائمة دي من الفواتير بس. اضغط على أي تاجر تشوف مسحوباته كاملة بالعائلات — بتتحسب من تاريخ المبيعات (2025-2026) وأي شهر مالوش تاريخ بيتحسب من الفواتير.';
+      $('out').appendChild(n);
+    }
+    $('out').querySelectorAll('tr.rowlink').forEach((tr) => tr.addEventListener('click', () => {
+      if (!tr.dataset.dealer) return;
+      S.detail = tr.dataset.dealer;
+      render();
+    }));
   }
 
   $('printHead').innerHTML = `<h2 style="margin:0 0 6px">تقرير — ${esc(gname)}</h2>
@@ -253,7 +334,7 @@ function render() {
 }
 
 function basisText() {
-  return 'الأرقام على نفس أساس «المحقق» في البرنامج: المسلَّم فعلياً بتاريخ التسليم ناقص المرتجعات بتاريخها، والقيمة صافي بعد خصم التاجر ÷ 1.14. أي صنف مطلوب ولسه مش مسلَّم مش داخل في الحساب. الأشهر الجاية من الأوردرات التاريخية (اللي ملهاش تاريخ تسليم فعلي) بتتحسب بتاريخ الطلب، فأرقامها تقريبية.';
+  return 'تجميع التجار بيتحسب من تاريخ المبيعات المستورد (شهري) لما يكون موجود، وأي شهر مالوش صفوف في التاريخ بيتحسب من الفواتير المسلَّمة. باقي التجميعات من الفواتير. الأرقام على نفس أساس «المحقق» في البرنامج: المسلَّم فعلياً بتاريخ التسليم ناقص المرتجعات بتاريخها، والقيمة صافي بعد خصم التاجر ÷ 1.14. أي صنف مطلوب ولسه مش مسلَّم مش داخل في الحساب. الأشهر الجاية من الأوردرات التاريخية (اللي ملهاش تاريخ تسليم فعلي) بتتحسب بتاريخ الطلب، فأرقامها تقريبية.';
 }
 
 function setQuickRange(kind) {

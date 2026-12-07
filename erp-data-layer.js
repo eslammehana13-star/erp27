@@ -16,6 +16,9 @@
  * ============================================================
  */
 
+import { FAMILY_MAP } from './family-map.js';
+import { normFamily } from './price-list.js';
+
 const STORAGE_KEYS = {
   CUSTOMERS: 'erp_customers',
   PRODUCTS: 'erp_products',
@@ -4340,6 +4343,7 @@ function applyPriceList(entries, { listDate = '', source = '', mode = 'current' 
   }
   const hist = getPriceHistory();
   const out = { added: 0, updated: 0, unchanged: 0, flagged: 0, historyOnly: 0, changes: [], models: [] };
+  rememberFamilyMap(list);
   list.forEach((e) => {
     const model = String(e.model).trim(), price = Math.round(Number(e.price) * 100) / 100;
     if (!(price > 0)) return;
@@ -4492,6 +4496,178 @@ function getTradeDealers() { const a = getSetting(TRADE_DEALERS_KEY, null); retu
 function setTradeDealers(codes) { setSetting(TRADE_DEALERS_KEY, [...new Set((codes || []).map((x) => String(x).trim()).filter(Boolean))]); return getTradeDealers(); }
 function isTradeDealer(code) { const list = getTradeDealers(); return !list.length || list.includes(String(code || '').trim()); }
 
+
+// ------------------------------------------------------------
+// عائلات الأصناف: خريطة الموديل ← العائلة، وتفصيل التاجر
+// ------------------------------------------------------------
+/** خريطة الموديل ← العائلة: المولّدة من قوايم الأسعار + أي استيراد قايمة جديد (بيتغلب عليها) */
+function getFamilyMap() {
+  const extra = getSetting('familyByModel', null);
+  const out = Object.assign({}, FAMILY_MAP);
+  if (extra && typeof extra === 'object') Object.keys(extra).forEach((k) => { if (extra[k]) out[k] = extra[k]; });
+  return out;
+}
+/** بيسجل عائلات القايمة وقت الاستيراد، عشان العائلات تتحل من غير أي تصنيف يدوي */
+function rememberFamilyMap(entries) {
+  const map = getSetting('familyByModel', null);
+  const out = map && typeof map === 'object' ? Object.assign({}, map) : {};
+  let added = 0;
+  (entries || []).forEach((e) => {
+    const m = String((e && e.model) || '').trim(); if (!m) return;
+    const fam = normFamily(e.section, e.type, e.description, e.sheet);
+    if (fam && fam !== 'غير مصنف' && out[m] !== fam) { out[m] = fam; added++; }
+  });
+  if (added) setSetting('familyByModel', out);
+  return added;
+}
+/** عائلة موديل: تصنيف الصنف لو موجود، وإلا خريطة القايمة، وإلا «غير مصنف» بصراحة */
+function getModelFamily(sku, category) {
+  const fam = getFamilyMap();
+  const key = String(sku || '').trim();
+  if (key && fam[key]) return fam[key];
+  const fromCat = productFamily(category);
+  if (fromCat && fromCat !== 'بدون تصنيف') { const n = normFamily(fromCat); if (n !== 'غير مصنف') return n; }
+  return 'غير مصنف';
+}
+function monthsBetween(from, to) {
+  const out = [];
+  const a = String(from || '').slice(0, 7), b = String(to || '').slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(a) || !/^\d{4}-\d{2}$/.test(b) || a > b) return out;
+  let y = Number(a.slice(0, 4)), m = Number(a.slice(5, 7));
+  for (let i = 0; i < 240; i++) {
+    const ym = `${y}-${String(m).padStart(2, '0')}`;
+    out.push(ym);
+    if (ym >= b) break;
+    m++; if (m > 12) { m = 1; y++; }
+  }
+  return out;
+}
+/**
+ * تجميع المبيعات: تاريخ المبيعات (شهري) هو الأساس، وأي شهر مالوش صفوف في التاريخ
+ * بيتحسب من الفواتير المسلَّمة ناقص المرتجعات. القيمة شامل الضريبة بعد خصم التاجر.
+ */
+function _salesByMonth({ from = '', to = '', customerIds = [], family = '', productId = '', vatRate = 14 } = {}) {
+  const div = 1 + (Number(vatRate) || 0) / 100;
+  const customers = getAll(STORAGE_KEYS.CUSTOMERS);
+  const byCode = new Map(customers.filter((c) => c.code).map((c) => [String(c.code).trim(), c]));
+  const byId = new Map(customers.map((c) => [c.id, c]));
+  const products = getAll(STORAGE_KEYS.PRODUCTS);
+  const pBySku = new Map(products.filter((p) => p.sku).map((p) => [String(p.sku).trim().toLowerCase(), p]));
+  const pById = new Map(products.map((p) => [p.id, p]));
+  const cidSet = customerIds && customerIds.length ? new Set(customerIds) : null;
+  const famOk = (sku, cat) => (!family || getModelFamily(sku, cat) === family);
+  const pidOk = (sku) => { if (!productId) return true; const p = pBySku.get(String(sku || '').trim().toLowerCase()); return !!p && p.id === productId; };
+  const hist = getSalesHistory();
+  const inPeriod = (d) => (!from || d >= from) && (!to || d <= to);
+
+  const histByMonth = new Map();
+  if (hist) {
+    Object.entries(hist.dealerModelMonth || {}).forEach(([k, v]) => {
+      const parts = String(k).split('|'); const code = parts[0], mod = parts[1], ym = parts[2];
+      const cust = byCode.get(String(code).trim());
+      if (!cust || (cidSet && !cidSet.has(cust.id))) return;
+      const p = pBySku.get(String(mod).trim().toLowerCase());
+      const cat = p ? p.category : '';
+      if (!famOk(mod, cat) || !pidOk(mod)) return;
+      const b = histByMonth.get(ym) || []; b.push({ cust, mod, p, qty: Number(v[0]) || 0, value: Number(v[1]) || 0 }); histByMonth.set(ym, b);
+    });
+  }
+  const orderByMonth = new Map();
+  getDeliveredLines().forEach((l) => {
+    if (!inPeriod(l.date)) return;
+    if (cidSet && !cidSet.has(l.customerId)) return;
+    const p = pById.get(l.productId); const sku = p ? (p.sku || '') : '';
+    if (!famOk(sku, p ? p.category : '') || !pidOk(sku)) return;
+    const ym = String(l.date).slice(0, 7);
+    const b = orderByMonth.get(ym) || []; b.push(l); orderByMonth.set(ym, b);
+  });
+  const retByMonth = new Map();
+  getDeliveredReturns().forEach((r) => {
+    if (!inPeriod(r.date)) return;
+    if (cidSet && !cidSet.has(r.customerId)) return;
+    const p = pById.get(r.productId); const sku = p ? (p.sku || '') : '';
+    if (!famOk(sku, p ? p.category : '') || !pidOk(sku)) return;
+    const ym = String(r.date).slice(0, 7);
+    const b = retByMonth.get(ym) || []; b.push(r); retByMonth.set(ym, b);
+  });
+
+  const months = [...new Set([...monthsBetween(from, to), ...orderByMonth.keys(), ...retByMonth.keys()])].sort();
+  const perDealer = new Map();
+  const get = (cust) => {
+    let r = perDealer.get(cust.id);
+    if (!r) { r = { cust, qty: 0, gross: 0, items: new Map(), histMonths: [], orderMonths: [] }; perDealer.set(cust.id, r); }
+    return r;
+  };
+  const addLine = (cust, sku, name, familyName, qty, gross, kind, ym) => {
+    if (!cust) return;
+    if (!qty && !gross) return;
+    const r = get(cust);
+    r.qty += qty; r.gross += gross;
+    const k = sku || name || '—';
+    const it = r.items.get(k) || { key: k, name: name || k, family: familyName, qty: 0, gross: 0 };
+    it.qty += qty; it.gross += gross; r.items.set(k, it);
+    const arr = kind === 'h' ? r.histMonths : r.orderMonths;
+    if (arr[arr.length - 1] !== ym) arr.push(ym);
+  };
+  months.forEach((ym) => {
+    const h = histByMonth.get(ym);
+    if (h && h.length) {
+      h.forEach((x) => addLine(x.cust, x.p ? x.p.sku : x.mod, x.p ? x.p.name : x.mod, getModelFamily(x.mod, x.p ? x.p.category : ''), x.qty, x.value, 'h', ym));
+      return;
+    }
+    (orderByMonth.get(ym) || []).forEach((l) => {
+      const p = pById.get(l.productId); const sku = p ? (p.sku || '') : '';
+      addLine(byId.get(l.customerId), sku, p ? p.name : l.productName, getModelFamily(sku, p ? p.category : ''), l.qty, l.value, 'o', ym);
+    });
+    (retByMonth.get(ym) || []).forEach((r) => {
+      const p = pById.get(r.productId); const sku = p ? (p.sku || '') : '';
+      addLine(byId.get(r.customerId), sku, p ? p.name : '', getModelFamily(sku, p ? p.category : ''), -r.qty, -r.value, 'o', ym);
+    });
+  });
+  return { perDealer, div };
+}
+
+/** إجماليات كل تاجر على نفس أساس التفصيل — القائمة والتفصيل من نفس الحساب */
+function getDealerTotals({ from = '', to = '', customerIds = [], family = '', productId = '', vatRate = 14 } = {}) {
+  const { perDealer, div } = _salesByMonth({ from, to, customerIds, family, productId, vatRate });
+  const rows = [...perDealer.values()].map((r) => ({
+    key: r.cust.id, code: r.cust.code || '', name: r.cust.name || '',
+    qty: r2(r.qty), gross: r2(r.gross), net: r2(r.gross / div), orders: 0,
+  })).filter((r) => r.qty !== 0 || r.gross !== 0);
+  return {
+    rows,
+    totals: { qty: r2(rows.reduce((s, r) => s + r.qty, 0)), gross: r2(rows.reduce((s, r) => s + r.gross, 0)), net: r2(rows.reduce((s, r) => s + r.net, 0)), rows: rows.length },
+  };
+}
+
+/** تفصيل تاجر واحد: العائلات والأصناف، بنفس أساس القائمة */
+function getDealerFamilyDetail({ customerId = '', from = '', to = '', vatRate = 14 } = {}) {
+  const { perDealer, div } = _salesByMonth({ from, to, customerIds: customerId ? [customerId] : [], vatRate });
+  const r = perDealer.get(customerId);
+  const customer = getAll(STORAGE_KEYS.CUSTOMERS).find((c) => c.id === customerId) || null;
+  const fams = new Map();
+  if (r) {
+    r.items.forEach((it) => {
+      const f = fams.get(it.family) || { family: it.family, qty: 0, gross: 0, items: [] };
+      f.qty += it.qty; f.gross += it.gross;
+      f.items.push({ key: it.key, name: it.name, qty: r2(it.qty), gross: r2(it.gross), net: r2(it.gross / div) });
+      fams.set(it.family, f);
+    });
+  }
+  const rows = [...fams.values()].map((f) => ({
+    family: f.family, qty: r2(f.qty), gross: r2(f.gross), net: r2(f.gross / div),
+    items: f.items.sort((a, b) => b.gross - a.gross),
+  })).sort((a, b) => b.gross - a.gross);
+  const totals = { qty: r2(rows.reduce((s, x) => s + x.qty, 0)), gross: r2(rows.reduce((s, x) => s + x.gross, 0)), net: r2(rows.reduce((s, x) => s + x.net, 0)) };
+  rows.forEach((x) => { x.share = totals.gross ? x.gross / totals.gross : 0; x.items.forEach((i) => { i.share = totals.gross ? i.gross / totals.gross : 0; }); });
+  const unclassified = rows.filter((x) => x.family === 'غير مصنف').reduce((s, x) => s + x.gross, 0);
+  return {
+    dealer: customer ? { id: customer.id, code: customer.code || '', name: customer.name || '' } : { id: customerId, code: '', name: '' },
+    from, to, rows, totals, unclassified, unclassifiedShare: totals.gross ? unclassified / totals.gross : 0,
+    historyMonths: r ? r.histMonths : [], orderMonths: r ? r.orderMonths : [], granularity: 'month',
+  };
+}
+
 export {
   STORAGE_KEYS,
   getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPriceInfo, getListPrice, getProductBySku, previewPriceList, applyPriceList, getProductsNotInList,
@@ -4547,6 +4723,7 @@ export {
   splitOrder, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   previewPromoPrices, applyPromoPrices,
   getFactRows, getSupplyAnalysis, getDealer360, getRangeReport,
+  getFamilyMap, getModelFamily, getDealerFamilyDetail, getDealerTotals,
   importSellout, pullSellout, getSelloutEffective, getSelloutAnalysis, getDealerSellThrough, getSelloutDetail,
   getPromos, importPromos, deletePromo, getPromoPerformance,
   // نسخ احتياطي

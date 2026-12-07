@@ -197,3 +197,28 @@ export function mergePriceLists(files, { precedence = 'big' } = {}) {
   };
   return { entries, stats, listDate: (primary[0] && primary[0].listDate) || (files[0] && files[0].listDate) || '' };
 }
+
+// ------------------------------------------------------------
+// عائلات الأصناف: أسماء واحدة ثابتة للبرنامج كله.
+// شيتات القايمة بتسمّي القسم بأشكال مختلفة ("Cooking | Hoods"، "Vacuum Cleaners - مكانس كهربائية"…)،
+// وبنوحّدها هنا من القسم أو نوع الصنف أو وصفه. أي حاجة مش معروفة بترجع «غير مصنف» وبتتعرض بصراحة، مش بتندمج.
+// ------------------------------------------------------------
+export const FAMILIES = ['بوتاجازات', 'شفاطات', 'أسطح طبخ', 'أفران', 'ميكروويف', 'ثلاجات', 'غسالات أطباق', 'غسالات', 'مكانس', 'تحضير الطعام', 'مشروبات', 'مكاوي', 'غير مصنف'];
+export function normFamily(...parts) {
+  const t = parts.filter((x) => x != null && String(x).trim() !== '').join(' ').toLowerCase();
+  if (!t) return 'غير مصنف';
+  const has = (...w) => w.some((x) => t.includes(x));
+  if (has('hood', 'شفاط')) return 'شفاطات';
+  if (has('dishwash', 'غسالة أطباق', 'غسالات أطباق', 'غسيل أطباق')) return 'غسالات أطباق';
+  if (has('microwave', 'ميكروويف')) return 'ميكروويف';
+  if (has('cooker', 'range cooker', 'freestanding', 'بوتاجاز')) return 'بوتاجازات';
+  if (has('cooktop', 'hob', 'سطح طبخ', 'سطوح')) return 'أسطح طبخ';
+  if (has('oven', 'فرن')) return 'أفران';
+  if (has('refrigerat', 'fridge', 'freezer', 'ثلاج', 'ديب فريزر')) return 'ثلاجات';
+  if (has('washing machine', 'washer', 'غسالة ملابس', 'غسالات')) return 'غسالات';
+  if (has('vacuum', 'مكنس', 'مكانس')) return 'مكانس';
+  if (has('iron', 'مكوا', 'كاوي')) return 'مكاوي';
+  if (has('kettle', 'coffee', 'beverage', 'مشروب', 'غلاي', 'قهوة')) return 'مشروبات';
+  if (has('blender', 'food prep', 'kitchen machine', 'air fryer', 'toaster', 'grill', 'تحضير الطعام', 'خلاط', 'محضر', 'مفرمة', 'عصارة')) return 'تحضير الطعام';
+  return 'غير مصنف';
+}
