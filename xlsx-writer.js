@@ -26,7 +26,7 @@ function xlsxZip(files) {
 }
 const xlsxName = (n, used) => { let b = String(n || 'Sheet').replace(/[\\\/?*\[\]:]/g, ' ').trim().slice(0, 31) || 'Sheet', k = b, i = 2; while (used.has(k.toLowerCase())) { const suf = ` (${i++})`; k = b.slice(0, 31 - suf.length) + suf; } used.add(k.toLowerCase()); return k; };
 /**
- * sheets: [{ name, rows, moneyCols=[], widths=[], totalRow=-1 (فهرس صف الإجمالي), headerRow=0 (فهرس صف العناوين، اللي قبله سطور عنوان), boldRows=[] (صفوف تتكتب عريض، زي إجمالي كل عميل) }]
+ * sheets: [{ name, rows, moneyCols=[], widths=[], totalRow=-1 (فهرس صف الإجمالي), headerRow=0 (فهرس صف العناوين، اللي قبله سطور عنوان), boldRows=[] (صفوف تتكتب عريض، زي إجمالي كل عميل), fitPage=false (الشيت يتظبط على عرض صفحة واحدة في الطباعة) }]
  * بيكتب ملف xlsx واحد فيه كذا شيت (RTL، عناوين ثابتة، فلتر).
  */
 export function buildXlsxMulti(sheets) {
@@ -47,7 +47,9 @@ export function buildXlsxMulti(sheets) {
     const last = col(Math.max(1, ...rows.map((r) => r.length)) - 1);
     const lastData = totalRow > 0 ? totalRow : rows.length; // رقم آخر صف بيانات (قبل الإجمالي)
     const filter = rows.length > hr + 1 ? `<autoFilter ref="A${hr + 1}:${last}${Math.max(lastData, hr + 1)}"/>` : '';
-    return H + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="${hr + 1}" topLeftCell="A${hr + 2}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${body}</sheetData>${filter}</worksheet>`;
+    const fitPr = sh.fitPage ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '';
+    const fitSetup = sh.fitPage ? '<pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.3" footer="0.3"/><pageSetup paperSize="9" fitToWidth="1" fitToHeight="0"/>' : '';
+    return H + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${fitPr}<sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="${hr + 1}" topLeftCell="A${hr + 2}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${body}</sheetData>${filter}${fitSetup}</worksheet>`;
   };
   const n = list.length;
   return xlsxZip([

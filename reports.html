@@ -438,7 +438,7 @@ function excel() {
     });
     famBody.push(['', '', 'الإجمالي العام', Math.round(gQty * 100) / 100, Math.round(gNet * 100) / 100, '100%']);
     const famRows = [...famMeta, ['الكود', 'الاسم', 'العائلة', 'القطع', 'القيمة الصافية', 'النسبة من العميل'], ...famBody];
-    sheets.push({ name: 'العائلات لكل عميل', rows: famRows, headerRow: famMeta.length, moneyCols: [4], widths: [13, 24, 18, 8, 16, 12], boldRows: bolds, totalRow: famRows.length - 1 });
+    sheets.push({ name: 'العائلات لكل عميل', rows: famRows, headerRow: famMeta.length, moneyCols: [4], widths: [13, 26, 20, 8, 18, 17], boldRows: bolds, totalRow: famRows.length - 1, fitPage: true });
   }
   const blob = buildXlsxMulti(sheets);
   downloadBlob(blob, `تقرير-${gname}-${stamp}.xlsx`);
