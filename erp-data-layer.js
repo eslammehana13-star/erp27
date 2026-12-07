@@ -1319,18 +1319,44 @@ function recordSale({ customerId, items, repId = null, discountRate: requestedRa
  */
 function parseHistRows(text, { useDeliveryDate = false } = {}) {
   const rows = parseRows(text);
+  const notes = [];
   const hi = rows.findIndex((r) => r.some((c) => /^document date/i.test(c.trim())) && r.some((c) => /^sales\s*document/i.test(c.trim())));
-  if (hi === -1) return { rows: rows.map((r) => ({ date: r[0], doc: r[1], cust: r[2], mat: r[3], desc: r[4], qty: r[5], net: r[6], status: r[7], gi: r[8] || '' })), full: false };
+  if (hi === -1) return { rows: rows.map((r) => ({ date: r[0], doc: r[1], cust: r[2], mat: r[3], desc: r[4], qty: r[5], net: r[6], status: r[7], gi: r[8] || '' })), full: false, notes };
   const h = rows[hi].map((c) => c.trim().toLowerCase());
   const col = (re) => h.findIndex((c) => re.test(c));
-  const C = { date: col(/^document date/), doc: col(/^sales document/), cust: col(/^sold-to/), mat: col(/^material( number)?$/), desc: col(/material desc|^description/), qty: col(/quantity/), net: col(/net price/),
-    status: col(/delivery status/) !== -1 ? col(/delivery status/) : col(/status/), rej: col(/reject/), gi: col(/goods\s*issue/), dd: col(/^delivery date/) };
-  const miss = ['date', 'doc', 'cust', 'mat', 'qty', 'net', 'status'].filter((k) => C[k] === -1);
-  if (miss.length) throw new Error(`مقدرتش أحدد الأعمدة دي من العناوين: ${miss.join('، ')}\nالعناوين اللي لقيتها: ${rows[hi].join(' | ')}`);
+  const C = {
+    date: col(/^document date|^date\b/), doc: col(/^sales\s*document|^sales doc/), cust: col(/^sold-to|^sold to|^customer/),
+    mat: col(/^material( number)?\b|^material$|^item code/), desc: col(/material desc|^description|^item desc/), qty: col(/quantity|\bqty\b/),
+    status: col(/delivery status|^status/), rej: col(/reject/), gi: col(/goods\s*issue/), dd: col(/^delivery date/),
+    price: col(/net price|unit price|^price/), value: col(/net value|line value|^value|amount/),
+  };
+  // لو التصدير فيه سعر وحدة (Net Price) بناخده زي ما هو، ولو فيه قيمة سطر (Net Value) بنقسمها على الكمية
+  const mode = C.price !== -1 ? 'unit' : (C.value !== -1 ? 'total' : '');
+  const missing = [];
+  if (C.date === -1) missing.push('تاريخ المستند (Document Date)');
+  if (C.doc === -1) missing.push('رقم الأوردر (Sales Document)');
+  if (C.cust === -1) missing.push('كود العميل (Sold-to Party)');
+  if (C.mat === -1) missing.push('كود الصنف (Material)');
+  if (C.qty === -1) missing.push('الكمية (Order Quantity)');
+  if (!mode) missing.push('السعر أو القيمة (Net Price أو Net Value)');
+  if (missing.length) throw new Error(`مقدرتش ألاقي الأعمدة دي في صف العناوين:\n${missing.map((x) => '• ' + x).join('\n')}\n\nالعناوين اللي لقيتها في الملف (${rows[hi].length} عمود):\n${rows[hi].map((x) => String(x).trim()).filter(Boolean).join(' | ')}`);
+  if (C.status === -1) notes.push('مفيش عمود حالة تسليم في الملف، فكل الطلبيات اتسجلت «مش مسلَّم» — مش هتتحسب في التقارير لحد ما تحدد المسلَّم.');
   const get = (r, k) => (C[k] === -1 ? '' : r[C[k]] || '');
   const d = (v) => normSapDate(v, true);
-  return { full: true, rows: rows.slice(hi + 1).map((r) => ({ date: d(get(r, 'date')), doc: get(r, 'doc'), cust: get(r, 'cust'), mat: get(r, 'mat'), desc: get(r, 'desc'), qty: get(r, 'qty'), net: get(r, 'net'),
-    status: String(get(r, 'rej')).trim() ? 'Not Relevant' : get(r, 'status'), gi: d(get(r, 'gi')) || (useDeliveryDate ? d(get(r, 'dd')) : ''), proxy: !d(get(r, 'gi')) && useDeliveryDate && !!d(get(r, 'dd')) })) };
+  let zeroQty = 0;
+  const out = rows.slice(hi + 1).map((r) => {
+    const qty = toNum(get(r, 'qty'));
+    let unit = toNum(mode === 'unit' ? get(r, 'price') : get(r, 'value'));
+    if (mode === 'total') {
+      if (qty > 0) unit = unit / qty;
+      else { if (unit) zeroQty++; unit = 0; }
+    }
+    return { date: d(get(r, 'date')), doc: get(r, 'doc'), cust: get(r, 'cust'), mat: get(r, 'mat'), desc: get(r, 'desc'), qty, net: unit,
+      status: String(get(r, 'rej')).trim() ? 'Not Relevant' : (get(r, 'status') || 'Not Delivered'),
+      gi: d(get(r, 'gi')) || (useDeliveryDate ? d(get(r, 'dd')) : ''), proxy: !d(get(r, 'gi')) && useDeliveryDate && !!d(get(r, 'dd')) };
+  });
+  if (zeroQty) notes.push(`${zeroQty} سطر فيهم قيمة من غير كمية — اتسجلوا بكمية صفر وسعر صفر عشان ميبوظوش أي إجمالي.`);
+  return { full: true, rows: out, notes };
 }
 
 /**
@@ -1359,11 +1385,13 @@ function importHistoricalOrders(text, { cutoffDate = null, vatRate = 14, updateM
   let products = getAll(STORAGE_KEYS.PRODUCTS);
   const productBySku = new Map(products.filter((p) => p.sku).map((p) => [String(p.sku).trim().toLowerCase(), p]));
 
-  const res = { imported: 0, updated: 0, skippedDuplicate: 0, skippedCustomerNotFound: [], autoCreatedProducts: [], totalValue: 0, withDeliveryDate: 0, range: { from: null, to: null } };
+  const res = { imported: 0, updated: 0, skippedDuplicate: 0, skippedCustomerNotFound: [], autoCreatedProducts: [], totalValue: 0, withDeliveryDate: 0, range: { from: null, to: null }, notes: [] };
 
   // تجميع الأسطر في طلبيات بحسب رقم الـ Sales Document
   const groups = new Map();
-  parseHistRows(text, { useDeliveryDate }).rows.forEach(({ date: dateStr, doc: salesDoc, cust: custCode, mat: material, desc: materialDesc, qty, net: netPrice, status, gi, proxy }) => {
+  const parsed = parseHistRows(text, { useDeliveryDate });
+  (parsed.notes || []).forEach((n) => res.notes.push(n));
+  parsed.rows.forEach(({ date: dateStr, doc: salesDoc, cust: custCode, mat: material, desc: materialDesc, qty, net: netPrice, status, gi, proxy }) => {
     if (!salesDoc || salesDoc.trim().toLowerCase() === 'sales document') return; // تخطي صف العناوين
     salesDoc = salesDoc.trim();
     if (cutoffDate && dateStr && dateStr.trim() > cutoffDate) return;
@@ -1385,7 +1413,8 @@ function importHistoricalOrders(text, { cutoffDate = null, vatRate = 14, updateM
 
     const items = relevant.map((l) => {
       let product = productBySku.get(l.material.toLowerCase());
-      const unitPrice = Math.round(l.netPrice * (1 + vatRate / 100) * 100) / 100;
+      const raw = l.netPrice * (1 + vatRate / 100);
+      const unitPrice = Number.isFinite(raw) ? Math.round(raw * 100) / 100 : 0;
       if (!product) {
         product = addProduct({ name: l.materialDesc || l.material, sku: l.material, category: 'مؤرشف | غير موجود في القايمة الحالية', basePrice: unitPrice, openingStock: 0, reorderLevel: 0, description: 'نشأ تلقائياً من استيراد أوردرات تاريخية' });
         updateRecord(STORAGE_KEYS.PRODUCTS, product.id, { historicalImport: true, discontinued: true });
@@ -2035,7 +2064,20 @@ function parseRows(text) {
   if (rows.length && /^(الاسم|اسم|name|material|item|كود|code|sku|الوصف|description|product|الصنف)/i.test(rows[0][0])) rows.shift(); // تخطي صف العناوين
   return rows;
 }
-const toNum = (v) => { const n = Number(String(v ?? '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[,٬\s%]/g, '')); return Number.isFinite(n) ? n : 0; };
+const toNum = (v) => {
+  let s = String(v ?? '').trim();
+  if (!s) return 0;
+  const neg = /^\(.*\)$/.test(s) || /^-/.test(s);
+  s = s.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[٬,\s\u00a0\u202f%]/g, '')
+    .replace(/٫/g, '.')
+    .replace(/(?:ج\.?م|EGP|LE)/gi, '')
+    .replace(/[()]/g, '');
+  const n = Number(s);
+  if (!Number.isFinite(n)) return 0;
+  return neg && n > 0 ? -n : n;
+};
 
 /** الأعمدة: الاسم | الكود | التصنيف | الهاتف | الرصيد الافتتاحي | حد الائتمان | نسبة الخصم % — الاسم بس هو الإجباري.
  *  المكرر (بالكود أو الاسم) بيتخطى، ولو التاجر موجود من غير كود والكود جه دلوقتي بيتضاف له. */
