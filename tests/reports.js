@@ -156,24 +156,26 @@ const SEED = {
   r = await read();
   ok(r.count === 0 && /مفيش أي حركة/.test(r.out), `empty state should show, got ${r.count} rows`);
 
-  // 11) CSV: يطلع نفس الأرقام
+  // 11) إكسل: نفس الأرقام + شيت العائلات لكل عميل
   await setF({ from: '2026-01-01', to: '2026-12-31', scope: 'all' });
-  const csvRes = await p.evaluate(() => new Promise((res) => {
+  const xlRes = await p.evaluate(() => new Promise((res) => {
     const orig = URL.createObjectURL;
     URL.createObjectURL = (blob) => {
       blob.arrayBuffer().then((buf) => {
-        const head = [...new Uint8Array(buf.slice(0, 3))];
+        const head = [...new Uint8Array(buf.slice(0, 2))];
         blob.text().then((txt) => res({ head, txt }));
       });
       return orig(blob);
     };
-    document.getElementById('bCsv').click();
+    document.getElementById('bXlsx').click();
   }));
-  const csv = csvRes.txt;
-  ok(csv.includes('الكود') && csv.includes('الإجمالي'), 'csv has header and total row');
-  const csvTotal = csv.trim().split('\n').pop();
-  ok(/"17"/.test(csvTotal), `csv total qty 17, got ${csvTotal}`);
-  ok(csvRes.head[0] === 0xEF && csvRes.head[1] === 0xBB && csvRes.head[2] === 0xBF, `csv starts with UTF-8 BOM, got ${JSON.stringify(csvRes.head)}`);
+  const xl = xlRes.txt;
+  ok(xlRes.head[0] === 0x50 && xlRes.head[1] === 0x4B, `xlsx starts with PK, got ${JSON.stringify(xlRes.head)}`);
+  ok(xl.includes('العائلات لكل عميل'), 'xlsx has the per-dealer family sheet');
+  ok(xl.includes('إجمالي العميل'), 'xlsx has a total row per dealer');
+  ok(xl.includes('الإجمالي'), 'xlsx has the totals row');
+  ok(xl.includes('<v>17</v>'), 'xlsx total qty 17 is a real number');
+  ok(xl.includes('بوتاجازات'), 'xlsx carries Arabic family names');
 
   // 12) مفيش إيموجي ظاهر، وفيه نافيجيشن
   const vis = await p.evaluate(() => {
