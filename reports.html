@@ -234,7 +234,7 @@ function renderDetail() {
         <table><thead><tr><th>الكود</th><th>الصنف</th><th>القطع</th><th>القيمة الصافية</th><th>نسبته من التاجر</th></tr></thead>
         <tbody>${r.items.map((it) => `<tr>
           <td class="code">${esc(it.key)}</td>
-          <td>${esc(it.name)}</td>
+          <td>${esc(it.name) === esc(it.key) ? '<span class="muted">—</span>' : esc(it.name)}</td>
           <td class="num">${n0(it.qty)}</td>
           <td class="num">${n2(it.net)}</td>
           <td class="num">${(it.share * 100).toFixed(1)}%</td>
