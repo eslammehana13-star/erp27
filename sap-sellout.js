@@ -7,7 +7,7 @@
  * الكود بيتطابق لوحده بالظبط زي ما هو في الخريطة (مفيش تشابه ولا حروف صغيرة).
  */
 
-import { FAMILY_MAP } from './family-map.js?v=6';
+import { FAMILY_MAP } from './family-map.js?v=7';
 
 export const LS_KEY = 'erp_sap_sellout';
 export const UNMAPPED = 'غير مصنف';
@@ -57,9 +57,20 @@ const monthOf = (v) => {
 };
 const monthName = (ym) => { const [y, m] = ym.split('-'); return MONTHS[Number(m) - 1] + ' ' + y; };
 
+/** بصمة خريطة العائلات: لو اتغيرت بعد الرفع، العائلات بتتحسب من جديد من الصفوف المحفوظة */
+export function mapFingerprint() {
+  const keys = Object.keys(FAMILY_MAP).sort();
+  let h = 2166136261;
+  for (const k of keys) {
+    const t = k + '=' + FAMILY_MAP[k] + ';';
+    for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
+  }
+  return keys.length + '.' + (h >>> 0).toString(36);
+}
+
 /**
- * بيحوّل ملف الـxlsx (ناتج readXlsx) لموديل جاهز للعرض والتصدير.
- * بيرمي أي صف مالوش كود عميل أو مالوش قيمة (سطور الإجمالي في الملف مثلاً).
+ * بيقرا ملف الـxlsx (ناتج readXlsx) ويحفظ الصفوف مجمّعة لكل تاجر × موديل،
+ * وبعدها بيحسب العائلات من الخريطة الحالية. العائلات مش متجمدة وقت الرفع.
  */
 export function parseSellout(wb, fileName = '') {
   const sheets = (wb && wb.sheets) || [];
@@ -76,10 +87,10 @@ export function parseSellout(wb, fileName = '') {
   Object.keys(COLS).forEach((k) => { ix[k] = colIndex(head, COLS[k]); });
   if (ix.customer < 0 || ix.net < 0) throw new Error('الملف ناقص عمود Customer أو Net T/O');
 
-  const cust = new Map(); // code → { code, name, fams: Map(fam → {qty, net}), qty, net }
-  const unmapped = new Map(); // model → { qty, net, rows }
-  const months = new Set(); const quarters = new Set();
-  let rows = 0, sumQty = 0, sumNet = 0, skipped = 0, lastMonth = '';
+  const cust = new Map(); // كود التاجر → { code, name, items: Map(موديل → {qty, net}) }
+  const months = new Set();
+  const quarters = new Set();
+  let rows = 0, skipped = 0, lastMonth = '', rawQty = 0, rawNet = 0;
 
   for (let r = hi + 1; r < sheet.rows.length; r++) {
     const row = sheet.rows[r] || [];
@@ -94,78 +105,112 @@ export function parseSellout(wb, fileName = '') {
 
     const vib = ix.vib >= 0 ? String(row[ix.vib] == null ? '' : row[ix.vib]).trim() : '';
     const prod = ix.product >= 0 ? String(row[ix.product] == null ? '' : row[ix.product]).trim() : '';
-    const fam = FAMILY_MAP[vib] || FAMILY_MAP[prod] || UNMAPPED;
     const model = vib || prod;
-    if (fam === UNMAPPED) {
-      const u = unmapped.get(model) || { model, qty: 0, net: 0, rows: 0 };
-      u.qty += q; u.net += n; u.rows += 1; unmapped.set(model, u);
-    }
 
     let c = cust.get(code);
-    if (!c) { c = { code, name: '', fams: new Map(), qty: 0, net: 0, qtyR: 0, netR: 0 }; cust.set(code, c); }
+    if (!c) { c = { code, name: '', items: new Map() }; cust.set(code, c); }
     if (!c.name && ix.name >= 0) c.name = cleanName(row[ix.name]);
-    const f = c.fams.get(fam) || { qty: 0, net: 0, qtyR: 0, netR: 0 };
-    f.qty += q; f.net += n; f.qtyR += q; f.netR += n; c.fams.set(fam, f);
-    c.qty += q; c.net += n; c.qtyR += q; c.netR += n;
+    const it = c.items.get(model) || { qty: 0, net: 0 };
+    it.qty += q; it.net += n; c.items.set(model, it);
 
-    rows++; sumQty += q; sumNet += n;
+    rows++; rawQty += q; rawNet += n;
     if (ix.period >= 0) { const m = monthOf(row[ix.period]); if (m) { months.add(m); lastMonth = m; } }
     else if (ix.posting >= 0) { const m = monthOf(row[ix.posting]); if (m) { months.add(m); lastMonth = m; } }
     if (ix.quarter >= 0) { const q2 = String(row[ix.quarter] == null ? '' : row[ix.quarter]).trim(); if (q2) quarters.add(q2); }
   }
   if (!rows) throw new Error('مفيش صفوف فيها كود عميل وقيمة — راجع إن ده شيت السيل أوت الصح');
 
-  const customers = [...cust.values()].map((c) => ({
-    code: c.code,
-    name: c.name || c.code,
-    qty: r2(c.qty),
-    net: r2(c.net),
-    qtyR: c.qtyR,
-    netR: c.netR,
-    fams: [...c.fams.entries()]
-      .map(([fam, v]) => ({ fam, qty: r2(v.qty), net: r2(v.net), qtyR: v.qtyR, netR: v.netR, share: c.net ? v.net / c.net : 0 }))
-      .sort((a, b) => b.net - a.net),
-  })).sort((a, b) => b.net - a.net);
+  const stored = {
+    v: 2,
+    fileName: String(fileName || ''),
+    importedAt: new Date().toISOString(),
+    sheetName: sheet.name,
+    headerRow: hi + 1,
+    rows, skipped,
+    rawQty: r2(rawQty), rawNet: r2(rawNet),
+    lastMonth,
+    period: { months: [...months].sort(), quarters: [...quarters].sort() },
+    mapHash: mapFingerprint(),
+    customers: [...cust.values()].map((c) => ({
+      code: c.code,
+      name: c.name || c.code,
+      items: [...c.items.entries()].map(([m, v]) => [m, v.qty, v.net]), // من غير تقريب: الجمع لازم يطلع زي صفوف الملف بالظبط
+    })),
+  };
+  const m = computeModel(stored);
+  m.mapChanged = false;
+  return m;
+}
 
+/**
+ * بيحسب العرض من الصفوف المحفوظة على الخريطة الحالية — يعني لو الخريطة اتصلحت بعد الرفع،
+ * الأرقام بتتصلح لوحدها من غير ما يرفع الملف تاني.
+ */
+export function computeModel(stored) {
+  if (!stored || stored.v !== 2 || !Array.isArray(stored.customers)) return null;
+  const customers = [];
+  const unmapped = new Map();
   const famTot = new Map();
-  customers.forEach((c) => c.fams.forEach((f) => {
-    const t = famTot.get(f.fam) || { fam: f.fam, qty: 0, net: 0, qtyR: 0, netR: 0 };
-    t.qty += f.qty; t.net += f.net; t.qtyR += f.qtyR; t.netR += f.netR; famTot.set(f.fam, t);
-  }));
-  // مجاميع التحقق من غير تقريب: صفوف الملف مقابل التجار مقابل العائلات
-  const raw = { custQty: 0, custNet: 0, famQty: 0, famNet: 0 };
-  [...cust.values()].forEach((c) => { raw.custQty += c.qty; raw.custNet += c.net; });
-  [...cust.values()].forEach((c) => c.fams.forEach((f) => { raw.famQty += f.qty; raw.famNet += f.net; }));
+  let sumQty = 0, sumNet = 0;
+
+  stored.customers.forEach((c) => {
+    const fams = new Map();
+    let cq = 0, cn = 0;
+    (c.items || []).forEach(([model, q, n]) => {
+      const fam = FAMILY_MAP[model] || UNMAPPED;
+      if (fam === UNMAPPED) {
+        const u = unmapped.get(model) || { model, qty: 0, net: 0, rows: 0 };
+        u.qty += q; u.net += n; u.rows += 1; unmapped.set(model, u);
+      }
+      const f = fams.get(fam) || { qty: 0, net: 0 };
+      f.qty += q; f.net += n; fams.set(fam, f);
+      const t = famTot.get(fam) || { fam, qty: 0, net: 0 };
+      t.qty += q; t.net += n; famTot.set(fam, t);
+      cq += q; cn += n; sumQty += q; sumNet += n;
+    });
+    customers.push({
+      code: c.code,
+      name: c.name || c.code,
+      qty: r2(cq), net: r2(cn), qtyR: cq, netR: cn,
+      fams: [...fams.entries()]
+        .map(([fam, v]) => ({ fam, qty: r2(v.qty), net: r2(v.net), qtyR: v.qty, netR: v.net, share: cn ? v.net / cn : 0 }))
+        .sort((a, b) => b.net - a.net),
+    });
+  });
+  customers.sort((a, b) => b.net - a.net);
+
   const families = [...famTot.values()]
-    .map((f) => ({ fam: f.fam, qty: r2(f.qty), net: r2(f.net), qtyR: f.qtyR, netR: f.netR, share: sumNet ? f.net / sumNet : 0 }))
+    .map((f) => ({ fam: f.fam, qty: r2(f.qty), net: r2(f.net), qtyR: f.qty, netR: f.net, share: sumNet ? f.net / sumNet : 0 }))
     .sort((a, b) => b.net - a.net);
 
-  const { custQty, custNet, famQty, famNet } = raw;
-
-  const ms = [...months].sort();
-  const qs = [...quarters].sort();
+  const ms = (stored.period && stored.period.months) || [];
+  const qs = (stored.period && stored.period.quarters) || [];
   const span = !ms.length ? 'الفترة مش مكتوبة في الملف'
     : ms.length === 1 ? monthName(ms[0])
       : 'من ' + monthName(ms[0]) + ' إلى ' + monthName(ms[ms.length - 1]);
   const qspan = !qs.length ? '' : qs.length === 1 ? qs[0] : qs[0] + '–' + qs[qs.length - 1];
 
+  const rawQty = Number(stored.rawQty != null ? stored.rawQty : sumQty);
+  const rawNet = Number(stored.rawNet != null ? stored.rawNet : sumNet);
   return {
-    fileName: String(fileName || ''),
-    importedAt: new Date().toISOString(),
-    sheetName: sheet.name,
-    headerRow: hi + 1,
-    period: { from: ms[0] || '', to: lastMonth || '', months: ms.length, label: span, quarters: qspan },
-    rows, skipped,
+    stored,
+    fileName: stored.fileName || '',
+    importedAt: stored.importedAt,
+    sheetName: stored.sheetName,
+    headerRow: stored.headerRow,
+    mapHash: stored.mapHash,
+    mapChanged: !!stored.mapHash && stored.mapHash !== mapFingerprint(),
+    period: { from: ms[0] || '', to: stored.lastMonth || '', months: ms.length, label: span, quarters: qspan },
+    rows: stored.rows, skipped: stored.skipped,
     customers, families,
     grand: { qty: r2(sumQty), net: r2(sumNet) },
     unmapped: [...unmapped.values()].map((u) => ({ ...u, net: r2(u.net), qty: r2(u.qty) })).sort((a, b) => b.net - a.net),
-    // التحقق: صفوف الملف الخام مقابل مجموع التجار مقابل مجموع العائلات — لازم التلاتة يتطابقوا
     ties: {
-      rowsQty: r2(sumQty), rowsNet: r2(sumNet),
-      custQty: r2(custQty), custNet: r2(custNet),
-      famQty: r2(famQty), famNet: r2(famNet),
-      okQty: Math.abs(sumQty - custQty) < 0.005 && Math.abs(sumQty - famQty) < 0.005,
-      okNet: Math.abs(sumNet - custNet) < 0.005 && Math.abs(sumNet - famNet) < 0.005,
+      rowsQty: r2(rawQty), rowsNet: r2(rawNet),
+      custQty: r2(sumQty), custNet: r2(sumNet),
+      famQty: r2(sumQty), famNet: r2(sumNet),
+      okQty: Math.abs(rawQty - sumQty) < 0.005,
+      okNet: Math.abs(rawNet - sumNet) < 0.005,
     },
   };
 }
@@ -253,12 +298,24 @@ export function sheetMatrix(m) {
 
 /* ---------------- التخزين: على الجهاز بس ---------------- */
 export function saveSellout(m) {
-  try { localStorage.setItem(LS_KEY, JSON.stringify(m)); return true; }
-  catch (e) { return false; }
+  try {
+    const st = { ...(m.stored || {}), mapHash: mapFingerprint() };
+    localStorage.setItem(LS_KEY, JSON.stringify(st));
+    if (m.stored) m.stored.mapHash = st.mapHash;
+    return true;
+  } catch (e) { return false; }
 }
+/** بيقرا المحفوظ ويعيد حساب العائلات على الخريطة الحالية (مش متجمدة وقت الرفع) */
 export function loadSellout() {
-  try { const raw = localStorage.getItem(LS_KEY); if (!raw) return null; const m = JSON.parse(raw); return m && m.customers ? m : null; }
-  catch (e) { return null; }
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return null;
+    const stored = JSON.parse(raw);
+    const m = computeModel(stored);
+    if (!m) return null;
+    if (m.mapChanged) { saveSellout(m); m.mapChanged = true; }  // بنحدّث البصمة بعد إعادة الحساب
+    return m;
+  } catch (e) { return null; }
 }
 export function clearSellout() { try { localStorage.removeItem(LS_KEY); } catch (e) { /* مفيش حاجة */ } }
 

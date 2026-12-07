@@ -56,7 +56,7 @@
 <nav></nav>
 
 <h1>سيل أوت الساب — العائلات لكل عميل</h1>
-<p class="muted">ارفع شيت السيل أوت اللي بينزل من الساب زي ما هو (39 عمود). الملف بيتقرا على جهازك بس ومبيتبعتش لحد، واللي بيتحفظ على الجهاز هو الملخص بالعائلات عشان الصفحة تفتح زي ما هي بعد كده. القطع = Total Quantity، والقيمة = صافي القيمة Net T/O بعد البونص، والعائلات من خريطة البرنامج نفسها.</p>
+<p class="muted">ارفع شيت السيل أوت اللي بينزل من الساب زي ما هو (39 عمود). الملف بيتقرا على جهازك بس ومبيتبعتش لحد، واللي بيتحفظ على الجهاز هو الصفوف مجمّعة لكل تاجر × موديل — والعائلات بتتحسب على خريطة البرنامج الحالية كل مرة تفتح الصفحة، فأي تصحيح في التصنيف بيظهر لوحده من غير ما ترفع الملف تاني. القطع = Total Quantity، والقيمة = صافي القيمة Net T/O بعد البونص، والعائلات من خريطة البرنامج نفسها.</p>
 
 <div class="card">
   <div class="row">
@@ -115,7 +115,7 @@ import { buildXlsxMulti } from './xlsx-writer.js';
 import {
   parseSellout, saveSellout, loadSellout, clearSellout,
   sheetFamilies, sheetMatrix, fmtNum, fmtInt, fmtPct, UNMAPPED,
-} from './sap-sellout.js?v=4';
+} from './sap-sellout.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -140,7 +140,8 @@ function renderKpis() {
   ];
   $('kpis').innerHTML = items.map(([l, v]) => `<div class="kpi"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div></div>`).join('');
   const tieOk = t.okQty && t.okNet;
-  $('warn').innerHTML = (tieOk ? '' : `<div class="card warn"><b class="bad">الأرقام مش متطابقة.</b> صفوف الملف: ${fmtInt(t.rowsQty)} قطعة / ${fmtNum(t.rowsNet)} ج.م — التجار: ${fmtInt(t.custQty)} / ${fmtNum(t.custNet)} — العائلات: ${fmtInt(t.famQty)} / ${fmtNum(t.famNet)}. ابعتلي الملف وأنا أراجع.</div>`)
+  const mapNote = M.mapChanged ? '<div class="card"><span class="good">خريطة العائلات اتحدثت بعد ما رفعت الملف.</span> <span class="muted">العائلات اتحسبت من جديد على الخريطة الحالية — مش محتاج ترفع الملف تاني.</span></div>' : '';
+  $('warn').innerHTML = mapNote + (tieOk ? '' : `<div class="card warn"><b class="bad">الأرقام مش متطابقة.</b> صفوف الملف: ${fmtInt(t.rowsQty)} قطعة / ${fmtNum(t.rowsNet)} ج.م — التجار: ${fmtInt(t.custQty)} / ${fmtNum(t.custNet)} — العائلات: ${fmtInt(t.famQty)} / ${fmtNum(t.famNet)}. ابعتلي الملف وأنا أراجع.</div>`)
     + (M.unmapped.length
       ? `<div class="card warn"><b class="bad">${M.unmapped.length} موديل مش في خريطة العائلات</b> — متحطّين في «${UNMAPPED}» ومش مخفيين:<table style="margin-top:8px"><thead><tr><th>الكود</th><th>القطع</th><th>صافي القيمة</th><th>صفوف</th></tr></thead><tbody>${M.unmapped.map((u) => `<tr><td>${esc(u.model)}</td><td class="num">${fmtInt(u.qty)}</td><td class="num">${fmtNum(u.net)}</td><td class="num">${fmtInt(u.rows)}</td></tr>`).join('')}</tbody></table></div>`
       : `<div class="card"><span class="good">كل موديلات الملف موجودة في خريطة العائلات.</span> <span class="muted">الأرقام متطابقة: صفوف الملف = مجموع التجار = مجموع العائلات (${fmtInt(M.grand.qty)} قطعة · ${fmtNum(M.grand.net)} ج.م).</span></div>`);
