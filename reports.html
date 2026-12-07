@@ -417,8 +417,9 @@ function excel() {
   const all = [...meta, head, ...body, total];
   const sheets = [{ name: gname === 'التاجر' ? 'التجار' : gname, rows: all, headerRow: meta.length, moneyCols, widths, totalRow: all.length - 1 }];
   // شيت تاني: مسحوبات كل عميل بالفاميلي، بنفس الفلاتر ونفس أرقام صفحة التفصيل
-  if (S.groupBy === 'dealer' && rows.length) {
-    const per = getDealersFamilyDetail({ customerIds: rows.map((r) => r.key), from: S.from, to: S.to, family: S.family, productId: S.productId, vatRate: 14 });
+  const famIds = S.groupBy === 'dealer' ? rows.map((r) => r.key) : (LAST.customerIds && LAST.customerIds.length ? LAST.customerIds : []);
+  const per = getDealersFamilyDetail({ customerIds: famIds, from: S.from, to: S.to, family: S.family, productId: S.productId, vatRate: 14 });
+  if (per.length) {
     const famMeta = [
       ['مسحوبات كل عميل بالفاميلي'],
       ['الفترة', `${S.from || 'البداية'} إلى ${S.to || 'النهارده'}`],
