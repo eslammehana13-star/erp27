@@ -213,6 +213,9 @@ export function normFamily(...parts) {
   const sku = String(parts[0] == null ? '' : parts[0]).trim().toUpperCase();
   if (/^(SMS|SMI|SMV|SBE|SBV|SCV)\d/.test(sku)) return 'غسالات أطباق';
   if (/^(WGA|WGB|WGK|WGG|WAK|WAT|WAU|WAN|WAB|WAJ)\d/.test(sku)) return 'غسالات';
+  // أسطح الطبخ والمكاوي كمان من الموديل: PCP/PCQ/PCR/PPM/PPQ/PPS… = سطح طبخ غاز، TDA/TDI = مكواة
+  if (/^(PCP|PCQ|PCR|PPM|PPQ|PPS|PGP|PRY|PKE|PKF|PKN|PIV|PUE)\d/.test(sku)) return 'أسطح طبخ';
+  if (/^(TDA|TDI)\d/.test(sku)) return 'مكاوي';
   if (has('hood', 'شفاط')) return 'شفاطات';
   if (has('dishwash', 'غسالة أطباق', 'غسالات أطباق', 'غسيل أطباق')) return 'غسالات أطباق';
   if (has('frontloader', 'front loader', 'washing machine', 'غسالة ملابس', 'غسالات ملابس')) return 'غسالات';
@@ -223,7 +226,8 @@ export function normFamily(...parts) {
   if (has('refrigerat', 'fridge', 'freezer', 'ثلاج', 'ديب فريزر')) return 'ثلاجات';
   if (has('washing machine', 'washer', 'غسالة ملابس', 'غسالات')) return 'غسالات';
   if (has('vacuum', 'مكنس', 'مكانس')) return 'مكانس';
-  if (has('iron', 'مكوا', 'كاوي')) return 'مكاوي';
+  // «cast iron» (شبكة حديد) مش مكواة — كانت بتودي أسطح الطبخ على المكاوي
+  if (has('مكوا', 'كاوي') || /\biron(s)?\b/.test(t.replace(/cast[\s-]*iron/g, ' '))) return 'مكاوي';
   if (has('kettle', 'coffee', 'beverage', 'مشروب', 'غلاي', 'قهوة')) return 'مشروبات';
   if (has('blender', 'food prep', 'kitchen machine', 'air fryer', 'toaster', 'grill', 'تحضير الطعام', 'خلاط', 'محضر', 'مفرمة', 'عصارة')) return 'تحضير الطعام';
   return 'غير مصنف';
