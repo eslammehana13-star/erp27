@@ -16,7 +16,7 @@
  * ============================================================
  */
 
-import { FAMILY_MAP } from './family-map.js?v=7';
+import { FAMILY_MAP } from './family-map.js?v=8';
 import { normFamily } from './price-list.js?v=6';
 
 const STORAGE_KEYS = {
