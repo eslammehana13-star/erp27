@@ -88,7 +88,7 @@
     <button type="button" class="fbtn on" id="bZeros" title="لو مقفول، التجار اللي مفيهمش حركة في الفترة بيتشالوا من الجدول">التجار اللي مفيهمش حركة</button>
   </div>
   <div class="row" style="margin-bottom:0">
-    <button type="button" id="bCsv">نزّل CSV</button>
+    <button type="button" id="bXlsx">نزّل إكسل</button>
     <button type="button" class="secondary" id="bPrint">طباعة</button>
     <span class="muted" id="msg"></span>
   </div>
@@ -104,6 +104,7 @@
 <p class="basis" id="basis"></p>
 
 <script type="module">
+import { buildXlsxMulti } from './xlsx-writer.js?v=1';
 import { esc, initStorage, getAll, STORAGE_KEYS, getFamilies, getRangeReport, getTradeDealers, getDealerFamilyDetail, getDealerTotals, getSalesHistory } from './erp-data-layer.js?v=fu14';
 
 const $ = (id) => document.getElementById(id);
@@ -347,17 +348,75 @@ function setQuickRange(kind) {
   compute();
 }
 
-function csv() {
-  if (!LAST) return;
-  const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-  const rows = [['الكود', 'الاسم', 'الكمية', 'القيمة الصافية']];
-  sortRows(LAST.rep.rows).forEach((r) => rows.push([r.code || '', r.name || '', r.qty, r.net]));
-  rows.push(['', 'الإجمالي', LAST.rep.totals.qty, LAST.rep.totals.net]);
-  const csvText = '\uFEFF' + rows.map((r) => r.map(q).join(',')).join('\n');
+function downloadBlob(blob, name) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csvText], { type: 'text/csv;charset=utf-8;' }));
-  a.download = `تقرير-${S.from || 'من'}-${S.to || 'النهارده'}.csv`;
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
   a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/** تنزيل إكسل: اللي على الشاشة بالظبط — نفس الفلاتر، ونفس الأرقام */
+function excel() {
+  const stamp = `${S.from || 'من'}--${S.to || 'النهارده'}`;
+  if (S.detail) {
+    const d = getDealerFamilyDetail({ customerId: S.detail, from: S.from, to: S.to, vatRate: 14 });
+    const name = (d.dealer.code ? d.dealer.code + ' — ' : '') + (d.dealer.name || '');
+    const meta = [
+      [`تفصيل تاجر — ${name}`],
+      ['الفترة', `${S.from || 'البداية'} إلى ${S.to || 'النهارده'}`],
+      ['ملاحظة', 'التاريخ شهري: أي فترة جوه الشهر بتتحسب بالشهر كله'],
+      [],
+    ];
+    const famRows = [...meta,
+      ['العائلة', 'القطع', 'القيمة الصافية', 'النسبة من التاجر'],
+      ...d.rows.map((r) => [r.family, r.qty, r.net, `${(r.share * 100).toFixed(1)}%`]),
+      ['الإجمالي', d.totals.qty, d.totals.net, '100%'],
+    ];
+    const itemRows = [...meta,
+      ['العائلة', 'الكود', 'الصنف', 'القطع', 'القيمة الصافية', 'النسبة من التاجر'],
+      ...d.rows.reduce((acc, r) => acc.concat(r.items.map((it) => [r.family, it.key, it.name === it.key ? '' : it.name, it.qty, it.net, `${(it.share * 100).toFixed(1)}%`])), []),
+    ];
+    const blob = buildXlsxMulti([
+      { name: 'العائلات', rows: famRows, headerRow: meta.length, moneyCols: [2], widths: [26, 10, 18, 20], totalRow: famRows.length - 1 },
+      { name: 'الأصناف', rows: itemRows, headerRow: meta.length, moneyCols: [4], widths: [26, 16, 44, 10, 18, 20] },
+    ]);
+    downloadBlob(blob, `تفصيل-${(d.dealer.code || d.dealer.name || 'تاجر').replace(/\s+/g, '-')}-${stamp}.xlsx`);
+    return;
+  }
+  if (!LAST) return;
+  const rows = sortRows(LAST.rep.rows);
+  const f = filtersText();
+  const gname = S.groupBy === 'family' ? 'العائلة' : S.groupBy === 'product' ? 'الصنف' : 'التاجر';
+  const meta = [
+    [`تقرير — ${gname}`],
+    ['الفترة', `${S.from || 'البداية'} إلى ${S.to || 'النهارده'}`],
+    ['الفلاتر', `${f.fam} · ${f.itemTxt} · ${f.dealerTxt}`],
+    ['المصدر', 'تاريخ المبيعات المستورد (شهري)، وأي شهر مالوش صفوف في التاريخ بيتحسب من الفواتير'],
+    [],
+  ];
+  let head, body, moneyCols, widths, total;
+  if (S.groupBy === 'dealer') {
+    head = ['#', 'الكود', 'الاسم', 'القطع', 'القيمة الصافية'];
+    body = rows.map((r, i) => [i + 1, r.code || '', r.name || '', r.qty, r.net]);
+    moneyCols = [4]; widths = [6, 14, 36, 10, 16];
+    total = ['', '', 'الإجمالي', LAST.rep.totals.qty, LAST.rep.totals.net];
+  } else if (S.groupBy === 'family') {
+    head = ['العائلة', 'القطع', 'القيمة الصافية'];
+    body = rows.map((r) => [r.name || r.key || '', r.qty, r.net]);
+    moneyCols = [2]; widths = [26, 10, 16];
+    total = ['الإجمالي', LAST.rep.totals.qty, LAST.rep.totals.net];
+  } else {
+    head = ['الكود', 'الصنف', 'العائلة', 'القطع', 'القيمة الصافية'];
+    body = rows.map((r) => [r.code || '', r.name || '', r.family || '', r.qty, r.net]);
+    moneyCols = [4]; widths = [16, 44, 22, 10, 16];
+    total = ['', '', 'الإجمالي', LAST.rep.totals.qty, LAST.rep.totals.net];
+  }
+  const all = [...meta, head, ...body, total];
+  const blob = buildXlsxMulti([{ name: gname === 'التاجر' ? 'التجار' : gname, rows: all, headerRow: meta.length, moneyCols, widths, totalRow: all.length - 1 }]);
+  downloadBlob(blob, `تقرير-${gname}-${stamp}.xlsx`);
 }
 
 function boot() {
@@ -384,7 +443,7 @@ function boot() {
   $('bMonth').addEventListener('click', () => setQuickRange('month'));
   $('bLastMonth').addEventListener('click', () => setQuickRange('lastMonth'));
   $('bZeros').addEventListener('click', () => { S.zeros = !S.zeros; $('bZeros').classList.toggle('on', S.zeros); compute(); });
-  $('bCsv').addEventListener('click', csv);
+  $('bXlsx').addEventListener('click', excel);
   $('bPrint').addEventListener('click', () => window.print());
   document.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('click', () => {
     S.scope = b.dataset.scope;
