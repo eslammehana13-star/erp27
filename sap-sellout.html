@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سيل أوت الساب — العائلات</title>
+<style>
+  :root { --bg:#F4F5F6; --card:#fff; --text:#1B1F23; --muted:#5F6A73; --primary:#111; --danger:#C8102E; --ok:#1B8A5A; --border:#DDE1E4; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+  h1 { font-size: 22px; margin: 0 0 6px; } h2 { font-size: 16px; margin: 0 0 10px; }
+  .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); }
+  .card.scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-size: 12.5px; background: #F0F3F1; }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .bad { color: var(--danger); font-weight: 700; } .good { color: var(--ok); font-weight: 700; }
+  button, select, input { padding: 8px 12px; font-size: 13px; font-family: inherit; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  button { font-weight: 600; cursor: pointer; background: var(--primary); color: #fff; border: none; }
+  button.secondary { background: #fff; color: var(--text); border: 1px solid var(--border); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; flex: 1; min-width: 130px; }
+  .kpi .label { font-size: 12px; color: var(--muted); }
+  .kpi .value { font-size: 19px; font-weight: 700; }
+  .num { direction: ltr; text-align: left; font-variant-numeric: tabular-nums; }
+  tr.clk { cursor: pointer; } tr.clk:hover { background: #EEF2F0; }
+  tr.total td { background: #EAF3EC; font-weight: 700; }
+  tr.grand td { background: #C9E3D0; font-weight: 700; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+  .tabs button { background: #fff; color: var(--text); border: 1px solid var(--border); }
+  .tabs button.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .chip { display: inline-block; background: #111; color: #fff; border-radius: 10px; padding: 2px 10px; font-size: 12px; margin-inline-start: 6px; }
+  .warn { border-color: #E9C46A; background: #FFFBEF; }
+  /* المصفوفة: عمود العائلة ثابت والعرض بيتزحلق */
+  .matrix { border-collapse: separate; border-spacing: 0; font-size: 11.5px; }
+  .matrix th, .matrix td { border-bottom: 1px solid var(--border); padding: 6px 7px; }
+  .matrix td.num, .matrix th.cust { min-width: 92px; }
+  .matrix td.tot, .matrix th.tot { min-width: 120px; }
+  .matrix th.fam, .matrix td.fam { position: sticky; right: 0; background: #fff; z-index: 2; border-inline-end: 1px solid var(--border); }
+  .matrix thead th.fam { background: #F0F3F1; z-index: 3; }
+  .matrix th.tot, .matrix td.tot { position: sticky; right: 130px; background: #fff; z-index: 2; border-inline-end: 1px solid var(--border); }
+  .matrix thead th.tot { background: #F0F3F1; z-index: 3; }
+  .matrix tr.grand td.fam, .matrix tr.grand td.tot { background: #C9E3D0; }
+  .matrix tr.total td.fam, .matrix tr.total td.tot { background: #EAF3EC; }
+  .matrix th.cust { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 11px; font-weight: 600; height: 130px; vertical-align: bottom; }
+  .hide { display: none; }
+  @media (max-width: 760px) { .kpi { min-width: 45%; } .matrix th.tot, .matrix td.tot { right: 96px; } }
+</style>
+<link rel="stylesheet" href="theme.css?v=live4">
+<script src="preupdate-backup.js?v=1"></script>
+<script src="theme.js?v=live9"></script>
+</head>
+<body>
+<nav></nav>
+
+<h1>سيل أوت الساب — العائلات لكل عميل</h1>
+<p class="muted">ارفع شيت السيل أوت اللي بينزل من الساب زي ما هو (39 عمود). الملف بيتقرا على جهازك بس ومبيتبعتش لحد، واللي بيتحفظ على الجهاز هو الملخص بالعائلات عشان الصفحة تفتح زي ما هي بعد كده. القطع = Total Quantity، والقيمة = صافي القيمة Net T/O بعد البونص، والعائلات من خريطة البرنامج نفسها.</p>
+
+<div class="card">
+  <div class="row">
+    <input type="file" id="file" accept=".xlsx">
+    <span class="muted" id="fileInfo"></span>
+  </div>
+  <div class="row" style="margin-bottom:0">
+    <button id="btnExport" class="secondary" disabled>تنزيل Excel</button>
+    <button id="btnClear" class="secondary" disabled>امسح الملف المحفوظ</button>
+    <span class="muted" id="saveInfo"></span>
+  </div>
+</div>
+
+<div id="warn"></div>
+<div class="kpis" id="kpis"></div>
+
+<div id="app" class="hide">
+  <div class="tabs">
+    <button id="tabCust" class="on">العائلات لكل عميل</button>
+    <button id="tabTotal">الإجمالي (عائلات × تجار)</button>
+  </div>
+
+  <div id="viewCust">
+    <div class="card scroll" id="custCard">
+      <h2 id="custTitle">كل تاجر بعائلاته</h2>
+      <div class="row"><input type="search" id="q" placeholder="دور باسم التاجر أو الكود" style="flex:1;min-width:220px"></div>
+      <table id="custTable"></table>
+    </div>
+    <div class="card scroll hide" id="detailCard">
+      <h2 id="detailTitle"></h2>
+      <table id="detailTable"></table>
+    </div>
+  </div>
+
+  <div id="viewTotal" class="hide">
+    <div class="card">
+      <div class="row">
+        <span class="muted">القياس</span>
+        <select id="measure">
+          <option value="net">صافي القيمة (Net T/O)</option>
+          <option value="qty">القطع (Total Quantity)</option>
+        </select>
+        <span class="muted">التاجر</span>
+        <select id="custFilter" style="max-width:280px"></select>
+      </div>
+    </div>
+    <div class="card scroll">
+      <table class="matrix" id="matrix"></table>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { readXlsx } from './xlsx-reader.js';
+import { buildXlsxMulti } from './xlsx-writer.js';
+import {
+  parseSellout, saveSellout, loadSellout, clearSellout,
+  sheetFamilies, sheetMatrix, fmtNum, fmtInt, fmtPct, UNMAPPED,
+} from './sap-sellout.js?v=3';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let M = null;          // الموديل المحمّل
+let tab = 'cust';      // التاب المفتوح
+let openCode = null;   // التاجر المفتوح بالتفصيل (null = كل التجار)
+let measure = 'net';
+let custFilter = 'all';
+
+/* ---------------- العرض ---------------- */
+function renderKpis() {
+  if (!M) { $('kpis').innerHTML = ''; return; }
+  const t = M.ties;
+  const items = [
+    ['التجار', fmtInt(M.customers.length)],
+    ['العائلات', fmtInt(M.families.length)],
+    ['القطع', fmtInt(M.grand.qty)],
+    ['صافي القيمة (ج.م)', fmtNum(M.grand.net)],
+    ['الفترة', M.period.label],
+    ['صفوف الملف', fmtInt(M.rows)],
+  ];
+  $('kpis').innerHTML = items.map(([l, v]) => `<div class="kpi"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div></div>`).join('');
+  const tieOk = t.okQty && t.okNet;
+  $('warn').innerHTML = (tieOk ? '' : `<div class="card warn"><b class="bad">الأرقام مش متطابقة.</b> صفوف الملف: ${fmtInt(t.rowsQty)} قطعة / ${fmtNum(t.rowsNet)} ج.م — التجار: ${fmtInt(t.custQty)} / ${fmtNum(t.custNet)} — العائلات: ${fmtInt(t.famQty)} / ${fmtNum(t.famNet)}. ابعتلي الملف وأنا أراجع.</div>`)
+    + (M.unmapped.length
+      ? `<div class="card warn"><b class="bad">${M.unmapped.length} موديل مش في خريطة العائلات</b> — متحطّين في «${UNMAPPED}» ومش مخفيين:<table style="margin-top:8px"><thead><tr><th>الكود</th><th>القطع</th><th>صافي القيمة</th><th>صفوف</th></tr></thead><tbody>${M.unmapped.map((u) => `<tr><td>${esc(u.model)}</td><td class="num">${fmtInt(u.qty)}</td><td class="num">${fmtNum(u.net)}</td><td class="num">${fmtInt(u.rows)}</td></tr>`).join('')}</tbody></table></div>`
+      : `<div class="card"><span class="good">كل موديلات الملف موجودة في خريطة العائلات.</span> <span class="muted">الأرقام متطابقة: صفوف الملف = مجموع التجار = مجموع العائلات (${fmtInt(M.grand.qty)} قطعة · ${fmtNum(M.grand.net)} ج.م).</span></div>`);
+}
+
+function renderCustList() {
+  const q = String($('q').value || '').trim().toLowerCase();
+  const list = M.customers.filter((c) => !q || c.code.includes(q) || c.name.toLowerCase().includes(q));
+  const head = '<thead><tr><th>كود التاجر</th><th>اسم التاجر</th><th>العائلات</th><th>القطع</th><th>صافي القيمة (ج.م)</th><th>نسبة من الإجمالي</th></tr></thead>';
+  const body = list.map((c) => `<tr class="clk" data-code="${esc(c.code)}"><td>${esc(c.code)}</td><td>${esc(c.name)}</td><td class="num">${fmtInt(c.fams.length)}</td><td class="num">${fmtInt(c.qty)}</td><td class="num">${fmtNum(c.net)}</td><td class="num">${fmtPct(M.grand.net ? c.net / M.grand.net : 0)}</td></tr>`).join('');
+  const tq = list.reduce((s, c) => s + c.qtyR, 0), tn = list.reduce((s, c) => s + c.netR, 0);
+  const total = `<tr class="grand"><td></td><td>الإجمالي${q ? ' (المعروض)' : ''}</td><td class="num">${fmtInt(list.reduce((s, c) => s + c.fams.length, 0))}</td><td class="num">${fmtInt(Math.round(tq))}</td><td class="num">${fmtNum(tn)}</td><td class="num">${fmtPct(tn && M.grand.net ? tn / M.grand.net : 0)}</td></tr>`;
+  $('custTable').innerHTML = head + '<tbody>' + body + total + '</tbody>';
+  $('custTable').querySelectorAll('tr.clk').forEach((tr) => { tr.onclick = () => openCustomer(tr.dataset.code); });
+  $('custTitle').innerHTML = 'كل تاجر بعائلاته <span class="muted">(اضغط على أي تاجر يفتح لوحده)</span>';
+}
+
+function openCustomer(code) {
+  const c = M.customers.find((x) => x.code === code);
+  if (!c) return;
+  openCode = code;
+  $('custCard').classList.add('hide');
+  $('detailCard').classList.remove('hide');
+  $('detailTitle').innerHTML = `${esc(c.name)} <span class="chip">${esc(c.code)}</span>`;
+  const head = '<thead><tr><th>العائلة</th><th>القطع</th><th>صافي القيمة (ج.م)</th><th>نسبة العائلة من التاجر</th><th>نسبتها من الإجمالي</th></tr></thead>';
+  const body = c.fams.map((f) => `<tr><td>${esc(f.fam)}</td><td class="num">${fmtInt(f.qty)}</td><td class="num">${fmtNum(f.net)}</td><td class="num">${fmtPct(f.share)}</td><td class="num">${fmtPct(M.grand.net ? f.net / M.grand.net : 0)}</td></tr>`).join('');
+  const tot = `<tr class="total"><td>إجمالي ${esc(c.name)}</td><td class="num">${fmtInt(c.qty)}</td><td class="num">${fmtNum(c.net)}</td><td class="num">100%</td><td class="num">${fmtPct(M.grand.net ? c.net / M.grand.net : 0)}</td></tr>`;
+  $('detailTable').innerHTML = head + '<tbody>' + body + tot + '</tbody>';
+  const back = document.createElement('button');
+  back.className = 'secondary'; back.textContent = 'رجوع لكل التجار';
+  back.onclick = () => { openCode = null; $('detailCard').classList.add('hide'); $('custCard').classList.remove('hide'); };
+  $('detailTitle').appendChild(back);
+  updateExportLabel();
+}
+
+function renderMatrix() {
+  if (!M) return;
+  const field = measure;
+  const fmt = field === 'net' ? fmtNum : fmtInt;
+  const custs = custFilter === 'all' ? M.customers : M.customers.filter((c) => c.code === custFilter);
+  const fams = M.families.filter((f) => custs.some((c) => c.fams.some((x) => x.fam === f.fam && x[field])));
+  const rawF = field === 'net' ? 'netR' : 'qtyR';
+  const head = '<thead><tr><th class="fam">العائلة</th><th class="tot">إجمالي العائلة</th>' + custs.map((c) => `<th class="cust" title="${esc(c.name)}">${esc(c.name || c.code)}</th>`).join('') + '</tr></thead>';
+  const body = fams.map((f) => {
+    const cells = custs.map((c) => { const hit = c.fams.find((x) => x.fam === f.fam); const v = hit ? hit[rawF] : 0; return `<td class="num">${v ? fmt(v) : '—'}</td>`; }).join('');
+    return `<tr><td class="fam">${esc(f.fam)}</td><td class="tot num">${fmt(f[rawF])}</td>${cells}</tr>`;
+  }).join('');
+  const totQ = fams.reduce((s, f) => s + f[rawF], 0);
+  const totRow = `<tr class="total"><td class="fam">إجمالي التاجر</td><td class="tot num">${fmt(totQ)}</td>${custs.map((c) => `<td class="num">${fmt(c[rawF])}</td>`).join('')}</tr>`;
+  $('matrix').innerHTML = head + '<tbody>' + body + totRow + '</tbody>';
+  const sel = $('custFilter');
+  if (sel.options.length !== M.customers.length + 1) {
+    sel.innerHTML = '<option value="all">كل التجار</option>' + M.customers.map((c) => `<option value="${esc(c.code)}">${esc(c.name)} — ${esc(c.code)}</option>`).join('');
+    sel.value = custFilter;
+  }
+}
+
+function updateExportLabel() {
+  const b = $('btnExport');
+  b.textContent = openCode && tab === 'cust' ? 'تنزيل عائلات التاجر (Excel)' : 'تنزيل Excel (العائلات + الإجمالي)';
+}
+
+function render() {
+  if (!M) {
+    $('app').classList.add('hide');
+    $('btnExport').disabled = true; $('btnClear').disabled = true;
+    $('fileInfo').textContent = '';
+    renderKpis();
+    return;
+  }
+  $('app').classList.remove('hide');
+  $('btnExport').disabled = false; $('btnClear').disabled = false;
+  $('fileInfo').textContent = (M.fileName ? '  ' + M.fileName : '') + ' — ' + new Date(M.importedAt).toLocaleString('en-GB');
+  renderKpis();
+  renderCustList();
+  renderMatrix();
+  updateExportLabel();
+}
+
+function setTab(t) {
+  tab = t;
+  $('tabCust').classList.toggle('on', t === 'cust');
+  $('tabTotal').classList.toggle('on', t === 'total');
+  $('viewCust').classList.toggle('hide', t !== 'cust');
+  $('viewTotal').classList.toggle('hide', t !== 'total');
+  updateExportLabel();
+}
+
+/* ---------------- الاستيراد والتصدير ---------------- */
+$('file').onchange = async () => {
+  const f = $('file').files && $('file').files[0];
+  if (!f) return;
+  $('fileInfo').textContent = '  جاري القراءة...';
+  try {
+    const wb = await readXlsx(await f.arrayBuffer());
+    const m = parseSellout(wb, f.name);
+    M = m; openCode = null; custFilter = 'all'; $('custFilter').innerHTML = '';
+    $('detailCard').classList.add('hide'); $('custCard').classList.remove('hide');
+    const ok = saveSellout(m);
+    $('saveInfo').textContent = ok ? 'اتحفظ على الجهاز' : 'مقدرتش أحفظ على الجهاز (المساحة ممتلئة؟) — العرض شغال عادي لحد ما تقفل الصفحة';
+    render();
+  } catch (e) {
+    $('fileInfo').textContent = '';
+    alert('الملف مش مقروء: ' + (e && e.message ? e.message : e));
+  }
+};
+
+$('btnClear').onclick = () => {
+  if (!confirm('تمسح الملخص المحفوظ من الجهاز؟ الملف الأصلي على جهازك مش هيتأثر.')) return;
+  clearSellout(); M = null; openCode = null; $('saveInfo').textContent = '';
+  $('detailCard').classList.add('hide'); $('custCard').classList.remove('hide');
+  render();
+};
+
+$('btnExport').onclick = () => {
+  if (!M) return;
+  const sheets = (tab === 'cust' && openCode)
+    ? [sheetFamilies(M, M.customers.find((c) => c.code === openCode))]
+    : [sheetFamilies(M), sheetMatrix(M)];
+  const blob = buildXlsxMulti(sheets);
+  const tag = (tab === 'cust' && openCode) ? '-' + openCode : '';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'سيل-أوت-العائلات-' + (M.period.from || 'البداية') + '-' + (M.period.to || 'النهاية') + tag + '.xlsx';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+$('tabCust').onclick = () => setTab('cust');
+$('tabTotal').onclick = () => setTab('total');
+$('measure').onchange = () => { measure = $('measure').value; renderMatrix(); };
+$('custFilter').onchange = () => { custFilter = $('custFilter').value; renderMatrix(); };
+$('q').oninput = () => renderCustList();
+
+/* ---------------- البداية ---------------- */
+M = loadSellout();
+setTab('cust');
+render();
+</script>
+</body>
+</html>

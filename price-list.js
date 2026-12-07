@@ -222,6 +222,11 @@ export function normFamily(...parts) {
   if (has('microwave', 'ميكروويف')) return 'ميكروويف';
   if (has('cooker', 'range cooker', 'gas range', 'بوتاجاز')) return 'بوتاجازات';
   if (has('cooktop', 'hob', 'سطح طبخ', 'سطوح')) return 'أسطح طبخ';
+  // الأجهزة الصغيرة بكلماتها الألمانية/الإنجليزية الصريحة قبل قاعدة «oven»:
+  // قسم القايمة عند التاجر اسمه "Cooking | Ovens" فكان بيودي الخلاطات وماكينات القهوة على «أفران».
+  if (has('dampfstation', 'steam station', 'bügeleisen', 'buggeleisen')) return 'مكاوي';
+  if (has('kaffeevollautomat', 'kaffeemühle', 'kaffeemuehle', 'coffee machine', 'espresso machine', 'tea maker', 'wasserkocher')) return 'مشروبات';
+  if (has('standmixer', 'stabmixer', 'handrührer', 'handruhrer', 'hand mixer', 'universalzerkleinerer', 'fleischwolf', 'meat mincer', 'küchenmaschine', 'kuchenmaschine', 'kitchen machine', 'food processor', 'foodprocessor', 'blender', 'air fryer', 'heißluftfritteuse', 'heissluftfritteuse', 'citrus press', 'juicer', 'toaster')) return 'تحضير الطعام';
   if (has('oven', 'فرن')) return 'أفران';
   if (has('refrigerat', 'fridge', 'freezer', 'ثلاج', 'ديب فريزر')) return 'ثلاجات';
   if (has('washing machine', 'washer', 'غسالة ملابس', 'غسالات')) return 'غسالات';

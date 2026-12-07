@@ -112,6 +112,7 @@ if (location.protocol === 'file:') {
         ['sap-orders.html', ' مطابقة الساب'],
         ['statement.html', ' كشف الحساب'],
         ['sellout.html', ' سيل أوت'],
+        ['sap-sellout.html', ' سيل أوت الساب'],
       ]],
       ['إعدادات', [
         ['backup.html', ' نسخة احتياطية'],
@@ -151,6 +152,7 @@ if (location.protocol === 'file:') {
       'sap-orders.html': '<path d="M8 4v12"/><path d="M4.5 7.5 8 4l3.5 3.5"/><path d="M16 20V8"/><path d="M12.5 16.5 16 20l3.5-3.5"/>',
       'statement.html': '<path d="M6 3.5h12V20l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z"/><path d="M9 8h6M9 11.5h6M9 15h4"/>',
       'sellout.html': '<path d="M12 16V4"/><path d="M8 8l4-4 4 4"/><path d="M4 15v5h16v-5"/>',
+      'sap-sellout.html': '<path d="M4 4.5h16v15H4z"/><path d="M4 9.5h16M4 14.5h16M9.5 4.5v15"/>',
       'backup.html': '<ellipse cx="12" cy="6.5" rx="7.5" ry="3"/><path d="M4.5 6.5v11c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-11"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>',
       'analysis.html': '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20.5 20.5"/><path d="M8 12.5v-2M10.5 12.5v-4M13 12.5v-3"/>',
       'price-protection.html': '<path d="M12 3.5 19 6v6c0 4-3 7-7 8.5-4-1.5-7-4.5-7-8.5V6z"/><path d="M9 12l2 2 4-4"/>',
