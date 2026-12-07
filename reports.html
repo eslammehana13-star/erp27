@@ -104,8 +104,8 @@
 <p class="basis" id="basis"></p>
 
 <script type="module">
-import { buildXlsxMulti } from './xlsx-writer.js?v=1';
-import { esc, initStorage, getAll, STORAGE_KEYS, getFamilies, getRangeReport, getTradeDealers, getDealerFamilyDetail, getDealerTotals, getSalesHistory } from './erp-data-layer.js?v=fu14';
+import { buildXlsxMulti } from './xlsx-writer.js?v=2';
+import { esc, initStorage, getAll, STORAGE_KEYS, getFamilies, getRangeReport, getTradeDealers, getDealerFamilyDetail, getDealersFamilyDetail, getDealerTotals, getSalesHistory } from './erp-data-layer.js?v=fu15';
 
 const $ = (id) => document.getElementById(id);
 const n0 = (v) => (Math.round(Number(v) || 0)).toLocaleString('en-US');
@@ -415,7 +415,32 @@ function excel() {
     total = ['', '', 'الإجمالي', LAST.rep.totals.qty, LAST.rep.totals.net];
   }
   const all = [...meta, head, ...body, total];
-  const blob = buildXlsxMulti([{ name: gname === 'التاجر' ? 'التجار' : gname, rows: all, headerRow: meta.length, moneyCols, widths, totalRow: all.length - 1 }]);
+  const sheets = [{ name: gname === 'التاجر' ? 'التجار' : gname, rows: all, headerRow: meta.length, moneyCols, widths, totalRow: all.length - 1 }];
+  // شيت تاني: مسحوبات كل عميل بالفاميلي، بنفس الفلاتر ونفس أرقام صفحة التفصيل
+  if (S.groupBy === 'dealer' && rows.length) {
+    const per = getDealersFamilyDetail({ customerIds: rows.map((r) => r.key), from: S.from, to: S.to, family: S.family, productId: S.productId, vatRate: 14 });
+    const famMeta = [
+      ['مسحوبات كل عميل بالفاميلي'],
+      ['الفترة', `${S.from || 'البداية'} إلى ${S.to || 'النهارده'}`],
+      ['الفلاتر', `${f.fam} · ${f.itemTxt} · ${f.dealerTxt}`],
+      ['ملاحظة', 'إجمالي كل عميل في صف عريض. التاريخ شهري: أي فترة جوه الشهر بتتحسب بالشهر كله'],
+      [],
+    ];
+    const famBody = [], bolds = [];
+    let gQty = 0, gNet = 0;
+    per.forEach((d) => {
+      const code = d.dealer.code || '', name = d.dealer.name || '';
+      if (!d.rows.length) famBody.push([code, name, 'مفيش مسحوبات', 0, 0, '—']);
+      else d.rows.forEach((x) => famBody.push([code, name, x.family, x.qty, x.net, `${(x.share * 100).toFixed(1)}%`]));
+      bolds.push(famMeta.length + 1 + famBody.length);
+      famBody.push([code, name, 'إجمالي العميل', d.totals.qty, d.totals.net, '100%']);
+      gQty += d.totals.qty; gNet += d.totals.net;
+    });
+    famBody.push(['', '', 'الإجمالي العام', Math.round(gQty * 100) / 100, Math.round(gNet * 100) / 100, '100%']);
+    const famRows = [...famMeta, ['الكود', 'الاسم', 'العائلة', 'القطع', 'القيمة الصافية', 'النسبة من العميل'], ...famBody];
+    sheets.push({ name: 'العائلات لكل عميل', rows: famRows, headerRow: famMeta.length, moneyCols: [4], widths: [14, 34, 24, 10, 18, 18], boldRows: bolds, totalRow: famRows.length - 1 });
+  }
+  const blob = buildXlsxMulti(sheets);
   downloadBlob(blob, `تقرير-${gname}-${stamp}.xlsx`);
 }
 

@@ -4640,32 +4640,44 @@ function getDealerTotals({ from = '', to = '', customerIds = [], family = '', pr
   };
 }
 
+/** تفصيل العائلات لكل تاجر في الفترة — مرة واحدة، ونفس أساس القائمة والتفصيل */
+function getDealersFamilyDetail({ customerIds = [], from = '', to = '', family = '', productId = '', vatRate = 14 } = {}) {
+  const { perDealer, div } = _salesByMonth({ from, to, customerIds, family, productId, vatRate });
+  const customers = getAll(STORAGE_KEYS.CUSTOMERS);
+  const byId = new Map(customers.map((c) => [c.id, c]));
+  const ids = customerIds && customerIds.length ? customerIds : [...perDealer.keys()];
+  return ids.map((id) => {
+    const r = perDealer.get(id);
+    const customer = byId.get(id) || null;
+    const fams = new Map();
+    if (r) {
+      r.items.forEach((it) => {
+        const f = fams.get(it.family) || { family: it.family, qty: 0, gross: 0, items: [] };
+        f.qty += it.qty; f.gross += it.gross;
+        f.items.push({ key: it.key, name: it.name, qty: r2(it.qty), gross: r2(it.gross), net: r2(it.gross / div) });
+        fams.set(it.family, f);
+      });
+    }
+    const rows = [...fams.values()].map((f) => ({
+      family: f.family, qty: r2(f.qty), gross: r2(f.gross), net: r2(f.gross / div),
+      items: f.items.sort((a, b) => b.gross - a.gross),
+    })).sort((a, b) => b.gross - a.gross);
+    const totals = { qty: r2(rows.reduce((s, x) => s + x.qty, 0)), gross: r2(rows.reduce((s, x) => s + x.gross, 0)), net: r2(rows.reduce((s, x) => s + x.net, 0)) };
+    rows.forEach((x) => { x.share = totals.gross ? x.gross / totals.gross : 0; x.items.forEach((i) => { i.share = totals.gross ? x.gross / totals.gross : 0; }); });
+    const unclassified = rows.filter((x) => x.family === 'غير مصنف').reduce((s, x) => s + x.gross, 0);
+    return {
+      dealer: customer ? { id: customer.id, code: customer.code || '', name: customer.name || '' } : { id, code: '', name: '' },
+      from, to, rows, totals, unclassified, unclassifiedShare: totals.gross ? unclassified / totals.gross : 0,
+      historyMonths: r ? r.histMonths : [], orderMonths: r ? r.orderMonths : [], granularity: 'month',
+    };
+  });
+}
+
 /** تفصيل تاجر واحد: العائلات والأصناف، بنفس أساس القائمة */
 function getDealerFamilyDetail({ customerId = '', from = '', to = '', vatRate = 14 } = {}) {
-  const { perDealer, div } = _salesByMonth({ from, to, customerIds: customerId ? [customerId] : [], vatRate });
-  const r = perDealer.get(customerId);
-  const customer = getAll(STORAGE_KEYS.CUSTOMERS).find((c) => c.id === customerId) || null;
-  const fams = new Map();
-  if (r) {
-    r.items.forEach((it) => {
-      const f = fams.get(it.family) || { family: it.family, qty: 0, gross: 0, items: [] };
-      f.qty += it.qty; f.gross += it.gross;
-      f.items.push({ key: it.key, name: it.name, qty: r2(it.qty), gross: r2(it.gross), net: r2(it.gross / div) });
-      fams.set(it.family, f);
-    });
-  }
-  const rows = [...fams.values()].map((f) => ({
-    family: f.family, qty: r2(f.qty), gross: r2(f.gross), net: r2(f.gross / div),
-    items: f.items.sort((a, b) => b.gross - a.gross),
-  })).sort((a, b) => b.gross - a.gross);
-  const totals = { qty: r2(rows.reduce((s, x) => s + x.qty, 0)), gross: r2(rows.reduce((s, x) => s + x.gross, 0)), net: r2(rows.reduce((s, x) => s + x.net, 0)) };
-  rows.forEach((x) => { x.share = totals.gross ? x.gross / totals.gross : 0; x.items.forEach((i) => { i.share = totals.gross ? i.gross / totals.gross : 0; }); });
-  const unclassified = rows.filter((x) => x.family === 'غير مصنف').reduce((s, x) => s + x.gross, 0);
-  return {
-    dealer: customer ? { id: customer.id, code: customer.code || '', name: customer.name || '' } : { id: customerId, code: '', name: '' },
-    from, to, rows, totals, unclassified, unclassifiedShare: totals.gross ? unclassified / totals.gross : 0,
-    historyMonths: r ? r.histMonths : [], orderMonths: r ? r.orderMonths : [], granularity: 'month',
-  };
+  const empty = { dealer: { id: customerId, code: '', name: '' }, from, to, rows: [], totals: { qty: 0, gross: 0, net: 0 }, unclassified: 0, unclassifiedShare: 0, historyMonths: [], orderMonths: [], granularity: 'month' };
+  if (!customerId) return empty;
+  return getDealersFamilyDetail({ customerIds: [customerId], from, to, vatRate })[0] || empty;
 }
 
 export {
@@ -4723,7 +4735,7 @@ export {
   splitOrder, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   previewPromoPrices, applyPromoPrices,
   getFactRows, getSupplyAnalysis, getDealer360, getRangeReport,
-  getFamilyMap, getModelFamily, getDealerFamilyDetail, getDealerTotals,
+  getFamilyMap, getModelFamily, getDealerFamilyDetail, getDealersFamilyDetail, getDealerTotals,
   importSellout, pullSellout, getSelloutEffective, getSelloutAnalysis, getDealerSellThrough, getSelloutDetail,
   getPromos, importPromos, deletePromo, getPromoPerformance,
   // نسخ احتياطي

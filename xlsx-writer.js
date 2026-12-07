@@ -26,7 +26,7 @@ function xlsxZip(files) {
 }
 const xlsxName = (n, used) => { let b = String(n || 'Sheet').replace(/[\\\/?*\[\]:]/g, ' ').trim().slice(0, 31) || 'Sheet', k = b, i = 2; while (used.has(k.toLowerCase())) { const suf = ` (${i++})`; k = b.slice(0, 31 - suf.length) + suf; } used.add(k.toLowerCase()); return k; };
 /**
- * sheets: [{ name, rows, moneyCols=[], widths=[], totalRow=-1 (فهرس صف الإجمالي), headerRow=0 (فهرس صف العناوين، اللي قبله سطور عنوان) }]
+ * sheets: [{ name, rows, moneyCols=[], widths=[], totalRow=-1 (فهرس صف الإجمالي), headerRow=0 (فهرس صف العناوين، اللي قبله سطور عنوان), boldRows=[] (صفوف تتكتب عريض، زي إجمالي كل عميل) }]
  * بيكتب ملف xlsx واحد فيه كذا شيت (RTL، عناوين ثابتة، فلتر).
  */
 export function buildXlsxMulti(sheets) {
@@ -36,11 +36,11 @@ export function buildXlsxMulti(sheets) {
   const used = new Set();
   const list = sheets.map((sh) => ({ ...sh, name: xlsxName(sh.name, used) }));
   const sheetXml = (sh) => {
-    const rows = sh.rows, money = sh.moneyCols || [], widths = sh.widths || [], totalRow = sh.totalRow === undefined ? -1 : sh.totalRow, hr = sh.headerRow || 0;
+    const rows = sh.rows, money = sh.moneyCols || [], widths = sh.widths || [], totalRow = sh.totalRow === undefined ? -1 : sh.totalRow, hr = sh.headerRow || 0, bolds = sh.boldRows || [];
     const body = rows.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => {
       if (v === '' || v === null || v === undefined) return '';
       const ref = col(ci) + (ri + 1);
-      const style = ri === hr ? 1 : ri < hr ? 4 : ri === totalRow ? (money.includes(ci) ? 3 : 4) : (money.includes(ci) ? 2 : 0);
+      const style = ri === hr ? 1 : ri < hr ? 4 : (ri === totalRow || bolds.indexOf(ri) >= 0) ? (money.includes(ci) ? 3 : 4) : (money.includes(ci) ? 2 : 0);
       return typeof v === 'number' ? `<c r="${ref}" s="${style}"><v>${v}</v></c>` : `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
     }).join('')}</row>`).join('');
     const cols = widths.length ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` : '';
