@@ -82,18 +82,35 @@ function localToday() { return localDay(new Date()); }
  * العميل من غير تاريخ رصيد افتتاحي: كل الحركات بتتحسب.
  */
 function openDay(c) { const d = openingDateOf(c); return d ? localDay(d) : ''; }
-function isSoaOpen(docNumber) { return String(docNumber || '').startsWith('SOA-OPEN-'); }
-function afterOpen(c, date, docNumber) {
+function isSoaOpen(doc) {
+  // التسوية ممكن تكون باسمها في docNumber أو في أي حقل مرجعي، وبأي شكل (SOA-OPEN-، soa_open، SOAOPEN)
+  const vals = doc && typeof doc === 'object'
+    ? [doc.docNumber, doc.docNo, doc.doc, doc.ref, doc.reference, doc.note]
+    : [doc];
+  return vals.some((v) => String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9]/g, '').includes('SOAOPEN'));
+}
+/**
+ * هل الحركة دي بعد نقطة بداية التاجر؟ نقطة البداية = آخر صف رصيد بداية، وإلا تاريخ الكارت، وإلا تاريخ إنشاء العميل.
+ * التسويات اللي بيكتبها «مطابقة الساب» (SOA-OPEN) مش حركة حقيقية: هي ترقيع للفرق بين رصيد الساب ورصيد البرنامج
+ * لحد تاريخ معيّن. فلو فيه صف رصيد بداية بيغطيها (تاريخه بعدها أو في يومها) أو الصف اتعمل بعدها، أثرها بقى جوّه الصف
+ * ومش بتتحسب تاني — غير كده كانت بتتعدّد مرتين وطلّعت أرصدة بالسالب.
+ */
+function afterOpen(c, date, doc) {
   const od = openDay(c);
   if (!od) return true;
-  if (isSoaOpen(docNumber) && c.openingSource !== 'sap') {
-    // تسويات مطابقة الساب القديمة: لو فيه صف رصيد بداية بيشيل كل حاجة لحد تاريخه،
-    // يبقى التسوية اللي قبله أو في يومه داخلة فيه أصلاً — نحسبها تاني يبقى الفلوس اتعدّت مرتين
+  const d = localDay(date);
+  if (isSoaOpen(doc)) {
     const e = getLatestBalanceEntry(c.id);
     if (!e) return true;                       // مفيش صف رصيد بداية: التسوية بتتحسب زي الأول
-    return localDay(e.date) < localDay(date);  // بس لو التسوية أحدث من صف البداية
+    const ed = localDay(e.date);
+    if (!ed || !d) return false;               // مقارنة مش ممكنة: ما نعدّش تسوية على رصيد بداية
+    if (ed >= d) return false;                 // التسوية قبل/في يوم الصف: داخلة فيه أصلاً
+    const row = doc && typeof doc === 'object' ? doc : null;
+    const eCreated = e.createdAt ? new Date(e.createdAt).getTime() : 0;
+    const xCreated = row && row.createdAt ? new Date(row.createdAt).getTime() : 0;
+    if (xCreated && eCreated && xCreated <= eCreated) return false; // اتعملت قبل صف البداية: محسوبة على رصيد قديم
+    return true;
   }
-  const d = localDay(date);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false; // تاريخ مش مفهوم مايتحسبش كحركة بعد نقطة البداية
   return d > od;
 }
@@ -308,7 +325,10 @@ function balanceEntriesAll() {
   let raw = '';
   try { raw = localStorage.getItem(STORAGE_KEYS.BALANCE_ENTRIES) || ''; } catch (e) { raw = ''; }
   if (_balCache.raw === raw) return _balCache;
-  const list = getAll(STORAGE_KEYS.BALANCE_ENTRIES).filter((e) => e && e.customerId && e.date);
+  const list = getAll(STORAGE_KEYS.BALANCE_ENTRIES)
+    .filter((e) => e && e.customerId)
+    .map((e) => (/^\d{4}-\d{2}-\d{2}$/.test(localDay(e.date)) ? e : { ...e, date: localDay(e.createdAt) }))
+    .filter((e) => e.date);
   list.sort((a, b) => {
     const da = localDay(a.date), db = localDay(b.date);
     if (da !== db) return da < db ? -1 : 1;
@@ -436,7 +456,7 @@ function computeBalances(ids, cutoff) {
     else if (debitOk) a.receipts -= r.amount; // كان داخل في الرصيد الافتتاحي وارتد بعده
   });
   validReturns().forEach((r) => { const c = cMap.get(r.customerId); if (!c || !afterOpen(c, r.date) || !inCut(r.date)) return; acc.get(c.id).returns += r.totalValue; });
-  getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).forEach((x) => { const c = cMap.get(x.customerId); if (!c || !afterOpen(c, x.date, x.docNumber) || !inCut(x.date)) return; acc.get(c.id).adj += x.amount; });
+  getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).forEach((x) => { const c = cMap.get(x.customerId); if (!c || !afterOpen(c, x.date, x) || !inCut(x.date)) return; acc.get(c.id).adj += x.amount; });
   const out = new Map();
   customers.forEach((c) => { const a = acc.get(c.id); out.set(c.id, openingAmountOf(c) + a.sales - a.receipts - a.returns + a.adj); });
   return out;
@@ -503,7 +523,7 @@ function getCustomerAging(customerId) {
   orders.filter((o) => o.customerId === customerId && !o.voided && afterOpen(customer, o.date))
     .forEach((o) => debits.push({ date: o.date, amount: o.total, remaining: o.total, label: 'فاتورة بيع', ref: o.id }));
   // تسويات الحساب (إشعارات دائن/مدين، ضريبة خصم، تسوية الساب...): الموجب دين بيتعمّر من تاريخه، والسالب تخفيض بيتسدد منه الأقدم الأول
-  getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).filter((a) => a.customerId === customerId && afterOpen(customer, a.date, a.docNumber)).forEach((a) => {
+  getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).filter((a) => a.customerId === customerId && afterOpen(customer, a.date, a)).forEach((a) => {
     const amt = Number(a.amount) || 0;
     if (amt > 0) debits.push({ date: a.date, amount: amt, remaining: amt, label: a.docType || 'حركة', ref: a.id });
     else if (amt < 0) credits.push({ date: a.date, amount: -amt });
@@ -636,7 +656,7 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
       mv.push({ date: bd, pr: 2, kind: 'bounce', type: why.t, doc: ck ? String(ck.checkNumber || '') : '', orderNo: '', debit: r.amount, credit: 0, note: `${why.n}${ck ? ' — شيك رقم ' + (ck.checkNumber || '-') : ''}`, source: 'برنامج' });
     }
   });
-  getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).filter((a) => a.customerId === customerId && afterOpen(customer, a.date, a.docNumber)).forEach((a) => {
+  getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).filter((a) => a.customerId === customerId && afterOpen(customer, a.date, a)).forEach((a) => {
     mv.push({ date: a.date, pr: 3, kind: 'adjustment', type: a.docType || 'حركة', doc: String(a.docNumber || ''), orderNo: '', debit: a.amount > 0 ? a.amount : 0, credit: a.amount < 0 ? -a.amount : 0, note: a.note || '', source: (a.historicalImport || a.soaImport) ? 'ساب' : 'برنامج' });
   });
   mv.sort((a, b) => (new Date(a.date) - new Date(b.date)) || a.pr - b.pr);

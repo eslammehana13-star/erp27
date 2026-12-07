@@ -35,6 +35,7 @@
 <script src="theme.js?v=live9"></script>
 </head>
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16"/><path d="M6 8h12"/><path d="M6 8 3 14h6z"/><path d="M18 8l-3 6h6z"/><path d="M8 20h8"/></svg> أرصدة البداية</h1>
+<p class="muted" style="margin:-6px 0 8px;font-size:12px">نسخة حساب الأرصدة: <b>bal2</b></p>
 <nav><a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="balances.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16"/><path d="M6 8h12"/><path d="M6 8 3 14h6z"/><path d="M18 8l-3 6h6z"/><path d="M8 20h8"/></svg> أرصدة البداية</a></nav>
 
 <div class="card">
@@ -70,7 +71,7 @@
 </div>
 
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getBalanceOverview, addBalanceEntry, getBalanceHistory, importBalanceEntries, getTradeDealers, isTradeDealer, localDay } from './erp-data-layer.js?v=fu17';
+import { esc, initStorage, getAll, STORAGE_KEYS, getBalanceOverview, addBalanceEntry, getBalanceHistory, importBalanceEntries, getTradeDealers, isTradeDealer, localDay } from './erp-data-layer.js?v=fu18';
 import { readXlsx } from './xlsx-reader.js';
 initStorage();
 const $ = (i) => document.getElementById(i);
