@@ -1,4 +1,4 @@
-import { localToday, getPromos, getPromoPerformance, getFactRows, previewPromoPrices } from './erp-data-layer.js?v=fu8';
+import { localToday, getPromos, getPromoPerformance, getFactRows, previewPromoPrices } from './erp-data-layer.js?v=fu27';
 
 const VAT = 14; // صافي ÷1.14
 const rd = (n) => Math.round((Number(n) || 0) * 100) / 100;

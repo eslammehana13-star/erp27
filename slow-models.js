@@ -14,8 +14,8 @@
  */
 import {
   getAll, STORAGE_KEYS, getSetting, setSetting, getSelloutEffective, getDealerStock, productCodeAndDesc,
-  productFamily, getPriceHistory, getTradeDealers, localDay, localToday,
-} from './erp-data-layer.js?v=fu11';
+  productFamily, getModelFamily, getPriceHistory, getTradeDealers, localDay, localToday,
+} from './erp-data-layer.js?v=fu27';
 
 export const SLOW_DEFAULTS = { days: 90, staleDays: 30 };
 const dayMs = 86400000;
@@ -121,7 +121,7 @@ export function getSlowModels(opts = {}) {
       if (!(price > 0)) noPrice++;
       const row = {
         customerId: c.id, dealerName: c.name, trade: isTrade(c),
-        productId: r.productId, code, desc: cd.desc || p.name, family: productFamily(p.category),
+        productId: r.productId, code, desc: cd.desc || p.name, family: getModelFamily(code, p.category),
         qty, price, value: Math.round(qty * price * 100) / 100,
         countDate, countAge, staleCount: countAge > staleDays,
         lastSale: sale, daysSinceSale, noPrice: !(price > 0),

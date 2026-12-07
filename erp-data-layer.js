@@ -17,7 +17,7 @@
  */
 
 import { FAMILY_MAP } from './family-map.js?v=8';
-import { normFamily } from './price-list.js?v=6';
+import { normFamily } from './price-list.js?v=7';
 
 const STORAGE_KEYS = {
   CUSTOMERS: 'erp_customers',
@@ -2420,7 +2420,7 @@ function productFamily(category) {
 
 /** كل الفاميلي المميزة الموجودة في الكتالوج الحالي، مرتبة أبجدياً */
 function getFamilies() {
-  const fams = new Set(getAll(STORAGE_KEYS.PRODUCTS).map((p) => productFamily(p.category)));
+  const fams = new Set(getAll(STORAGE_KEYS.PRODUCTS).map((p) => getModelFamily(p.sku, p.category)));
   return [...fams].sort((a, b) => a.localeCompare(b, 'ar'));
 }
 
@@ -2468,7 +2468,7 @@ function getAnalyticsLines(vatRate = 14) {
         customerName: customer ? customer.name : '(محذوف)',
         productId: it.productId,
         productName: p ? p.name : '(منتج محذوف)',
-        family: p ? productFamily(p.category) : 'بدون تصنيف',
+        family: p ? getModelFamily(p.sku, p.category) : 'بدون تصنيف',
         qty: it.qty,
         value: (it.qty * it.unitPrice * (1 - (o.discountRate || 0) / 100)) / vatDivisor,
       });
@@ -2484,7 +2484,7 @@ function getAnalyticsLines(vatRate = 14) {
           customerName: customer ? customer.name : '(محذوف)',
           productId: ri.productId,
           productName: p ? p.name : '(منتج محذوف)',
-          family: p ? productFamily(p.category) : 'بدون تصنيف',
+          family: p ? getModelFamily(p.sku, p.category) : 'بدون تصنيف',
           qty: -ri.qty,
           value: -(ri.qty * (ri.unitPrice || 0)) / vatDivisor,
         });
@@ -3930,7 +3930,7 @@ function getFactRows({ basis = 'delivery', vatRate = 14 } = {}) {
   validReturns().forEach((r) => { if (!rets.has(r.orderId)) rets.set(r.orderId, []); rets.get(r.orderId).push(r); });
   const rows = [];
   const base = (o, p, c) => ({ customerId: o.customerId, customer: c ? c.name : '(محذوف)', code: c ? c.code || '' : '', productId: p ? p.id : '', sku: p ? p.sku || '' : '', product: p ? p.name : '(منتج محذوف)',
-    category: p ? p.category || '' : '', division: p ? productDivision(p.category) : 'بدون تصنيف', family: p ? productFamily(p.category) : 'بدون تصنيف', invoiceNo: o.invoiceNo || '', orderNumber: o.orderNumber || '', orderStatus: o.status || '' });
+    category: p ? p.category || '' : '', division: p ? productDivision(p.category) : 'بدون تصنيف', family: p ? getModelFamily(o.code || p.sku, p.category) : 'بدون تصنيف', invoiceNo: o.invoiceNo || '', orderNumber: o.orderNumber || '', orderStatus: o.status || '' });
   getReportOrders().forEach((o) => {
     const c = cMap.get(o.customerId), f = 1 - (o.discountRate || 0) / 100, delivered = new Set();
     o.items.forEach((it) => {
@@ -3973,7 +3973,7 @@ function getRangeReport({ from = '', to = '', family = '', productId = '', custo
     if (productId && l.productId !== productId) return;
     const p = pMap.get(l.productId);
     const cat = l.category || (p ? p.category : '');
-    const fam = productFamily(cat);
+    const fam = getModelFamily(p ? p.sku : '', cat);
     if (family && fam !== family) return;
     const c = cMap.get(l.customerId);
     let key, code = '', name = '', famOut = '';
@@ -4156,7 +4156,7 @@ function getSelloutAnalysis({ from = '', to = '', vatRate = 14 } = {}) {
   const pBy = new Map(getAll(STORAGE_KEYS.PRODUCTS).filter((p) => p.sku).map((p) => [p.sku.trim().toLowerCase(), p]));
   const rows = getSelloutEffective().filter((o) => (!from || o.date >= from) && (!to || o.date <= to)).map((o) => {
     const c = cBy.get(normCode(o.cc)), p = pBy.get(String(o.code).trim().toLowerCase());
-    return { ...o, customerId: c ? c.id : null, dealer: c ? c.name : `كود ${o.cc}`, name: p ? p.name : o.code, family: p ? productFamily(p.category) : 'بدون تصنيف', value: p ? (o.qty * p.basePrice) / div : 0, dealerKnown: !!c, skuKnown: !!p };
+    return { ...o, customerId: c ? c.id : null, dealer: c ? c.name : `كود ${o.cc}`, name: p ? p.name : o.code, family: p ? getModelFamily(p.sku, p.category) : 'بدون تصنيف', value: p ? (o.qty * p.basePrice) / div : 0, dealerKnown: !!c, skuKnown: !!p };
   });
   const inR = (d) => { const x = localDay(d); return (!from || x >= from) && (!to || x <= to); };
   const sin = new Map();
@@ -4190,7 +4190,7 @@ function getSelloutDetail(customerId, { from = '', to = '', vatRate = 14 } = {})
   const inR = (d) => (!from || d >= from) && (!to || d <= to);
   const ops = all.filter((o) => o.type === 'add' && normCode(o.cc) === key && inR(o.date)).map((o) => {
     const p = bySku.get(String(o.code).trim().toLowerCase()), v = voidOf.get(o.id);
-    return { id: o.id, date: o.date, promoter: o.promoter || '', sku: o.code, name: p ? p.name : o.code, family: p ? productFamily(p.category) : 'بدون تصنيف', qty: o.qty, value: p ? (o.qty * p.basePrice) / div : 0, known: !!p, voided: !!v, voidDate: v ? v.date : '', ref: o.ref || '' };
+    return { id: o.id, date: o.date, promoter: o.promoter || '', sku: o.code, name: p ? p.name : o.code, family: p ? getModelFamily(p.sku, p.category) : 'بدون تصنيف', qty: o.qty, value: p ? (o.qty * p.basePrice) / div : 0, known: !!p, voided: !!v, voidDate: v ? v.date : '', ref: o.ref || '' };
   }).sort((a, b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)));
   const st = new Map(getDealerSellThrough(customerId, { from, to }).map((r) => [r.productId, r]));
   const items = new Map(), daily = new Map();
@@ -4203,7 +4203,7 @@ function getSelloutDetail(customerId, { from = '', to = '', vatRate = 14 } = {})
   });
   st.forEach((r, pid) => { // أصناف اتورّدت أو اتعدّت ومتباعتش في الفترة (مهمة للتحليل)
     const p = prods.find((x) => x.id === pid), k = String((p && p.sku) || '').trim().toLowerCase();
-    if (k && !items.has(k) && (r.sellIn || r.count !== null)) items.set(k, { sku: p.sku, name: p.name, family: productFamily(p.category), known: true, productId: pid, ops: 0, qty: 0, value: 0, first: '', last: '', promoters: new Set() });
+    if (k && !items.has(k) && (r.sellIn || r.count !== null)) items.set(k, { sku: p.sku, name: p.name, family: getModelFamily(p.sku, p.category), known: true, productId: pid, ops: 0, qty: 0, value: 0, first: '', last: '', promoters: new Set() });
   });
   const dayMs = 86400000;
   const rows = [...items.values()].map((it) => {

@@ -4,7 +4,7 @@
  * (سجل عدّ: سطر لكل صنف في كل عدّ، وآخر عدّ للصنف هو اللي بيتحسب).
  * القاعدة: عدّ واحد للصنف في اليوم الواحد (لو عدّيت نفس الصنف تاني في نفس اليوم، الجديد بيحل محل القديم).
  */
-import { localDay, localToday, getAll, getSetting, STORAGE_KEYS, getDealerSellThrough, productCodeAndDesc, productFamily, isProductHidden } from './erp-data-layer.js?v=fu8';
+import { localDay, localToday, getAll, getSetting, STORAGE_KEYS, getDealerSellThrough, productCodeAndDesc, productFamily, getModelFamily, isProductHidden } from './erp-data-layer.js?v=fu27';
  
 export const NET = 1.14; // أسعار اللست شاملة الضريبة، والقيمة هنا صافي ÷1.14
 const KEY = STORAGE_KEYS.DEALER_STOCK;
@@ -48,7 +48,7 @@ export function getDealerStockRows(customerId, { staleDays = 30, sinceDays = 365
     else if (r.est !== null && r.est <= 0) status = r.count === 0 ? 'zero' : 'est_zero';
     else if (age > staleDays) status = 'stale';
     return {
-      productId: r.productId, code: r.sku || cd.code || '', desc: cd.desc || r.name || '', family: p ? productFamily(p.category) : 'بدون تصنيف', price,
+      productId: r.productId, code: r.sku || cd.code || '', desc: cd.desc || r.name || '', family: p ? getModelFamily(r.sku || cd.code || p.sku, p.category) : 'بدون تصنيف', price,
       count: r.count, countDate: r.countDate, age, prevCount: pv ? pv.qty : null, prevDate: pv ? dayOf(pv.date) : null,
       change: r.count !== null && pv ? r.count - pv.qty : null, movement: r.count !== null && r.est !== null ? r.est - r.count : null,
       est: r.est, sellIn: r.sellIn, sellOut: r.sellOut, valueNet: r.count !== null ? (r.count * price) / NET : 0, status,
