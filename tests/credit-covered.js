@@ -86,7 +86,7 @@ const seed = {
     window.alert = oa;
     return { prev, alerts: window.__alerts };
   });
-  ok(/2,000 → 6,000/.test(pv.prev.replace(/\s+/g, ' ')), 'المعاينة في صفحة العميل: 2,000 → 6,000', pv.prev);
+  ok(/رصيد العميل:\s*2,000\s*6,000/.test(pv.prev.replace(/\s+/g, ' ')), 'المعاينة في صفحة العميل: 2,000 → 6,000', pv.prev);
   await sleep(600);
   let ck = await checks();
   const ckA = ck.find((c) => c.checkNumber === '44444');

@@ -86,8 +86,16 @@ function isSoaOpen(docNumber) { return String(docNumber || '').startsWith('SOA-O
 function afterOpen(c, date, docNumber) {
   const od = openDay(c);
   if (!od) return true;
-  if (isSoaOpen(docNumber) && c.openingSource !== 'sap') return true; // بعد لقطة الساب: تسويات SOA-OPEN القديمة جوه رصيد الساب أصلاً
-  return localDay(date) > od;
+  if (isSoaOpen(docNumber) && c.openingSource !== 'sap') {
+    // تسويات مطابقة الساب القديمة: لو فيه صف رصيد بداية بيشيل كل حاجة لحد تاريخه،
+    // يبقى التسوية اللي قبله أو في يومه داخلة فيه أصلاً — نحسبها تاني يبقى الفلوس اتعدّت مرتين
+    const e = getLatestBalanceEntry(c.id);
+    if (!e) return true;                       // مفيش صف رصيد بداية: التسوية بتتحسب زي الأول
+    return localDay(e.date) < localDay(date);  // بس لو التسوية أحدث من صف البداية
+  }
+  const d = localDay(date);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false; // تاريخ مش مفهوم مايتحسبش كحركة بعد نقطة البداية
+  return d > od;
 }
 
 function generateId(prefix = 'id') {
