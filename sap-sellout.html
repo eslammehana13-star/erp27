@@ -115,7 +115,7 @@ import { buildXlsxMulti } from './xlsx-writer.js';
 import {
   parseSellout, saveSellout, loadSellout, clearSellout,
   sheetFamilies, sheetMatrix, fmtNum, fmtInt, fmtPct, UNMAPPED,
-} from './sap-sellout.js?v=3';
+} from './sap-sellout.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
