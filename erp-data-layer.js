@@ -381,8 +381,10 @@ function getBalanceOverview() {
   const sales = new Map();
   getAll(STORAGE_KEYS.SALES_ORDERS).forEach((o) => {
     const c = cMap.get(o.customerId);
-    if (!c || o.voided || !afterOpen(c, o.date)) return;
-    sales.set(c.id, (sales.get(c.id) || 0) + (Number(o.total) || 0));
+    if (!c || o.voided) return;
+    const { value, day } = deliveredSaleOf(o);
+    if (!(value > 0.004) || !afterOpen(c, day)) return;
+    sales.set(c.id, (sales.get(c.id) || 0) + value);
   });
   const bal = getAllCustomerBalances();
   const latest = balanceEntriesAll().latest;
@@ -436,6 +438,31 @@ function importBalanceEntries(rows, { source = 'import' } = {}) {
  * الشيك المرتد: التحصيل والارتداد بيتحسبوا كل واحد بتاريخه (لو التحصيل كان قبل الرصيد الافتتاحي والارتداد بعده، الدين بيرجع).
  * سند الكاش التلقائي بيتحسب بتاريخ أوردره (عشان ما يتحسبش سند من غير فاتورته). cutoff: Date أو null.
  */
+/**
+ * البيع اللي بيتحسب في رصيد التاجر = المسلَّم بس. الأوردر المفتوح/المؤكد/اللي اتلغى مش بيمسك على التاجر ولا بيدخل في المبيعات.
+ * - أوردر فيه أصناف وعليها حالة تسليم: بنحسب الأصناف المسلَّمة بس، بتاريخ آخر تسليم (ولو كله اتسلّم بناخد إجمالي الأوردر).
+ * - أوردر من غير أي حالة تسليم خالص (بيانات قديمة/مبسّطة): بيتحسب زي الأول، وإلا كانت مبيعاته اختفت من غير ما حد يعرف.
+ * - أوردر مفيهوش أصناف: بيتحسب بإجماليه لو حالته delivered أو مفيش حالة، وغير كده صفر.
+ */
+function deliveredSaleOf(o) {
+  const items = Array.isArray(o.items) ? o.items.filter((it) => it && typeof it === 'object') : [];
+  const factor = 1 - (Number(o.discountRate) || 0) / 100;
+  const info = items.some((it) => it.status);
+  if (!info) {
+    const total = items.length
+      ? Math.round(items.reduce((t, it) => t + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor, 0) * 100) / 100
+      : (o.status && o.status !== 'delivered' ? 0 : (Number(o.total) || 0));
+    return { value: total, day: localDay(o.date) };
+  }
+  const dels = items.filter((it) => it.status === 'delivered');
+  if (!dels.length) return { value: 0, day: '' };
+  const value = dels.length === items.length
+    ? (Number(o.total) || 0)
+    : Math.round(dels.reduce((t, it) => t + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor, 0) * 100) / 100;
+  const day = dels.map((it) => localDay(it.deliveredAt || o.deliveredAt || o.date)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().pop() || localDay(o.date);
+  return { value, day };
+}
+
 function computeBalances(ids, cutoff) {
   const want = ids ? new Set(ids) : null;
   const customers = getAll(STORAGE_KEYS.CUSTOMERS).filter((c) => !want || want.has(c.id));
@@ -443,7 +470,13 @@ function computeBalances(ids, cutoff) {
   const acc = new Map(customers.map((c) => [c.id, { sales: 0, receipts: 0, returns: 0, adj: 0 }]));
   const inCut = (d) => !cutoff || new Date(d) <= cutoff;
   const orders = getAll(STORAGE_KEYS.SALES_ORDERS), oDate = new Map(orders.map((o) => [o.id, o.date]));
-  orders.forEach((o) => { const c = cMap.get(o.customerId); if (!c || o.voided || !afterOpen(c, o.date) || !inCut(o.date)) return; acc.get(c.id).sales += o.total; });
+  orders.forEach((o) => {
+    const c = cMap.get(o.customerId); if (!c || o.voided) return;
+    const { value, day } = deliveredSaleOf(o);
+    if (!(value > 0.004)) return;
+    if (!afterOpen(c, day) || !inCut(day)) return;
+    acc.get(c.id).sales += value;
+  });
   const ckBy = new Map(getAll(STORAGE_KEYS.CHECKS).filter((k) => k.receiptId).map((k) => [k.receiptId, k]));
   getAll(STORAGE_KEYS.RECEIPTS).forEach((r) => {
     const c = cMap.get(r.customerId); if (!c) return;
@@ -520,8 +553,10 @@ function getCustomerAging(customerId) {
   const ob = openingAmountOf(customer);
   if (ob > 0) debits.push({ date: openingDateOf(customer), amount: ob, remaining: ob, label: 'رصيد افتتاحي' });
   const orders = getAll(STORAGE_KEYS.SALES_ORDERS), oDate = new Map(orders.map((o) => [o.id, o.date]));
-  orders.filter((o) => o.customerId === customerId && !o.voided && afterOpen(customer, o.date))
-    .forEach((o) => debits.push({ date: o.date, amount: o.total, remaining: o.total, label: 'فاتورة بيع', ref: o.id }));
+  orders.filter((o) => o.customerId === customerId && !o.voided)
+    .map((o) => ({ o, ...deliveredSaleOf(o) }))
+    .filter((x) => x.value > 0.004 && afterOpen(customer, x.day))
+    .forEach((x) => debits.push({ date: x.day, amount: x.value, remaining: x.value, label: 'فاتورة بيع', ref: x.o.id }));
   // تسويات الحساب (إشعارات دائن/مدين، ضريبة خصم، تسوية الساب...): الموجب دين بيتعمّر من تاريخه، والسالب تخفيض بيتسدد منه الأقدم الأول
   getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).filter((a) => a.customerId === customerId && afterOpen(customer, a.date, a)).forEach((a) => {
     const amt = Number(a.amount) || 0;
@@ -624,10 +659,12 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
   const METHOD = { cash: 'نقدي', bank_transfer: 'تحويل بنكي', check: 'شيك', visa: 'فيزا / بطاقة' };
   const CK = CHECK_STATUS_LABELS;
   const checks = getAll(STORAGE_KEYS.CHECKS).filter((c) => c.customerId === customerId);
-  const orders = getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => o.customerId === customerId && !o.voided && afterOpen(customer, o.date));
+  const orders = getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => o.customerId === customerId && !o.voided)
+    .map((o) => ({ o, ...deliveredSaleOf(o) }))
+    .filter((x) => x.value > 0.004 && afterOpen(customer, x.dv || x.day));
   const oMap = new Map(getAll(STORAGE_KEYS.SALES_ORDERS).map((o) => [o.id, o]));
   const mv = [];
-  orders.forEach((o) => {
+  orders.forEach(({ o, value, day: dv }) => {
     const bits = [];
     if (o.orderNumber) bits.push(`طلبية الساب ${o.orderNumber}`);
     if (o.discountRate > 0) bits.push(`خصم ${o.discountRate}% (الإجمالي قبل الخصم ${fm(o.subtotal)})`);
@@ -635,7 +672,7 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
     if (o.deferred) bits.push('طلبية مؤجَّلة');
     if (o.historicalImport) bits.push('مستورد من الساب');
     if (o.cookerCredit) bits.push(`ائتمان بوتاجاز ${o.creditDays} يوم من تاريخ التسليم${o.creditSettled ? ' — مسدد' : ''}`);
-    mv.push({ date: o.date, pr: 0, kind: 'invoice', orderId: o.id, type: o.cookerCredit ? 'ائتمان بوتاجاز' : 'فاتورة بيع', doc: String(o.invoiceNo || ''), orderNo: String(o.orderNumber || ''), debit: o.total, credit: 0, note: bits.join(' — '), source: o.historicalImport ? 'ساب' : 'برنامج' });
+    mv.push({ date: dv, pr: 0, kind: 'invoice', orderId: o.id, type: o.cookerCredit ? 'ائتمان بوتاجاز' : 'فاتورة بيع', doc: String(o.invoiceNo || ''), orderNo: String(o.orderNumber || ''), debit: value, credit: 0, note: bits.join(' — '), source: o.historicalImport ? 'ساب' : 'برنامج' });
   });
   validReturns().filter((r) => r.customerId === customerId && afterOpen(customer, r.date)).forEach((r) => {
     const o = oMap.get(r.orderId);
