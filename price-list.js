@@ -208,10 +208,16 @@ export function normFamily(...parts) {
   const t = parts.filter((x) => x != null && String(x).trim() !== '').join(' ').toLowerCase();
   if (!t) return 'غير مصنف';
   const has = (...w) => w.some((x) => t.includes(x));
+  // بادئات موديلات بوش: الغسالات وغسالات الأطباق لازم تتقري من الموديل نفسه،
+  // لأن وصفها في القايمة بيبدأ بـ Freestanding وكان بيوديها على البوتاجازات.
+  const sku = String(parts[0] == null ? '' : parts[0]).trim().toUpperCase();
+  if (/^(SMS|SMI|SMV|SBE|SBV|SCV)\d/.test(sku)) return 'غسالات أطباق';
+  if (/^(WGA|WGB|WGK|WGG|WAK|WAT|WAU|WAN|WAB|WAJ)\d/.test(sku)) return 'غسالات';
   if (has('hood', 'شفاط')) return 'شفاطات';
   if (has('dishwash', 'غسالة أطباق', 'غسالات أطباق', 'غسيل أطباق')) return 'غسالات أطباق';
+  if (has('frontloader', 'front loader', 'washing machine', 'غسالة ملابس', 'غسالات ملابس')) return 'غسالات';
   if (has('microwave', 'ميكروويف')) return 'ميكروويف';
-  if (has('cooker', 'range cooker', 'freestanding', 'بوتاجاز')) return 'بوتاجازات';
+  if (has('cooker', 'range cooker', 'gas range', 'بوتاجاز')) return 'بوتاجازات';
   if (has('cooktop', 'hob', 'سطح طبخ', 'سطوح')) return 'أسطح طبخ';
   if (has('oven', 'فرن')) return 'أفران';
   if (has('refrigerat', 'fridge', 'freezer', 'ثلاج', 'ديب فريزر')) return 'ثلاجات';

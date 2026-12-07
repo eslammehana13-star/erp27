@@ -16,8 +16,8 @@
  * ============================================================
  */
 
-import { FAMILY_MAP } from './family-map.js';
-import { normFamily } from './price-list.js';
+import { FAMILY_MAP } from './family-map.js?v=2';
+import { normFamily } from './price-list.js?v=4';
 
 const STORAGE_KEYS = {
   CUSTOMERS: 'erp_customers',
@@ -4503,8 +4503,11 @@ function isTradeDealer(code) { const list = getTradeDealers(); return !list.leng
 /** خريطة الموديل ← العائلة: المولّدة من قوايم الأسعار + أي استيراد قايمة جديد (بيتغلب عليها) */
 function getFamilyMap() {
   const extra = getSetting('familyByModel', null);
-  const out = Object.assign({}, FAMILY_MAP);
+  const out = {};
   if (extra && typeof extra === 'object') Object.keys(extra).forEach((k) => { if (extra[k]) out[k] = extra[k]; });
+  // الخريطة المولّدة من قوايم الأسعار الحقيقية هي الحاكمة للموديلات اللي فيها،
+  // عشان أي استيراد قديم اتسجل بعائلة غلط ما يفضلش ماسك الشاشة
+  Object.keys(FAMILY_MAP).forEach((k) => { out[k] = FAMILY_MAP[k]; });
   return out;
 }
 /** بيسجل عائلات القايمة وقت الاستيراد، عشان العائلات تتحل من غير أي تصنيف يدوي */
