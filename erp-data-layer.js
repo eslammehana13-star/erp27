@@ -205,6 +205,7 @@ function initStorage() {
   });
   migrateDeliveredOrders();
   migrateCashLegacy();
+  migrateSapOrderDiscounts();
 }
 
 /**
@@ -3479,6 +3480,28 @@ function sapResolveProduct(material, desc, unitPrice, res) {
   return p;
 }
 
+/**
+ * إصلاح لمرة واحدة: طلبيات مزامنة الساب القديمة اتسجلت بخصم 0% رغم إن العميل عليه خصم.
+ * بترفع سعر الوحدة للسعر قبل الخصم وتثبت نسبة خصم العميل، والإجمالي بيفضل زي ما هو بالظبط
+ * (عشان كشوف الحساب والساب مايتغيّروش). بتتنفذ مرة واحدة لكل طلبية (sapDiscFixed).
+ */
+function migrateSapOrderDiscounts() {
+  const custById = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c]));
+  let fixed = 0;
+  getAll(STORAGE_KEYS.SALES_ORDERS).forEach((o) => {
+    if (!o.sapSynced || o.voided || o.sapDiscFixed || (o.discountRate || 0) > 0) return;
+    const disc = Number(custById.get(o.customerId)?.discountRate) || 0;
+    if (!(disc > 0 && disc < 100)) return;
+    const f = 1 - disc / 100;
+    const items = o.items.map((it) => ({ ...it, unitPrice: r2(it.unitPrice / f), listPriceAtSale: r2(it.unitPrice / f) }));
+    const subtotal = r2(items.reduce((s, i) => s + i.qty * i.unitPrice, 0));
+    const total = r2(o.total);
+    if (!updateRecord(STORAGE_KEYS.SALES_ORDERS, o.id, { items, subtotal, discountRate: disc, discountAmount: r2(subtotal - total), total, cashDiscount: true, sapDiscFixed: true })) return;
+    fixed++;
+  });
+  return fixed;
+}
+
 /** بيطبّق الفروقات المختارة بس (من ناتج previewSapSync). deliveryDate: تاريخ التسليم للأصناف اللي هتتعلّم Delivered (التقرير مفيهوش Goods Issue) */
 function applySapSync(diffs, { deliveryDate = null, vatRate = 14 } = {}) {
   const vatDiv = 1 + (Number(vatRate) || 0) / 100;
@@ -3490,14 +3513,17 @@ function applySapSync(diffs, { deliveryDate = null, vatRate = 14 } = {}) {
   diffs.filter((d) => d.canApply).forEach((d) => {
     if (d.kind === 'missing_order') {
       if (getAll(STORAGE_KEYS.SALES_ORDERS).some((o) => !o.voided && String(o.orderNumber || '').trim().toLowerCase() === String(d.doc).toLowerCase())) { res.skipped.push(`${d.doc}: اتضاف قبل كده`); return; }
+      const disc = resolveDiscountRate(d.customerId, null);
+      const discF = disc >= 100 ? 1 : 1 - disc / 100;
       const items = d.lines.map((l) => {
-        const unitPrice = r2(l.net * vatDiv), p = sapResolveProduct(l.material, l.desc, unitPrice, res);
+        const unitPrice = r2((l.net * vatDiv) / discF), p = sapResolveProduct(l.material, l.desc, unitPrice, res);
         const status = l.state === 'delivered' ? 'delivered' : l.state === 'partial' ? 'release' : 'confirmed';
         return { productId: p.id, qty: l.qty, unitPrice, listPriceAtSale: unitPrice, status, ...(status === 'delivered' ? { deliveredAt: dDate } : {}) };
       });
       const subtotal = r2(items.reduce((s, i) => s + i.qty * i.unitPrice, 0)), at = `${d.date}T12:00:00`;
+      const discAmt = r2(subtotal * disc / 100), ordTotal = r2(subtotal - discAmt);
       const order = addRecord(STORAGE_KEYS.SALES_ORDERS, {
-        customerId: d.customerId, repId: null, items, subtotal, cashDiscount: false, discountRate: 0, discountAmount: 0, total: subtotal, date: at,
+        customerId: d.customerId, repId: null, items, subtotal, cashDiscount: disc > 0, discountRate: disc, discountAmount: discAmt, total: ordTotal, date: at,
         invoiceNo: nextInvoiceNo(), orderNumber: d.doc, sentByEmail: false, orderNumberUpdatedAt: at,
         archived: false, status: items.every((i) => i.status === 'delivered') ? 'delivered' : 'confirmed', sapSynced: true,
       });
@@ -4824,7 +4850,7 @@ export {
   zeroCustomerBalances, undoCustomerZero, getCustomerZeroInfo,
   resetDealerStock, undoDealerStockReset, getDealerStockResetInfo, getDealerStockClearedAt,
   getVisitNotes, addVisitNote,
-  getAchievedOnlyKpis, KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis, isPeriodApproximate, getKpiDetailsFor, previewSapSync, applySapSync,
+  getAchievedOnlyKpis, KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis, isPeriodApproximate, getKpiDetailsFor, previewSapSync, applySapSync, migrateSapOrderDiscounts,
   buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
   resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpClearedAt, getAtpWatchlist, getAtpBatch, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows, atpRemainingMismatch,
   splitOrder, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
