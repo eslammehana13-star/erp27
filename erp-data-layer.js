@@ -3303,15 +3303,42 @@ function previewSapSync(text, { vatRate = 14, priceTolerancePct = 1, comparePric
   const push = (d) => { const x = { id: `d${++seq}`, canApply: true, note: '', localText: '—', sapText: '—', ...d }; out.diffs.push(x); return x; };
 
   // 1) قراءة تقرير الساب وتجميعه في أوردرات
+  const rowsIn = parseRows(text);
+  // كشف صف العناوين: لو فيه أعمدة بأسماء الساب بنقرا بالاسم مش بالترتيب (بيتحمّل أي عدد أعمدة)
+  const H = (rowsIn[0] || []).map((x) => String(x == null ? '' : x).trim().toLowerCase());
+  const col = (...names) => {
+    for (const n of names) { const i = H.findIndex((h) => h === n); if (i >= 0) return i; }
+    for (const n of names) { const i = H.findIndex((h) => h.startsWith(n)); if (i >= 0) return i; }
+    return -1;
+  };
+  const CI = (col('sales document') >= 0 && col('material') >= 0) ? {
+    date: col('document date'), doc: col('sales document'), cust: col('sold-to party'), name: col('sold-to party name'),
+    mat: col('material'), desc: col('material description'), qty: col('order quantity'),
+    price: col('net price'), value: col('net value'), status: col('overall delivery'), rej: col('reason for rejection'),
+  } : null;
+  const body = CI ? rowsIn.slice(1) : rowsIn;
+  // لو التواريخ بصيغة 12/31/2026 نعرف الترتيب من الأرقام اللي أكبر من 12
+  const dateHint = (() => { let aBig = 0, bBig = 0; for (const r of body.slice(0, 300)) { const t = String((CI ? r[CI.date] : r[0]) || '').trim(); const m = t.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})/); if (!m) continue; if (Number(m[1]) > 12) aBig++; if (Number(m[2]) > 12) bBig++; } return bBig > aBig; })();
   const docs = new Map();
-  parseRows(text).forEach((r) => {
-    // تقرير الساب الأصلي (14 عمود أو أكتر): تاريخ، وقت، Sales Document، نوع، كود العميل، اسم العميل، بند، Material، وصف، كمية، Net Price، مرجع، تاريخ تسليم، حالة، سبب رفض
-    const raw = r.length >= 14;
-    if (raw) out.rawRows++;
-    const [dateStr, doc, custCode, custName, material, desc, qty, net, status, rej] = raw
-      ? [r[0], r[2], r[4], r[5], r[7], r[8], r[9], r[10], r[13], r[14]]
-      : [r[0], r[1], r[2], '', r[3], r[4], r[5], r[6], r[7], ''];
-    const d = normSapDate(dateStr, raw);
+  body.forEach((r) => {
+    let dateStr, doc, custCode, custName, material, desc, qty, net, status, rej;
+    if (CI) {
+      const g = (i) => (i >= 0 ? r[i] : '');
+      dateStr = g(CI.date); doc = g(CI.doc); custCode = g(CI.cust); custName = g(CI.name);
+      material = g(CI.mat); desc = g(CI.desc); qty = g(CI.qty); status = g(CI.status); rej = g(CI.rej);
+      const unit = CI.price >= 0 ? toNum(g(CI.price)) : 0;
+      const lineVal = CI.value >= 0 ? toNum(g(CI.value)) : 0;
+      const q = toNum(qty);
+      net = CI.price >= 0 ? unit : (q ? lineVal / q : lineVal);
+      out.rawRows++;
+    } else {
+      const raw = r.length >= 14;
+      if (raw) out.rawRows++;
+      [dateStr, doc, custCode, custName, material, desc, qty, net, status, rej] = raw
+        ? [r[0], r[2], r[4], r[5], r[7], r[8], r[9], r[10], r[13], r[14]]
+        : [r[0], r[1], r[2], '', r[3], r[4], r[5], r[6], r[7], ''];
+    }
+    const d = normSapDate(dateStr, CI ? dateHint : true);
     const docN = String(doc || '').trim();
     if (!docN || !d || !String(material || '').trim()) { if (docN && docN.toLowerCase() !== 'sales document') { out.badRows++; skippedDocs.set(normDoc(docN), !d ? `صف الرقم ده اتخطّى: التاريخ "${String(dateStr || '').trim()}" مش مفهوم` : 'صف الرقم ده اتخطّى: كود الصنف فاضي'); } return; }
     const st = String(status || '').trim().toLowerCase();
