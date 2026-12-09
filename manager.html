@@ -5,7 +5,33 @@ body{font-family:'Dubai','Segoe UI',Tahoma,Arial,sans-serif;background:var(--bg)
 .card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px;border:1px solid var(--border);overflow-x:auto}.kpis{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}.kpi{background:#F4F5F6;border-radius:10px;padding:10px 14px;flex:1;min-width:130px}.kpi .label{font-size:12px;color:var(--muted)}.kpi .value{font-size:19px;font-weight:700;color:var(--primary-dark)}
 table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap}th{color:var(--muted);font-size:12px;border-bottom:2px solid var(--border)}tr.t td{font-weight:700;background:#F4F5F6}
 select,input{padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit}.muted{color:var(--muted);font-size:12.5px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.up{color:var(--ok);font-weight:700}.dn{color:var(--danger);font-weight:700}.wn{color:var(--warn);font-weight:700}
-nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid #D99100}nav a{text-decoration:none;background:#fff;color:var(--primary-dark);padding:7px 14px;border-radius:20px;font-size:13px;font-weight:600;border:1px solid var(--border)}nav a.active{background:var(--primary);color:#fff}</style>
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid #D99100}nav a{text-decoration:none;background:#fff;color:var(--primary-dark);padding:7px 14px;border-radius:20px;font-size:13px;font-weight:600;border:1px solid var(--border)}nav a.active{background:var(--primary);color:#fff}
+/* ===== عرض سريع: توزيع بعرض الصفحة (الكروت اتولدت من صفحة قديمة وكانت بدون ستايل) ===== */
+#presentSection{padding:0}
+#presentSection .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:4px 0 14px}
+#presentSection .date{font-size:19px;font-weight:800;color:var(--text)}
+#presentSection .actions{display:flex;gap:8px}
+#presentSection .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}
+#presentSection .tile{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 16px;min-height:96px;display:flex;flex-direction:column;gap:4px;justify-content:center}
+#presentSection .tile .label{font-size:12.5px;color:var(--muted);font-weight:700}
+#presentSection .tile .value{font-size:26px;font-weight:800;line-height:1.2;direction:ltr;text-align:right}
+#presentSection .tile .sub{font-size:12px;color:var(--muted)}
+#presentSection .tile.good .value{color:var(--ok)}
+#presentSection .tile.bad .value{color:var(--danger)}
+#presentSection .tile.gold .value{color:#B8860B}
+#presentSection .half{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-bottom:14px}
+#presentSection .panel{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 16px}
+#presentSection .panel h2{font-size:14px;margin:0 0 10px;color:var(--text);font-weight:800}
+#presentSection .panel.warnline{border-color:#E9C46A;background:#FFFCF3}
+#presentSection .li{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--border)}
+#presentSection .li:last-child{border-bottom:none}
+#presentSection .li .n{font-size:13.5px;font-weight:600}
+#presentSection .li .v{font-size:13.5px;font-weight:800;direction:ltr}
+#presentSection .track{grid-column:1 / -1;height:6px;background:#EEF0F2;border-radius:99px;overflow:hidden}
+#presentSection .track i{display:block;height:100%;background:#111;border-radius:99px}
+#presentSection .foot{font-size:12.5px;color:var(--muted);padding:6px 0}
+@media print{#presentSection .grid{grid-template-columns:repeat(4,1fr)}#presentSection .half{grid-template-columns:1fr 1fr}}
+</style>
 <link rel="stylesheet" href="theme.css?v=r2">
 <script src="theme.js?v=r2">document.querySelectorAll('[data-vat-default]').forEach((el) => { el.value = VAT_PCT; });
 </script></head><body>
@@ -181,11 +207,11 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:12px;b
 
 <div class="half">
   <div class="panel">
-    <h2>أكبر 5 تجار (السنة)</h2>
+    <h2>أكبر التجار (السنة)</h2>
     <div id="topDealers"></div>
   </div>
   <div class="panel">
-    <h2>أكبر 5 عائلات (السنة)</h2>
+    <h2>أكبر العائلات (السنة)</h2>
     <div id="topFams"></div>
   </div>
 </div>
@@ -605,6 +631,7 @@ import {
   STORAGE_KEYS, getAll, esc, getFactRows, getAllCustomerBalances,
   getDealerTargetsOverview, getFamilyAnalysisRows, localToday
 } from './erp-data-layer.js?v=r2';
+import { MONTHS } from './erp-constants.js?v=r2';
 
 const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const pct = (v) => (v === null || !isFinite(v)) ? '—' : `${v > 0 ? '+' : ''}${Math.round(v)}%`;
@@ -649,7 +676,9 @@ const dealerMax = topDealers[0] ? topDealers[0][1] : 1;
 const monthGrowth = sameMonthLastYear > 0 ? ((curMonthVal - sameMonthLastYear) / sameMonthLastYear) * 100 : null;
 const ytdGrowth = prevYearVal > 0 ? ((ytdVal - prevYearVal) / prevYearVal) * 100 : null;
 
-document.getElementById('subTitle').textContent = `${month} · ${customers.length} تاجر على النظام`;
+const [mYear, mNum] = String(month).split('-').map(Number);
+const dealersWord = customers.length === 1 ? 'تاجر واحد' : customers.length === 2 ? 'تاجرين' : `${fmt(customers.length)} تجار`;
+document.getElementById('subTitle').textContent = `${MONTHS[(mNum || 1) - 1]} ${mYear} · على النظام ${dealersWord}`;
 document.getElementById('tiles').innerHTML = [
   { label: 'مبيعات الشهر', value: fmt(curMonthVal), sub: prevMonthVal ? `الشهر اللي فات ${fmt(prevMonthVal)}` : 'أول شهر مسجّل', cls: '' },
   { label: 'مبيعات السنة', value: fmt(ytdVal), sub: ytdGrowth === null ? 'مفيش مقارنة' : `${pct(ytdGrowth)} عن نفس الفترة ${year - 1}`, cls: ytdGrowth === null ? '' : (ytdGrowth < 0 ? 'bad' : 'ok') },
@@ -657,20 +686,22 @@ document.getElementById('tiles').innerHTML = [
   { label: 'المديونية', value: fmt(totalDebt), sub: `${fmt(debtors)} تاجر عليه فلوس`, cls: totalDebt > 0 ? 'gold' : '' }
 ].map((t) => `<div class="tile ${t.cls}"><div class="label">${esc(t.label)}</div><div class="value">${esc(t.value)}</div><div class="sub">${esc(t.sub)}</div></div>`).join('');
 
+const dealerCount = byDealer.size;
+const shortNote = (n, all) => (n < 5 ? `<div class="foot">بيعرض ${fmt(n)} من ${fmt(all)} — دي كل اللي باعوا السنة دي.</div>` : '');
 document.getElementById('topDealers').innerHTML = topDealers.length ? topDealers.map(([name, v]) => `
   <div class="li"><div class="n">${esc(name)}</div><div class="v">${fmt(v)}</div>
-  <div class="track"><i style="width:${Math.max(4, Math.round((v / dealerMax) * 100))}%"></i></div></div>`).join('') : '<div class="foot">مفيش مبيعات مسجّلة السنة دي.</div>';
+  <div class="track"><i style="width:${Math.max(4, Math.round((v / dealerMax) * 100))}%"></i></div></div>`).join('') + shortNote(topDealers.length, dealerCount) : '<div class="foot">مفيش مبيعات مسجّلة السنة دي — سجّل فواتير أو حمّل تاريخ المبيعات من صفحة التقارير.</div>';
 
 document.getElementById('topFams').innerHTML = topFams.length ? topFams.map((f) => `
   <div class="li"><div class="n">${esc(f.family || 'بدون تصنيف')}</div><div class="v">${fmt(f.curValue)}</div>
-  <div class="track"><i style="width:${Math.max(4, Math.round((f.curValue / famMax) * 100))}%"></i></div></div>`).join('') : '<div class="foot">مفيش أصناف متحركة.</div>';
+  <div class="track"><i style="width:${Math.max(4, Math.round((f.curValue / famMax) * 100))}%"></i></div></div>`).join('') + shortNote(topFams.length, fams.length) : '<div class="foot">مفيش أصناف متحركة السنة دي.</div>';
 
 document.getElementById('targets').innerHTML = targets.length ? `
   <div class="li"><div class="n">تجار ليهم تارجت</div><div class="v">${fmt(targets.length)}</div></div>
   <div class="li"><div class="n">وصلوا شريحة واحدة على الأقل</div><div class="v">${fmt(reached)}</div></div>
   <div class="li"><div class="n">إجمالي المحقّق</div><div class="v">${fmt(totalAchieved)}</div></div>
   <div class="li"><div class="n">فاضل للشريحة الجاية</div><div class="v">${fmt(totalRemaining)}</div></div>`
-  : '<div class="foot">مفيش تارجتات محفوظة للسنة دي.</div>';
+  : '<div class="foot">مفيش تارجتات محفوظة للسنة دي — حدّدها من تاب «التارجت».</div>';
 
 const stopped = [...byDealer.entries()].length;
 const watch = [
@@ -680,7 +711,7 @@ const watch = [
 ];
 document.getElementById('watch').innerHTML = watch.map(([n, v]) => `<div class="li"><div class="n">${esc(n)}</div><div class="v">${esc(v)}</div></div>`).join('');
 
-document.getElementById('foot').textContent = `كل الأرقام صافي (المسلَّم ÷ 1.14 ضريبة) · اتحدّثت ${today} · ${fmt(stopped)} تاجر اتحرك السنة دي`;
+document.getElementById('foot').innerHTML = `كل الأرقام صافي (المسلَّم ÷ 1.14 ضريبة) · اتحدّثت <span dir="ltr">${today}</span> · ${fmt(stopped)} تاجر اتحرك السنة دي`;
 document.getElementById('btnPrint_m').addEventListener('click', () => window.print());
 document.getElementById('btnFull').addEventListener('click', () => {
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
