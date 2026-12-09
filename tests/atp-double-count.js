@@ -42,7 +42,7 @@ const NOW = '2026-12-09T13:00:00.000Z';    // وقت التأكيد في الب�
       // 5) اتحجز على الساب قبل الملف بيوم (8/12) ← الملف حسبه خلاص
       ord('o5', 'p5', { orderNumber: '20004444', orderNumberUpdatedAt: '2026-12-08T15:00:00.000Z' }),
     ]));
-    const m = await import('./erp-data-layer.js');
+    const m = await import('./erp-data-layer.js?cb=' + Date.now());
     const map = m.buildAtpMap();
     const out = {};
     ['p1', 'p2', 'p3', 'p4', 'p5'].forEach((pid) => {
