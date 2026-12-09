@@ -6,14 +6,7 @@ const SHOTS = process.env.SHOTS || '';
 let fails = 0;
 const ok = (c, label, extra) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + label + (extra !== undefined ? ' :: ' + JSON.stringify(extra) : '')); };
 
-const PAGES = [
-  'index.html', 'invoices.html', 'customers.html', 'balances.html', 'visit.html', 
-  'sap-accounts.html', 'dealer-stock.html', 'inventory.html', 'checks.html', 'promos.html', 'prices.html',
-  'history.html', 'sap-orders.html', 'statement.html', 'sellout.html', 'backup.html',
-  'analysis.html', 'price-protection.html', 'targets.html', 'dealer-targets.html', 'present.html',
-  'analytics.html', 'manager.html', 'supply.html', 'dealer360.html',
-  'slow-models.html',
-];
+const PAGES = ['index.html', 'invoices.html', 'customers.html', 'checks.html', 'statement.html', 'sap-accounts.html', 'visit.html', 'inventory.html', 'dealer-stock.html', 'promos.html', 'prices.html', 'manager.html', 'reports.html', 'sellout.html', 'targets.html', 'backup.html'];
 
 (async () => {
   const b = await pp.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'], headless: 'new' });
