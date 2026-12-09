@@ -196,7 +196,7 @@ import {
   archiveOrDeleteCatalog, clearHistoricalImports, clearAllManualOffers, productCodeAndDesc, downloadBackup, getSetting, setSetting,
   resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpBatch,
 } from './erp-data-layer.js?v=r1';
-import { buildXlsxMulti } from './xlsx-writer.js';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r1';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
@@ -213,7 +213,7 @@ let ov = 'item', editingId = null;
 })();
 
 // ---------- تبويبات ----------
-$('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b)); document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab)); });
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b)); window.erpSwitchTab(b); });
 $('ovTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ov]'); if (!b) return; ov = b.dataset.ov; document.querySelectorAll('#ovTabs .fbtn').forEach((x) => x.classList.toggle('on', x === b)); renderOver(); });
 
 function latestStatus() { return getLatestAtpPerProduct(); }

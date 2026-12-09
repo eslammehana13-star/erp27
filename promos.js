@@ -1,6 +1,6 @@
 import { localToday, getPromos, getPromoPerformance, getFactRows, previewPromoPrices } from './erp-data-layer.js?v=r1';
 
-import { VAT_PCT as VAT } from './erp-constants.js'; // صافي ÷1.14
+import { VAT_PCT as VAT } from './erp-constants.js?v=r1'; // صافي ÷1.14
 const rd = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const today = () => localToday();
 

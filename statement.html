@@ -82,7 +82,7 @@
 <div class="card" id="sheet"></div>
 <script type="module">
 import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, customerPayType, productCodeAndDesc, localDay } from './erp-data-layer.js?v=r1';
-import { buildXlsxMulti } from './xlsx-writer.js';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r1';
 initStorage();
 const $ = (id) => document.getElementById(id);
 import { fmt2 as fmt } from './erp-constants.js?v=r1';

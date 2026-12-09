@@ -1,6 +1,6 @@
 import { esc, localDay, getDealer360, getDealerSellThrough } from './erp-data-layer.js?v=r1';
-import { getDealer360Extra } from './dealer360-data.js';
-import { MONTHS as MON } from './erp-constants.js';
+import { getDealer360Extra } from './dealer360-data.js?v=r1';
+import { MONTHS as MON } from './erp-constants.js?v=r1';
 const n = (v) => Math.round(v || 0).toLocaleString('en-US');
 const g = (c, p) => (p > 0 ? Math.round(((c - p) / p) * 1000) / 10 : null);
 const badge = (v) => (v === null ? '<span class="muted">جديد/—</span>' : `<b style="color:var(${v >= 0 ? '--ok,#1F7A4D' : '--danger'})">${v >= 0 ? '▲' : '▼'} ${Math.abs(v)}%</b>`);

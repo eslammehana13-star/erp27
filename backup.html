@@ -14,6 +14,7 @@
 <div class="card">
   <h2>نسخة احتياطية كاملة</h2>
   <p class="muted">النسخة بتاخد كل بيانات البرنامج في ملف JSON واحد: العملاء، الأصناف، الفواتير، المرتجعات، التحصيلات، الشيكات، مخزون التجار، سيل أوت الساب، قايمة الأسعار وتاريخها، تاريخ المبيعات، والإعدادات. الاستعادة بترجّع الملف زي ما هو بالظبط (استبدال كامل، مش دمج)، ولو أي كتابة فشلت (المساحة ممتلئة) البيانات بترجع زي ما كانت ومفيش نص استعادة.</p>
+  <div class="warnbox" style="margin-top:10px;">الاستعادة بتستبدل بيانات البرنامج كلها باللي في الملف. أول ما تدوس «استعادة من ملف» البرنامج بينزّل نسخة من وضعك الحالي تلقائياً، وبعدين بيسألك تأكيد قبل ما يمسح أي حاجة.</div>
   <div class="row" style="margin-top:10px;">
     <button type="button" id="btnDownload"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> تنزيل نسخة احتياطية</button>
     <button type="button" class="secondary" id="btnPick"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17V4"/><path d="M6.5 9.5 12 4l5.5 5.5"/><path d="M4 20h16"/></svg> استعادة من ملف</button>
@@ -66,7 +67,12 @@ $('btnDownload').addEventListener('click', () => {
   catch (e) { $('msg').textContent = 'تعذّر تنزيل النسخة: ' + e.message; }
 });
 
-$('btnPick').addEventListener('click', () => $('file').click());
+$('btnPick').addEventListener('click', () => {
+  // نسخة أمان من الوضع الحالي، وبتتنزّل هنا لأنها جوه ضغطة المستخدم (المتصفح بيمنع التنزيل التلقائي بعد كده)
+  try { downloadBackup(); $('msg').textContent = 'اتنزلت نسخة من وضعك الحالي الأول.'; }
+  catch (e) { $('msg').textContent = 'تعذّر تنزيل نسخة الأمان — مش هنكمل الاستعادة.'; return; }
+  $('file').click();
+});
 $('file').addEventListener('change', (e) => {
   const f = e.target.files[0];
   if (!f) return;

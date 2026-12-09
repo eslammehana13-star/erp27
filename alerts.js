@@ -26,7 +26,7 @@ const DISMISS_KEY = 'alertDismissed';
 
 const clampNum = (v, def, min, max) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : def; };
 /** كود التاجر: نفس تطبيع البرنامج — trim، بدون أصفار بادئة، حروف صغيرة */
-import { normDealer } from './erp-constants.js';
+import { normDealer } from './erp-constants.js?v=r1';
 
 /** الحدود الحالية، والافتراضي بيرجع لو مفيش حاجة محفوظة أو المحفوظ بايظ */
 export function getAlertSettings() {

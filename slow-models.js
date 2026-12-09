@@ -21,7 +21,7 @@ export const SLOW_DEFAULTS = { days: 90, staleDays: 30 };
 const dayMs = 86400000;
 const clamp = (v, def, min, max) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : def; };
 // كود التاجر: نفس تطبيع باقي البرنامج (بدون أصفار بادئة، حروف صغيرة). أكواد الموديلات بتتطابق بنفسها بالظبط.
-import { normDealer } from './erp-constants.js';
+import { normDealer } from './erp-constants.js?v=r1';
 
 const dayNum = (d) => { const s = localDay(d); if (!s) return NaN; const [y, m, dd] = s.split('-').map(Number); return Date.UTC(y, (m || 1) - 1, dd || 1); };
 const daysBetween = (from, to) => Math.round((dayNum(to) - dayNum(from)) / dayMs);

@@ -166,9 +166,9 @@ import {
   zeroCustomerBalances, undoCustomerZero, getCustomerZeroInfo,
   resetDealerStock, undoDealerStockReset, getDealerStockResetInfo,
 } from './erp-data-layer.js?v=r1';
-import { readXlsx } from './xlsx-reader.js';
+import { readXlsx } from './xlsx-reader.js?v=r1';
 import { openFollowupDialog, summaryMap, summaryLine } from './followups.js?v=r1';
-import { buildXlsxMulti } from './xlsx-writer.js';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r1';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
@@ -222,9 +222,9 @@ $('btnZeroDealerUndo').addEventListener('click', () => {
 $('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b));
-  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab));
+  window.erpSwitchTab(b);
 });
-function openTab(id) { document.querySelector(`#tabs [data-tab="${id}"]`).click(); }
+function openTab(id) { return window.erpOpenTab(id); }
 
 function paintDealerZero() {
   const i = getDealerStockResetInfo();

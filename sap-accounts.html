@@ -116,8 +116,8 @@
 
 <script type="module">
 import { NET_DIV } from './erp-constants.js?v=r1';
-import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup } from './erp-data-layer.js?v=r1';
-import { readXlsx } from './xlsx-reader.js';
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup, saveTable } from './erp-data-layer.js?v=r1';
+import { readXlsx } from './xlsx-reader.js?v=r1';
 initStorage();
 const $ = (id) => document.getElementById(id);
 import { fmt2 as fmt } from './erp-constants.js?v=r1';
@@ -138,7 +138,7 @@ const erpBalAt = (id, day) => { const st = getCustomerStatementDetailed(id, { to
 const BEGDATE = '0000-01-01';
 const quotaWarn = () => { try { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } return n * 2 > 4 * 1024 * 1024 ? ' <i class="ic" data-ic="warn"></i> مساحة التخزين قربت تتملي (' + (Math.round(n * 2 / 1048576 * 10) / 10) + ' ميجا). اعمل نسخة احتياطية.' : ''; } catch { return ''; } };
 function putStatements(list) {
-  try { localStorage.setItem(STORAGE_KEYS.SAP_STATEMENTS, JSON.stringify(list)); localStorage.setItem(STORAGE_KEYS.META, JSON.stringify({ lastUpdated: new Date().toISOString() })); return true; }
+  try { saveTable(STORAGE_KEYS.SAP_STATEMENTS, list); return true; }   // من خلال الطبقة: الميتا والكاش بيتحدّثوا
   catch (e) { alert(' تعذّر الحفظ (المساحة ممتلئة؟). اعمل نسخة احتياطية فوراً.'); return false; }
 }
 const asOfFrom = (label) => {
@@ -328,7 +328,7 @@ renderCheck();
 </script>
 <script type="module">
 import { esc, initStorage, getAll, STORAGE_KEYS, getBalanceOverview, addBalanceEntry, getBalanceHistory, importBalanceEntries, getTradeDealers, isTradeDealer, localDay } from './erp-data-layer.js?v=r1';
-import { readXlsx } from './xlsx-reader.js';
+import { readXlsx } from './xlsx-reader.js?v=r1';
 initStorage();
 const $ = (i) => document.getElementById(i);
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -482,7 +482,7 @@ render();
 </script>
 <script type="module">
 import { esc, initStorage, getAll, STORAGE_KEYS, getListPriceAt, updateCustomer, logAudit } from './erp-data-layer.js?v=r1';
-import { readXlsx } from './xlsx-reader.js';
+import { readXlsx } from './xlsx-reader.js?v=r1';
 import { norm, parseSapOrders } from './sap-orders-parse.js?v=r1';
 initStorage();
 const $ = (i) => document.getElementById(i);
@@ -571,8 +571,8 @@ $('file_m').addEventListener('change', async (e) => {
 
 <script type="module">
 import { esc, initStorage, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup } from './erp-data-layer.js?v=r1';
-import { readXlsx } from './xlsx-reader.js';
-import { buildXlsxMulti } from './xlsx-writer.js';
+import { readXlsx } from './xlsx-reader.js?v=r1';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r1';
 initStorage();
 const $ = (id) => document.getElementById(id);
 import { fmt2 as fmt } from './erp-constants.js?v=r1';

@@ -15,7 +15,7 @@
  *    أو لا شيء (شبه-Transaction) لتفادي حالات البيانات الناقصة.
  * ============================================================
  */
-import { NET_DIV, r2, normCode, MONTHS } from './erp-constants.js';
+import { NET_DIV, r2, normCode, MONTHS } from './erp-constants.js?v=r1';
 
 
 import { FAMILY_MAP } from './family-map.js?v=r1';
@@ -1024,25 +1024,20 @@ function getTopCustomers(period = null, limit = 5) {
 
 /** أكتر المنتجات مبيعاً (بالكمية والقيمة، صافي بعد خصم المرتجعات)، اختيارياً لفترة معيّنة */
 function getTopProducts(period = null, limit = 5) {
-  const orders = getReportOrders().filter((o) => !period || inPeriod(o.date, period));
-  const products = getAll(STORAGE_KEYS.PRODUCTS);
-  const totals = {};
-  orders.forEach((o) => o.items.forEach((it) => {
-    if (!totals[it.productId]) totals[it.productId] = { qty: 0, value: 0 };
-    totals[it.productId].qty += it.qty;
-    totals[it.productId].value += it.qty * it.unitPrice;
-  }));
-
-  validReturns()
-    .filter((r) => !period || inPeriod(r.date, period))
-    .forEach((r) => r.items.forEach((it) => {
-      if (!totals[it.productId]) totals[it.productId] = { qty: 0, value: 0 };
-      totals[it.productId].qty -= it.qty;
-      totals[it.productId].value -= it.qty * it.unitPrice;
-    }));
-
-  return Object.entries(totals)
-    .map(([productId, t]) => ({ product: products.find((p) => p.id === productId), ...t }))
+  // نفس محرك المبيعات: المسلَّم بس، والمرتجع بيتخصم — مش تاريخ الأوردر
+  const products = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
+  const totals = new Map();
+  getSalesLines({ basis: 'delivery' })
+    .filter((l) => !period || inPeriod(l.date, period))
+    .forEach((l) => {
+      const sign = l.kind === 'return' ? -1 : 1;
+      const t = totals.get(l.productId) || { qty: 0, value: 0 };
+      t.qty += sign * l.qty;
+      t.value += sign * l.gross;
+      totals.set(l.productId, t);
+    });
+  return [...totals.entries()]
+    .map(([productId, t]) => ({ product: products.get(productId), ...t }))
     .filter((r) => r.product)
     .sort((a, b) => b.value - a.value)
     .slice(0, limit);
@@ -3598,7 +3593,7 @@ function applySapSync(diffs, { deliveryDate = null, vatRate = 14 } = {}) {
     });
     const link = list.find((d) => d.kind === 'link');
     if (link) { updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, { orderNumber: link.doc, orderNumberUpdatedAt: `${link.sapDate}T12:00:00`, deferred: false }); res.linked++; }
-    logAudit(orderId, 'مزامنة الساب', list.map((d) => `${d.label}${d.sku ? ' (' + d.sku + ')' : ''}: ${d.localText} <i class="ic" data-ic="left"></i> ${d.sapText}`).join(' | '));
+    logAudit(orderId, 'مزامنة الساب', list.map((d) => `${d.label}${d.sku ? ' (' + d.sku + ')' : ''}: ${d.localText} ${d.sapText}`).join(' | '));
     res.updatedOrders++; res.applied += list.length;
   });
   return res;
@@ -4001,7 +3996,7 @@ function applyPromoPrices(chosen) {
     const total = subtotal - discountAmount;
     if (!updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, { items, subtotal, discountAmount, total, editedAt: new Date().toISOString() })) { res.skipped.push(`فاتورة ${o.invoiceNo || '-'}: تعذّر الحفظ`); return; }
     syncCashSettlement(orderId);
-    logAudit(orderId, 'تطبيق سعر عرض', `${done.map((r) => `${r.sku}: ${r.oldPrice.toLocaleString()} <i class="ic" data-ic="left"></i> ${r.newPrice.toLocaleString()}`).join(' | ')} — الإجمالي كان ${o.total.toLocaleString()} وبقى ${total.toLocaleString()}`);
+    logAudit(orderId, 'تطبيق سعر عرض', `${done.map((r) => `${r.sku}: ${r.oldPrice.toLocaleString()} ${r.newPrice.toLocaleString()}`).join(' | ')} — الإجمالي كان ${o.total.toLocaleString()} وبقى ${total.toLocaleString()}`);
     res.orders++; res.items += done.length; res.valueChange += total - o.total;
   });
   res.valueChange = Math.round(res.valueChange * 100) / 100;
@@ -4342,6 +4337,14 @@ function getDaysSinceLastBackup() {
   const last = localStorage.getItem('erp_last_backup_at');
   if (!last) return null;
   return Math.floor((Date.now() - new Date(last).getTime()) / (1000 * 60 * 60 * 24));
+}
+
+/** حفظ جدول كامل (مصفوفة) من خلال الطبقة — الميتا بتتحدّث ومفيش كتابة مباشرة في localStorage من الصفحات */
+function saveTable(key, rows) {
+  if (OBJECT_KEYS.has(key)) throw new Error('مفتاح كائن مش جدول: ' + key);
+  if (!Array.isArray(rows)) throw new Error('القيمة لازم تكون مصفوفة');
+  if (!saveAll(key, rows)) throw new Error('تعذّر الحفظ — المساحة ممتلئة على الأرجح');
+  return true;
 }
 
 /** حفظ كائن كامل من خلال الطبقة (الميتا والكاش يتحدّثوا معاه) — للحاجات اللي بتتحفظ كائن زي سيل أوت الساب */
@@ -4925,5 +4928,5 @@ export {
   importSellout, pullSellout, getSelloutEffective, getSelloutAnalysis, getDealerSellThrough, getSelloutDetail,
   getPromos, importPromos, deletePromo, getPromoPerformance,
   // نسخ احتياطي
-  exportAllData, downloadBackup, importBackup, saveStoredObject, getDaysSinceLastBackup,
+  exportAllData, downloadBackup, importBackup, saveStoredObject, saveTable, getDaysSinceLastBackup,
 };

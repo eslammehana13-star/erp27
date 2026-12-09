@@ -155,6 +155,7 @@
 </div>
 <script type="module">
 import { buildXlsxMulti } from './xlsx-writer.js?v=r1';
+import { VAT_PCT } from './erp-constants.js?v=r1';
 import { esc, initStorage, getAll, STORAGE_KEYS, getFamilies, getRangeReport, getTradeDealers, getDealerFamilyDetail, getDealersFamilyDetail, getDealerTotals, getSalesHistory } from './erp-data-layer.js?v=r1';
 
 const $ = (id) => document.getElementById(id);
@@ -208,7 +209,7 @@ function compute() {
   const rep = getRangeReport({ from: S.from, to: S.to, family: S.family, productId: S.productId, customerIds, groupBy: S.groupBy });
   // تاريخ المبيعات هو الأساس لتجميع التجار: أي شهر مالوش صفوف في التاريخ بيتحسب من الفواتير
   if (S.groupBy === 'dealer' && getSalesHistory()) {
-    const t = getDealerTotals({ from: S.from, to: S.to, customerIds, family: S.family, productId: S.productId, vatRate: 14 });
+    const t = getDealerTotals({ from: S.from, to: S.to, customerIds, family: S.family, productId: S.productId, vatRate: VAT_PCT });
     rep.rows = t.rows;
     rep.totals = { rows: t.rows.length, qty: t.totals.qty, gross: t.totals.gross, net: t.totals.net, orders: 0 };
     rep.historical = true;
@@ -252,7 +253,7 @@ function filtersText() {
 
 /** تفصيل تاجر واحد: العائلات والأصناف، بنفس الفلاتر اللي اتحددت (الفترة والنطاق) */
 function renderDetail() {
-  const d = getDealerFamilyDetail({ customerId: S.detail, from: S.from, to: S.to, vatRate: 14 });
+  const d = getDealerFamilyDetail({ customerId: S.detail, from: S.from, to: S.to, vatRate: VAT_PCT });
   const name = (d.dealer.code ? d.dealer.code + ' — ' : '') + (d.dealer.name || '');
   const period = `من ${S.from || 'البداية'} إلى ${S.to || 'النهارده'}`;
   $('tblTitle').textContent = `تفصيل التاجر — ${d.dealer.name || d.dealer.code || ''}`;
@@ -412,7 +413,7 @@ function downloadBlob(blob, name) {
 function excel() {
   const stamp = `${S.from || 'من'}--${S.to || 'النهارده'}`;
   if (S.detail) {
-    const d = getDealerFamilyDetail({ customerId: S.detail, from: S.from, to: S.to, vatRate: 14 });
+    const d = getDealerFamilyDetail({ customerId: S.detail, from: S.from, to: S.to, vatRate: VAT_PCT });
     const name = (d.dealer.code ? d.dealer.code + ' — ' : '') + (d.dealer.name || '');
     const meta = [
       [`تفصيل تاجر — ${name}`],
@@ -468,7 +469,7 @@ function excel() {
   const sheets = [{ name: gname === 'التاجر' ? 'التجار' : gname, rows: all, headerRow: meta.length, moneyCols, widths, totalRow: all.length - 1 }];
   // شيت تاني: مسحوبات كل عميل بالفاميلي، بنفس الفلاتر ونفس أرقام صفحة التفصيل
   const famIds = S.groupBy === 'dealer' ? rows.map((r) => r.key) : (LAST.customerIds && LAST.customerIds.length ? LAST.customerIds : []);
-  const per = getDealersFamilyDetail({ customerIds: famIds, from: S.from, to: S.to, family: S.family, productId: S.productId, vatRate: 14 });
+  const per = getDealersFamilyDetail({ customerIds: famIds, from: S.from, to: S.to, family: S.family, productId: S.productId, vatRate: VAT_PCT });
   if (per.length) {
     const famMeta = [
       ['مسحوبات كل عميل بالفاميلي'],
@@ -540,7 +541,7 @@ else boot();
 </script>
 <script type="module">
 import { esc, initStorage, getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, setTradeDealers, storageUsage, getSetting, setSetting } from './erp-data-layer.js?v=r1';
-import { buildXlsxMulti } from './xlsx-writer.js';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r1';
 initStorage();
 const $ = (i) => document.getElementById(i);
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -781,7 +782,7 @@ function downloadForecast() {
 document.getElementById('hTabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-htab]'); if (!b) return;
   document.querySelectorAll('#hTabs .fbtn').forEach((x) => x.classList.toggle('on', x === b));
-  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.htab));
+  window.erpSwitchTab(b, 'data-htab');
 });
 $('hYear').addEventListener('input', renderCmp);
 renderStored(); renderCmp();

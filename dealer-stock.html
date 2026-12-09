@@ -214,8 +214,8 @@
 </div>
 <script type="module">
 import { esc, initStorage, getAll, STORAGE_KEYS, getSetting, setSetting, productCodeAndDesc } from './erp-data-layer.js?v=r1';
-import { buildXlsxMulti } from './xlsx-writer.js';
-import { NET, getStockOverview, getDealerStockRows, saveCount, importCountText, getCountSessions, deleteCountSession, listProductCodes } from './dealer-stock-data.js';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r1';
+import { NET, getStockOverview, getDealerStockRows, saveCount, importCountText, getCountSessions, deleteCountSession, listProductCodes } from './dealer-stock-data.js?v=r1';
  
 initStorage();
 const $ = (id) => document.getElementById(id);
@@ -229,7 +229,7 @@ const signed = (v) => (v === null || v === undefined ? '-' : v > 0 ? `+${fmt(v)}
 const staleDays = () => Math.max(1, Math.floor(Number($('staleDays').value)) || 30);
 const customers = () => getAll(STORAGE_KEYS.CUSTOMERS).slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
 const ageTxt = (d, sd) => (d === null ? '<span class="bad">لسه ما اتعدّش</span>' : `<span class="${d > sd ? 'bad' : ''}">${d === 0 ? 'النهارده' : d + ' يوم'}</span>`);
-const openTab = (id) => document.querySelector(`#tabs [data-tab="${id}"]`).click();
+const openTab = (id) => window.erpOpenTab(id);
  
 $('vt').textContent = NET;
 $('staleDays').value = getSetting('dealerStockStaleDays', 30);
@@ -239,7 +239,7 @@ $('cntDate').value = today(); $('cntDate').max = today();
 $('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b));
-  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab));
+  window.erpSwitchTab(b);
 });
  
 // ---------- اختيار التاجر ----------
@@ -522,7 +522,7 @@ $('sm_trade').addEventListener('change', (e) => { setSlowSettings({ tradeOnly: e
 $('sm_tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   document.querySelectorAll('#sm_tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b));
-  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab));
+  window.erpSwitchTab(b);
 });
 
 render();

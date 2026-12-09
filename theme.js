@@ -797,6 +797,25 @@ if (location.protocol === 'file:') {
   } catch (e) {}
 })();
 
+
+/* ===== تبديل تاب مشترك: بيطفي بانلات مجموعته بس، ومايلمسش مجموعات تانية في نفس الصفحة ===== */
+window.erpSwitchTab = function (btn, attr) {
+  if (!btn) return null;
+  attr = attr || 'data-tab';
+  const bar = btn.closest('#tabs, #tabs_m, #sm_tabs, #hTabs, #ovTabs, .page-tabs') || btn.parentElement;
+  const val = btn.getAttribute(attr);
+  bar.querySelectorAll('.fbtn, .page-tab').forEach((x) => x.classList.toggle('on', x === btn));
+  const ids = new Set([...bar.querySelectorAll('[' + attr + ']')].map((x) => x.getAttribute(attr)));
+  document.querySelectorAll('.panel').forEach((p) => { if (ids.has(p.id)) p.classList.toggle('on', p.id === val); });
+  return val;
+};
+/* فتح تاب بالاسم من أي مكان في الصفحة (مش لازم تعرف اسم حاوية التابات) */
+window.erpOpenTab = function (id) {
+  const b = document.querySelector('[data-tab="' + id + '"], [data-htab="' + id + '"]');
+  if (b) b.click();
+  return !!b;
+};
+
 /* ===== تابات الصفحة: أي <div data-tabbed> جواه <section data-tab="اسم"> بيطلع بار تابات ===== */
 (function pageTabs() {
   document.addEventListener('DOMContentLoaded', () => {

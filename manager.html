@@ -264,8 +264,8 @@ function sellout(Y){const from=`${Y}-01-01`,to=today<`${Y}-12-31`&&today>from?to
 $('yr').addEventListener('change',run);$('cy').addEventListener('change',run);$('vat').addEventListener('change',run);run();
 </script><script type="module">
 import { esc, initStorage, getSalesYears, getAnalyticsDateBasis, setAnalyticsDateBasis } from './erp-data-layer.js?v=r1';
-import { buildXlsxMulti } from './xlsx-writer.js';
-import { loadAnalytics, buildAnalyticsReport } from './analytics.js';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r1';
+import { loadAnalytics, buildAnalyticsReport } from './analytics.js?v=r1';
 initStorage();
 
 const $ = (id) => document.getElementById(id);
@@ -275,7 +275,7 @@ const gh = (g) => (g.pct === null ? `<span class="muted">${esc(g.label)}</span>`
 const kpi = (l, v, sub) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="sub">${sub || ''}</div></div>`;
 let D = null;
 
-$('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b)); document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab)); });
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b)); window.erpSwitchTab(b); });
 
 function initFilters() {
   const now = new Date(), ys = new Set([now.getFullYear(), ...getSalesYears()]);
@@ -336,9 +336,9 @@ initFilters(); fillSub(); run();
 </script>
 <script type="module">
 import { esc, initStorage, getAll, STORAGE_KEYS } from './erp-data-layer.js?v=r1';
-import { buildXlsxMulti } from './xlsx-writer.js';
-import { renderDealer360 } from './dealer360.js';
-import { MONTHS, getDealersOverview360, buildDealer360Sheets } from './dealer360-data.js';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r1';
+import { renderDealer360 } from './dealer360.js?v=r1';
+import { MONTHS, getDealersOverview360, buildDealer360Sheets } from './dealer360-data.js?v=r1';
  
 initStorage();
 const $ = (id) => document.getElementById(id);
@@ -352,12 +352,12 @@ $('mFrom').innerHTML = MONTHS.map((m, i) => `<option value="${i + 1}">${m}</opti
 $('mFrom').value = 1; $('mTo').value = 12;
 const vatOf = () => +$('vat_m').value || 0;
 const customers = () => getAll(STORAGE_KEYS.CUSTOMERS).slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-const openTab = (id) => document.querySelector(`#tabs [data-tab="${id}"]`).click();
+const openTab = (id) => window.erpOpenTab(id);
  
 $('tabs_m').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b));
-  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab));
+  window.erpSwitchTab(b);
 });
  
 function renderDealerSelect() {
