@@ -8,11 +8,203 @@ select,input{padding:8px 10px;border:1px solid var(--border);border-radius:8px;f
 nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid #D99100}nav a{text-decoration:none;background:#fff;color:var(--primary-dark);padding:7px 14px;border-radius:20px;font-size:13px;font-weight:600;border:1px solid var(--border)}nav a.active{background:var(--primary);color:#fff}</style>
 <link rel="stylesheet" href="theme.css?v=r1">
 <script src="theme.js?v=r1"></script></head><body>
-<nav><a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="inventory.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z"/><path d="M4 7.5 12 11.5l8-4"/><path d="M12 11.5v9"/></svg> المخزون</a><a href="customers.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7h6l1.5-3h-9z"/><path d="M8.5 7C6.5 9.5 5 11.6 5 14a7 7 0 0 0 14 0c0-2.4-1.5-4.5-3.5-7z"/></svg> العملاء</a><a href="dealer-stock.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5V20h16V9.5"/><path d="M3 9.5 5 4.5h14l2 5"/><path d="M3 9.5h18"/><path d="M9 20v-5h6v5"/></svg> مخزون التجار</a><a href="invoices.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 9h6M9 12.5h6M9 16h4"/></svg> الفواتير</a><a href="targets.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg> الأهداف</a><a href="dealer-targets.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg> تارجت التجار</a><a href="analytics.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V13M9 20V9M14 20V15M19 20V6"/><path d="M3 20h18"/></svg> تحليل البيانات</a><a href="supply.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6.5h10v9h-10z"/><path d="M13.5 10h4l3 3v2.5h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg> الإمداد</a><a href="dealer360.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.7-3.3 3.3-5.2 6.5-5.2s5.8 1.9 6.5 5.2"/></svg>‍<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h16V19H4z"/><path d="M9 8.5V6h6v2.5"/><path d="M4 13h16"/></svg> تاجر 360</a><a href="manager.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18l5-5 3.5 3 7-8"/><path d="M15 8h4.5v4.5"/></svg> لوحة المدير</a><a href="promos.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 3.5H20v7.5l-9 9-7.5-7.5z"/><circle cx="16.5" cy="7" r="1.4"/></svg> العروض</a></nav>
+<nav><a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="inventory.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z"/><path d="M4 7.5 12 11.5l8-4"/><path d="M12 11.5v9"/></svg> المخزون</a><a href="customers.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7h6l1.5-3h-9z"/><path d="M8.5 7C6.5 9.5 5 11.6 5 14a7 7 0 0 0 14 0c0-2.4-1.5-4.5-3.5-7z"/></svg> العملاء</a><a href="dealer-stock.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5V20h16V9.5"/><path d="M3 9.5 5 4.5h14l2 5"/><path d="M3 9.5h18"/><path d="M9 20v-5h6v5"/></svg> مخزون التجار</a><a href="invoices.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 9h6M9 12.5h6M9 16h4"/></svg> الفواتير</a><a href="targets.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg> الأهداف</a><a href="targets.html#dtSection"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg> تارجت التجار</a><a href="manager.html#analyticsSection"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V13M9 20V9M14 20V15M19 20V6"/><path d="M3 20h18"/></svg> تحليل البيانات</a><a href="inventory.html#supplySection"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6.5h10v9h-10z"/><path d="M13.5 10h4l3 3v2.5h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg> الإمداد</a><a href="manager.html#dealer360Section"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.7-3.3 3.3-5.2 6.5-5.2s5.8 1.9 6.5 5.2"/></svg>‍<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h16V19H4z"/><path d="M9 8.5V6h6v2.5"/><path d="M4 13h16"/></svg> تاجر 360</a><a href="manager.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18l5-5 3.5 3 7-8"/><path d="M15 8h4.5v4.5"/></svg> لوحة المدير</a><a href="promos.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 3.5H20v7.5l-9 9-7.5-7.5z"/><circle cx="16.5" cy="7" r="1.4"/></svg> العروض</a></nav>
+<div data-tabbed>
+<section data-tab="الأساسي">
+
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18l5-5 3.5 3 7-8"/><path d="M15 8h4.5v4.5"/></svg> لوحة المدير</h1>
 <p class="muted">المسلَّم بتاريخ التسليم، صافي بعد خصم التاجر ÷<span id="vt">1.14</span>. المقارنة YTD عادلة (نفس المدى في السنة اللي فاتت). الأوردرات التاريخية بتاريخ الطلب فأرقام السنة اللي فاتت تقريبية.</p>
 <div class="card"><div class="row"><select id="yr"></select><span class="muted">قارن بـ</span><select id="cy"></select><span class="muted">ضريبة %</span><input type="number" id="vat" value="14" min="0" readonly title="ثابتة 14% (قاعدة الأرقام في erp27)" style="width:70px"></div></div>
 <div class="card" id="s1"></div><div class="card" id="s2"></div><div class="card" id="s3"></div><div class="card" id="s4"></div><div class="card" id="s5"></div><div class="card" id="s6"></div>
+
+</section>
+
+<section data-tab="تحليل البيانات" id="analyticsSection">
+
+
+
+<p class="muted">مبيعات <b>صافي ÷1.14</b> بعد خصم التاجر والمرتجعات. المقارنة بنفس الفترة بالظبط في السنة اللي فاتت (YTD عادل).</p>
+
+<div class="card">
+  <div class="row" style="margin:0;">
+    <span class="muted">السنة</span><select id="f_year"></select>
+    <span class="muted">الفترة</span>
+    <select id="f_type"><option value="ytd">من أول السنة (YTD)</option><option value="full">السنة كاملة</option><option value="month">شهر</option><option value="quarter">ربع</option><option value="half">نص سنة</option></select>
+    <select id="f_sub" style="display:none;"></select>
+    <span class="muted">أساس التاريخ</span>
+    <select id="f_basis"><option value="delivery">تاريخ التسليم</option><option value="order">تاريخ الطلب</option></select>
+    <button type="button" id="btnExport"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> تقرير Excel</button>
+  </div>
+</div>
+
+<div id="empty" class="card muted" style="display:none;">مفيش مبيعات في الفترة دي.</div>
+<div id="main">
+  <div class="kpis" id="kpis"></div>
+  <div class="card"><h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7h17v10h-17z"/><path d="M7 11.5h6M7 14h4"/><path d="M15.5 13.5l1.5 1.5 3-3"/></svg> الملخص</h2><ul class="sum" id="summary"></ul><div id="quality"></div></div>
+
+  <div class="tabs" id="tabs">
+    <button type="button" class="secondary fbtn on" data-tab="t_time"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5h15V20h-15z"/><path d="M4.5 10.5h15"/><path d="M8.5 4v4M15.5 4v4"/></svg> الزمني</button>
+    <button type="button" class="secondary fbtn" data-tab="t_cust"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 20c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M16 6.5a3 3 0 0 1 0 6"/><path d="M17.5 15.5c2 .7 3.5 2.4 3.5 4.5"/></svg> التجار</button>
+    <button type="button" class="secondary fbtn" data-tab="t_fam"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z"/><path d="M4 7.5 12 11.5l8-4"/><path d="M12 11.5v9"/></svg> الفاميلي</button>
+    <button type="button" class="secondary fbtn" data-tab="t_prod"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.5" cy="18.5" r="1.6"/><circle cx="17" cy="18.5" r="1.6"/><path d="M3.5 5h2.5l2.5 9h10l2-7H7"/></svg> المنتجات</button>
+    <button type="button" class="secondary fbtn" data-tab="t_mov"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3"/><path d="M17.5 4v3.5H14"/><path d="M6.5 20v-3.5H10"/></svg> الحركة (جدد / وقفوا)</button>
+  </div>
+
+  <div class="panel on" id="t_time"><div class="card"><table><thead><tr><th>الفترة</th><th>الحالي</th><th>المقارن</th><th>النمو</th><th>الكمية</th><th></th></tr></thead><tbody id="timeBody"></tbody></table></div></div>
+  <div class="panel" id="t_cust"><div class="card"><div class="row"><input type="search" id="custQ" placeholder=" دور على تاجر..." style="flex:1;min-width:180px;"></div><table><thead><tr><th>#</th><th>التاجر</th><th>الحالي</th><th>المقارن</th><th>النمو</th><th>الكمية</th><th>الحالة</th></tr></thead><tbody id="custBody"></tbody></table></div></div>
+  <div class="panel" id="t_fam"><div class="card"><table><thead><tr><th>الفاميلي</th><th>الحالي</th><th>% من الإجمالي</th><th>المقارن</th><th>النمو</th><th>الكمية</th><th>التجار</th><th>الأصناف</th></tr></thead><tbody id="famBody"></tbody></table></div></div>
+  <div class="panel" id="t_prod"><div class="card"><div class="row"><input type="search" id="prodQ" placeholder=" دور على صنف..." style="flex:1;min-width:180px;"></div><table><thead><tr><th>#</th><th>الصنف</th><th>الفاميلي</th><th>الحالي</th><th>المقارن</th><th>النمو</th><th>الكمية</th><th>ملاحظة</th></tr></thead><tbody id="prodBody"></tbody></table><p class="hint">أول 100 صنف حسب القيمة، والملف بيطلع بالكل.</p></div></div>
+  <div class="panel" id="t_mov"><div class="card" id="movBox"></div></div>
+</div>
+
+
+</section>
+
+<section data-tab="تاجر 360" id="dealer360Section">
+
+ 
+
+<p class="muted">كل حاجة عن التاجر في مكان واحد: المبيعات والمقارنة، الفاميلي والأصناف، White Space، الحساب والائتمان والشيكات، التارجت، المخزون والإمداد وسيل أوت. المبيعات صافي بعد خصم التاجر ÷<span id="vt_m">1.14</span> بتاريخ التسليم، والرصيد والفواتير شامل الضريبة.</p>
+ 
+<div class="card">
+  <div class="row" style="margin:0;">
+    <input type="search" id="dSearch" placeholder=" دور باسم أو كود التاجر..." style="flex:1;min-width:180px;">
+    <select id="dealer" style="min-width:230px;"></select>
+    <select id="yr_m"></select><span class="muted">قارن بـ</span><select id="cy_m"></select>
+    <span class="muted">ضريبة %</span><input type="number" id="vat_m" value="14" min="0" readonly title="ثابتة 14% (قاعدة الأرقام في erp27)" style="width:70px;">
+  </div>
+</div>
+ 
+<div class="tabs" id="tabs_m">
+  <button type="button" class="secondary fbtn on" data-tab="t_view"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.7-3.3 3.3-5.2 6.5-5.2s5.8 1.9 6.5 5.2"/></svg>‍<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h16V19H4z"/><path d="M9 8.5V6h6v2.5"/><path d="M4 13h16"/></svg> ملف التاجر</button>
+  <button type="button" class="secondary fbtn" data-tab="t_all"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 20c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M16 6.5a3 3 0 0 1 0 6"/><path d="M17.5 15.5c2 .7 3.5 2.4 3.5 4.5"/></svg> كل التجار</button>
+  <button type="button" class="secondary fbtn" data-tab="t_rep"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> تقرير Excel</button>
+</div>
+ 
+<!-- ============ ملف التاجر ============ -->
+<div class="panel on" id="t_view"><div class="card" id="view"></div></div>
+ 
+<!-- ============ كل التجار ============ -->
+<div class="panel" id="t_all">
+  <div class="card">
+    <p class="muted" id="allNote"></p>
+    <table>
+      <thead><tr><th>التاجر</th><th>الكود</th><th>النوع</th><th id="thTot">مبيعات</th><th>الفترة المقارنة (YTD)</th><th>النمو</th><th>آخر شراء</th><th>من (يوم)</th><th>فواتير</th><th>الرصيد</th><th>التارجت</th><th>تنبيه</th></tr></thead>
+      <tbody id="allBody"></tbody>
+    </table>
+    <p class="muted" id="allEmpty" style="display:none">لا يوجد تجار مطابقين.</p>
+    <p class="hint">اضغط على تاجر لفتح ملفه. النمو = من أول السنة لحد آخر شهر فيه بيانات مقابل نفس الشهور في سنة المقارنة. "راكد" = مشتراش من +60 يوم.</p>
+  </div>
+</div>
+ 
+<!-- ============ تقرير ============ -->
+<div class="panel" id="t_rep">
+  <div class="card">
+    <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> تقرير Excel</h2>
+    <div class="row">
+      <label class="muted"><input type="radio" name="repScope" value="one" checked> التاجر المختار</label>
+      <label class="muted"><input type="radio" name="repScope" value="all"> كل التجار اللي ليهم مبيعات (ملف واحد، شيت لكل تاجر)</label>
+    </div>
+    <div class="row">
+      <label class="f" style="max-width:170px;">من شهر<select id="mFrom"></select></label>
+      <label class="f" style="max-width:170px;">إلى شهر<select id="mTo"></select></label>
+      <label class="muted"><input type="checkbox" id="repLines" checked> تفاصيل المسحوبات (سطر لكل صنف)</label>
+    </div>
+    <div class="row"><button type="button" id="btnRep"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> سحب التقرير</button></div>
+    <p class="hint">السنة وسنة المقارنة والضريبة من الفلاتر فوق. المقارنة بنفس الشهور في سنة المقارنة. <b>تاجر واحد:</b> الملخص، شهري، الفاميلي، الأصناف، White Space، المسحوبات، مخزونه وسيل أوت. <b>كل التجار:</b> ملخص التجار، كل المسحوبات، وشيت لكل تاجر (ملخص + شهري + فاميلي).</p>
+  </div>
+</div>
+ 
+
+</section>
+
+<section data-tab="نقاط الضعف" id="analysisSection">
+
+
+
+<p class="hint">التحليل بيقرا اللي مسجّل عندك ويرتّبه: المدن، العائلات، والتجار اللي محتاجين تدخّل. الأرقام بالصافي (المسلَّم ÷ 1.14 ضريبة).</p>
+
+<div class="card">
+  <div class="row">
+    <label class="f" style="max-width:150px;">السنة<input type="number" id="yearPick" min="2020" max="2100"></label>
+    <label class="f" style="max-width:220px;">المدينة<select id="cityPick"></select></label>
+    <button type="button" class="secondary" id="btnPrint"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V4h10v5"/><path d="M5 9h14v7h-3v4H8v-4H5z"/><path d="M8 13h8"/></svg> طباعة</button>
+  </div>
+  <p class="muted" id="emptyHint" style="display:none;">مفيش مبيعات مسجّلة للسنة دي. سجّل فواتير أو استورد ملف الأصناف الأول.</p>
+</div>
+
+<div class="kpis" id="kpis_m"></div>
+
+<div class="card" id="targetCard">
+  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg> التارجت والنشاط (الشهر الحالي)</h2>
+  <p class="hint">الأرقام دي كانت في شريط «أرقامي» في الرئيسية — اتنقلت هنا عشان الرئيسية تفضل قرارات بس.</p>
+  <div id="targetBody"></div>
+</div>
+
+<div class="card">
+  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5l5-2 6 2 5-2v13l-5 2-6-2-5 2z"/><path d="M9 4.5v13M15 6.5v13"/></svg> المدن — مين واقف ومين ماشي</h2>
+  <p class="hint">المدينة بتيجي من حقل «المدينة» في سجل التاجر (صفحة العملاء <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"/><path d="M11 6 5 12l6 6"/></svg> تعديل). اللي مالوش مدينة بيتحسب «غير محدد» — مفيش تخمين من الاسم.</p>
+  <div id="citiesWrap"></div>
+</div>
+
+<div class="card">
+  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z"/><path d="M4 7.5 12 11.5l8-4"/><path d="M12 11.5v9"/></svg> العائلات — إيه اللي نازل وإيه اللي واقف</h2>
+  <p class="hint">مرتّبة من الأضعف: النمو بالسالب الأول، وبعدين العائلات اللي نصيبها من الشغل صغير.</p>
+  <div id="famsWrap"></div>
+</div>
+
+<div class="card">
+  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17a5 5 0 0 1 10 0"/><path d="M4.5 17h15v2.5h-15z"/><path d="M12 5v2.5"/><path d="M5.5 8 7 9.5M18.5 8 17 9.5"/></svg> تجار محتاجين تدخّل</h2>
+  <p class="hint">كل تاجر وليه سبب واضح. رتّبنا بالأولوية: اللي عليه فلوس ومبيعاته نازلة الأول.</p>
+  <div id="dealersWrap"></div>
+  <div class="legend" id="dealersLegend"></div>
+</div>
+
+
+</section>
+
+<section data-tab="عرض سريع" id="presentSection">
+
+<div class="top">
+  <div>
+    
+    <div class="date" id="subTitle">—</div>
+  </div>
+  <div class="actions">
+    <button type="button" id="btnFull"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg> ملء الشاشة</button>
+    <button type="button" id="btnPrint_m"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V4h10v5"/><path d="M5 9h14v7h-3v4H8v-4H5z"/><path d="M8 13h8"/></svg> طباعة</button>
+  </div>
+</div>
+
+<div class="grid" id="tiles"></div>
+
+<div class="half">
+  <div class="panel">
+    <h2>أكبر 5 تجار (السنة)</h2>
+    <div id="topDealers"></div>
+  </div>
+  <div class="panel">
+    <h2>أكبر 5 عائلات (السنة)</h2>
+    <div id="topFams"></div>
+  </div>
+</div>
+
+<div class="half">
+  <div class="panel">
+    <h2>تارجت التجار</h2>
+    <div id="targets"></div>
+  </div>
+  <div class="panel warnline">
+    <h2>اللي محتاج وقفة</h2>
+    <div id="watch"></div>
+  </div>
+</div>
+
+<div class="foot" id="foot"></div>
+
+
+</section>
+</div>
 <script type="module">
 import { esc, initStorage, getFactRows, getDealerTargetsOverview, getMonthlyScorecard, getSupplyAnalysis, getSelloutAnalysis, getDealerSellThrough } from './erp-data-layer.js?v=r1';
 initStorage();
@@ -70,4 +262,427 @@ function sellout(Y){const from=`${Y}-01-01`,to=today<`${Y}-12-31`&&today>from?to
  ${tb(['التاجر','البروموتر','سيل أوت','سيل إن','سيل إن − سيل أوت','الحالة'],r.byDealer.map(d=>{const w=d.sellIn!==null&&d.sellIn>=5&&d.units<d.sellIn*.5;return`<tr><td>${esc(d.name)}</td><td>${d.promoters.map(esc).join('، ')}</td><td>${n(d.units)}</td><td>${d.sellIn===null?'-':n(d.sellIn)}</td><td>${d.diff===null?'-':n(d.diff)}</td><td class="${w?'dn':'up'}">${w?' توريد أكتر من البيع':''}</td></tr>`;}))}
  ${zero.length?`<b>أصناف بتتباع ورصيدها التقديري صفر أو أقل (فرصة توريد / العدّ قديم)</b>${tb(['التاجر','الصنف','سيل أوت','آخر عدّ','مخزون تقديري'],zero.map(x=>`<tr><td>${esc(x.dealer)}</td><td dir="ltr">${esc(x.sku||x.name)}</td><td>${n(x.sellOut)}</td><td>${n(x.count)}</td><td class="dn">${n(x.est)}</td></tr>`))}`:''}`;}
 $('yr').addEventListener('change',run);$('cy').addEventListener('change',run);$('vat').addEventListener('change',run);run();
-</script></body></html>
+</script><script type="module">
+import { esc, initStorage, getSalesYears, getAnalyticsDateBasis, setAnalyticsDateBasis } from './erp-data-layer.js?v=r1';
+import { buildXlsxMulti } from './xlsx-writer.js';
+import { loadAnalytics, buildAnalyticsReport } from './analytics.js';
+initStorage();
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'إبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const gh = (g) => (g.pct === null ? `<span class="muted">${esc(g.label)}</span>` : `<span class="${g.pct >= 0 ? 'up' : 'dn'}">${g.pct >= 0 ? '▲' : '▼'} ${esc(g.label)}</span>`);
+const kpi = (l, v, sub) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="sub">${sub || ''}</div></div>`;
+let D = null;
+
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b)); document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab)); });
+
+function initFilters() {
+  const now = new Date(), ys = new Set([now.getFullYear(), ...getSalesYears()]);
+  $('f_year').innerHTML = [...ys].sort().map((y) => `<option>${y}</option>`).join(''); $('f_year').value = now.getFullYear();
+  $('f_basis').value = getAnalyticsDateBasis();
+}
+function fillSub() {
+  const t = $('f_type').value, sub = $('f_sub');
+  const opts = t === 'month' ? MONTHS.map((m, i) => [i + 1, m]) : t === 'quarter' ? [1, 2, 3, 4].map((q) => [q, `Q${q}`]) : t === 'half' ? [[1, 'H1'], [2, 'H2']] : null;
+  sub.style.display = opts ? '' : 'none';
+  if (opts) sub.innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+  if (t === 'month') sub.value = new Date().getMonth() + 1;
+}
+const ui = () => ({ year: $('f_year').value, periodType: $('f_type').value, sub: $('f_sub').value });
+
+function run() {
+  D = loadAnalytics(ui());
+  const o = D.ov, c = o.current, p = o.previous, has = c.value || p.value;
+  $('empty').style.display = has ? 'none' : 'block'; $('main').style.display = has ? '' : 'none';
+  if (!has) return;
+  $('kpis').innerHTML = kpi('المبيعات (صافي)', fmt(c.value), `${gh(o.growth.value)} عن ${fmt(p.value)}`)
+    + kpi('الكمية (قطع)', fmt(c.qty), `${gh(o.growth.qty)} عن ${fmt(p.qty)}`)
+    + kpi('تجار نشطين', c.customers, `${gh(o.growth.customers)} عن ${p.customers}`)
+    + kpi('متوسط للتاجر', fmt(c.avgPerCustomer), p.customers ? `كان ${fmt(p.value / p.customers)}` : '')
+    + kpi('تجار جدد', `<span class="up">${o.customerClassification.new}</span>`, `مستمرين ${o.customerClassification.existing}`)
+    + kpi('تجار وقفوا', `<span class="dn">${o.customerClassification.lost}</span>`, 'كانوا بيشتروا السنة اللي فاتت');
+  $('summary').innerHTML = (o.summary.length ? o.summary : [`مفيش مقارنة متاحة (الفترة: ${o.range.label}).`]).map((s) => `<li>${esc(s)}</li>`).join('');
+  const q = o.dataQuality;
+  $('quality').innerHTML = q.missingFamily || q.missingProduct ? `<div class="note"><i class="ic" data-ic="warn"></i> جودة البيانات: ${q.missingFamily} سطر من غير تصنيف، ${q.missingProduct} سطر لمنتج محذوف (من ${q.totalRecords} سطر).</div>` : '';
+  const mx = Math.max(1, ...D.time.map((x) => Math.max(x.curValue, x.prevValue)));
+  $('timeBody').innerHTML = D.time.map((x) => `<tr><td>${esc(x.label)}</td><td><b>${fmt(x.curValue)}</b></td><td>${fmt(x.prevValue)}</td><td>${gh(x.growth)}</td><td>${fmt(x.curQty)} / ${fmt(x.prevQty)}</td><td style="min-width:140px;"><div class="bar"><span style="width:${x.curValue / mx * 100}%"></span></div><div class="bar prev" style="margin-top:3px;"><span style="width:${x.prevValue / mx * 100}%"></span></div></td></tr>`).join('');
+  const tot = c.value || 1;
+  $('famBody').innerHTML = D.families.map((x) => `<tr><td>${esc(x.family)}</td><td><b>${fmt(x.curValue)}</b></td><td>${Math.round(x.curValue / tot * 1000) / 10}%</td><td>${fmt(x.prevValue)}</td><td>${gh(x.valueGrowth)}</td><td>${fmt(x.curQty)}</td><td>${x.customerCount}</td><td>${x.productCount}</td></tr>`).join('');
+  const mv = (st, ttl, cls) => { const l = D.customers.filter((x) => x.status === st).sort((a, b) => Math.abs(b.curValue - b.prevValue) - Math.abs(a.curValue - a.prevValue)); return `<h2 class="${cls}">${ttl} (${l.length})</h2>${l.length ? `<table><thead><tr><th>التاجر</th><th>الحالي</th><th>المقارن</th></tr></thead><tbody>${l.map((x) => `<tr><td>${esc(x.name)}</td><td>${fmt(x.curValue)}</td><td>${fmt(x.prevValue)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">لا يوجد.</p>'}`; };
+  $('movBox').innerHTML = mv('جديد', '<i class="ic" data-ic="spark"></i> تجار جدد', 'up') + '<br>' + mv('فقدناه', '<i class="ic" data-ic="ban"></i> تجار وقفوا', 'dn');
+  renderCust(); renderProd();
+}
+function renderCust() {
+  const q = $('custQ').value.trim().toLowerCase();
+  $('custBody').innerHTML = D.customers.filter((x) => !q || `${x.name} ${x.code}`.toLowerCase().includes(q)).map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td><b>${fmt(x.curValue)}</b></td><td>${fmt(x.prevValue)}</td><td>${gh(x.valueGrowth)}</td><td>${fmt(x.curQty)}</td><td>${esc(x.status)}</td></tr>`).join('');
+}
+function renderProd() {
+  const q = $('prodQ').value.trim().toLowerCase();
+  $('prodBody').innerHTML = D.products.filter((x) => !q || `${x.name} ${x.family}`.toLowerCase().includes(q)).slice(0, 100).map((x, i) => `<tr><td>${i + 1}</td><td dir="ltr">${esc(x.name)}</td><td>${esc(x.family)}</td><td><b>${fmt(x.curValue)}</b></td><td>${fmt(x.prevValue)}</td><td>${gh(x.valueGrowth)}</td><td>${fmt(x.curQty)}</td><td>${esc(x.note)}</td></tr>`).join('');
+}
+$('custQ').addEventListener('input', renderCust); $('prodQ').addEventListener('input', renderProd);
+$('f_type').addEventListener('change', () => { fillSub(); run(); });
+['f_year', 'f_sub'].forEach((i) => $(i).addEventListener('change', run));
+$('f_basis').addEventListener('change', (e) => { setAnalyticsDateBasis(e.target.value); run(); });
+$('btnExport').addEventListener('click', () => {
+  if (!D) return;
+  const r = buildAnalyticsReport(D), blob = buildXlsxMulti(r.sheets), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = r.fileName; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  alert(`تم سحب التقرير  (${r.sheets.length} شيت)`);
+});
+
+initFilters(); fillSub(); run();
+</script>
+<script type="module">
+import { esc, initStorage, getAll, STORAGE_KEYS } from './erp-data-layer.js?v=r1';
+import { buildXlsxMulti } from './xlsx-writer.js';
+import { renderDealer360 } from './dealer360.js';
+import { MONTHS, getDealersOverview360, buildDealer360Sheets } from './dealer360-data.js';
+ 
+initStorage();
+const $ = (id) => document.getElementById(id);
+const n = (v) => Math.round(v || 0).toLocaleString('en-US');
+const yNow = new Date().getFullYear();
+const state = { id: null };
+let OV = null;
+$('yr_m').innerHTML = [0, 1, 2, 3, 4, 5].map((k) => `<option>${yNow - 5 + k}</option>`).join(''); $('cy_m').innerHTML = $('yr_m').innerHTML;
+$('yr_m').value = yNow; $('cy_m').value = yNow - 1;
+$('mFrom').innerHTML = MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join(''); $('mTo').innerHTML = $('mFrom').innerHTML;
+$('mFrom').value = 1; $('mTo').value = 12;
+const vatOf = () => +$('vat_m').value || 0;
+const customers = () => getAll(STORAGE_KEYS.CUSTOMERS).slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+const openTab = (id) => document.querySelector(`#tabs [data-tab="${id}"]`).click();
+ 
+$('tabs_m').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab));
+});
+ 
+function renderDealerSelect() {
+  const q = $('dSearch').value.trim().toLowerCase(), keep = state.id;
+  const list = customers().filter((c) => !q || `${c.name} ${c.code || ''}`.toLowerCase().includes(q));
+  $('dealer').innerHTML = list.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}${c.code ? ' (' + esc(c.code) + ')' : ''}</option>`).join('') || '<option value="">مفيش تاجر مطابق</option>';
+  if (keep && list.some((c) => c.id === keep)) $('dealer').value = keep;
+  state.id = $('dealer').value || null;
+}
+function renderView() {
+  $('vt_m').textContent = Math.round((1 + vatOf() / 100) * 1000) / 1000;
+  try { renderDealer360($('view'), state.id, +$('yr_m').value, { vat: vatOf(), cmpYear: +$('cy_m').value || null }); }
+  catch (e) { $('view').innerHTML = `<p class="bad"><i class="ic" data-ic="warn"></i> تعذّر عرض الملف: ${esc(e.message)}</p>`; }
+}
+function calcOverview() { OV = getDealersOverview360(+$('yr_m').value, { cmpYear: +$('cy_m').value || null, vatRate: vatOf() }); }
+function renderOverview() {
+  if (!OV) calcOverview();
+  const q = $('dSearch').value.trim().toLowerCase(), y = +$('yr_m').value, cy = OV.cmpYear;
+  const rows = OV.rows.filter((x) => !q || `${x.name} ${x.code}`.toLowerCase().includes(q));
+  $('thTot').textContent = `مبيعات ${y}`;
+  $('allNote').textContent = OV.lastMonth ? `YTD لحد ${MONTHS[OV.lastMonth - 1]} ${y} مقابل نفس الشهور في ${cy}.` : `مفيش مبيعات مسلَّمة في ${y} لسه.`;
+  $('allEmpty').style.display = rows.length ? 'none' : 'block';
+  $('allBody').innerHTML = rows.map((x) => {
+    const flags = [x.daysSince !== null && x.daysSince > 60 ? '<span class="warn"> راكد</span>' : '', x.over ? '<span class="bad"> تعدّى الحد</span>' : '', x.behind ? '<span class="bad"> متأخر عن Slab 1</span>' : ''].filter(Boolean).join(' ');
+    return `<tr class="clk" data-id="${esc(x.id)}"><td><b>${esc(x.name)}</b></td><td dir="ltr">${esc(x.code || '-')}</td><td>${x.payType === 'cash' ? 'كاش' : 'ائتمان'}</td><td>${n(x.total)}</td>
+      <td>${n(x.ytdCur)} <span class="hint">مقابل ${n(x.ytdPrev)}</span></td><td class="${x.growth === null ? 'muted' : x.growth >= 0 ? 'ok' : 'bad'}">${x.growth === null ? 'جديد/—' : (x.growth >= 0 ? '▲ ' : '▼ ') + Math.abs(x.growth) + '%'}</td>
+      <td>${esc(x.lastDate || '-')}</td><td>${x.daysSince === null ? '-' : x.daysSince}</td><td>${x.orders}</td><td class="${x.balance > 0 ? 'bad' : ''}">${n(x.balance)}</td><td>${esc(x.target)}</td><td>${flags || '-'}</td></tr>`;
+  }).join('');
+}
+$('allBody').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+  $('dSearch').value = ''; state.id = tr.dataset.id; renderDealerSelect(); $('dealer').value = tr.dataset.id; state.id = tr.dataset.id;
+  renderView(); renderOverview(); openTab('t_view');
+});
+$('dealer').addEventListener('change', (e) => { state.id = e.target.value || null; renderView(); });
+$('dSearch').addEventListener('input', () => { const prev = state.id; renderDealerSelect(); if (state.id !== prev) renderView(); renderOverview(); });
+['yr_m', 'cy_m', 'vat_m'].forEach((i) => $(i).addEventListener('change', () => { calcOverview(); renderView(); renderOverview(); }));
+ 
+$('btnRep').addEventListener('click', () => {
+  const scope = document.querySelector('input[name="repScope"]:checked').value, y = +$('yr_m').value, cy = +$('cy_m').value || y - 1, mf = +$('mFrom').value, mt = +$('mTo').value;
+  if (mt < mf) { alert(' شهر النهاية قبل شهر البداية'); return; }
+  if (scope === 'one' && !state.id) { alert('اختار تاجر الأول'); return; }
+  let r;
+  try { r = buildDealer360Sheets({ customerIds: scope === 'one' ? [state.id] : null, year: y, cmpYear: cy, monthFrom: mf, monthTo: mt, vatRate: vatOf(), withLines: $('repLines').checked }); }
+  catch (e) { alert(' تعذّر بناء التقرير: ' + e.message); return; }
+  if (!r.sheets.length) { alert(' مفيش مبيعات في المدة دي'); return; }
+  const name = scope === 'one' ? (customers().find((c) => c.id === state.id) || {}).name || 'تاجر' : 'كل-التجار';
+  const blob = buildXlsxMulti(r.sheets), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `تاجر360-${name}-${y}-${mf}-${mt}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  alert(`تم سحب التقرير  (${r.dealers} تاجر، ${r.sheets.length} شيت)`);
+});
+ 
+renderDealerSelect();
+calcOverview(); renderView(); renderOverview();
+</script>
+<script type="module">
+import {
+  STORAGE_KEYS, getAll, esc, getCustomerAnalysisRows, getFamilyAnalysisRows,
+  getAllCustomerBalances, getDealerTargetsOverview, getSalesYears, localToday, getFactRows, getMonthlyScorecard
+} from './erp-data-layer.js?v=r1';
+
+const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const pct = (v) => (v === null || v === undefined || !isFinite(v)) ? '—' : `${v > 0 ? '+' : ''}${Math.round(v)}%`;
+
+// المدينة من حقل صريح في سجل العميل — مفيش تخمين من الاسم.
+// القايمة الرسمية (٦ مدن) جايه من cities.js، وأي مدينة مكتوبة بحرّها بتفضل زي ما هي.
+const cityOf = (customer) => (window.erpCityLabel
+  ? window.erpCityLabel(customer && customer.city)
+  : (String((customer && customer.city) || '').trim() || 'غير محدد'));
+
+const state = { year: null, city: 'all' };
+
+function years() {
+  const ys = new Set(getSalesYears ? getSalesYears() : []);
+  const now = new Date().getFullYear();
+  ys.add(now);
+  return [...ys].filter((y) => Number(y) > 0).sort((a, b) => b - a);
+}
+
+function build() {
+  const year = state.year;
+  const customers = getAll(STORAGE_KEYS.CUSTOMERS);
+  const cMap = new Map(customers.map((c) => [c.id, c]));
+  const rows = getCustomerAnalysisRows({ year });
+  const bal = getAllCustomerBalances();
+  const targets = new Map(getDealerTargetsOverview(year).map((x) => [x.customer.id, x.progress]));
+
+  // إجماليات
+  const totCur = rows.reduce((s, r) => s + r.curValue, 0);
+  const totPrev = rows.reduce((s, r) => s + r.prevValue, 0);
+  const growth = totPrev > 0 ? ((totCur - totPrev) / totPrev) * 100 : null;
+  const totalDebt = customers.reduce((s, c) => s + Math.max(Number(bal[c.id]) || 0, 0), 0);
+
+  // المدن
+  const cityAgg = new Map();
+  rows.forEach((r) => {
+    const c = cMap.get(r.customerId);
+    const city = cityOf(c);
+    const x = cityAgg.get(city) || { city, dealers: 0, cur: 0, prev: 0, debt: 0, weak: 0, names: [] };
+    x.dealers++; x.cur += r.curValue; x.prev += r.prevValue;
+    x.debt += Math.max(Number(bal[r.customerId]) || 0, 0);
+    x.names.push(r.name);
+    cityAgg.set(city, x);
+  });
+  const cities = [...cityAgg.values()].map((x) => ({
+    ...x, growth: x.prev > 0 ? ((x.cur - x.prev) / x.prev) * 100 : null,
+    share: totCur > 0 ? (x.cur / totCur) * 100 : 0
+  })).sort((a, b) => b.cur - a.cur);
+
+  // العائلات
+  const fams = getFamilyAnalysisRows({ year }).map((f) => ({
+    ...f, share: totCur > 0 ? (f.curValue / totCur) * 100 : 0
+  }));
+  const weakFams = fams.filter((f) => (f.valueGrowth !== null && f.valueGrowth < 0) || (f.share > 0 && f.share < 4));
+  const famsSorted = [...fams].sort((a, b) => {
+    const ga = a.valueGrowth === null ? -999 : a.valueGrowth, gb = b.valueGrowth === null ? -999 : b.valueGrowth;
+    return ga - gb || b.curValue - a.curValue;
+  });
+
+  // التجار
+  const dealers = rows.filter((r) => state.city === 'all' || cityOf(cMap.get(r.customerId)) === state.city).map((r) => {
+    const debt = Math.max(Number(bal[r.customerId]) || 0, 0);
+    const t = targets.get(r.customerId);
+    const pctYtd = t && t.slabs[0] && t.slabs[0].pctYtd !== null ? t.slabs[0].pctYtd : null;
+    const reasons = [];
+    let score = 0;
+    if (debt > 0) { reasons.push({ cls: 'debt', txt: `عليه ${fmt(debt)}` }); score += 2 + Math.min(debt / 50000, 3); }
+    if (r.curValue === 0 && r.prevValue > 0) { reasons.push({ cls: 'none', txt: 'وقف عن الشراء' }); score += 4; }
+    else if (r.valueGrowth !== null && r.valueGrowth < -20) { reasons.push({ cls: 'down', txt: `نازل ${pct(r.valueGrowth)}` }); score += 2.5 + Math.min(Math.abs(r.valueGrowth) / 40, 2); }
+    if (pctYtd !== null && pctYtd < 60) { reasons.push({ cls: 'target', txt: `تارجت ${Math.round(pctYtd)}%` }); score += 2; }
+    return { ...r, debt, pctYtd, reasons, score, city: cityOf(cMap.get(r.customerId)) };
+  }).filter((d) => d.reasons.length).sort((a, b) => b.score - a.score);
+
+  const period = localToday().slice(0, 7);
+  let score = null, activeDealers = 0;
+  try {
+    const sc = getMonthlyScorecard(period);
+    score = sc && sc.kpis && sc.kpis.length ? sc.scoreLabel : null;
+    activeDealers = new Set(getFactRows({ basis: 'delivery' }).filter((r) => String(r.date || '').slice(0, 7) === period && r.kind === 'بيع').map((r) => r.customerId)).size;
+  } catch (e) { /* لو الشهر مالوش KPIs */ }
+  const ov = getDealerTargetsOverview(year).filter((x) => x.progress.hasTargets);
+  const sl = { under: 0, s1: 0, s2: 0, s3: 0 };
+  ov.forEach(({ progress: p }) => { const k = p.reachedCount; if (k === 0) sl.under++; else sl[`s${k}`]++; });
+
+  render({ year, totCur, growth, totalDebt, cities, famsSorted, weakFams, dealers, totPrev, score, activeDealers, ovCount: ov.length, sl });
+}
+
+function render(d) {
+  document.getElementById('kpis_m').innerHTML = [
+    ['مبيعات السنة (صافي)', fmt(d.totCur), d.totPrev > 0 ? `السنة اللي فاتت ${fmt(d.totPrev)}` : 'مفيش مقارنة بالسنة اللي فاتت'],
+    ['النمو', d.growth === null ? '—' : pct(d.growth), d.growth === null ? 'محتاج بيانات السنة اللي فاتت' : (d.growth < 0 ? 'نازل' : 'ماشي')],
+    ['إجمالي المديونية', fmt(d.totalDebt), 'مجموع أرصدة التجار المدينة'],
+    ['تجار محتاجين تدخّل', fmt(d.dealers.length), d.dealers.length ? 'الأسباب تحت' : 'كله تمام']
+  ].map(([l, v, s]) => `<div class="kpi"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div><div class="sub">${esc(s)}</div></div>`).join('');
+
+  const tb = document.getElementById('targetBody');
+  if (tb) {
+    const cell = (l, v, sub) => `<div class="kpi"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div><div class="sub">${esc(sub)}</div></div>`;
+    tb.innerHTML = [
+      cell('درجة تارجت الشهر', d.score === null ? '—' : `${d.score}`, d.score === null ? 'مفيش KPIs للشهر ده' : 'من مؤشرات الشهر'),
+      cell('عملاء نشطين الشهر', fmt(d.activeDealers), 'اتسلّم لهم فعلاً هذا الشهر'),
+      cell('تجار ليهم تارجت', fmt(d.ovCount), `تحت Slab 1: ${d.sl.under} · Slab 1: ${d.sl.s1} · Slab 2: ${d.sl.s2} · Slab 3: ${d.sl.s3}`)
+    ].join('');
+  }
+
+  // المدن
+  const cw = document.getElementById('citiesWrap');
+  if (!d.cities.length) cw.innerHTML = '<p class="muted">مفيش بيانات.</p>';
+  else {
+    const weakest = [...d.cities].filter((c) => c.cur > 0 || c.prev > 0).sort((a, b) => (a.growth === null ? -999 : a.growth) - (b.growth === null ? -999 : b.growth))[0];
+    cw.innerHTML = `<table><thead><tr><th>المدينة</th><th>تجار</th><th>مبيعات السنة</th><th>نصيبها</th><th>النمو</th><th>مديونية</th><th></th></tr></thead><tbody>${
+      d.cities.map((c) => `<tr class="${weakest && c.city === weakest.city && d.cities.length > 1 ? 'weak' : ''}">
+        <td class="name">${esc(c.city)}</td>
+        <td>${fmt(c.dealers)}</td>
+        <td>${fmt(c.cur)}</td>
+        <td>${Math.round(c.share)}%</td>
+        <td class="${c.growth === null ? 'muted' : (c.growth < 0 ? 'bad' : 'ok')}">${pct(c.growth)}</td>
+        <td class="${c.debt > 0 ? 'warn' : 'muted'}">${fmt(c.debt)}</td>
+        <td>${weakest && c.city === weakest.city && d.cities.length > 1 ? '<span class="badge down">الأضعف نمو</span>' : ''}</td>
+      </tr>`).join('')
+    }</tbody></table>`;
+  }
+
+  // العائلات
+  const fw = document.getElementById('famsWrap');
+  if (!d.famsSorted.length) fw.innerHTML = '<p class="muted">مفيش أصناف متحركة السنة دي.</p>';
+  else {
+    const top = d.famsSorted.slice(0, 12);
+    fw.innerHTML = `<table><thead><tr><th>العائلة</th><th>مبيعات السنة</th><th>السنة اللي فاتت</th><th>النمو</th><th>نصيبها</th><th>تجار</th><th>أصناف</th></tr></thead><tbody>${
+      top.map((f) => `<tr class="${(f.valueGrowth !== null && f.valueGrowth < 0) ? 'weak' : ''}">
+        <td class="name">${esc(f.family || 'بدون تصنيف')}</td>
+        <td>${fmt(f.curValue)}</td>
+        <td class="muted">${fmt(f.prevValue)}</td>
+        <td class="${f.valueGrowth === null ? 'muted' : (f.valueGrowth < 0 ? 'bad' : 'ok')}">${pct(f.valueGrowth)}</td>
+        <td>${Math.round(f.share)}%<div class="bar"><i style="width:${Math.min(100, Math.round(f.share))}%"></i></div></td>
+        <td>${fmt(f.customerCount)}</td>
+        <td>${fmt(f.productCount)}</td>
+      </tr>`).join('')
+    }</tbody></table>
+    ${d.weakFams.length ? `<p class="legend"><i class="ic" data-ic="warn"></i> ${fmt(d.weakFams.length)} عائلة تحتاج نظرة: ${d.weakFams.slice(0, 6).map((f) => esc(f.family || 'بدون تصنيف')).join(' · ')}</p>` : ''}`;
+  }
+
+  // التجار
+  const dw = document.getElementById('dealersWrap');
+  if (!d.dealers.length) dw.innerHTML = '<p class="muted">مفيش تاجر محتاج تدخّل في الفلتر الحالي. <i class="ic" data-ic="check"></i></p>';
+  else {
+    dw.innerHTML = `<table><thead><tr><th>التاجر</th><th>المدينة</th><th>مبيعات السنة</th><th>النمو</th><th>المديونية</th><th>الأسباب</th></tr></thead><tbody>${
+      d.dealers.slice(0, 25).map((x) => `<tr>
+        <td class="name">${esc(x.name)}${x.code ? ` <span class="muted">(${esc(x.code)})</span>` : ''}</td>
+        <td class="muted">${esc(x.city)}</td>
+        <td>${fmt(x.curValue)}</td>
+        <td class="${x.valueGrowth === null ? 'muted' : (x.valueGrowth < 0 ? 'bad' : 'ok')}">${pct(x.valueGrowth)}</td>
+        <td class="${x.debt > 0 ? 'bad' : 'muted'}">${fmt(x.debt)}</td>
+        <td>${x.reasons.map((r) => `<span class="badge ${r.cls}">${esc(r.txt)}</span>`).join('')}</td>
+      </tr>`).join('')
+    }</tbody></table>
+    <p class="legend">عرضنا أول 25 تاجر بالأولوية. الفلتر فوق بيقصر القائمة على مدينة واحدة.</p>`;
+  }
+  document.getElementById('emptyHint').style.display = d.totCur > 0 ? 'none' : 'block';
+  document.getElementById('dealersLegend').textContent = `اتحدّثت ${localToday()}`;
+}
+
+// التهيئة
+const ySel = document.getElementById('yearPick');
+const yearsList = years();
+ySel.value = yearsList[0];
+state.year = Number(yearsList[0]);
+ySel.addEventListener('change', () => { state.year = Number(ySel.value) || state.year; build(); });
+
+const cSel = document.getElementById('cityPick');
+cSel.addEventListener('change', () => { state.city = cSel.value; build(); });
+document.getElementById('btnPrint').addEventListener('click', () => window.print());
+
+build();
+// نضيف المدن بعد أول بناء
+requestAnimationFrame(() => {
+  const names = [...document.querySelectorAll('#citiesWrap tbody tr td.name')].map((td) => td.textContent.trim());
+  cSel.innerHTML = '<option value="all">كل المدن</option>' + names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+});
+</script>
+<script type="module">
+import {
+  STORAGE_KEYS, getAll, esc, getFactRows, getAllCustomerBalances,
+  getDealerTargetsOverview, getFamilyAnalysisRows, localToday
+} from './erp-data-layer.js?v=r1';
+
+const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const pct = (v) => (v === null || !isFinite(v)) ? '—' : `${v > 0 ? '+' : ''}${Math.round(v)}%`;
+const today = localToday();
+const year = Number(today.slice(0, 4));
+const month = today.slice(0, 7);
+const pad = (n) => String(n).padStart(2, '0');
+const prevMonthDate = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 2, 1);
+const prevMonth = `${prevMonthDate.getFullYear()}-${pad(prevMonthDate.getMonth() + 1)}`;
+const lastYearMonth = `${year - 1}-${today.slice(5, 7)}`;
+
+const rows = getFactRows({ basis: 'delivery' });
+const sum = (arr, f = (r) => r.net) => arr.reduce((s, r) => s + f(r), 0);
+
+const inMonth = (m) => rows.filter((r) => r.date.startsWith(m));
+const curMonthVal = sum(inMonth(month));
+const prevMonthVal = sum(inMonth(prevMonth));
+const sameMonthLastYear = sum(inMonth(lastYearMonth));
+const ytdRows = rows.filter((r) => r.date >= `${year}-01-01` && r.date <= today);
+const prevYearRows = rows.filter((r) => r.date >= `${year - 1}-01-01` && r.date <= `${year - 1}${today.slice(4)}`);
+const ytdVal = sum(ytdRows), prevYearVal = sum(prevYearRows);
+
+const bal = getAllCustomerBalances();
+const customers = getAll(STORAGE_KEYS.CUSTOMERS);
+const totalDebt = customers.reduce((s, c) => s + Math.max(Number(bal[c.id]) || 0, 0), 0);
+const debtors = customers.filter((c) => (Number(bal[c.id]) || 0) > 0).length;
+
+const targets = getDealerTargetsOverview(year).map((x) => x.progress);
+const reached = targets.filter((p) => p.reachedCount > 0).length;
+const totalAchieved = targets.reduce((s, p) => s + p.achieved.total, 0);
+const totalRemaining = targets.reduce((s, p) => s + (p.next ? p.next.remaining : 0), 0);
+
+const byDealer = new Map();
+ytdRows.forEach((r) => byDealer.set(r.customer, (byDealer.get(r.customer) || 0) + r.net));
+const topDealers = [...byDealer.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+const fams = getFamilyAnalysisRows({ year }).sort((a, b) => b.curValue - a.curValue);
+const topFams = fams.slice(0, 5);
+const famMax = topFams[0] ? topFams[0].curValue : 1;
+const dealerMax = topDealers[0] ? topDealers[0][1] : 1;
+
+const monthGrowth = sameMonthLastYear > 0 ? ((curMonthVal - sameMonthLastYear) / sameMonthLastYear) * 100 : null;
+const ytdGrowth = prevYearVal > 0 ? ((ytdVal - prevYearVal) / prevYearVal) * 100 : null;
+
+document.getElementById('subTitle').textContent = `${month} · ${customers.length} تاجر على النظام`;
+document.getElementById('tiles').innerHTML = [
+  { label: 'مبيعات الشهر', value: fmt(curMonthVal), sub: prevMonthVal ? `الشهر اللي فات ${fmt(prevMonthVal)}` : 'أول شهر مسجّل', cls: '' },
+  { label: 'مبيعات السنة', value: fmt(ytdVal), sub: ytdGrowth === null ? 'مفيش مقارنة' : `${pct(ytdGrowth)} عن نفس الفترة ${year - 1}`, cls: ytdGrowth === null ? '' : (ytdGrowth < 0 ? 'bad' : 'ok') },
+  { label: 'نفس الشهر سنة فاتت', value: fmt(sameMonthLastYear), sub: monthGrowth === null ? 'مفيش بيانات' : `${pct(monthGrowth)} مقارنة`, cls: monthGrowth === null ? '' : (monthGrowth < 0 ? 'bad' : 'ok') },
+  { label: 'المديونية', value: fmt(totalDebt), sub: `${fmt(debtors)} تاجر عليه فلوس`, cls: totalDebt > 0 ? 'gold' : '' }
+].map((t) => `<div class="tile ${t.cls}"><div class="label">${esc(t.label)}</div><div class="value">${esc(t.value)}</div><div class="sub">${esc(t.sub)}</div></div>`).join('');
+
+document.getElementById('topDealers').innerHTML = topDealers.length ? topDealers.map(([name, v]) => `
+  <div class="li"><div class="n">${esc(name)}</div><div class="v">${fmt(v)}</div>
+  <div class="track"><i style="width:${Math.max(4, Math.round((v / dealerMax) * 100))}%"></i></div></div>`).join('') : '<div class="foot">مفيش مبيعات مسجّلة السنة دي.</div>';
+
+document.getElementById('topFams').innerHTML = topFams.length ? topFams.map((f) => `
+  <div class="li"><div class="n">${esc(f.family || 'بدون تصنيف')}</div><div class="v">${fmt(f.curValue)}</div>
+  <div class="track"><i style="width:${Math.max(4, Math.round((f.curValue / famMax) * 100))}%"></i></div></div>`).join('') : '<div class="foot">مفيش أصناف متحركة.</div>';
+
+document.getElementById('targets').innerHTML = targets.length ? `
+  <div class="li"><div class="n">تجار ليهم تارجت</div><div class="v">${fmt(targets.length)}</div></div>
+  <div class="li"><div class="n">وصلوا شريحة واحدة على الأقل</div><div class="v">${fmt(reached)}</div></div>
+  <div class="li"><div class="n">إجمالي المحقّق</div><div class="v">${fmt(totalAchieved)}</div></div>
+  <div class="li"><div class="n">فاضل للشريحة الجاية</div><div class="v">${fmt(totalRemaining)}</div></div>`
+  : '<div class="foot">مفيش تارجتات محفوظة للسنة دي.</div>';
+
+const stopped = [...byDealer.entries()].length;
+const watch = [
+  ['تجار عليهم فلوس', fmt(debtors)],
+  ['عائلات نازلة عن السنة اللي فاتت', fmt(fams.filter((f) => f.valueGrowth !== null && f.valueGrowth < 0).length)],
+  ['تجار لسه ما وصلوش الشريحة الأولى', fmt(targets.filter((p) => p.reachedCount === 0 && p.hasTargets).length)]
+];
+document.getElementById('watch').innerHTML = watch.map(([n, v]) => `<div class="li"><div class="n">${esc(n)}</div><div class="v">${esc(v)}</div></div>`).join('');
+
+document.getElementById('foot').textContent = `كل الأرقام صافي (المسلَّم ÷ 1.14 ضريبة) · اتحدّثت ${today} · ${fmt(stopped)} تاجر اتحرك السنة دي`;
+document.getElementById('btnPrint_m').addEventListener('click', () => window.print());
+document.getElementById('btnFull').addEventListener('click', () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+});
+</script>
+</body></html>

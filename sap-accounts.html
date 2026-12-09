@@ -26,6 +26,9 @@
 </head>
 <body>
 <nav></nav>
+<div data-tabbed>
+<section data-tab="الأساسي">
+
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3"/><path d="M17.5 4v3.5H14"/><path d="M6.5 20v-3.5H10"/></svg> حسابات الساب الشهرية</h1>
 <div class="card">
   <p class="muted" style="margin:0 0 8px">اختار ملف حسابات الساب (xlsx). الملف بيتقرا على جهازك بس ومبيتبعتش ولا بيتحفظ. اللي بيتحفظ بس أرصدة وحركات العملاء اللي إنت تأكدهم.</p>
@@ -48,6 +51,58 @@
   <p class="muted">رصيد الساب في تاريخ القطع بيبقى الرصيد الافتتاحي للتاجر في البرنامج، وحركات البرنامج بتتحسب فوقه من اليوم اللي بعده. اكتب تاريخ القطع بنفسك (مش بيتحط تلقائي). لازم يكون في حدود ملف الساب.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><label>تاريخ القطع <input type="date" id="cutDate"></label><button id="btnCutPrev" class="secondary">معاينة</button><button id="btnCutApply" disabled>اعتمد الرصيد الافتتاحي</button></div>
   <table style="display:none" id="cutTable"><thead><tr><th><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5 9.5 17.5 19.5 6.5"/></svg></th><th>العميل</th><th>الافتتاحي الحالي في البرنامج</th><th>الافتتاحي الجديد (الساب)</th><th>تنبيه</th></tr></thead><tbody id="cutBody"></tbody></table>
+</div>
+
+</section>
+
+<section data-tab="أرصدة البداية" id="balancesSection">
+
+
+<div class="card">
+  <p class="muted" style="margin:0">لكل تاجر رصيد بداية بتاريخ. البرنامج بيحسب اللي التاجر باعه <b>بعد</b> التاريخ ده ويضيفه على الرصيد، وبيخصم التحصيلات والمرتجعات اللي بعده. الصفوف بتتضاف بس — التصحيح بيبقى صف جديد لنفس التاجر، والصف القديم بيفضل في السجل متوسم «متجاوَز».</p>
+</div>
+
+<div class="card">
+  <h2>١) ضيف رصيد لتاجر</h2>
+  <div class="row">
+    <label class="muted">التاجر<select id="bDealer" style="min-width:260px;margin-inline-start:6px"></select></label>
+    <label class="muted">الرصيد<input type="number" id="bAmount" step="0.01" placeholder="0" style="width:130px;margin-inline-start:6px"></label>
+    <label class="muted">تاريخ الرصيد<input type="date" id="bDate" style="margin-inline-start:6px"></label>
+    <label class="muted">ملاحظة (اختياري)<input type="text" id="bNote" placeholder="مثلاً: رصيد كشف الساب" style="width:220px;margin-inline-start:6px"></label>
+    <button type="button" id="bSave"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5 9.5 17.5 19.5 6.5"/></svg> احفظ الرصيد</button>
+  </div>
+  <div id="bResult"></div>
+</div>
+
+<div class="card">
+  <h2>٢) استيراد أرصدة</h2>
+  <p class="muted" style="margin:0 0 8px">ملف إكسل بأعمدة: كود التاجر (أو الاسم) + الرصيد + التاريخ. أو الصق السطور هنا: كود، الرصيد، التاريخ.</p>
+  <div class="row"><input type="file" id="bFile" accept=".xlsx,.csv"><span class="muted" id="bFileMsg"></span></div>
+  <div class="row"><textarea id="bPaste" rows="4" placeholder="8200100030	123456.78	2026-11-30" style="flex:1;min-width:320px"></textarea></div>
+  <div class="row"><button type="button" id="bPasteGo"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V7"/><path d="M6.5 12.5 12 7l5.5 5.5"/><path d="M4 4h16"/></svg> استورد السطور الملصوقة</button><span class="muted">السطر: كود أو اسم <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"/><path d="M11 6 5 12l6 6"/></svg> رصيد <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"/><path d="M11 6 5 12l6 6"/></svg> تاريخ. لو التاريخ ناقص، مش هيتسجل السطر.</span></div>
+  <div id="bImportOut"></div>
+</div>
+
+<div class="card">
+  <h2>٣) الأرصدة المسجلة</h2>
+  <div class="row"><label class="muted"><input type="checkbox" id="bTradeOnly" checked> التجارة بس (23 تاجر)</label><a href="#" class="lnk muted" id="bToggleAll">اعرض الباقي</a></div>
+  <div id="bKpis" class="kpis"></div>
+  <div id="bTable"></div>
+</div>
+
+
+</section>
+
+<section data-tab="مطابقة طلبيات الساب" id="sapOrdersSection">
+
+
+<div class="card">
+  <p class="muted" style="margin:0 0 8px">اختار ملف الطلبيات (xlsx). بيتقرا شيت Format بس، على جهازك، ومبيتبعتش ولا بيتحفظ. المطابقة برقم الساب (Sales Document) اللي كتبته على الأوردر، والصنف بالـ Material = كود الصنف (SKU).</p>
+  <input type="file" id="file_m" accept=".xlsx"> <span class="muted" id="info"></span>
+</div>
+<div id="out"></div>
+
+</section>
 </div>
 <script type="module">
 import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup } from './erp-data-layer.js?v=r1';
@@ -259,6 +314,248 @@ $('btnCutApply').addEventListener('click', () => {
 });
 renderCut();
 renderCheck();
+</script>
+<script type="module">
+import { esc, initStorage, getAll, STORAGE_KEYS, getBalanceOverview, addBalanceEntry, getBalanceHistory, importBalanceEntries, getTradeDealers, isTradeDealer, localDay } from './erp-data-layer.js?v=r1';
+import { readXlsx } from './xlsx-reader.js';
+initStorage();
+const $ = (i) => document.getElementById(i);
+const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+const f2 = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
+const today = () => localDay(new Date());
+let SHOW_ALL = false;
+
+function isoDay(v) {
+  const s = String(v == null ? '' : v).trim();
+  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/.exec(s);
+  if (m) { const a = +m[1], b = +m[2]; const mo = a > 12 ? b : a, d = a > 12 ? a : b; return `${m[3]}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
+  return '';
+}
+
+// ---------- قايمة التجار ----------
+function dealers() {
+  return getAll(STORAGE_KEYS.CUSTOMERS)
+    .map((c) => ({ id: c.id, name: c.name || '', code: String(c.code || '').trim() }))
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+}
+function fillDealerSelect() {
+  const list = dealers();
+  const trade = getTradeDealers();
+  const inTrade = (d) => !trade.length || trade.includes(d.code);
+  const first = list.filter(inTrade), rest = list.filter((d) => !inTrade(d));
+  const opt = (d) => `<option value="${esc(d.id)}">${esc(d.name)}${d.code ? ' — ' + esc(d.code) : ''}</option>`;
+  $('bDealer').innerHTML = `<option value="">اختار تاجر…</option>` +
+    (first.length ? `<optgroup label="التجارة (${first.length})">${first.map(opt).join('')}</optgroup>` : '') +
+    (rest.length ? `<optgroup label="حسابات تانية (${rest.length})">${rest.map(opt).join('')}</optgroup>` : '');
+}
+
+// ---------- الحفظ ----------
+$('bSave').addEventListener('click', () => {
+  const id = $('bDealer').value;
+  const amount = $('bAmount').value;
+  const date = $('bDate').value || today();
+  if (!id) return alert('اختار التاجر الأول');
+  if (amount === '') return alert('اكتب الرصيد');
+  try {
+    addBalanceEntry({ customerId: id, amount: Number(amount), date, note: $('bNote').value });
+    const st = getBalanceOverview().find((x) => x.id === id);
+    $('bResult').innerHTML = `<div class="box"><b>اتسجل <i class="ic" data-ic="check"></i></b> — ${esc(st.name)}${st.code ? ' (' + esc(st.code) + ')' : ''}
+      <div style="margin-top:6px">الرصيد <b class="num">${f2(st.amount)}</b> بتاريخ <b>${esc(st.date)}</b>، والمبيعات بعده <b class="num">${f2(st.salesSince)}</b>، والرصيد الحالي <b class="num">${f2(st.balance)}</b>.</div>
+      <div class="muted" style="margin-top:4px">لو الرصيد اللي كتبته بيشمل حركات بعد التاريخ ده، هتلاقي «المبيعات بعده» أقل من اللي متوقع — عدّل التاريخ أو ضيف صف صحّحه.</div></div>`;
+    $('bAmount').value = ''; $('bNote').value = '';
+    render();
+  } catch (err) { alert(' ' + (err.message || err)); }
+});
+
+// ---------- استيراد ----------
+function parseSheet(wb) {
+  const out = [];
+  (wb.sheets || []).forEach((sh) => {
+    const rows = sh.rows || [];
+    let head = null;
+    for (let i = 0; i < rows.length && i < 20; i++) {
+      const cells = (rows[i] || []).map((c) => String(c == null ? '' : c).trim().toLowerCase());
+      const ci = cells.findIndex((c) => /كود|code|account/.test(c));
+      const bi = cells.findIndex((c) => /رصيد|balance/.test(c));
+      const di = cells.findIndex((c) => /تاريخ|date/.test(c));
+      if (ci >= 0 && bi >= 0) { head = { row: i, ci, bi, di }; break; }
+    }
+    const start = head ? head.row + 1 : 0;
+    for (let i = start; i < rows.length; i++) {
+      const r = rows[i] || [];
+      const code = head ? r[head.ci] : r[0];
+      const amount = head ? r[head.bi] : r[1];
+      const date = head ? (head.di >= 0 ? r[head.di] : '') : r[2];
+      if (String(code == null ? '' : code).trim() === '' && String(amount == null ? '' : amount).trim() === '') continue;
+      out.push({ code: String(code == null ? '' : code).trim(), amount: Number(String(amount).replace(/[^\d.-]/g, '')), date: isoDay(date) || today(), sheet: sh.name });
+    }
+  });
+  return out;
+}
+$('bFile').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  $('bFileMsg').textContent = '… بقرا';
+  try {
+    const wb = await readXlsx(await f.arrayBuffer());
+    const rows = parseSheet(wb);
+    const r = importBalanceEntries(rows);
+    $('bFileMsg').textContent = '  ' + f.name;
+    showImport(r, rows.length);
+    render();
+  } catch (err) { $('bFileMsg').textContent = ''; alert(' ' + (err.message || err)); }
+});
+$('bPasteGo').addEventListener('click', () => {
+  const txt = $('bPaste').value || '';
+  const rows = txt.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
+    const p = l.split(/[\t,;]+/).map((x) => x.trim());
+    return { code: p[0] || '', amount: Number(String(p[1] || '').replace(/[^\d.-]/g, '')), date: isoDay(p[2]) };
+  });
+  if (!rows.length) return alert('مفيش سطور');
+  const r = importBalanceEntries(rows);
+  showImport(r, rows.length);
+  render();
+});
+function showImport(r, total) {
+  const bad = r.skipped.slice(0, 6).map((s) => `${esc(s.row.code || s.row.name || '')}: ${esc(s.why)}`).join(' · ');
+  $('bImportOut').innerHTML = `<div class="box"><b>${r.added}</b> صف اتسجل لـ <b>${r.dealers}</b> تاجر من ${total}.${r.skipped.length ? ` <span class="bad">${r.skipped.length} سطر اتخطّى</span> <span class="muted">${bad}${r.skipped.length > 6 ? '…' : ''}</span>` : ''}</div>`;
+}
+
+// ---------- العرض ----------
+function render() {
+  const all = getBalanceOverview();
+  const withEntry = all.filter((x) => x.fromEntry);
+  const sumEntry = withEntry.reduce((a, x) => a + x.amount, 0);
+  $('bKpis').innerHTML = `
+    <div class="kpi"><div class="label">تجار ليهم رصيد بداية</div><div class="value">${withEntry.length}</div></div>
+    <div class="kpi"><div class="label">إجمالي أرصدتهم</div><div class="value" style="font-size:16px">${f2(sumEntry)}</div></div>
+    <div class="kpi"><div class="label">تجار لسه على رصيد الكارت</div><div class="value">${all.length - withEntry.length}</div></div>`;
+  const trade = getTradeDealers();
+  const shown = (SHOW_ALL || !trade.length ? all : all.filter((x) => isTradeDealer(x.code)))
+    .slice().sort((a, b) => Math.abs(b.balance) - Math.abs(a.balance) || String(a.name).localeCompare(String(b.name), 'ar'));
+  $('bToggleAll').textContent = SHOW_ALL ? 'رجّع التجارة بس' : `اعرض الباقي (${all.length - all.filter((x) => isTradeDealer(x.code)).length})`;
+  if (!all.length) { $('bTable').innerHTML = '<p class="muted">لسه مفيش عملاء في البرنامج.</p>'; return; }
+  $('bTable').innerHTML = `
+    <table><thead><tr><th>التاجر</th><th>الكود</th><th>الرصيد الحالي</th><th>نقطة البداية</th><th>تاريخها</th><th>مبيعات بعدها</th><th>مصدر البداية</th><th></th></tr></thead><tbody>
+    ${shown.map((x) => `<tr data-id="${esc(x.id)}">
+      <td>${esc(x.name)}</td><td class="num">${esc(x.code)}</td>
+      <td class="num ${x.balance > 0 ? '' : 'muted'}"><b>${f2(x.balance)}</b></td>
+      <td class="num">${f2(x.amount)}</td>
+      <td class="num">${esc(x.date || '—')}</td>
+      <td class="num">${f2(x.salesSince)}</td>
+      <td>${x.fromEntry ? `<span class="tag t-cur">رصيد بداية ${x.source === 'import' ? '(استيراد)' : '(يدوي)'}</span>` : '<span class="tag t-card">رصيد الكارت</span>'}</td>
+      <td><a href="#" class="lnk b-hist" data-id="${esc(x.id)}">السجل</a></td>
+    </tr>`).join('') || '<tr><td colspan="8" class="muted">مفيش تجار ظاهرين</td></tr>'}
+    </tbody></table>
+    <p class="muted" style="margin-top:8px">«نقطة البداية» = الرصيد اللي بيبدأ منه التاجر، و«مبيعات بعدها» = اللي باعه بعد تاريخها. الاتنين جنب بعض عشان تشوف بعينك لو الرصيد بيشمل حركات بعد التاريخ.</p>`;
+  $('bTable').querySelectorAll('.b-hist').forEach((a) => a.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    const id = a.dataset.id;
+    const tr = a.closest('tr');
+    const nx = tr.nextElementSibling;
+    if (nx && nx.classList.contains('hist')) { nx.remove(); return; }
+    const hist = getBalanceHistory(id);
+    const rows = hist.map((e) => `<tr><td class="num">${esc(localDay(e.date))}</td><td class="num">${f2(e.amount)}</td><td class="num">${esc(String(e.createdAt || '').slice(0, 16).replace('T', ' '))}</td><td>${e.source === 'import' ? 'استيراد' : 'يدوي'}</td><td>${esc(e.note || '—')}</td><td>${e.superseded ? '<span class="tag t-old">متجاوَز</span>' : '<span class="tag t-cur">الحالي</span>'}</td></tr>`).join('');
+    const det = document.createElement('tr');
+    det.className = 'hist';
+    det.innerHTML = `<td colspan="8">${hist.length ? `<table><thead><tr><th>التاريخ</th><th>المبلغ</th><th>اتسجل</th><th>المصدر</th><th>ملاحظة</th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table><div class="muted" style="margin-top:4px">الصفوف القديمة مش بتتشال ومش بتتعدل — لو واحد فيهم غلط، ضيف صف صح بالتاريخ الصح لنفس التاجر.</div>` : '<span class="muted">مفيش أرصدة بداية مسجلة للتاجر ده — بيستخدم رصيد الكارت.</span>'}</td>`;
+    tr.after(det);
+  }));
+}
+$('bToggleAll').addEventListener('click', (e) => { e.preventDefault(); SHOW_ALL = !SHOW_ALL; render(); });
+
+fillDealerSelect();
+$('bDate').value = today();
+render();
+</script>
+<script type="module">
+import { esc, initStorage, getAll, STORAGE_KEYS, getListPriceAt, updateCustomer, logAudit } from './erp-data-layer.js?v=r1';
+import { readXlsx } from './xlsx-reader.js';
+import { norm, parseSapOrders } from './sap-orders-parse.js?v=r1';
+initStorage();
+const $ = (i) => document.getElementById(i);
+const fmt = (n) => (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let LAST_SAP = null, LAST_RATES = [];
+const parse = parseSapOrders;
+/** الخصم المستنتج لكل حساب: لكل سطر 1 − (صافي السطر × 1.14 ÷ (الكمية × سعر القايمة السارية في تاريخ الأوردر))، والنمط = الأكثر تكرارًا */
+function impliedRates(sap, custs) {
+  const byAcc = new Map();
+  sap.orders.forEach((s) => {
+    s.lines.forEach((l, mat) => {
+      const list = getListPriceAt(mat, s.dt);
+      if (!list || !l.qty || !(l.val >= 0)) return;
+      const imp = Math.round((1 - (l.val * 1.14) / (l.qty * list)) * 1000) / 10;
+      if (!byAcc.has(s.acc)) byAcc.set(s.acc, { acc: s.acc, name: s.name, vals: [] });
+      byAcc.get(s.acc).vals.push(imp);
+    });
+  });
+  const custByCode = new Map([...custs.values()].filter((c) => String(c.code || '').trim()).map((c) => [String(c.code).trim(), c]));
+  return [...byAcc.values()].map((e) => {
+    // النسبة = الأكثر تكرارًا كبداية، وبعدها بتتحسب من السطور المطابقة بس (السطور الشاذة بتتشال من الحساب)
+    const cnt = new Map();
+    e.vals.forEach((v) => { if (v >= 0 && v <= 60) cnt.set(v, (cnt.get(v) || 0) + 1); });
+    let seed = null, best = 0;
+    cnt.forEach((n, v) => { if (n > best) { best = n; seed = v; } });
+    const inl = seed === null ? [] : e.vals.filter((v) => Math.abs(v - seed) <= 0.3);
+    const implied = inl.length ? Math.round((inl.reduce((a, v) => a + v, 0) / inl.length) * 10) / 10 : null;
+    const off = e.vals.length - inl.length;
+    const conf = e.vals.length ? Math.round((inl.length / e.vals.length) * 1000) / 10 : 0;
+    return { acc: e.acc, name: e.name, implied, n: e.vals.length, inl: inl.length, conf, off, cust: custByCode.get(e.acc) || null };
+  }).sort((a, b) => b.n - a.n);
+}
+function compare(sap) {
+  const prods = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
+  const custs = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c]));
+  const erp = getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => !o.voided && !o.cookerCredit);
+  const withNo = erp.filter((o) => norm(o.orderNumber)); const noNo = erp.filter((o) => !norm(o.orderNumber));
+  const em = new Map(); withNo.forEach((o) => em.set(norm(o.orderNumber), o));
+  const onlySap = [], onlyErp = [], qtyDiff = [], valDiff = [];
+  sap.orders.forEach((s) => {
+    const o = em.get(s.doc);
+    if (!o) { onlySap.push(s); return; }
+    const m = new Map(), netF = (1 - (o.discountRate || 0) / 100) / 1.14;
+    (o.items || []).forEach((it) => { const p = prods.get(it.productId); const k = norm(p && p.sku) || ('؟' + it.productId); const x = m.get(k) || { qty: 0, val: 0, name: p ? p.name : '' }; x.qty += it.qty; x.val += it.qty * it.unitPrice * netF; m.set(k, x); });
+    const keys = new Set([...m.keys(), ...s.lines.keys()]);
+    keys.forEach((k) => { const a = s.lines.get(k), b = m.get(k); const sq = a ? a.qty : 0, eq = b ? b.qty : 0; if (sq !== eq) qtyDiff.push({ doc: s.doc, cust: (custs.get(o.customerId) || {}).name || s.name, mat: k, desc: (a && a.desc) || (b && b.name) || '', sq, eq }); });
+    const gross = (o.items || []).reduce((q, it) => q + it.qty * it.unitPrice, 0);
+    const ev = gross * netF; // قيمة البرنامج صافي زي الساب: ÷1.14 × (1 − خصم الأوردر)
+    const implied = gross > 0 ? Math.round((1 - (s.val * 1.14) / gross) * 1000) / 10 : null; // الخصم اللي الساب طبّقه فعلًا
+    if (Math.abs(ev - s.val) > 1) valDiff.push({ doc: s.doc, cust: (custs.get(o.customerId) || {}).name || s.name, sv: s.val, ev, ratio: ev ? s.val / ev : 0, disc: o.discountRate || 0, implied });
+  });
+  em.forEach((o, no) => { if (!sap.orders.has(no)) onlyErp.push({ o, cust: (custs.get(o.customerId) || {}).name || '', no }); });
+  return { onlySap, onlyErp, qtyDiff, valDiff, rates: impliedRates(sap, custs), noNo: noNo.length, matched: sap.orders.size - onlySap.length };
+}
+const tbl = (h, rows) => rows.length ? `<table><thead><tr>${h.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>` : '<p class="good"><i class="ic" data-ic="check"></i> مفيش</p>';
+function render(sap) {
+  const r = compare(sap);
+  LAST_RATES = r.rates || [];
+  const rejDocs = new Set(sap.rejected.map((x) => x.doc));
+  $('out').innerHTML = `<div class="card"><b>الملخص:</b> طلبيات الساب ${sap.orders.size} | متطابقة بالرقم ${r.matched} | في الساب بس ${r.onlySap.length} | في البرنامج بس ${r.onlyErp.length} | فرق كمية ${r.qtyDiff.length} | فرق قيمة ${r.valDiff.length} | سطور مرفوضة ${sap.rejected.length} | أوردرات في البرنامج من غير رقم ساب ${r.noNo}<p class="muted">"Not Delivered" مش بيتحسب مشكلة. السطور اللي ليها Reason for Rejection بتتعرض لوحدها وبتتشال من المقارنة.</p></div>
+  <div class="card"><h2>١) في الساب ومش في البرنامج (${r.onlySap.length})</h2>${tbl(['رقم الساب', 'كود الحساب', 'العميل', 'التاريخ', 'عدد الأصناف', 'القيمة'], r.onlySap.map((s) => `<tr><td>${esc(s.doc)}</td><td>${esc(s.acc)}</td><td>${esc(s.name)}</td><td>${esc(s.dt)}</td><td>${s.lines.size}</td><td class="num">${fmt(s.val)}</td></tr>`))}</div>
+  <div class="card"><h2>٢) في البرنامج ومش في الساب (${r.onlyErp.length})</h2>${tbl(['رقم الساب', 'العميل', 'التاريخ', 'الحالة', 'الإجمالي'], r.onlyErp.map((x) => `<tr><td>${esc(x.no)}</td><td>${esc(x.cust)}</td><td>${esc(String(x.o.date).slice(0, 10))}</td><td>${esc(x.o.status || '')}</td><td class="num">${fmt(x.o.total)}</td></tr>`))}</div>
+  <div class="card"><h2>٣) متطابقة بس الكمية مختلفة (${r.qtyDiff.length})</h2>${tbl(['رقم الساب', 'العميل', 'الصنف', 'الوصف', 'كمية الساب', 'كمية البرنامج'], r.qtyDiff.map((x) => `<tr><td>${esc(x.doc)}</td><td>${esc(x.cust)}</td><td>${esc(x.mat)}</td><td>${esc(x.desc)}</td><td class="num bad">${x.sq}</td><td class="num bad">${x.eq}</td></tr>`))}</div>
+  <div class="card"><h2>٤) متطابقة بس القيمة مختلفة (للمراجعة) (${r.valDiff.length})</h2><p class="muted">قيمة الساب = مجموع Net Value (صافي من غير ضريبة). قيمة البرنامج بقت على نفس الأساس: الكمية × سعر الصنف × (1 − خصم الأوردر) ÷ 1.14. وعمود «الخصم اللي الساب طبّقه» = 1 − (قيمة الساب × 1.14 ÷ الإجمالي قبل الخصم)، فالسطر اللي برّه النمط بيشرح نفسه.</p>${tbl(['رقم الساب', 'العميل', 'قيمة الساب', 'قيمة البرنامج', 'الفرق (ساب − برنامج)', 'النسبة (ساب ÷ برنامج)', 'خصم الأوردر'], r.valDiff.map((x) => `<tr><td>${esc(x.doc)}</td><td>${esc(x.cust)}</td><td class="num">${fmt(x.sv)}</td><td class="num">${fmt(x.ev)}</td><td class="num">${fmt(x.sv - x.ev)}</td><td class="num">${x.ratio.toFixed(4)}</td><td>${x.disc}%</td></tr>`))}</div>
+  <div class="card"><h2>الخصم المستنتج لكل عميل من الملف (${r.rates.length})</h2><p class="muted">النسبة دي <b>مستنتجة — ممكن تكون برومو مش خصم</b>، لأنها محسوبة من أسعار القايمة السارية في تاريخ كل أوردر: تاجر مشترياته أغلبها عروض هيطلع له خصم وهمي. هي للمقارنة بس — إنت اللي بتكتب نسبة الخصم في كارت العميل، والزرار تحت مش بيشتغل غير لما تضغطه.</p>
+  ${r.rates.length ? `<table><thead><tr><th>كود الحساب</th><th>العميل في الساب</th><th>العميل في البرنامج</th><th>نسبته في البرنامج</th><th>الخصم المستنتج</th><th>الثقة</th><th>سطور محسوبة</th><th>سطور برّه النمط</th><th></th></tr></thead><tbody>${r.rates.map((x) => `<tr><td>${esc(x.acc)}</td><td>${esc(x.name)}</td><td>${x.cust ? esc(x.cust.name) : '<span class="bad">مش مطابق</span>'}</td><td class="num">${x.cust ? (x.cust.discountRate || 0) + '%' : '—'}</td><td class="num"><b>${x.implied === null ? '—' : x.implied + '%'}</b></td><td class="num ${x.conf < 60 ? 'bad' : ''}">${x.implied === null ? '—' : x.conf + '%'}</td><td class="num">${x.inl}/${x.n}</td><td class="num ${x.off ? 'bad' : ''}">${x.off}</td><td>${x.cust && x.implied !== null && Math.abs((x.cust.discountRate || 0) - x.implied) > 0.05 ? `<button type="button" class="use-rate" data-cust="${esc(x.cust.id)}" data-rate="${x.implied}">استخدم ${x.implied}%</button>` : (x.cust ? '<span class="muted">مطابق</span>' : '')}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">مفيش سطور مطابقة بسعر قايمة.</p>'}</div>
+  <div class="card"><h2>مرفوضة في الساب (${sap.rejected.length} سطر)</h2>${tbl(['رقم الساب', 'العميل', 'الصنف', 'الكمية', 'سبب الرفض'], sap.rejected.map((x) => `<tr><td>${esc(x.doc)}</td><td>${esc(x.name)}</td><td>${esc(x.mat)}</td><td class="num">${x.qty}</td><td>${esc(x.rej)}${rejDocs.has(x.doc) && sap.orders.has(x.doc) ? ' <span class="muted">(باقي الأوردر شغال)</span>' : ''}</td></tr>`))}</div>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.use-rate'); if (!b) return;
+  const cust = getAll(STORAGE_KEYS.CUSTOMERS).find((c) => c.id === b.dataset.cust); if (!cust) return;
+  const rate = Number(b.dataset.rate);
+  if (!confirm(`تحط نسبة خصم ${rate}% للعميل "${cust.name}"؟ (بدل ${cust.discountRate || 0}%) — بتتسجل في سجل التغييرات.`)) return;
+  const before = Number(cust.discountRate) || 0;
+  updateCustomer(cust.id, { discountRate: rate });
+  const row = (LAST_RATES || []).find((x) => x.cust && x.cust.id === cust.id);
+  logAudit('', 'اعتماد نسبة خصم من مطابقة الساب', `${cust.name} (${cust.code || cust.acc || cust.id}): النسبة من ${before}% لـ ${rate}% — ${row ? row.inl + ' سطر محسوب من ' + row.n + '، الثقة ' + row.conf + '%' : 'من غير تفاصيل سطور'} — اتعملت بكليك إسلام نفسه`);
+  alert(`اتحطت نسبة ${rate}% لـ ${cust.name}  (اتسجلت في سجل التغييرات)`);
+  if (LAST_SAP) render(LAST_SAP);
+});
+$('file_m').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const sap = parse(await readXlsx(await f.arrayBuffer())); LAST_SAP = sap; $('info').textContent = '  ' + f.name; render(sap); } catch (err) { alert(' ' + (err.message || err)); }
+});
 </script>
 </body>
 </html>

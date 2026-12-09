@@ -59,6 +59,9 @@
   <a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a>
   <a href="visit.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5 13 13l-4.5 2.5L11 11z"/></svg> زيارة تاجر</a>
 </nav>
+<div data-tabbed>
+<section data-tab="الأساسي">
+
 
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5 13 13l-4.5 2.5L11 11z"/></svg> زيارة تاجر</h1>
 
@@ -143,10 +146,48 @@
 <div class="card" id="notesCard">
   <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 9-9-3-3-9 9z"/><path d="M14 6l3 3"/></svg> سجل المتابعة والزيارة</h2>
   <p class="muted" id="fuSummary"></p>
-  <div class="row"><button type="button" id="btnFu"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> سجل متابعة / ملاحظة زيارة</button><a href="followups.html" class="muted" style="font-weight:700;">فتح سجل المتابعة الكامل <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6"/><path d="M9 6h9v9"/></svg></a></div>
+  <div class="row"><button type="button" id="btnFu"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> سجل متابعة / ملاحظة زيارة</button><a href="#fuSection" class="muted" style="font-weight:700;">فتح سجل المتابعة الكامل <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6"/><path d="M9 6h9v9"/></svg></a></div>
   <div id="notesList" style="margin-top:10px;"></div>
 </div>
 
+
+</section>
+
+<section data-tab="سجل المتابعة الكامل" id="fuSection">
+
+
+
+
+<div class="kpis">
+  <div class="kpi"><div class="label">متابعات النهاردة</div><div class="value" id="kToday">0</div></div>
+  <div class="kpi"><div class="label">متأخرة</div><div class="value" id="kLateFu">0</div></div>
+  <div class="kpi"><div class="label">مفتوحة</div><div class="value" id="kOpen">0</div></div>
+  <div class="kpi"><div class="label">مستنية رد التاجر</div><div class="value" id="kWait">0</div></div>
+</div>
+
+<div class="card">
+  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s6-5.5 6-10a6 6 0 1 0-12 0c0 4.5 6 10 6 10z"/><circle cx="12" cy="10" r="2.2"/></svg> متابعات النهاردة والمتأخرة</h2>
+  <div id="dueBox_m"></div>
+</div>
+
+<div class="card">
+  <div class="row" style="margin-bottom:8px;">
+    <select id="fDealer" style="min-width:200px;"></select>
+    <select id="fStatus"><option value="">كل الحالات</option><option value="open">مفتوح</option><option value="waiting">مستني رد التاجر</option><option value="done">اتحلت</option></select>
+    <button type="button" id="btnAdd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> سجل متابعة</button>
+    <button type="button" class="secondary" id="btnExport"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5H6v15.5h12V5h-2.5"/><path d="M8.5 4.5h7V7h-7z"/><path d="M9 11.5h6M9 15h6"/></svg> تصدير المتابعات</button>
+  </div>
+  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 9h6M9 12.5h6M9 16h4"/></svg> السجل</h2>
+  <table>
+    <thead><tr><th>التاريخ</th><th>التاجر</th><th>النوع</th><th>اللي اتعمل</th><th>الخطوة الجاية</th><th>موعدها</th><th>الحالة</th><th></th></tr></thead>
+    <tbody id="logBody"></tbody>
+  </table>
+  <p class="muted" id="logEmpty" style="display:none">مفيش متابعات مسجلة.</p>
+</div>
+
+
+</section>
+</div>
 <script type="module">
 import { esc, initStorage, getAll, getAllCustomerBalances, STORAGE_KEYS, getCustomerBalance, getCustomerAging, getDealerTargetProgress, getDeliveredLines, getFamilies, getActiveProducts, productFamily, updateCustomer, localToday, addVisitNote, getVisitNotes } from './erp-data-layer.js?v=r1';
 import { getDealerStockRows, importCountText } from './dealer-stock-data.js';
@@ -515,6 +556,55 @@ $('btnPrint').addEventListener('click', () => window.print());
 
 renderPick();
 refresh();
+</script>
+<script type="module">
+import { esc, initStorage, getAll, STORAGE_KEYS, localToday } from './erp-data-layer.js?v=r1';
+import { FU_STATUS, listFollowups, openFollowupDialog, renderDueList, copyExport, markDone, reopen, removeFollowup, dueFollowups } from './followups.js?v=r1';
+initStorage();
+const $ = (id) => document.getElementById(id);
+const today = localToday();
+const params = new URLSearchParams(location.search);
+
+function dealers() { return getAll(STORAGE_KEYS.CUSTOMERS).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar')); }
+function fillPick() {
+  const keep = $('fDealer').value || params.get('c') || '';
+  $('fDealer').innerHTML = '<option value="">كل التجار</option>' + dealers().map((c) => `<option value="${esc(c.id)}">${esc(c.name || '')}</option>`).join('');
+  $('fDealer').value = keep;
+}
+function render() {
+  const all = getAll(STORAGE_KEYS.FOLLOWUPS);
+  const due = dueFollowups(today);
+  $('kToday').textContent = due.filter((f) => f.nextDate === today).length;
+  $('kLateFu').textContent = due.filter((f) => f.nextDate < today).length;
+  $('kOpen').textContent = all.filter((f) => f.status !== 'done').length;
+  $('kWait').textContent = all.filter((f) => f.status === 'waiting').length;
+  renderDueList($('dueBox_m'), render);
+  const names = new Map(dealers().map((c) => [c.id, c.name || '']));
+  const list = listFollowups($('fDealer').value).filter((f) => !$('fStatus').value || f.status === $('fStatus').value);
+  $('logEmpty').style.display = list.length ? 'none' : 'block';
+  $('logBody').innerHTML = list.map((f) => `<tr>
+    <td>${esc(String(f.date || '').slice(0, 10))}</td><td>${esc(names.get(f.customerId) || '(محذوف)')}</td><td>${esc(f.type)}</td>
+    <td style="white-space:normal;min-width:160px;">${esc(f.done || '-')}</td><td style="white-space:normal;min-width:160px;">${esc(f.next || '-')}</td>
+    <td>${esc(f.nextDate || '-')}</td><td><span class="badge ${f.status === 'done' ? 'cash' : f.status === 'waiting' ? 'late' : 'credit'}">${esc(FU_STATUS[f.status] || f.status)}</span></td>
+    <td class="row-actions">${f.status !== 'done' ? `<button data-done="${esc(f.id)}"> اتحلت</button>` : `<button class="secondary" data-reopen="${esc(f.id)}"> إعادة فتح</button>`}<button class="danger" data-del="${esc(f.id)}">حذف</button></td></tr>`).join('');
+}
+$('logBody').addEventListener('click', (e) => {
+  const d = e.target.closest('[data-done]'), x = e.target.closest('[data-del]');
+  const ro = e.target.closest('[data-reopen]');
+  if (ro) { reopen(ro.dataset.reopen); render(); return; }
+  if (d) { markDone(d.dataset.done); render(); }
+  else if (x && confirm('تأكيد حذف المتابعة؟')) { removeFollowup(x.dataset.del); render(); }
+});
+$('fDealer').addEventListener('change', render);
+$('fStatus').addEventListener('change', render);
+$('btnAdd').addEventListener('click', () => {
+  const id = $('fDealer').value;
+  if (!id) { alert('اختار التاجر من القايمة الأول'); return; }
+  openFollowupDialog(id, { onSave: render });
+});
+$('btnExport').addEventListener('click', () => copyExport($('fDealer').value));
+fillPick();
+render();
 </script>
 </body>
 </html>

@@ -41,6 +41,9 @@
 </head>
 <body>
 <nav><a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="targets.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg> نسبة التحقيق</a></nav>
+<div data-tabbed>
+<section data-tab="الأساسي">
+
 
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg> نسبة التحقيق</h1>
 
@@ -107,6 +110,89 @@
   </div>
 </div>
 
+
+</section>
+
+<section data-tab="تارجت التجار" id="dtSection">
+
+
+
+<p class="muted">3 Slabs قيمة موزعة على شهور السنة + بوتاجاز بالعدد (سنوي وأرباع). المحقق من المسلَّم فعلياً بتاريخ التسليم ناقص المرتجعات، <b>صافي بعد خصم التاجر ÷1.14</b> تلقائي، وأرقام الـSlabs صافية زي ما هي.</p>
+
+<div class="card"><div class="row" style="margin:0;"><span class="muted">السنة</span><select id="f_year"></select>
+  <span class="muted">التاجر</span><select id="f_customer" style="min-width:230px;"></select></div></div>
+
+<div class="tabs" id="tabs_m">
+  <button type="button" class="secondary fbtn on" data-tab="t_all"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 20c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M16 6.5a3 3 0 0 1 0 6"/><path d="M17.5 15.5c2 .7 3.5 2.4 3.5 4.5"/></svg> كل التجار</button>
+  <button type="button" class="secondary fbtn" data-tab="t_one"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.7-3.3 3.3-5.2 6.5-5.2s5.8 1.9 6.5 5.2"/></svg>‍<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h16V19H4z"/><path d="M9 8.5V6h6v2.5"/><path d="M4 13h16"/></svg> تاجر معيّن</button>
+  <button type="button" class="secondary fbtn" data-tab="t_edit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 9-9-3-3-9 9z"/><path d="M14 6l3 3"/></svg> إدخال التارجت</button>
+  <button type="button" class="secondary fbtn" data-tab="t_rep"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> تقرير Excel</button>
+</div>
+
+<!-- ============ كل التجار ============ -->
+<div class="panel on" id="t_all">
+  <div class="card">
+    <div class="row"><label class="muted"><input type="checkbox" id="lateOnly"> المتأخرين عن Slab 1 بس</label></div>
+    <table>
+      <thead><tr><th>التاجر</th><th>المحقق</th><th>وصل لـ</th><th>شغال على</th><th>Slab 1 %</th><th>Slab 2 %</th><th>Slab 3 %</th><th>الباقي للـ Slab ده</th><th>مطلوب/شهر</th><th>البوتاجاز (محقق/سنوي)</th><th>المعلّق (صافي)</th><th>يسد الفجوة؟</th></tr></thead>
+      <tbody id="overviewBody"></tbody>
+    </table>
+    <p class="muted" id="overviewEmpty" style="display:none">لسه مفيش تارجت مسجّل للسنة دي. اختار تاجر وسجّل أرقامه من تبويب "إدخال التارجت".</p>
+    <p class="hint">المعلّق = أصناف مفتوحة أو مؤجَّلة (مش مسلَّمة) صافي ÷1.14. "يسد الفجوة" = لو اتسلّم هيوصّل التاجر للـ Slab الشغال عليه.</p>
+  </div>
+</div>
+
+<!-- ============ تاجر معيّن ============ -->
+<div class="panel" id="t_one"><div class="card" id="progressBox"></div></div>
+
+<!-- ============ إدخال ============ -->
+<div class="panel" id="t_edit">
+  <div class="card">
+    <h2>إدخال / تعديل التارجت</h2>
+    <p class="muted">اكتب الـ3 Slabs السنوية وزّعها على الشهور (زرار التوزيع بالتساوي، وبعدها عدّل أي شهر). لو مجموع الشهور مختلف عن السنوي هيظهر تنبيه.</p>
+    <h3><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7h6l1.5-3h-9z"/><path d="M8.5 7C6.5 9.5 5 11.6 5 14a7 7 0 0 0 14 0c0-2.4-1.5-4.5-3.5-7z"/></svg> القيمة (ج.م)</h3>
+    <table>
+      <thead><tr><th>الشهر</th><th>Slab 1</th><th>Slab 2</th><th>Slab 3</th></tr></thead>
+      <tbody id="editBody"></tbody>
+      <tfoot>
+        <tr class="sumrow"><td>مجموع الشهور</td><td id="sum_0">0</td><td id="sum_1">0</td><td id="sum_2">0</td></tr>
+        <tr><td><b>السنوي</b></td><td><input type="number" min="0" step="any" id="annual_0"></td><td><input type="number" min="0" step="any" id="annual_1"></td><td><input type="number" min="0" step="any" id="annual_2"></td></tr>
+        <tr><td></td><td><button type="button" class="secondary" data-dist="0">وزّع بالتساوي</button></td><td><button type="button" class="secondary" data-dist="1">وزّع بالتساوي</button></td><td><button type="button" class="secondary" data-dist="2">وزّع بالتساوي</button></td></tr>
+      </tfoot>
+    </table>
+    <div id="valueWarn"></div>
+    <h3><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg> الـ Slab اللي شغال عليه</h3>
+    <select id="focusSlab"><option value="">تلقائي (أول Slab لسه ما اتحققش)</option><option value="0">Slab 1</option><option value="1">Slab 2</option><option value="2">Slab 3</option></select>
+    <h3><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3 4 6 5.5 6 9.5a6 6 0 0 1-12 0c0-2.5 1.5-4.2 3-5.7.4 1.6 1.4 2.6 2.5 3.1.5-2.5.5-4.4.5-6.9z"/></svg> البوتاجاز (قطع)</h3>
+    <table><thead><tr><th>السنوي</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>مجموع الأرباع</th></tr></thead>
+      <tbody><tr><td><input type="number" min="0" step="1" id="cook_annual"></td><td><input type="number" min="0" step="1" id="cook_q0"></td><td><input type="number" min="0" step="1" id="cook_q1"></td><td><input type="number" min="0" step="1" id="cook_q2"></td><td><input type="number" min="0" step="1" id="cook_q3"></td><td id="cook_sum">0</td></tr></tbody></table>
+    <div class="row" style="margin-top:8px;"><button type="button" class="secondary" id="btnCookDist">وزّع على الأرباع بالتساوي</button></div>
+    <div id="cookWarn"></div>
+    <div class="row" style="margin-top:8px;"><button type="button" id="btnSave"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11l3.5 3.5V19.5H5z"/><path d="M8 4.5v5h7v-5"/><path d="M8 19.5v-5h8v5"/></svg> حفظ تارجت التاجر</button><button type="button" class="danger" id="btnDelete"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 11v5M14 11v5"/></svg> مسح تارجت التاجر للسنة دي</button></div>
+  </div>
+</div>
+
+<!-- ============ تقرير ============ -->
+<div class="panel" id="t_rep">
+  <div class="card">
+    <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> تقرير Excel</h2>
+    <div class="row">
+      <label class="muted"><input type="radio" name="repScope" value="one" checked> التاجر المختار</label>
+      <label class="muted"><input type="radio" name="repScope" value="all"> كل التجار اللي ليهم تارجت</label>
+    </div>
+    <div class="row">
+      <label class="f" style="max-width:170px;">من<input type="date" id="rep_from"></label>
+      <label class="f" style="max-width:170px;">إلى<input type="date" id="rep_to"></label>
+      <button type="button" class="secondary" data-rq="year">من أول السنة</button><button type="button" class="secondary" data-rq="month">الشهر الحالي</button><button type="button" class="secondary" data-rq="prev">الشهر اللي فات</button>
+    </div>
+    <div class="row"><button type="button" id="btnReport"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> سحب التقرير</button><span class="muted" id="repMsg"></span></div>
+    <p class="hint"><b>المدة</b> بتحدد المسحوبات والمحقق في الملف. أرقام الـSlabs والمطلوب شهرياً سنوية دايماً (لأن التارجت سنوي). <b>التاجر الواحد:</b> الملخص، الشهري، البوتاجاز، كل المسحوبات، وشيت لكل فاتورة. <b>كل التجار:</b> ملخص التجار، المحقق شهرياً، كل المسحوبات، وشيت لكل تاجر (من غير شيت لكل فاتورة عشان الحجم).</p>
+  </div>
+</div>
+
+
+</section>
+</div>
 <script type="module">
 import {
   esc, initStorage, getMonthlyScorecard, getKpiDetails, getKpiDetailsFor, getAchievedOnlyKpis, isPeriodApproximate, getPeriodTotalValue,
@@ -258,6 +344,174 @@ $('wsReset').addEventListener('click', () => { if (!confirm('استرجاع مج
 
 $('dash_period').value = currentPeriod();
 loadMonth(); loadWs();
+</script>
+<script type="module">
+import {
+  esc, initStorage, getAll, STORAGE_KEYS,
+  DEALER_SLAB_NAMES, distributeEvenly, distributeCount, getDealerTarget, saveDealerTarget, setDealerFocus, deleteDealerTarget,
+  getDealerTargetProgress, getDealerTargetsOverview, getDealerNotCounted, getStatusMismatchOrders,
+} from './erp-data-layer.js?v=r1';
+import { buildXlsxMulti } from './xlsx-writer.js';
+import { NET, supplyMap, buildDealerReport } from './dealer-targets.js';
+initStorage();
+
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'إبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const pct = (n) => (n === null || n === undefined ? '-' : `${n}%`);
+const $ = (id) => document.getElementById(id);
+const rd = (n) => Math.round((Number(n) || 0) * 100) / 100;
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const state = { year: new Date().getFullYear(), customerId: null };
+const numVal = (id) => { const v = Number($(id).value); return Number.isFinite(v) && v > 0 ? v : 0; };
+const openTab = (id) => document.querySelector(`#tabs [data-tab="${id}"]`).click();
+$('tabs_m').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b)); document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab)); });
+
+// ---------- فلاتر ----------
+function initFilters() {
+  const nowY = new Date().getFullYear(), ys = new Set([nowY - 1, nowY, nowY + 1]);
+  getAll(STORAGE_KEYS.DEALER_TARGETS).forEach((r) => ys.add(Number(r.year)));
+  $('f_year').innerHTML = [...ys].sort().map((y) => `<option value="${y}">${y}</option>`).join(''); $('f_year').value = state.year;
+  const customers = getAll(STORAGE_KEYS.CUSTOMERS).slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  $('f_customer').innerHTML = customers.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}${c.code ? ' (' + esc(c.code) + ')' : ''}</option>`).join('');
+  if (!customers.some((c) => c.id === state.customerId)) state.customerId = customers.length ? customers[0].id : null;
+  if (state.customerId) $('f_customer').value = state.customerId;
+}
+
+// ---------- كل التجار ----------
+function renderOverview() {
+  let rows = getDealerTargetsOverview(state.year).filter((x) => x.progress.hasTargets);
+  const sup = supplyMap(state.year);
+  if ($('lateOnly').checked) rows = rows.filter((x) => x.progress.behindSlab1);
+  $('overviewEmpty').style.display = rows.length ? 'none' : 'block';
+  rows.sort((a, b) => (b.progress.behindSlab1 - a.progress.behindSlab1) || a.customer.name.localeCompare(b.customer.name, 'ar'));
+  $('overviewBody').innerHTML = rows.map(({ customer, progress: p }) => {
+    const next = p.focus.slab, s = sup.get(customer.id);
+    const cls = (sl) => (sl.reached ? 'good' : p.behindSlab1 && sl === p.slabs[0] ? 'bad' : '');
+    return `<tr class="clickable ${customer.id === state.customerId ? 'sel' : ''}" data-id="${esc(customer.id)}">
+      <td>${esc(customer.name)}${p.behindSlab1 ? ' <span class="bad"><i class="ic" data-ic="warn"></i> متأخر</span>' : ''}</td><td>${fmt(p.achieved.total)}</td>
+      <td class="${p.reachedCount ? 'good' : ''}">${p.reachedCount ? DEALER_SLAB_NAMES[p.reachedCount - 1] : '—'}</td><td>${next ? `<i class="ic" data-ic="target"></i> <b>${next.name}</b>${p.focus.pinned ? ' <i class="ic" data-ic="pin"></i>' : ''}` : '-'}</td>
+      ${p.slabs.map((sl) => `<td class="${cls(sl)}">${pct(sl.pctAnnual)}</td>`).join('')}
+      <td>${next ? `${fmt(next.remaining)} ${next.reached ? '<span class="good">اتحقق <i class="ic" data-ic="check"></i></span>' : ''}` : (p.slabs.some((sl) => sl.annual > 0) ? '<span class="good">كل الـ Slabs اتحققت</span>' : '-')}</td>
+      <td>${next && !next.reached && next.requiredPerMonth !== null ? fmt(next.requiredPerMonth) : '-'}</td>
+      <td>${p.cookers.annual > 0 ? `${fmt(p.cookers.achieved)} / ${fmt(p.cookers.annual)}` : '-'}</td>
+      <td>${s ? fmt(s.netPending) : '-'}</td><td>${s && s.closesGap !== null && s.closesGap !== undefined ? (s.closesGap ? '<span class="good"> لو اتوفر</span>' : '<span class="bad">لأ</span>') : '-'}</td></tr>`;
+  }).join('');
+  $('overviewBody').querySelectorAll('tr[data-id]').forEach((tr) => tr.addEventListener('click', () => { state.customerId = tr.dataset.id; $('f_customer').value = state.customerId; renderAll(); openTab('t_one'); }));
+}
+
+// ---------- تاجر معيّن ----------
+function statusInfoHtml(customerId) {
+  const nc = getDealerNotCounted(customerId), mm = getStatusMismatchOrders(customerId);
+  let html = `<p class="muted">المحقق بيحسب أصناف <b>Delivered</b> بس. أصناف لسه مش مسلَّمة (غير محسوبة، صافي): ${fmt((nc.unconfirmed + nc.confirmed + nc.release) / NET)} <span class="muted">(Unconfirmed ${fmt(nc.unconfirmed / NET)} · Confirmed ${fmt(nc.confirmed / NET)} · Release ${fmt(nc.release / NET)})</span></p>`;
+  if (mm.length) html += `<div class="note"><i class="ic" data-ic="warn"></i> ${mm.length} طلبية حالتها مش مطابقة لحالة أصنافها، راجعها من صفحة الفواتير:<br>${mm.slice(0, 8).map((o) => `فاتورة #${esc(o.invoiceNo || '-')} (${esc(o.status)}): ${o.deliveredItems}/${o.totalItems} صنف Delivered`).join('<br>')}${mm.length > 8 ? '<br>…' : ''}</div>`;
+  return html;
+}
+function slabCard(s, p, idx) {
+  if (!(s.annual > 0)) return `<div class="slab"><div class="title">${s.name}</div><p class="muted">مفيش رقم متسجل.</p></div>`;
+  const w = Math.min(s.pctAnnual || 0, 100), bar = s.reached ? 'full' : (s.pctYtd !== null && s.pctYtd < 100 ? 'under' : ''), isFocus = p.focus.index === idx;
+  const fb = isFocus ? `<div class="line"><span class="warn"><i class="ic" data-ic="target"></i> شغال على ده${p.focus.pinned ? ' (مثبّت <i class="ic" data-ic="pin"></i>)' : ' (تلقائي)'}</span>${p.focus.pinned ? '<button type="button" class="secondary mini" data-focus="auto">تلقائي</button>' : ''}</div>` : `<div class="line"><span></span><button type="button" class="secondary mini" data-focus="${idx}"><i class="ic" data-ic="target"></i> اشتغل على ده</button></div>`;
+  return `<div class="slab ${s.reached ? 'reached' : ''} ${isFocus ? 'focus' : ''}">
+    <div class="title"><span>${s.name}</span><span class="${s.reached ? 'good' : ''}">${s.reached ? '<i class="ic" data-ic="check"></i> اتحقق' : pct(s.pctAnnual)}</span></div>
+    <div class="hint">التارجت السنوي</div><div class="big2">${fmt(s.annual)}</div>
+    <div class="bar ${bar}"><span style="width:${w}%"></span></div>
+    <div class="line"><span>المحقق</span><b>${fmt(p.achieved.total)}</b></div>
+    <div class="line"><span>النسبة من السنوي</span><b>${pct(s.pctAnnual)}</b></div>
+    <div class="line"><span>الباقي للسنوي</span><b>${fmt(s.remaining)}</b></div>
+    <div class="line"><span>المطلوب لحد دلوقتي</span><b>${fmt(s.ytdTarget)}</b></div>
+    <div class="line"><span>المحقق مقابله</span><b class="${s.pctYtd !== null && s.pctYtd < 100 ? 'bad' : 'good'}">${pct(s.pctYtd)}</b></div>
+    <div class="line"><span>مطلوب شهرياً (باقي ${p.monthsLeft} شهر)</span><b>${s.requiredPerMonth === null ? '-' : fmt(s.requiredPerMonth)}</b></div>${fb}</div>`;
+}
+function renderProgress() {
+  const box = $('progressBox');
+  if (!state.customerId) { box.innerHTML = '<p class="muted">مفيش تجار. أضفهم من صفحة العملاء.</p>'; return; }
+  const p = getDealerTargetProgress(state.customerId, state.year), customer = getAll(STORAGE_KEYS.CUSTOMERS).find((c) => c.id === state.customerId) || {};
+  const head = `<h2>${esc(customer.name || '')} <span class="muted">${esc(customer.code || '')} — ${state.year}</span></h2>`;
+  if (!p.hasTargets) { box.innerHTML = `${head}<p class="muted">لسه مفيش تارجت للتاجر ده في ${state.year}. سجّله من تبويب "إدخال التارجت".</p><div class="big"><div class="bigcard"><div class="t">المحقق فعلياً في ${state.year} (صافي)</div><div class="v">${fmt(p.achieved.total)}</div></div><div class="bigcard cook"><div class="t">بوتاجاز مسلَّم (قطع)</div><div class="v">${fmt(p.achieved.cookersTotal)}</div></div></div>${statusInfoHtml(state.customerId)}`; return; }
+  const t = p.target, f = p.focus.slab, c = p.cookers;
+  const nextTxt = f ? (f.reached ? ` شغال على <b>${f.name}</b>${p.focus.pinned ? ' ' : ''}: اتحقق ` : ` شغال على <b>${f.name}</b>${p.focus.pinned ? ' ' : ''}: الباقي <b>${fmt(f.remaining)}</b>${f.requiredPerMonth !== null ? ` (مطلوب ${fmt(f.requiredPerMonth)} / شهر مقابل متوسطه الفعلي ${fmt(p.runRate)})` : ''}`) : 'كل الـ Slabs المسجلة اتحققت ';
+  let monthRows = '';
+  for (let i = 0; i < 12; i++) {
+    const cumS1 = t.monthly[0].slice(0, i + 1).reduce((a, b) => a + b, 0), future = i + 1 > p.curMonth, ach = p.achieved.monthly[i];
+    monthRows += `<tr><td>${MONTHS[i]}</td>${[0, 1, 2].map((k) => `<td>${t.monthly[k][i] ? fmt(t.monthly[k][i]) : '-'}</td>`).join('')}<td>${future && !ach ? '-' : fmt(ach)}</td><td>${future && !ach ? '-' : fmt(p.cumAchieved[i])}</td><td class="${!future && cumS1 > 0 ? (p.cumAchieved[i] >= cumS1 ? 'good' : 'bad') : ''}">${!future && cumS1 > 0 ? fmt(p.cumAchieved[i] - cumS1) : '-'}</td></tr>`;
+  }
+  const cookQ = c.quarters.map((q) => `<tr class="${q.q === c.currentQuarter ? 'sel' : ''}"><td>Q${q.q}${q.q === c.currentQuarter ? ' (الحالي)' : ''}</td><td>${fmt(q.target)}</td><td>${fmt(q.achieved)}</td><td class="${q.target > 0 ? (q.remaining > 0 ? 'warn' : 'good') : ''}">${q.target > 0 ? fmt(q.remaining) : '-'}</td></tr>`).join('');
+  box.innerHTML = `${head}
+    <div class="big">
+      <div class="bigcard"><div class="t">إجمالي المحقق (من يناير، صافي ÷1.14)</div><div class="v">${fmt(p.achieved.total)}</div><div class="s">وصل لـ: <b>${p.reachedCount ? DEALER_SLAB_NAMES[p.reachedCount - 1] : 'لسه تحت Slab 1'}</b> — متوسط شهري فعلي ${fmt(p.runRate)}</div></div>
+      <div class="bigcard cook"><div class="t"> إجمالي البوتاجاز (قطع)</div><div class="v">${fmt(c.achieved)} <span class="muted" style="font-size:16px;">من ${fmt(c.annual)}</span></div><div class="bar cook"><span style="width:${Math.min(c.pct || 0, 100)}%"></span></div><div class="s">الباقي ${fmt(c.remaining)}${c.requiredPerQuarter !== null && c.annual > 0 ? ` — مطلوب كل ربع ${fmt(c.requiredPerQuarter)} (باقي ${c.quartersLeft})` : ''}</div></div>
+    </div>
+    ${statusInfoHtml(state.customerId)}<div class="note">${nextTxt}</div>
+    <h3>الـ Slabs (كل واحد لوحده)</h3><div class="grid3">${p.slabs.map((s, i) => slabCard(s, p, i)).join('')}</div>
+    <h3><i class="ic" data-ic="fire"></i> البوتاجاز بالأرباع</h3>${c.annual > 0 ? `<table><thead><tr><th>الربع</th><th>التارجت</th><th>المحقق</th><th>الباقي</th></tr></thead><tbody>${cookQ}</tbody></table>` : '<p class="muted">مفيش تارجت بوتاجاز للتاجر ده.</p>'}
+    <h3>التفصيل الشهري (القيمة، صافي)</h3>
+    <table><thead><tr><th>الشهر</th><th>Slab 1</th><th>Slab 2</th><th>Slab 3</th><th>المحقق</th><th>تراكمي المحقق</th><th>الفرق عن تراكمي Slab 1</th></tr></thead><tbody>${monthRows}</tbody></table>`;
+  box.querySelectorAll('[data-focus]').forEach((b) => b.addEventListener('click', () => { setDealerFocus(state.customerId, state.year, b.dataset.focus === 'auto' ? null : Number(b.dataset.focus)); renderAll(); }));
+}
+
+// ---------- الإدخال ----------
+function loadEditor() {
+  if (!state.customerId) { $('editBody').innerHTML = ''; return; }
+  const cur = getDealerTarget(state.customerId, state.year);
+  $('editBody').innerHTML = MONTHS.map((m, i) => `<tr><td>${m}</td>${[0, 1, 2].map((k) => `<td><input type="number" min="0" step="any" data-k="${k}" data-m="${i}" value="${cur.monthly[k][i] || ''}"></td>`).join('')}</tr>`).join('');
+  [0, 1, 2].forEach((k) => { $(`annual_${k}`).value = cur.slabs[k] || ''; });
+  $('focusSlab').value = cur.focusSlab === null || cur.focusSlab === undefined ? '' : String(cur.focusSlab);
+  $('cook_annual').value = cur.cookersAnnual || '';
+  [0, 1, 2, 3].forEach((q) => { $(`cook_q${q}`).value = cur.cookersQuarters[q] || ''; });
+  $('editBody').querySelectorAll('input').forEach((i) => i.addEventListener('input', updateSums));
+  updateSums();
+}
+function readEditor() {
+  const monthly = [0, 1, 2].map(() => Array(12).fill(0));
+  $('editBody').querySelectorAll('input').forEach((i) => { const v = Number(i.value); monthly[Number(i.dataset.k)][Number(i.dataset.m)] = Number.isFinite(v) && v > 0 ? v : 0; });
+  return { slabs: [0, 1, 2].map((k) => numVal(`annual_${k}`)), monthly, focusSlab: $('focusSlab').value, cookersAnnual: numVal('cook_annual'), cookersQuarters: [0, 1, 2, 3].map((q) => numVal(`cook_q${q}`)) };
+}
+function updateSums() {
+  const d = readEditor(), warns = [];
+  [0, 1, 2].forEach((k) => {
+    const s = rd(d.monthly[k].reduce((a, b) => a + b, 0)); $(`sum_${k}`).textContent = fmt(s);
+    if (d.slabs[k] > 0 && Math.abs(s - d.slabs[k]) > 0.5) warns.push(`${DEALER_SLAB_NAMES[k]}: مجموع الشهور ${fmt(s)} مختلف عن السنوي ${fmt(d.slabs[k])} (الفرق ${fmt(s - d.slabs[k])})`);
+    if (d.slabs[k] === 0 && s > 0) warns.push(`${DEALER_SLAB_NAMES[k]}: فيه أرقام شهرية بس السنوي فاضي`);
+  });
+  $('valueWarn').innerHTML = warns.length ? `<div class="note"><i class="ic" data-ic="warn"></i> ${warns.join('<br><i class="ic" data-ic="warn"></i> ')}</div>` : '';
+  const cs = d.cookersQuarters.reduce((a, b) => a + b, 0); $('cook_sum').textContent = fmt(cs);
+  $('cookWarn').innerHTML = d.cookersAnnual > 0 && cs !== d.cookersAnnual ? `<div class="note"> مجموع الأرباع ${fmt(cs)} مختلف عن السنوي ${fmt(d.cookersAnnual)}</div>` : '';
+}
+document.querySelectorAll('[data-dist]').forEach((b) => b.addEventListener('click', () => {
+  const k = Number(b.dataset.dist), total = numVal(`annual_${k}`); if (!total) { alert('اكتب الرقم السنوي الأول'); return; }
+  const parts = distributeEvenly(total, 12); $('editBody').querySelectorAll(`input[data-k="${k}"]`).forEach((i) => { i.value = parts[Number(i.dataset.m)]; }); updateSums();
+}));
+$('btnCookDist').addEventListener('click', () => { const total = numVal('cook_annual'); if (!total) { alert('اكتب الرقم السنوي للبوتاجاز الأول'); return; } distributeCount(total, 4).forEach((v, q) => { $(`cook_q${q}`).value = v; }); updateSums(); });
+['annual_0', 'annual_1', 'annual_2', 'cook_annual', 'cook_q0', 'cook_q1', 'cook_q2', 'cook_q3'].forEach((id) => $(id).addEventListener('input', updateSums));
+$('btnSave').addEventListener('click', () => {
+  if (!state.customerId) { alert('اختار تاجر الأول'); return; }
+  const d = readEditor(); if (!d.slabs.some((v) => v > 0) && !d.cookersAnnual) { alert('اكتب رقم واحد على الأقل (Slab أو بوتاجاز)'); return; }
+  const rec = saveDealerTarget(state.customerId, state.year, d); if (!rec) { alert(' تعذّر الحفظ — اعمل نسخة احتياطية وفرّغ مساحة'); return; }
+  renderAll(); alert('تم حفظ التارجت ');
+});
+$('btnDelete').addEventListener('click', () => { if (!state.customerId || !confirm('تأكيد مسح تارجت التاجر ده للسنة دي؟')) return; deleteDealerTarget(state.customerId, state.year); renderAll(); });
+$('f_year').addEventListener('change', (e) => { state.year = Number(e.target.value); setRepDefaults(); renderAll(); });
+$('f_customer').addEventListener('change', (e) => { state.customerId = e.target.value; renderAll(); });
+$('lateOnly').addEventListener('change', renderOverview);
+function renderAll() { renderOverview(); renderProgress(); loadEditor(); }
+
+// ---------- تقرير Excel ----------
+function setRepDefaults() { $('rep_from').value = `${state.year}-01-01`; $('rep_to').value = state.year === new Date().getFullYear() ? today() : `${state.year}-12-31`; }
+document.querySelectorAll('[data-rq]').forEach((b) => b.addEventListener('click', () => {
+  const d = new Date(), y = d.getFullYear(), m = d.getMonth(), p2 = (n) => String(n).padStart(2, '0'), iso = (x) => `${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())}`, k = b.dataset.rq;
+  if (k === 'year') setRepDefaults();
+  else if (k === 'month') { $('rep_from').value = iso(new Date(y, m, 1)); $('rep_to').value = iso(new Date(y, m + 1, 0)); }
+  else { $('rep_from').value = iso(new Date(y, m - 1, 1)); $('rep_to').value = iso(new Date(y, m, 0)); }
+}));
+$('btnReport').addEventListener('click', () => {
+  const r = buildDealerReport({ scope: document.querySelector('input[name="repScope"]:checked').value, customerId: state.customerId, year: state.year, from: $('rep_from').value, to: $('rep_to').value });
+  if (r.error) { alert(r.error); return; }
+  const blob = buildXlsxMulti(r.sheets), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = r.fileName; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  $('repMsg').textContent = ` اتسحب ${r.sheets.length} شيت (${r.info})`;
+  alert(`تم سحب التقرير  (${r.info})` + (r.warn ? `\n ${r.warn}` : ''));
+});
+
+initFilters(); setRepDefaults(); renderAll();
 </script>
 </body>
 </html>

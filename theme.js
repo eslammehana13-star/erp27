@@ -9,7 +9,7 @@ if (location.protocol === 'file:') {
 
 (function () {
   // ===== إعداد شريط التنقل: الصفحات اللي تفضل ظاهرة، والباقي تحت "المزيد" =====
-  const PINNED = ['index.html', 'invoices.html', 'customers.html', 'inventory.html', 'dealer-targets.html'];
+  const PINNED = ['index.html', 'invoices.html', 'customers.html', 'inventory.html', 'targets.html'];
 
   // ===== إشعارات صغيرة بدل نوافذ alert =====
   const nativeAlert = window.alert.bind(window);
@@ -92,37 +92,31 @@ if (location.protocol === 'file:') {
     // ===== قايمة التنقل المركزية: نفس الصفحات ونفس ترتيبها =====
     // ===== قايمة التنقل المبسّطة (معاينة): مجموعتين =====
     // صفحات مخفية من القايمة بس لسه بتفتح بالرابط (مش محذوفة)
-    const HIDDEN = ['analytics.html', 'manager.html', 'supply.html', 'dealer360.html'];
+    const HIDDEN = []; // مفيش صفحات مخفية — كل صفحة في القايمة
     const NAV_GROUPS = [
       ['الشغل اليومي', [
         ['index.html', ' الرئيسية'],
         ['invoices.html', ' الفواتير'],
         ['customers.html', ' العملاء'],
-        ['balances.html', ' أرصدة البداية'],
-        ['visit.html', ' زيارة تاجر'],
-        ['followups.html', ' سجل المتابعة'],
-        ['sap-accounts.html', ' حسابات الساب'],
-        ['dealer-stock.html', ' مخزون التجار'],
-        ['inventory.html', ' المخزون'],
         ['checks.html', ' الشيكات'],
+        ['statement.html', ' كشف الحساب'],
+        ['sap-accounts.html', ' حسابات الساب'],
+        ['visit.html', ' زيارة تاجر'],
+      ]],
+      ['المخزون والعروض', [
+        ['inventory.html', ' المخزون'],
+        ['dealer-stock.html', ' مخزون التجار'],
         ['promos.html', ' العروض'],
         ['prices.html', ' قايمة الأسعار'],
-        ['history.html', ' تاريخ المبيعات'],
-        ['reports.html', 'التقارير'],
-        ['sap-orders.html', ' مطابقة الساب'],
-        ['statement.html', ' كشف الحساب'],
+      ]],
+      ['التحليل', [
+        ['manager.html', ' لوحة المدير'],
+        ['reports.html', ' التقارير'],
         ['sellout.html', ' سيل أوت'],
-        ['sap-sellout.html', ' سيل أوت الساب'],
+        ['targets.html', ' التارجت'],
       ]],
       ['إعدادات', [
         ['backup.html', ' نسخة احتياطية'],
-      ]],
-      ['التحليل والأرقام', [
-        ['analysis.html', ' نقاط الضعف'],
-        ['price-protection.html', ' حماية السعر'],
-        ['targets.html', ' KPIs الشهر'],
-        ['dealer-targets.html', ' تارجت التجار'],
-        ['present.html', ' عرض سريع'],
       ]],
     ];
     const NAV = NAV_GROUPS.flatMap(([, items]) => items).filter(([h]) => !HIDDEN.includes(h));
@@ -138,32 +132,19 @@ if (location.protocol === 'file:') {
       'index.html': '<path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/>',
       'invoices.html': '<path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 9h6M9 12.5h6M9 16h4"/>',
       'customers.html': '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 20c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M16 6.5a3 3 0 0 1 0 6"/><path d="M17.5 15.5c2 .7 3.5 2.4 3.5 4.5"/>',
-      'balances.html': '<path d="M12 4v16"/><path d="M6 8h12"/><path d="M6 8 3 14h6z"/><path d="M18 8l-3 6h6z"/><path d="M8 20h8"/>',
       'visit.html': '<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5 13 13l-4.5 2.5L11 11z"/>',
-      'followups.html': '<path d="M4 20l4-1 9-9-3-3-9 9z"/><path d="M14 6l3 3"/><path d="M4 20h4"/>',
       'sap-accounts.html': '<path d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3"/><path d="M17.5 4v3.5H14"/><path d="M6.5 20v-3.5H10"/>',
       'dealer-stock.html': '<path d="M4 9.5V20h16V9.5"/><path d="M3 9.5 5 4.5h14l2 5"/><path d="M3 9.5h18"/><path d="M9 20v-5h6v5"/>',
       'inventory.html': '<path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z"/><path d="M4 7.5 12 11.5l8-4"/><path d="M12 11.5v9"/>',
       'checks.html': '<path d="M3.5 7h17v10h-17z"/><path d="M7 11.5h6M7 14h4"/><path d="M15.5 13.5l1.5 1.5 3-3"/>',
       'promos.html': '<path d="M12.5 3.5H20v7.5l-9 9-7.5-7.5z"/><circle cx="16.5" cy="7" r="1.4"/>',
       'prices.html': '<path d="M12 4v16"/><path d="M15.5 8.5c0-1.7-1.6-2.5-3.5-2.5s-3.5.8-3.5 2.5S10 11 12 11.5s3.5 1.3 3.5 3-1.6 2.5-3.5 2.5-3.5-.8-3.5-2.5"/>',
-      'history.html': '<path d="M4 20V13M9 20V9M14 20V15M19 20V6"/><path d="M3 20h18"/>',
       'reports.html': '<path d="M6 3.5h12v17H6z"/><path d="M9 8h6M9 12h6M9 16h4"/><path d="M9 3.5V6"/>',
-      'sap-orders.html': '<path d="M8 4v12"/><path d="M4.5 7.5 8 4l3.5 3.5"/><path d="M16 20V8"/><path d="M12.5 16.5 16 20l3.5-3.5"/>',
       'statement.html': '<path d="M6 3.5h12V20l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z"/><path d="M9 8h6M9 11.5h6M9 15h4"/>',
       'sellout.html': '<path d="M12 16V4"/><path d="M8 8l4-4 4 4"/><path d="M4 15v5h16v-5"/>',
-      'sap-sellout.html': '<path d="M4 4.5h16v15H4z"/><path d="M4 9.5h16M4 14.5h16M9.5 4.5v15"/>',
       'backup.html': '<ellipse cx="12" cy="6.5" rx="7.5" ry="3"/><path d="M4.5 6.5v11c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-11"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>',
-      'analysis.html': '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20.5 20.5"/><path d="M8 12.5v-2M10.5 12.5v-4M13 12.5v-3"/>',
-      'price-protection.html': '<path d="M12 3.5 19 6v6c0 4-3 7-7 8.5-4-1.5-7-4.5-7-8.5V6z"/><path d="M9 12l2 2 4-4"/>',
       'targets.html': '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
-      'dealer-targets.html': '<circle cx="11" cy="13" r="7"/><circle cx="11" cy="13" r="3.5"/><path d="M11 13 20 4"/><path d="M20 4v5h-5"/>',
-      'present.html': '<path d="M3.5 5h17v11h-17z"/><path d="M12 16v3.5"/><path d="M8 20h8"/>',
-      'analytics.html': '<path d="M4 19l5-6 4 3 6-8"/><path d="M3 20.5h18"/>',
       'manager.html': '<path d="M4 16l5-5 3 3 7-7"/><path d="M15 7h4v4"/>',
-      'supply.html': '<path d="M3.5 6.5h10v9h-10z"/><path d="M13.5 10h4l3 3v2.5h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
-      'dealer360.html': '<path d="M4 4.5h16V20H4z"/><circle cx="12" cy="10" r="2.6"/><path d="M8 16.5c.6-2 2-3 4-3s3.4 1 4 3"/>',
-      'slow-models.html': '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.5l3.5 2"/>',
       _default: '<circle cx="12" cy="12" r="3"/>',
     };
     const svgIcon = (href) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (SVG_PATHS[href] || SVG_PATHS._default) + '</svg>';
@@ -814,4 +795,34 @@ if (location.protocol === 'file:') {
     });
     if (document.body) mo.observe(document.body, { childList: true, subtree: true });
   } catch (e) {}
+})();
+
+/* ===== تابات الصفحة: أي <div data-tabbed> جواه <section data-tab="اسم"> بيطلع بار تابات ===== */
+(function pageTabs() {
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-tabbed]').forEach((box) => {
+      const tabs = [...box.children].filter((el) => el.tagName === 'SECTION' && el.dataset.tab);
+      if (tabs.length < 2) return;
+      const bar = document.createElement('div');
+      bar.className = 'page-tabs';
+      bar.setAttribute('role', 'tablist');
+      tabs.forEach((sec, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = sec.dataset.tab;
+        b.className = 'page-tab' + (i === 0 ? ' active' : '');
+        b.addEventListener('click', () => {
+          tabs.forEach((x, k) => { x.style.display = k === i ? '' : 'none'; });
+          bar.querySelectorAll('.page-tab').forEach((x, k) => x.classList.toggle('active', k === i));
+          if (location.hash.slice(1) !== sec.id && sec.id) history.replaceState(null, '', '#' + sec.id);
+        });
+        bar.appendChild(b);
+      });
+      box.insertBefore(bar, box.firstChild);
+      tabs.forEach((x, k) => { x.style.display = k === 0 ? '' : 'none'; });
+      // فتح تاب معيّن من اللينك (#id)
+      const want = location.hash.slice(1);
+      if (want) { const idx = tabs.findIndex((x) => x.id === want); if (idx > 0) bar.querySelectorAll('.page-tab')[idx].click(); }
+    });
+  });
 })();
