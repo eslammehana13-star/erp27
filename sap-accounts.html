@@ -104,6 +104,16 @@
 
 </section>
 </div>
+
+<section data-tab="مطابقة كشف الساب" id="sapMatchSection">
+  <div class="card">
+      <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3"/><path d="M17.5 4v3.5H14"/><path d="M6.5 20v-3.5H10"/></svg> مطابقة كشف الساب الشهري</h2>
+      <p class="muted">ارفع كشف الساب اللي بيجيلك أول كل شهر (xlsx: شيت لكل تاجر + Summary) وطابقه مرة في الشهر: لكل عميل هتشوف <b>مصدر الفرق</b> (خصومات الشركة اللي مش عندك، أوردرات عندك والساب ما يعرفهاش...) ورقم "غير مفسَّر" المفروض يبقى صفر. بيتقارن بحركاتك من التاريخ المحدد، وإنت اللي بتختار اللي يتطبق (بنسخة احتياطية قبلها). العملاء اللي مش عندك بيتخطوا، والفواتير اللي في الساب ومش عندك <b>ملاحظة بس</b>. الحركات الناقصة بتتضاف بنفس القيمة والاسم الأصلي عشان كشف الحساب يطابق الساب.</p>
+      <div class="row"><input type="file" id="soaFile" accept=".xlsx"><label class="f" style="max-width:170px;">المقارنة من تاريخ<input type="date" id="soaFrom"></label><button type="button" id="soaRun"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20.5 20.5"/></svg> قراءة ومقارنة</button><span class="muted" id="soaMsg"></span></div>
+    </div>
+    <div id="soaOut"></div>
+</section>
+
 <script type="module">
 import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup } from './erp-data-layer.js?v=r1';
 import { readXlsx } from './xlsx-reader.js';
@@ -556,6 +566,112 @@ $('file_m').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
   try { const sap = parse(await readXlsx(await f.arrayBuffer())); LAST_SAP = sap; $('info').textContent = '  ' + f.name; render(sap); } catch (err) { alert(' ' + (err.message || err)); }
 });
+</script>
+
+<script type="module">
+import { esc, initStorage, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup } from './erp-data-layer.js?v=r1';
+import { readXlsx } from './xlsx-reader.js';
+import { buildXlsxMulti } from './xlsx-writer.js';
+initStorage();
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+let SOA = null, SOA_PARSED = null, SOA_ITEMS = [], soaFilter = 'diff';
+$('soaFrom').value = '2026-01-01';
+$('soaRun').addEventListener('click', async () => {
+  const f = $('soaFile').files[0]; if (!f) { alert('اختار ملف كشف الساب (xlsx) الأول'); return; }
+  $('soaMsg').textContent = '⏳ بقرا الملف...';
+  try { SOA_PARSED = parseSoaWorkbook(await readXlsx(await f.arrayBuffer())); runSoa(); $('soaMsg').textContent = ''; }
+  catch (e) { $('soaMsg').textContent = ''; alert('تعذّر قراءة الملف: ' + e.message); }
+});
+function runSoa() { SOA = previewSoaSync(SOA_PARSED, { from: $('soaFrom').value || '2026-01-01' }); renderSoa(); }
+const ST_INV = { match: ['<i class="ic" data-ic="check"></i> مطابقة', 'cleared'], amount_diff: ['<i class="ic" data-ic="warn"></i> القيمة مختلفة', 'bounced'], guess: ['<i class="ic" data-ic="link"></i> نفس القيمة والتاريخ برقم مختلف', 'holding'], sap_only: ['<i class="ic" data-ic="info"></i> في الساب بس (ملاحظة)', 'credit'], local_only: ['<i class="ic" data-ic="info"></i> عندك بس', 'credit'] };
+function itemBox(payload, checked) { SOA_ITEMS.push(payload); return `<input type="checkbox" class="soa-chk" data-k="${SOA_ITEMS.length - 1}" ${checked ? 'checked' : ''}>`; }
+const effCls = (n) => (n > 0 ? 'debt' : n < 0 ? 'credit' : '');
+function totalsHtml(r) {
+  if (!r.explainTotals.length && !r.unexplainedTotal) return '';
+  return `<div class="card"><h2><i class="ic" data-ic="compass"></i> مصدر الفروق (كل العملاء)</h2><table><thead><tr><th>المصدر</th><th>عدد</th><th>الأثر</th></tr></thead><tbody>${r.explainTotals.map((b) => `<tr><td style="white-space:normal;">${esc(b.label)}</td><td>${b.count}</td><td class="${effCls(b.total)}">${fmt(b.total)}</td></tr>`).join('')}<tr><td><b>غير مفسَّر</b></td><td></td><td class="${Math.abs(r.unexplainedTotal) > 1 ? 'debt' : ''}"><b>${fmt(r.unexplainedTotal)}</b></td></tr></tbody></table><p class="hint">الأثر موجب = الساب أعلى منك، سالب = إنت أعلى من الساب. "غير مفسَّر" لازم يبقى صفر؛ لو لأ راجع رصيد Summary في الملف.</p></div>`;
+}
+function explainHtml(x, r) {
+  const ex = x.explain, lab = new Map(ex.byCat.map((b) => [b.cat, b.label]));
+  return `<div style="margin:8px 0;"><b><i class="ic" data-ic="compass"></i> مصدر الفرق (الساب ${fmt(x.sapClosing)} − رصيدك ${fmt(x.progClosing)} = ${fmt(x.closeDiff)})</b>
+    <table><thead><tr><th>المصدر</th><th>عدد</th><th>الأثر</th></tr></thead><tbody>${ex.byCat.map((b) => `<tr><td style="white-space:normal;">${esc(b.label)}</td><td>${b.count}</td><td class="${effCls(b.total)}">${fmt(b.total)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">مفيش فروق.</td></tr>'}<tr><td><b>غير مفسَّر</b></td><td></td><td class="${ex.unexplainedBad ? 'debt' : ''}"><b>${fmt(ex.unexplained)}</b></td></tr></tbody></table>
+    <details><summary class="muted" style="cursor:pointer;">تفاصيل كل بند (${ex.items.length})</summary><table><thead><tr><th>التاريخ</th><th>المصدر</th><th>البند</th><th>الأثر</th><th>الشرح</th></tr></thead><tbody>${ex.items.map((i) => `<tr><td>${esc(i.date)}</td><td style="white-space:normal;">${esc(lab.get(i.cat) || '')}</td><td style="white-space:normal;">${esc(i.label)}</td><td class="${effCls(i.effect)}">${fmt(i.effect)}</td><td style="white-space:normal;">${esc(i.detail)}</td></tr>`).join('')}</tbody></table></details>
+    ${ex.afterAsOf.length ? `<div class="hint">حركات عندك بعد تاريخ الكشف (${esc(r.asOf)}) مش محسوبة كفرق: ${ex.afterAsOf.map((a) => `${esc(a.type)} ${fmt(a.amount)}`).join('، ')}</div>` : ''}</div>`;
+}
+function exportSoa() {
+  if (!SOA) return;
+  const r = SOA, cats = r.explainTotals.map((t) => [t.cat, t.label]);
+  const allCats = ['opening', 'sap_other', 'sap_collection', 'sap_invoice', 'amount_diff', 'local_invoice', 'local_receipt', 'local_other'];
+  const LBL = { opening: 'رصيد قبل المقارنة', sap_other: 'حركات الشركة عندك ناقصة', sap_collection: 'تحصيلات في الساب بس', sap_invoice: 'فواتير في الساب بس', amount_diff: 'فرق قيمة', local_invoice: 'فواتير عندك بس', local_receipt: 'تحصيلات/شيكات عندك بس', local_other: 'مرتجعات/تسويات عندك بس' };
+  const head = [['مطابقة كشف الساب', `لحد ${r.asOf || '-'}`], ['المقارنة من', r.from], ['الأثر', 'موجب = الساب أعلى منك، سالب = إنت أعلى'], ['تاريخ السحب', today()], []];
+  const sum = [...head, ['العميل', 'الكود', 'رصيد الساب', 'رصيدك', 'الفرق', ...allCats.map((k) => LBL[k]), 'غير مفسَّر']];
+  const det = [...head, ['العميل', 'الكود', 'المصدر', 'التاريخ', 'البند', 'الأثر', 'الشرح']];
+  const aft = [...head, ['العميل', 'التاريخ', 'النوع', 'المستند', 'المبلغ']];
+  r.customers.forEach((x) => {
+    const m = new Map(x.explain.byCat.map((b) => [b.cat, b.total]));
+    sum.push([x.customer.name, x.customer.code || '', x.sapClosing, x.progClosing, x.closeDiff, ...allCats.map((k) => m.get(k) ?? ''), x.explain.unexplained]);
+    x.explain.items.forEach((i) => det.push([x.customer.name, x.customer.code || '', LBL[i.cat], i.date, i.label, i.effect, i.detail]));
+    x.explain.afterAsOf.forEach((a) => aft.push([x.customer.name, a.date, a.type, a.doc, a.amount]));
+  });
+  const un = [['الشيت', 'الكود', 'الاسم', 'الرصيد'], ...r.unmatched.map((u) => [u.sheet, u.account, u.name || '', u.balance])];
+  const sheets = [
+    { name: 'ملخص المطابقة', rows: sum, headerRow: head.length, moneyCols: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], widths: [28, 12, 14, 14, 14, 16, 16, 16, 16, 14, 18, 18, 16, 12] },
+    { name: 'تفاصيل الفروق', rows: det, headerRow: head.length, moneyCols: [5], widths: [26, 12, 26, 12, 60, 14, 50] },
+    { name: 'بعد تاريخ الكشف', rows: aft, headerRow: head.length, moneyCols: [4], widths: [26, 12, 20, 16, 14] },
+    { name: 'شيتات مش عندك', rows: un, widths: [24, 14, 28, 14], moneyCols: [3] },
+  ];
+  const blob = buildXlsxMulti(sheets), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `مطابقة-الساب-${r.asOf || today()}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  alert(`تم سحب تقرير المطابقة  (${r.customers.length} عميل)`);
+}
+function renderSoa() {
+  SOA_ITEMS = [];
+  const r = SOA, out = $('soaOut');
+  let list = r.customers.filter((x) => soaFilter === 'all' || (soaFilter === 'diff' && x.hasDiff) || (soaFilter === 'add' && (x.counts.add > 0 || x.opening.adjust)));
+  const head = `<div class="card"><div class="row"><b>الملف لحد ${esc(r.asOf || '-')}</b><span class="muted">شيتات ${r.counts.sheets} — اتربطت بعملائك ${r.counts.matched} (فيها اختلاف ${r.counts.withDiff}، مطابقة ${r.counts.ok}) — عملاء عندك مش في الملف ${r.notInFile} — شيتات اتخطّت ${r.unmatched.length}</span></div>
+    <div class="row"><select id="soaFilter"><option value="diff" ${soaFilter === 'diff' ? 'selected' : ''}>اللي فيه اختلاف</option><option value="add" ${soaFilter === 'add' ? 'selected' : ''}>اللي فيه حاجة تتضاف</option><option value="all" ${soaFilter === 'all' ? 'selected' : ''}>الكل</option></select>
+    <button type="button" class="secondary" id="soaSelAll">تحديد كل الحركات الناقصة (الظاهرين)</button><button type="button" class="secondary" id="soaSelNone">إلغاء التحديد</button><button type="button" id="soaApply" disabled><i class="ic" data-ic="check"></i> طبّق المحدد (0)</button><button type="button" class="secondary" id="soaExport"><i class="ic" data-ic="down"></i> تقرير المطابقة (Excel)</button></div></div>`;
+  const cards = list.map((x) => {
+    const c = x.customer, o = x.opening;
+    const inv = x.invoices.filter((i) => i.status !== 'match').map((i) => {
+      const [lbl, cls] = ST_INV[i.status], s = i.sap, p = i.prog;
+      const left = s ? `الساب: فاتورة <b dir="ltr">${esc(s.ref || s.docNo)}</b> بتاريخ ${esc(s.date)} بمبلغ ${fmt(s.amount)}` : '';
+      const right = p ? `عندك: فاتورة <b dir="ltr">${esc(p.doc || '-')}</b> بتاريخ ${esc(p.date)} بمبلغ ${fmt(p.debit)}` : '';
+      return `<tr><td>${i.link ? itemBox(i.link, false) : ''}</td><td><span class="badge ${cls}">${lbl}</span></td><td style="white-space:normal;">${left}${left && right ? '<br>' : ''}${right}${i.link ? `<div class="hint">الاعتماد بيكتب رقم الساب <b dir="ltr">${esc(i.link.invoiceNo)}</b> على فاتورتك</div>` : ''}</td></tr>`;
+    }).join('');
+    const adds = x.moves.filter((m) => m.status === 'add').map((m) => `<tr><td>${itemBox(m.add, false)}</td><td>${m.sap.date ? esc(m.sap.date) : `<span class="hint">غير واضح  ${esc(m.add.date)}</span>`}</td><td>${esc(m.sap.type)}</td><td dir="ltr">${esc(m.sap.docNo || (m.sap.manual ? 'سطر يدوي' : ''))}</td><td class="${m.sap.amount > 0 ? 'debt' : 'credit'}">${fmt(m.sap.amount)}</td><td style="white-space:normal;">${esc(m.sap.text || '')}</td></tr>`).join('');
+    const localOnly = x.moves.filter((m) => m.status === 'local_only').map((m) => `<li>${esc(m.prog.date)} — ${esc(m.prog.type)} — ${fmt(m.prog.debit - m.prog.credit)} <span class="muted">(${esc(m.prog.note || '')})</span></li>`).join('');
+    return `<details class="card" ${x.hasDiff ? 'open' : ''}><summary style="cursor:pointer;font-weight:700;">${esc(c.name)} <span class="muted" dir="ltr">${esc(c.code || '')}</span>
+      <span class="badge ${x.hasDiff ? 'holding' : 'cleared'}">${x.hasDiff ? '<i class="ic" data-ic="warn"></i> فيه اختلاف' : '<i class="ic" data-ic="check"></i> مطابق'}</span>
+      <span class="muted">رصيد الساب ${fmt(x.sapClosing)} — رصيدك ${fmt(x.progClosing)} — <b class="${Math.abs(x.closeDiff) > 1 ? 'debt' : ''}">الفرق ${fmt(x.closeDiff)}</b></span></summary>
+      <div class="row" style="margin:8px 0;"><div>رصيد أول ${esc(x.from || r.from)}: الساب <b>${fmt(o.sap)}</b> — عندك <b>${fmt(o.prog)}</b> — الفرق <b class="${Math.abs(o.diff) > 1 ? 'debt' : ''}">${fmt(o.diff)}</b></div>${o.adjust ? `<label class="hint">${itemBox(o.adjust, false)} تسوية الفرق ده كحركة بتاريخ ${esc(o.adjust.date)}</label>` : ''}</div>
+      ${explainHtml(x, r)}
+      <div class="hint">فواتير مطابقة ${x.counts.invMatch} — حركات مطابقة ${x.counts.moveMatch}</div>
+      ${inv ? `<table><thead><tr><th></th><th>الحالة</th><th>التفاصيل</th></tr></thead><tbody>${inv}</tbody></table>` : ''}
+      ${adds ? `<div class="hint" style="margin-top:8px;"><b>حركات في الساب ومش عندك (هتتضاف بنفس القيمة والاسم):</b></div><table><thead><tr><th></th><th>التاريخ</th><th>النوع</th><th>رقم المستند</th><th>المبلغ</th><th>ملاحظة الساب</th></tr></thead><tbody>${adds}</tbody></table>` : ''}
+      ${localOnly ? `<details style="margin-top:8px;"><summary class="muted" style="cursor:pointer;">حركات عندك ومش ظاهرة في الساب (تنبيه بس)</summary><ul style="font-size:12.5px;">${localOnly}</ul></details>` : ''}</details>`;
+  }).join('') || '<div class="card muted">مفيش عملاء في الفلتر ده.</div>';
+  const un = r.unmatched.length ? `<details class="card"><summary class="muted" style="cursor:pointer;">شيتات في الملف مش عندك (اتخطّت): ${r.unmatched.length}</summary><table><thead><tr><th>الشيت</th><th>الكود</th><th>الرصيد</th></tr></thead><tbody>${r.unmatched.map((u) => `<tr><td>${esc(u.sheet)}</td><td dir="ltr">${esc(u.account)}</td><td>${fmt(u.balance)}</td></tr>`).join('')}</tbody></table></details>` : '';
+  out.innerHTML = head + totalsHtml(r) + cards + un + (r.errors.length ? `<div class="alert"><ul>${r.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '');
+  $('soaFilter').addEventListener('change', (e) => { soaFilter = e.target.value; renderSoa(); });
+  $('soaSelAll').addEventListener('click', () => { out.querySelectorAll('.soa-chk').forEach((c) => { if (SOA_ITEMS[c.dataset.k].kind === 'add_movement') c.checked = true; }); soaCount(); });
+  $('soaSelNone').addEventListener('click', () => { out.querySelectorAll('.soa-chk').forEach((c) => { c.checked = false; }); soaCount(); });
+  out.querySelectorAll('.soa-chk').forEach((c) => c.addEventListener('change', soaCount));
+  $('soaApply').addEventListener('click', applySoa);
+  $('soaExport').addEventListener('click', exportSoa);
+  soaCount();
+}
+function soaCount() { const n = document.querySelectorAll('#soaOut .soa-chk:checked').length, b = $('soaApply'); if (b) { b.textContent = ` طبّق المحدد (${n})`; b.disabled = n === 0; } }
+function applySoa() {
+  const items = [...document.querySelectorAll('#soaOut .soa-chk:checked')].map((c) => SOA_ITEMS[c.dataset.k]);
+  if (!items.length) return;
+  if (!confirm(`هتطبّق ${items.length} تعديل. هننزّل نسخة احتياطية الأول تلقائياً. بعد الاعتماد متسجلش نفس التحصيلات تاني يدوي عشان ما تتكررش. تكمل؟`)) return;
+  downloadBackup();
+  const res = applySoaSync(items);
+  alert(`تم \nحركات اتضافت: ${res.added}\nتسوية رصيد افتتاحي: ${res.openingAdjusted}\nأرقام فواتير اتربطت: ${res.linked}` + (res.skipped.length ? `\n اتخطّت:\n${res.skipped.slice(0, 8).join('\n')}` : ''));
+  refresh(); runSoa();
+}
 </script>
 </body>
 </html>

@@ -39,9 +39,50 @@
   </div>
   <p class="muted" id="note" style="margin:8px 0 0"></p>
 </div>
+<!-- تصدير كشف الحساب Excel (اتنقل من صفحة العملاء) -->
+  <div class="card">
+      <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 9h6M9 12.5h6M9 16h4"/></svg> كشف حساب تفصيلي (Excel)</h2>
+      <div class="row">
+        <div style="flex:1;min-width:240px;">
+          <div class="row" style="margin-bottom:6px;">
+            <input type="search" id="stSearch" placeholder=" دور على عميل..." style="flex:1;">
+            <button type="button" class="secondary" id="stAll">تحديد الكل</button>
+            <button type="button" class="secondary" id="stNone">إلغاء</button>
+          </div>
+          <div class="pick" id="stPick"></div>
+          <div class="hint" id="stCount"></div>
+        </div>
+        <div style="flex:1;min-width:240px;">
+          <div class="row">
+            <label class="f">من<input type="date" id="st_from"></label>
+            <label class="f">إلى<input type="date" id="st_to"></label>
+          </div>
+          <div class="row" style="margin:8px 0;">
+            <button type="button" class="secondary" data-q="month">الشهر الحالي</button>
+            <button type="button" class="secondary" data-q="prev">الشهر اللي فات</button>
+            <button type="button" class="secondary" data-q="year">من أول السنة</button>
+            <button type="button" class="secondary" data-q="all">كل المدة</button>
+          </div>
+          <div class="row">
+            <button type="button" id="stExport"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> سحب Excel</button>
+            <button type="button" class="secondary" id="stPreview"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12S6.5 6.5 12 6.5 20.5 12 20.5 12 17.5 17.5 12 17.5 3.5 12 3.5 12z"/><circle cx="12" cy="12" r="2.5"/></svg> معاينة</button>
+          </div>
+          <p class="hint">عميل واحد: 4 شيتات (الكشف، تفاصيل الفواتير، الشيكات، نسخة للشركة). أكتر من عميل: شيت ملخص + شيت كشف لكل عميل. الأرقام شامل الضريبة زي الفاتورة.</p>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="stPrevCard" style="display:none;">
+      <h2 id="stPrevTitle"></h2>
+      <div id="stPrevSum" class="muted" style="margin-bottom:6px;"></div>
+      <table>
+        <thead><tr><th>التاريخ</th><th>نوع الحركة</th><th>رقم المستند</th><th>مدين</th><th>دائن</th><th>الرصيد</th><th>المصدر</th><th>ملاحظات</th></tr></thead>
+        <tbody id="stPrevBody"></tbody>
+      </table>
+    </div>
 <div class="card" id="sheet"></div>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed } from './erp-data-layer.js?v=r1';
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, customerPayType, productCodeAndDesc, localDay } from './erp-data-layer.js?v=r1';
+import { buildXlsxMulti } from './xlsx-writer.js';
 initStorage();
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -123,6 +164,100 @@ $('bCopy').addEventListener('click', async () => {
   L.push('', `إجمالي مدين: ${fmt(cur.debit)}`, `إجمالي دائن: ${fmt(cur.credit)}`, `رصيد آخر الفترة: ${fmt(cur.closing)}`); if (cur.skipNote) L.push(cur.skipNote); L.push('', CAVEAT);
   try { await navigator.clipboard.writeText(L.join('\n')); alert('تم النسخ '); } catch { alert('تعذّر النسخ التلقائي'); }
 });
+
+// ---------- تصدير كشف الحساب Excel (اتنقل من صفحة العملاء) ----------
+const PAY_LABEL = { cash: 'كاش', credit: 'ائتمان' };
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+let selectedIds = new Set();
+function renderPick() {
+  const q = $('stSearch').value.trim().toLowerCase();
+  const cs = getAll(STORAGE_KEYS.CUSTOMERS).slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')).filter((c) => !q || `${c.name} ${c.code || ''}`.toLowerCase().includes(q));
+  $('stPick').innerHTML = cs.map((c) => `<label><input type="checkbox" data-pick="${esc(c.id)}" ${selectedIds.has(c.id) ? 'checked' : ''}> ${esc(c.name)} <span class="muted" dir="ltr">${esc(c.code || '')}</span></label>`).join('') || '<span class="muted">لا يوجد عملاء</span>';
+  $('stCount').textContent = `المحدد: ${selectedIds.size}`;
+}
+$('stSearch').addEventListener('input', renderPick);
+$('stPick').addEventListener('change', (e) => { const c = e.target.closest('[data-pick]'); if (!c) return; if (c.checked) selectedIds.add(c.dataset.pick); else selectedIds.delete(c.dataset.pick); $('stCount').textContent = `المحدد: ${selectedIds.size}`; });
+$('stAll').addEventListener('click', () => { getAll(STORAGE_KEYS.CUSTOMERS).forEach((c) => selectedIds.add(c.id)); renderPick(); });
+$('stNone').addEventListener('click', () => { selectedIds.clear(); renderPick(); });
+document.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => {
+  const d = new Date(), y = d.getFullYear(), m = d.getMonth(), p2 = (n) => String(n).padStart(2, '0'), iso = (dt) => `${dt.getFullYear()}-${p2(dt.getMonth() + 1)}-${p2(dt.getDate())}`;
+  const k = b.dataset.q;
+  if (k === 'month') { $('st_from').value = iso(new Date(y, m, 1)); $('st_to').value = iso(new Date(y, m + 1, 0)); }
+  else if (k === 'prev') { $('st_from').value = iso(new Date(y, m - 1, 1)); $('st_to').value = iso(new Date(y, m, 0)); }
+  else if (k === 'year') { $('st_from').value = `${y}-01-01`; $('st_to').value = iso(d); }
+  else { $('st_from').value = ''; $('st_to').value = ''; }
+}));
+const period = () => ({ from: $('st_from').value, to: $('st_to').value });
+const mdLabel = (n) => (n > 0 ? 'مدين' : n < 0 ? 'دائن' : '');
+
+function showPreview() {
+  if (selectedIds.size !== 1) { alert('اختار عميل واحد للمعاينة'); return; }
+  const d = getCustomerStatementDetailed([...selectedIds][0], period());
+  if (!d) return;
+  $('stPrevCard').style.display = '';
+  $('stPrevTitle').textContent = `كشف حساب: ${d.customer.name} (${d.customer.code || '-'})`;
+  $('stPrevSum').textContent = `رصيد أول المدة ${fmt(d.opening)} — مدين ${fmt(d.totals.debit)} — دائن ${fmt(d.totals.credit)} — رصيد آخر المدة ${fmt(d.closing)} ${mdLabel(d.closing)}`;
+  $('stPrevBody').innerHTML = d.rows.map((r) => `<tr><td>${esc(r.date)}</td><td>${esc(r.type)}</td><td dir="ltr">${esc(r.doc)}</td><td>${r.debit ? fmt(r.debit) : '-'}</td><td>${r.credit ? fmt(r.credit) : '-'}</td><td class="${r.balance > 0 ? 'debt' : r.balance < 0 ? 'credit' : ''}">${fmt(r.balance)}</td><td>${esc(r.source)}</td><td style="white-space:normal;min-width:220px;">${esc(r.note)}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">لا توجد حركات في المدة دي</td></tr>';
+}
+$('stPreview').addEventListener('click', showPreview);
+
+function titleBlock(d, extra) {
+  const c = d.customer;
+  return [['كشف حساب', c.name], ['كود العميل', c.code || ''], ['نوع العميل', PAY_LABEL[customerPayType(c)]], ['الفترة', `${d.from || 'من البداية'} <i class="ic" data-ic="left"></i> ${d.to || today()}`], ['أساس الأرقام', 'شامل الضريبة (زي الفاتورة)'], ...(c.openingBalanceDate ? [['تاريخ الرصيد الافتتاحي', `${localDay(c.openingBalanceDate)} (الحركات لحد اليوم ده داخلة في الرصيد الافتتاحي)`]] : []), ...(extra || []), []];
+}
+function statementSheet(d, { company = false } = {}) {
+  const head = titleBlock(d, company ? [['نسخة للمراجعة مع الشركة', 'برقم طلبية الساب ورقم الفاتورة']] : []);
+  const hr = head.length;
+  const cols = company
+    ? ['التاريخ', 'نوع الحركة', 'رقم المستند', 'رقم طلبية الساب', 'مدين', 'دائن', 'الرصيد', 'م/د', 'ملاحظات']
+    : ['التاريخ', 'نوع الحركة', 'رقم المستند', 'مدين', 'دائن', 'الرصيد', 'م/د', 'المصدر', 'ملاحظات'];
+  const mk = (r) => company ? [r.date, r.type, r.doc, r.orderNo, r.debit || '', r.credit || '', r.balance, mdLabel(r.balance), r.note] : [r.date, r.type, r.doc, r.debit || '', r.credit || '', r.balance, mdLabel(r.balance), r.source, r.note];
+  const rows = [...head, cols];
+  rows.push(company ? [d.from || '', 'رصيد أول المدة', '', '', '', '', d.opening, mdLabel(d.opening), ''] : [d.from || '', 'رصيد أول المدة', '', '', '', d.opening, mdLabel(d.opening), '', '']);
+  d.rows.forEach((r) => rows.push(mk(r)));
+  const totalIdx = rows.length;
+  rows.push(company ? ['الإجمالي / رصيد آخر المدة', '', '', '', d.totals.debit, d.totals.credit, d.closing, mdLabel(d.closing), ''] : ['الإجمالي / رصيد آخر المدة', '', '', d.totals.debit, d.totals.credit, d.closing, mdLabel(d.closing), '', '']);
+  return { name: company ? 'نسخة للشركة' : 'الكشف', rows, headerRow: hr, totalRow: totalIdx, moneyCols: company ? [4, 5, 6] : [3, 4, 5], widths: company ? [12, 20, 16, 16, 14, 14, 14, 7, 60] : [12, 20, 16, 14, 14, 14, 7, 10, 60] };
+}
+function invoicesSheet(d) {
+  const pMap = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
+  const ST = { unconfirmed: 'Unconfirmed', confirmed: 'Confirmed', release: 'Release', delivered: 'Delivered' };
+  const rows = [['رقم الفاتورة', 'رقم الطلبية', 'تاريخ الفاتورة', 'حالة الطلبية', 'كود الصنف', 'الصنف', 'حالة الصنف', 'تاريخ التسليم', 'الكمية', 'سعر الوحدة', 'خصم %', 'الإجمالي بعد الخصم']];
+  let q = 0, v = 0;
+  d.orders.forEach((o) => o.items.forEach((it) => {
+    const cd = productCodeAndDesc(pMap.get(it.productId)), disc = o.discountRate || 0, line = Math.round(it.qty * it.unitPrice * (1 - disc / 100) * 100) / 100;
+    q += it.qty; v += line;
+    rows.push([String(o.invoiceNo || ''), String(o.orderNumber || ''), localDay(o.date), ST[o.status || 'unconfirmed'], cd.code, cd.desc, ST[it.status || 'unconfirmed'], it.status === 'delivered' ? String(it.deliveredAt || o.date).slice(0, 10) : '', it.qty, it.unitPrice, disc, line]);
+  }));
+  rows.push(['الإجمالي', '', '', '', '', '', '', '', q, '', '', Math.round(v * 100) / 100]);
+  return { name: 'تفاصيل الفواتير', rows, totalRow: rows.length - 1, moneyCols: [9, 11], widths: [12, 14, 12, 14, 16, 46, 14, 13, 9, 13, 9, 17] };
+}
+function checksSheet(d) {
+  const rows = [['رقم الشيك', 'البنك', 'المبلغ', 'تاريخ الاستلام', 'تاريخ التحصيل', 'الوجهة', 'تاريخ التسليم', 'الحالة']];
+  let t = 0;
+  d.checks.forEach((c) => { t += c.amount; rows.push([String(c.checkNumber || ''), c.bankName || '', c.amount, localDay(c.receivedDate || c.createdAt || ''), c.dueDate || '', c.deliveryType === 'bank' ? 'إيداع بالبنك' : 'تسليم بالمكتب', c.deliveryDate || '', CK_LABELS[c.status] || c.status]); });
+  rows.push(['الإجمالي', '', Math.round(t * 100) / 100, '', '', '', '', '']);
+  return { name: 'الشيكات', rows, totalRow: rows.length - 1, moneyCols: [2], widths: [14, 18, 14, 13, 13, 16, 13, 18] };
+}
+$('stExport').addEventListener('click', () => {
+  const ids = [...selectedIds]; if (!ids.length) { alert('اختار عميل واحد على الأقل'); return; }
+  const p = period(), data = ids.map((id) => getCustomerStatementDetailed(id, p)).filter(Boolean);
+  let sheets;
+  if (data.length === 1) sheets = [statementSheet(data[0]), invoicesSheet(data[0]), checksSheet(data[0]), statementSheet(data[0], { company: true })];
+  else {
+    const sum = [['العميل', 'الكود', 'النوع', 'رصيد أول المدة', 'مدين', 'دائن', 'رصيد آخر المدة', 'م/د']];
+    let tD = 0, tC = 0, tCl = 0, tO = 0;
+    data.forEach((d) => { sum.push([d.customer.name, d.customer.code || '', PAY_LABEL[customerPayType(d.customer)], d.opening, d.totals.debit, d.totals.credit, d.closing, mdLabel(d.closing)]); tO += d.opening; tD += d.totals.debit; tC += d.totals.credit; tCl += d.closing; });
+    sum.push(['الإجمالي', '', '', Math.round(tO * 100) / 100, Math.round(tD * 100) / 100, Math.round(tC * 100) / 100, Math.round(tCl * 100) / 100, '']);
+    sheets = [{ name: 'ملخص العملاء', rows: sum, totalRow: sum.length - 1, moneyCols: [3, 4, 5, 6], widths: [28, 14, 10, 16, 14, 14, 16, 8] }, ...data.map((d) => ({ ...statementSheet(d), name: d.customer.name }))];
+  }
+  const blob = buildXlsxMulti(sheets), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `كشف-حساب-${data.length === 1 ? data[0].customer.name : data.length + '-عميل'}-${p.from || 'البداية'}-${p.to || today()}.xlsx`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  alert(`تم سحب كشف ${data.length} عميل `);
+});
+
 build();
 </script>
 </body>

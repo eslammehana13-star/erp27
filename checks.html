@@ -71,6 +71,24 @@
   </form>
 </details>
 
+<div class="card" id="receiptCard">
+    <h2>تسجيل تحصيل (سند قبض)</h2>
+    <form id="receiptForm">
+      <label class="f" style="min-width:200px;">العميل<select id="r_customer" required></select></label>
+      <label class="f">المبلغ<input type="number" id="r_amount" min="1" step="0.01" required></label>
+      <label class="f">الطريقة<select id="r_method"><option value="cash">نقدي</option><option value="bank_transfer">تحويل بنكي</option><option value="check">شيك</option><option value="visa">فيزا / بطاقة</option></select></label>
+      <label class="f">التاريخ<input type="date" id="r_date"></label>
+      <div id="checkFields" style="display:none;gap:8px;flex-wrap:wrap;width:100%;">
+        <label class="f">رقم الشيك<input type="text" id="ck_number"></label>
+        <label class="f">البنك<input type="text" id="ck_bank"></label>
+        <label class="f">تاريخ التحصيل<input type="date" id="ck_due"></label>
+        <label class="f">الوجهة<select id="ck_deliveryType"><option value="office">تسليم بالمكتب</option><option value="bank">إيداع بالبنك</option></select></label>
+        <label class="f">تاريخ التسليم/الإيداع<input type="date" id="ck_deliveryDate"></label>
+      </div>
+      <button type="submit">تسجيل التحصيل</button>
+    </form>
+    <p class="hint" style="margin-top:6px;">الشيك بيتخصم من حساب العميل فوراً، ولو ارتد الدين بيرجع. التأخير بيتحسب من تاريخ التسليم/الإيداع + أيام التحصيل المسجلة للعميل.</p>
+  </div>
 <div class="card">
   <div class="row">
     <label class="f">الحالة<select id="f_status"><option value="open">المفتوحة (لسه ما اتحصلتش)</option><option value="all">الكل</option><option value="holding">في الحيازة</option><option value="delivered_office">تم التسليم للمكتب</option><option value="deposited_bank">تم الإيداع بالبنك</option><option value="cleared">اتحصلت</option><option value="bounced">مرتدة</option><option value="closed">مقفولة بسبب (اتغطّى / اتلغى / مترجع)</option><option value="covered_deposit">اتغطّى بإيداع</option><option value="cancelled">اتلغى</option><option value="returned">مترجع</option></select></label>
@@ -273,6 +291,13 @@ $('btnExport').addEventListener('click', () => {
 });
 
 fillSelects(); render();
+(function prefillFromCustomers() {
+  const q = new URLSearchParams(location.search), c = q.get('c'); if (!c) return;
+  const sel = $('a_customer'); if (sel) sel.value = c;
+  const amt = q.get('amt'); if (amt) { const a = $('a_amount'); if (a) a.value = amt; }
+  const d = $('a_date'); if (d && !d.value) d.value = today();
+  const box = $('addBox'); if (box) box.open = true;
+})();
 
 // ---------- لينك مباشر: ?check=<id> يفتح الشيك نفسه (من تنبيهات النهاردة) ----------
 (function deepLink() {
@@ -286,6 +311,32 @@ fillSelects(); render();
   tr.style.background = '#FFF4CC';
   tr.scrollIntoView({ block: 'center' });
 })();
+
+// ---------- تسجيل تحصيل (اتنقل من صفحة العملاء) ----------
+function renderReceiptCustomers() {
+  const sel = $('r_customer'); if (!sel) return;
+  const cs = getAll(STORAGE_KEYS.CUSTOMERS).slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')), keep = sel.value;
+  sel.innerHTML = cs.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}${c.code ? ' (' + esc(c.code) + ')' : ''}</option>`).join('');
+  if (keep && cs.some((c) => c.id === keep)) sel.value = keep;
+  if (!$('r_date').value) $('r_date').value = today();
+}
+renderReceiptCustomers();
+$('r_method').addEventListener('change', (e) => { $('checkFields').style.display = e.target.value === 'check' ? 'flex' : 'none'; });
+$('receiptForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const customerId = $('r_customer').value; if (!customerId) { alert('أضف عميل أولاً'); return; }
+  const method = $('r_method').value, date = $('r_date').value ? `${$('r_date').value}T12:00:00` : new Date().toISOString();
+  let checkDetails = null;
+  if (method === 'check') {
+    checkDetails = { checkNumber: $('ck_number').value.trim(), bankName: $('ck_bank').value.trim(), dueDate: $('ck_due').value || null, deliveryType: $('ck_deliveryType').value, deliveryDate: $('ck_deliveryDate').value || null };
+    if (!checkDetails.checkNumber || !checkDetails.dueDate) { alert('أدخل رقم الشيك وتاريخ التحصيل'); return; }
+  }
+  try { recordReceipt({ customerId, amount: Number($('r_amount').value), method, date, checkDetails }); } catch (err) { alert(' ' + err.message); return; }
+  e.target.reset(); $('checkFields').style.display = 'none'; $('r_date').value = today(); render();
+  alert('تم تسجيل التحصيل ');
+});
+renderReceiptCustomers();
+render();
 </script>
 </body>
 </html>

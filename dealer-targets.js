@@ -3,8 +3,9 @@ import {
   getDeliveredLines, getDeliveredReturns, getReportOrders, getSupplyAnalysis, productCodeAndDesc,
 } from './erp-data-layer.js?v=r1';
 
-export const NET = 1.14;
-const MONTHS = ['يناير', 'فبراير', 'مارس', 'إبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+import { NET_DIV } from './erp-constants.js';
+export const NET = NET_DIV;
+import { MONTHS } from './erp-constants.js';
 const ST = { unconfirmed: 'Unconfirmed', confirmed: 'Confirmed', release: 'Release', delivered: 'Delivered' };
 const rd = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const dayOf = (d) => localDay(d);

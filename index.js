@@ -5,7 +5,7 @@ import {
   getDaysSinceLastBackup, getSelloutAnalysis, getSelloutDetail, getSetting, setSetting,
 } from './erp-data-layer.js?v=r1';
 
-const VAT = 14; // مبيعات الشهر صافي ÷1.14 (قسم 2 في erp27.md)
+import { VAT_PCT as VAT } from './erp-constants.js'; // مبيعات الشهر صافي ÷1.14 (قسم 2 في erp27.md)
 const f0 = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 const rd = (n) => Math.round((Number(n) || 0) * 100) / 100;
 

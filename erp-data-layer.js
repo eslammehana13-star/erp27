@@ -15,6 +15,8 @@
  *    أو لا شيء (شبه-Transaction) لتفادي حالات البيانات الناقصة.
  * ============================================================
  */
+import { NET_DIV, r2, normCode, MONTHS } from './erp-constants.js';
+
 
 import { FAMILY_MAP } from './family-map.js?v=r1';
 import { normFamily } from './price-list.js?v=r1';
@@ -2435,7 +2437,7 @@ function periodLabel(key, granularity) {
   if (!key) return '-';
   if (granularity === 'month') {
     const [y, m] = key.split('-');
-    const names = ['', 'يناير', 'فبراير', 'مارس', 'إبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    const names = ['', ...MONTHS];
     return `${names[Number(m)]} ${y}`;
   }
   return key; // quarter/year/all أسمائهم واضحة زي ما هي
@@ -3065,8 +3067,7 @@ function getMonthlyScorecard(period) {
 // ------------------------------------------------------------
 const DEALER_SLAB_NAMES = ['Slab 1', 'Slab 2', 'Slab 3'];
 const COOKER_TAG = 'بوتاجازات';
-const DEALER_NET_DIV = 1.14; // المحقق في تارجت التجار صافي ÷1.14 (أرقام الـ Slabs صافية أصلاً)
-const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+const DEALER_NET_DIV = NET_DIV; // المحقق في تارجت التجار صافي ÷1.14 (أرقام الـ Slabs صافية أصلاً)
 
 /** توزيع رقم على n خانة بالتساوي، ومجموعهم يطلع مطابق للإجمالي بالظبط (الباقي في آخر خانة) */
 function distributeEvenly(total, n = 12, decimals = 2) {
@@ -3273,7 +3274,6 @@ function isPeriodApproximate(period) {
 // الأعمدة: Document Date | Sales Document | Sold-to Party | Material | Material Description | Order Quantity | Net Price | Delivery Status
 // المطابقة برقم Sales Document = رقم الطلبية (orderNumber). مفيش حاجة بتتغيّر في previewSapSync، التغيير كله في applySapSync.
 // ------------------------------------------------------------
-const normCode = (s) => String(s || '').trim().replace(/^0+/, '').toLowerCase();
 function normSapDate(s, mdy = false) {
   const t = String(s || '').trim(), p2 = (x) => String(x).padStart(2, '0');
   let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);

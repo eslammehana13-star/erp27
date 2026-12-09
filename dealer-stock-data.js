@@ -6,7 +6,8 @@
  */
 import { localDay, localToday, getAll, getSetting, STORAGE_KEYS, getDealerSellThrough, productCodeAndDesc, productFamily, getModelFamily, isProductHidden } from './erp-data-layer.js?v=r1';
  
-export const NET = 1.14; // أسعار اللست شاملة الضريبة، والقيمة هنا صافي ÷1.14
+import { NET_DIV } from './erp-constants.js';
+export const NET = NET_DIV; // أسعار اللست شاملة الضريبة، والقيمة هنا صافي ÷1.14
 const KEY = STORAGE_KEYS.DEALER_STOCK;
 // تصفير مخزون التجار: أي عدّ قبل علامة التصفير مش بيتحسب (السجل بيفضل موجود للتاريخ)
 const dealerClearedAt = () => { const r = getSetting('dealerStockReset', null); return r && r.clearedAt ? r.clearedAt : null; };
