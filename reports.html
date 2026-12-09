@@ -49,9 +49,9 @@
   tr.famitems table { margin: 6px 0 10px; font-size: 12.5px; }
   tr.famitems table th { font-size: 11.5px; }
 </style>
-<link rel="stylesheet" href="theme.css?v=r1">
+<link rel="stylesheet" href="theme.css?v=r2">
 
-<script src="theme.js?v=r1"></script>
+<script src="theme.js?v=r2"></script>
 </head>
 <body>
 <nav></nav>
@@ -154,9 +154,9 @@
 </section>
 </div>
 <script type="module">
-import { buildXlsxMulti } from './xlsx-writer.js?v=r1';
-import { VAT_PCT } from './erp-constants.js?v=r1';
-import { esc, initStorage, getAll, STORAGE_KEYS, getFamilies, getRangeReport, getTradeDealers, getDealerFamilyDetail, getDealersFamilyDetail, getDealerTotals, getSalesHistory } from './erp-data-layer.js?v=r1';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r2';
+import { VAT_PCT } from './erp-constants.js?v=r2';
+import { esc, initStorage, getAll, STORAGE_KEYS, getFamilies, getRangeReport, getTradeDealers, getDealerFamilyDetail, getDealersFamilyDetail, getDealerTotals, getSalesHistory } from './erp-data-layer.js?v=r2';
 
 const $ = (id) => document.getElementById(id);
 const n0 = (v) => (Math.round(Number(v) || 0)).toLocaleString('en-US');
@@ -540,8 +540,8 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else boot();
 </script>
 <script type="module">
-import { esc, initStorage, getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, setTradeDealers, storageUsage, getSetting, setSetting } from './erp-data-layer.js?v=r1';
-import { buildXlsxMulti } from './xlsx-writer.js?v=r1';
+import { esc, initStorage, getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, setTradeDealers, storageUsage, getSetting, setSetting } from './erp-data-layer.js?v=r2';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r2';
 initStorage();
 const $ = (i) => document.getElementById(i);
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -781,7 +781,6 @@ function downloadForecast() {
 
 document.getElementById('hTabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-htab]'); if (!b) return;
-  document.querySelectorAll('#hTabs .fbtn').forEach((x) => x.classList.toggle('on', x === b));
   window.erpSwitchTab(b, 'data-htab');
 });
 $('hYear').addEventListener('input', renderCmp);

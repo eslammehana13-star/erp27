@@ -110,9 +110,10 @@
   .cc-badge { background: #E2D4F7; color: #4B2A82; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 10px; margin-inline-start: 4px; white-space: nowrap; }
 .trk{width:140px}.trk .trk-in{display:block;width:140px;min-width:0;box-sizing:border-box;font-size:12px;padding:3px 6px;margin:0 0 3px;height:26px}.trk .countdown{display:inline-block}
 </style>
-<link rel="stylesheet" href="theme.css?v=r1">
+<link rel="stylesheet" href="theme.css?v=r2">
 
-<script src="theme.js?v=r1"></script>
+<script src="theme.js?v=r2">document.querySelectorAll('[data-vat-default]').forEach((el) => { el.value = VAT_PCT; });
+</script>
 </head>
 <body>
 <nav></nav>
@@ -214,7 +215,7 @@
         </label>
         <label style="display:flex; align-items:center; gap:6px; font-size:13px;">
           ضريبة % (لتحويل Net Price لسعر شامل الضريبة)
-          <input type="number" id="histVat" value="14" data-vat-default min="0" max="100" step="0.5" style="width:70px;">
+          <input type="number" id="histVat" value="14" data-vat-default data-vat-default min="0" max="100" step="0.5" style="width:70px;">
         </label>
         <label style="display:flex; align-items:center; gap:6px; font-size:13px;" title="لو فعّلتها: أي رقم Sales Document موجود أصلاً من استيراد سابق هيتستبدل ببياناته الجديدة بدل ما يتخطى. الفواتير اللي دخّلتها إنت يدوياً مش بتتأثر أبداً حتى لو نفس الرقم بالصدفة.">
           <input type="checkbox" id="histUpdateMode" style="flex:none; width:auto;"> تحديث السجلات الموجودة بدل تخطيها (للتصحيح لاحقاً)
@@ -280,7 +281,7 @@
       <textarea id="sapSyncText" rows="5" placeholder="الصق تقرير الساب كامل (مع صف العناوين)" style="width:100%; padding:8px; font-family:monospace; font-size:12px;"></textarea>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; align-items:center;">
         <label style="display:flex; align-items:center; gap:6px; font-size:13px;">هامش فرق السعر % <input type="number" id="syncTol" value="1" min="0" step="0.5" style="width:70px;"></label>
-        <label style="display:flex; align-items:center; gap:6px; font-size:13px;">ضريبة % <input type="number" id="syncVat" value="14" data-vat-default min="0" step="0.5" style="width:70px;"></label>
+        <label style="display:flex; align-items:center; gap:6px; font-size:13px;">ضريبة % <input type="number" id="syncVat" value="14" data-vat-default data-vat-default min="0" step="0.5" style="width:70px;"></label>
         <label style="display:flex; align-items:center; gap:6px; font-size:13px;" title="التقرير مفيهوش Goods Issue، فالأصناف اللي هتتعلّم Delivered هتاخد التاريخ ده (والتارجت بيتحسب بيه)">تاريخ التسليم للأصناف الجديدة المسلَّمة <input type="date" id="syncDelDate" style="width:150px;"></label>
         <label style="display:flex; align-items:center; gap:6px; font-size:13px;" title="مقفولة افتراضياً لأنها بتطلّع فروق كاذبة لو الخصم مختلف"><input type="checkbox" id="syncComparePrice" style="flex:none; width:auto;"> قارن الأسعار كمان</label>
         <label style="display:flex; align-items:center; gap:6px; font-size:13px;" title="مقفولة افتراضياً"><input type="checkbox" id="syncCompareStatus" style="flex:none; width:auto;"> قارن حالة التسليم كمان</label>
@@ -314,9 +315,10 @@ import {
   previewSapSync, applySapSync, buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
   splitOrder, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   localDay, customerPayType, getCustomerBalance, createCookerCreditOrder, settleCookerCredit, getCookerCreditOrders,
-} from './erp-data-layer.js?v=r1';
-import { buildXlsx } from './xlsx-writer.js?v=r1';
-import { openReleaseEmail } from './release-email.js?v=r1';
+} from './erp-data-layer.js?v=r2';
+import { VAT_PCT, NET_DIV } from './erp-constants.js?v=r2';
+import { buildXlsx } from './xlsx-writer.js?v=r2';
+import { openReleaseEmail } from './release-email.js?v=r2';
 document.getElementById('btnReleaseEmail').addEventListener('click', () => openReleaseEmail({ getBalance: getCustomerBalance, setRelease: (id) => updateOrderStatus(id, 'release', null), onDone: () => refresh() }));
 
 /** نص المنتج في القايمة: كود — وصف — سعر (الكود بيتضاف لو الاسم مش بادئ بيه) */

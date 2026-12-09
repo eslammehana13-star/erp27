@@ -15,11 +15,11 @@
  *    أو لا شيء (شبه-Transaction) لتفادي حالات البيانات الناقصة.
  * ============================================================
  */
-import { NET_DIV, r2, normCode, MONTHS } from './erp-constants.js?v=r1';
+import { NET_DIV, r2, normCode, MONTHS } from './erp-constants.js?v=r2';
 
 
-import { FAMILY_MAP } from './family-map.js?v=r1';
-import { normFamily } from './price-list.js?v=r1';
+import { FAMILY_MAP } from './family-map.js?v=r2';
+import { normFamily } from './price-list.js?v=r2';
 
 const STORAGE_KEYS = {
   CUSTOMERS: 'erp_customers',

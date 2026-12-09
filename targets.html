@@ -35,12 +35,12 @@
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
   @media (max-width: 720px) { .gauge-card { width: 46%; } }
 </style>
-<link rel="stylesheet" href="theme.css?v=r1">
+<link rel="stylesheet" href="theme.css?v=r2">
 
-<script src="theme.js?v=r1"></script>
+<script src="theme.js?v=r2"></script>
 </head>
 <body>
-<nav><a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="targets.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg> نسبة التحقيق</a></nav>
+<nav></nav>
 <div data-tabbed>
 <section data-tab="التارجت">
 
@@ -198,12 +198,12 @@ import {
   esc, initStorage, getMonthlyScorecard, getKpiDetails, getKpiDetailsFor, getAchievedOnlyKpis, isPeriodApproximate, getPeriodTotalValue,
   KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis,
   getWhiteSpaceGroups, setWhiteSpaceGroups, setSetting, getTargetCap, setTargetCap,
-} from './erp-data-layer.js?v=r1';
+} from './erp-data-layer.js?v=r2';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
 const TYPE = (k) => KPI_TYPES.find((t) => t.key === k) || KPI_TYPES[0];
-import { VAT_PCT as VAT } from './erp-constants.js?v=r1';
+import { VAT_PCT as VAT } from './erp-constants.js?v=r2';
 let ED = [], WSG = [];
 
 function currentPeriod() { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`; }
@@ -350,12 +350,12 @@ import {
   esc, initStorage, getAll, STORAGE_KEYS,
   DEALER_SLAB_NAMES, distributeEvenly, distributeCount, getDealerTarget, saveDealerTarget, setDealerFocus, deleteDealerTarget,
   getDealerTargetProgress, getDealerTargetsOverview, getDealerNotCounted, getStatusMismatchOrders,
-} from './erp-data-layer.js?v=r1';
-import { buildXlsxMulti } from './xlsx-writer.js?v=r1';
-import { NET, supplyMap, buildDealerReport } from './dealer-targets.js?v=r1';
+} from './erp-data-layer.js?v=r2';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r2';
+import { NET, supplyMap, buildDealerReport } from './dealer-targets.js?v=r2';
 initStorage();
 
-import { MONTHS } from './erp-constants.js?v=r1';
+import { MONTHS } from './erp-constants.js?v=r2';
 const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const pct = (n) => (n === null || n === undefined ? '-' : `${n}%`);
 const $ = (id) => document.getElementById(id);

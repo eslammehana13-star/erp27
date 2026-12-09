@@ -51,12 +51,13 @@
     .desc { max-width: 190px; }
   }
 </style>
-<link rel="stylesheet" href="theme.css?v=r1">
+<link rel="stylesheet" href="theme.css?v=r2">
 
-<script src="theme.js?v=r1"></script>
+<script src="theme.js?v=r2">document.querySelectorAll('[data-vat-default]').forEach((el) => { el.value = VAT_PCT; });
+</script>
 </head>
 <body>
-<nav><a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="inventory.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z"/><path d="M4 7.5 12 11.5l8-4"/><path d="M12 11.5v9"/></svg> المخزون</a></nav>
+<nav></nav>
 <div data-tabbed>
 <section data-tab="المخزون">
 
@@ -179,7 +180,7 @@
 
 
 <p class="muted">إيه اللي طلبه التجار ومتسلّمش (مؤجَّل / مفتوح / Backorder على الساب) ونسب التلبية. القيم صافي ÷<span id="vt">1.14</span> بعد خصم التاجر، بتاريخ الطلب.</p>
-<div class="card"><div class="row"><span class="muted">من</span><input type="date" id="from"><span class="muted">إلى</span><input type="date" id="to"><span class="muted">ضريبة %</span><input type="number" id="vat" value="14" min="0" readonly title="ثابتة 14% (قاعدة الأرقام في erp27)" style="width:70px"><button id="csv" type="button"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> تصدير التجار (CSV)</button></div></div>
+<div class="card"><div class="row"><span class="muted">من</span><input type="date" id="from"><span class="muted">إلى</span><input type="date" id="to"><span class="muted">ضريبة %</span><input type="number" id="vat" value="14" data-vat-default min="0" readonly title="ثابتة 14% (قاعدة الأرقام في erp27)" style="width:70px"><button id="csv" type="button"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> تصدير التجار (CSV)</button></div></div>
 <div class="kpis" id="kpis"></div><div id="age"></div>
 <div class="card"><h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V13M9 20V9M14 20V15M19 20V6"/><path d="M3 20h18"/></svg> توزيع المطلوب</h2><table id="dist"></table></div>
 <div class="card"><h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.7-3.3 3.3-5.2 6.5-5.2s5.8 1.9 6.5 5.2"/></svg>‍<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h16V19H4z"/><path d="M9 8.5V6h6v2.5"/><path d="M4 13h16"/></svg> حسب التاجر (الأكتر خسارة إمداد أولاً)</h2><table id="byDealer"></table></div>
@@ -195,13 +196,14 @@ import {
   DIVISIONS, productDivision, productSubPath, isClassified, setProductClassification, getCategoryTree, applyAutoClassification,
   archiveOrDeleteCatalog, clearHistoricalImports, clearAllManualOffers, productCodeAndDesc, downloadBackup, getSetting, setSetting,
   resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpBatch,
-} from './erp-data-layer.js?v=r1';
-import { buildXlsxMulti } from './xlsx-writer.js?v=r1';
+} from './erp-data-layer.js?v=r2';
+import { VAT_PCT } from './erp-constants.js?v=r2';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r2';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (Math.round(Number(n) || 0)).toLocaleString('en-US');
-import { NET_DIV as NET } from './erp-constants.js?v=r1';
+import { NET_DIV as NET } from './erp-constants.js?v=r2';
 let ov = 'item', editingId = null;
 
 // ---------- العروض اليدوية القديمة: تتمسح بموافقتك (العروض بقت مجدولة من صفحة العروض) ----------
@@ -214,7 +216,7 @@ let ov = 'item', editingId = null;
 
 // ---------- تبويبات ----------
 $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b)); window.erpSwitchTab(b); });
-$('ovTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ov]'); if (!b) return; ov = b.dataset.ov; document.querySelectorAll('#ovTabs .fbtn').forEach((x) => x.classList.toggle('on', x === b)); renderOver(); });
+$('ovTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ov]'); if (!b) return; ov = window.erpSwitchTab(b, 'data-ov'); renderOver(); });
 
 function latestStatus() { return getLatestAtpPerProduct(); }
 const short = (p) => { const cd = productCodeAndDesc(p); return { code: cd.code || p.sku || '-', desc: cd.desc }; };
@@ -530,7 +532,7 @@ $('btnWipeHist').addEventListener('click', () => {
 refresh();
 </script>
 <script type="module">
-import { esc, initStorage, getSupplyAnalysis } from './erp-data-layer.js?v=r1';
+import { esc, initStorage, getSupplyAnalysis } from './erp-data-layer.js?v=r2';
 initStorage();
 const $=i=>document.getElementById(i),n=v=>Math.round(v||0).toLocaleString('en-US'),p=v=>v===null?'-':v+'%',y=new Date().getFullYear();
 $('from').value=`${y}-01-01`;let last=null;

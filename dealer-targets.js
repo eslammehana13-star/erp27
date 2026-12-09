@@ -1,11 +1,11 @@
 import {
   localDay, localToday, getAll, STORAGE_KEYS, DEALER_SLAB_NAMES, getDealerTargetProgress, getDealerTargetsOverview,
   getDeliveredLines, getDeliveredReturns, getReportOrders, getSupplyAnalysis, productCodeAndDesc,
-} from './erp-data-layer.js?v=r1';
+} from './erp-data-layer.js?v=r2';
 
-import { NET_DIV } from './erp-constants.js?v=r1';
+import { NET_DIV } from './erp-constants.js?v=r2';
 export const NET = NET_DIV;
-import { MONTHS } from './erp-constants.js?v=r1';
+import { MONTHS } from './erp-constants.js?v=r2';
 const ST = { unconfirmed: 'Unconfirmed', confirmed: 'Confirmed', release: 'Release', delivered: 'Delivered' };
 const rd = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const dayOf = (d) => localDay(d);

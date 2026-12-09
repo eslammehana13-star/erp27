@@ -17,7 +17,7 @@
 import {
   getAll, STORAGE_KEYS, getSetting, setSetting, getCustomerBalance, customerPayType, getTradeDealers,
   getDeliveredLines, localDay, localToday,
-} from './erp-data-layer.js?v=r1';
+} from './erp-data-layer.js?v=r2';
 
 export const ALERT_DEFAULTS = { creditRatio: 85, checkDays: 7, noBuyMonths: 3 };
 const OPEN_CHECK = ['holding', 'delivered_office', 'deposited_bank'];
@@ -26,7 +26,7 @@ const DISMISS_KEY = 'alertDismissed';
 
 const clampNum = (v, def, min, max) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : def; };
 /** كود التاجر: نفس تطبيع البرنامج — trim، بدون أصفار بادئة، حروف صغيرة */
-import { normDealer } from './erp-constants.js?v=r1';
+import { normDealer } from './erp-constants.js?v=r2';
 
 /** الحدود الحالية، والافتراضي بيرجع لو مفيش حاجة محفوظة أو المحفوظ بايظ */
 export function getAlertSettings() {

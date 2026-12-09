@@ -41,15 +41,12 @@
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
   nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
 </style>
-<link rel="stylesheet" href="theme.css?v=r1">
+<link rel="stylesheet" href="theme.css?v=r2">
 
-<script src="theme.js?v=r1"></script>
+<script src="theme.js?v=r2"></script>
 </head>
 <body>
-<nav>
-  <a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a>
-  <a href="checks.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7h17v10h-17z"/><path d="M7 11.5h6M7 14h4"/><path d="M15.5 13.5l1.5 1.5 3-3"/></svg> الشيكات</a>
-</nav>
+<nav></nav>
 
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7h17v10h-17z"/><path d="M7 11.5h6M7 14h4"/><path d="M15.5 13.5l1.5 1.5 3-3"/></svg> الشيكات</h1>
 <div id="alertsBox"></div>
@@ -114,12 +111,12 @@ import {
   getChecksOverdue, getChecksDueSoon, localDay,
   closeCheck, previewCloseCheck, reopenCheck, checkStatusLabel,
   CHECK_CLOSE_REASONS, CHECK_CLOSE_STATUSES,
-} from './erp-data-layer.js?v=r1';
-import { buildXlsxMulti } from './xlsx-writer.js?v=r1';
+} from './erp-data-layer.js?v=r2';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r2';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
-import { fmt2 as fmt } from './erp-constants.js?v=r1';
+import { fmt2 as fmt } from './erp-constants.js?v=r2';
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const CK = new Proxy({}, { get: (_, k) => checkStatusLabel(k) });
 const OPEN = ['holding', 'delivered_office', 'deposited_bank'];

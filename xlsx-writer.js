@@ -30,7 +30,13 @@ const xlsxName = (n, used) => { let b = String(n || 'Sheet').replace(/[\\\/?*\[\
  * بيكتب ملف xlsx واحد فيه كذا شيت (RTL، عناوين ثابتة، فلتر).
  */
 export function buildXlsxMulti(sheets) {
-  const X = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+  // أي أيقونة HTML جاية من واجهة البرنامج بتتحول لسهم/فاصل بدل ما تطلع كود خام في الخلية
+  const plain = (v) => String(v)
+    .replace(/<i class="ic" data-ic="left"><\/i>/g, "\u2190")
+    .replace(/<i class="ic" data-ic="right"><\/i>/g, "\u2192")
+    .replace(/<i class="ic"[^>]*><\/i>/g, "\u00b7")
+    .replace(/<[^>]+>/g, "");
+  const X = (v) => plain(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
   const col = (i) => { let s = ''; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
   const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
   const used = new Set();

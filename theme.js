@@ -88,6 +88,7 @@ if (location.protocol === 'file:') {
   document.addEventListener('DOMContentLoaded', () => {
     const nav = document.querySelector('nav');
     if (!nav) return;
+    nav.innerHTML = ''; // القايمة بتتبني من هنا بس — أي ناف متكوّد في الصفحة بيتشال
 
     // ===== قايمة التنقل المركزية: نفس الصفحات ونفس ترتيبها =====
     // ===== قايمة التنقل المبسّطة (معاينة): مجموعتين =====
@@ -351,7 +352,7 @@ if (location.protocol === 'file:') {
       } catch (e) {}
     });
 
-    const load = () => import('./erp-data-layer.js?v=r1');
+    const load = () => import('./erp-data-layer.js?v=r2');
 
     document.getElementById('navBackup').addEventListener(
       'click',

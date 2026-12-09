@@ -21,9 +21,9 @@
   .head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; } .head b { font-size: 17px; }
   @media print { body { background: #fff; padding: 0; } .noprint, nav, #nav, aside { display: none !important; } .card { border: none; padding: 0; } }
 </style>
-<link rel="stylesheet" href="theme.css?v=r1">
+<link rel="stylesheet" href="theme.css?v=r2">
 
-<script src="theme.js?v=r1"></script>
+<script src="theme.js?v=r2"></script>
 </head>
 <body>
 <nav class="noprint"></nav>
@@ -81,11 +81,11 @@
     </div>
 <div class="card" id="sheet"></div>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, customerPayType, productCodeAndDesc, localDay } from './erp-data-layer.js?v=r1';
-import { buildXlsxMulti } from './xlsx-writer.js?v=r1';
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, customerPayType, productCodeAndDesc, localDay } from './erp-data-layer.js?v=r2';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r2';
 initStorage();
 const $ = (id) => document.getElementById(id);
-import { fmt2 as fmt } from './erp-constants.js?v=r1';
+import { fmt2 as fmt } from './erp-constants.js?v=r2';
 const MON = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const eom = (y, m) => `${y}-${String(m + 1).padStart(2, '0')}-${String(new Date(Date.UTC(y, m + 1, 0)).getUTCDate()).padStart(2, '0')}`;
 const TYPE = { B: 'رصيد افتتاحي', I: 'فاتورة', C: 'تحصيل' };

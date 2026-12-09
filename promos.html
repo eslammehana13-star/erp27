@@ -27,12 +27,12 @@
   .badge.act { background: #E8F6EF; color: var(--ok); } .badge.up { background: #FFF4D6; color: #7A5A19; } .badge.end { background: #EEE; color: #555; }
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
 </style>
-<link rel="stylesheet" href="theme.css?v=r1">
+<link rel="stylesheet" href="theme.css?v=r2">
 
-<script src="theme.js?v=r1"></script>
+<script src="theme.js?v=r2"></script>
 </head>
 <body>
-<nav><a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="promos.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 3.5H20v7.5l-9 9-7.5-7.5z"/><circle cx="16.5" cy="7" r="1.4"/></svg> العروض</a></nav>
+<nav></nav>
 <div data-tabbed>
 <section data-tab="العروض">
 
@@ -149,11 +149,11 @@
 </section>
 </div>
 <script type="module">
-import { esc, initStorage, importPromos, deletePromo, downloadBackup, applyPromoPrices, getListPriceInfo, isTradeDealer, getTradeDealers, getPromos } from './erp-data-layer.js?v=r1';
-import { readXlsx } from './xlsx-reader.js?v=r1';
-import { parseSapOrders } from './sap-orders-parse.js?v=r1';
-import { buildXlsxMulti } from './xlsx-writer.js?v=r1';
-import { loadPromoList, loadPromoPerformance, previewMonthPromoPrices } from './promos.js?v=r1';
+import { esc, initStorage, importPromos, deletePromo, downloadBackup, applyPromoPrices, getListPriceInfo, isTradeDealer, getTradeDealers, getPromos } from './erp-data-layer.js?v=r2';
+import { readXlsx } from './xlsx-reader.js?v=r2';
+import { parseSapOrders } from './sap-orders-parse.js?v=r2';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r2';
+import { loadPromoList, loadPromoPerformance, previewMonthPromoPrices } from './promos.js?v=r2';
 initStorage();
 
 const $ = (id) => document.getElementById(id);
@@ -400,7 +400,7 @@ refresh();
 import {
   STORAGE_KEYS, getAll, esc, getPromos, getDealerStock, getDeliveredLines,
   getDeliveredReturns, getSelloutEffective, localToday
-} from './erp-data-layer.js?v=r1';
+} from './erp-data-layer.js?v=r2';
 
 const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const f2 = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
