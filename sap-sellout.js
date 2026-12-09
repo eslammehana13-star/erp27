@@ -7,9 +7,9 @@
  * الكود بيتطابق لوحده بالظبط زي ما هو في الخريطة (مفيش تشابه ولا حروف صغيرة).
  */
 
-import { FAMILY_MAP } from './family-map.js?v=8';
+import { FAMILY_MAP } from './family-map.js?v=r1';
 
-export const LS_KEY = 'erp_sap_sellout';
+export const LS_KEY = 'erp_sap_sellout'; // نفس STORAGE_KEYS.SAP_SELLOUT — متسجل في النسخة الاحتياطية
 export const UNMAPPED = 'غير مصنف';
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 

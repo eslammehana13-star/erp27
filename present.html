@@ -45,9 +45,9 @@
     .li .track > i { background: #333; }
   }
 </style>
-<link rel="stylesheet" href="theme.css?v=live4">
-<script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live9"></script>
+<link rel="stylesheet" href="theme.css?v=r1">
+
+<script src="theme.js?v=r1"></script>
 </head>
 <body>
 <nav></nav>
@@ -92,7 +92,7 @@
 import {
   STORAGE_KEYS, getAll, esc, getFactRows, getAllCustomerBalances,
   getDealerTargetsOverview, getFamilyAnalysisRows, localToday
-} from './erp-data-layer.js?v=fu29';
+} from './erp-data-layer.js?v=r1';
 
 const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const pct = (v) => (v === null || !isFinite(v)) ? '—' : `${v > 0 ? '+' : ''}${Math.round(v)}%`;

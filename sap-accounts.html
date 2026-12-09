@@ -20,9 +20,9 @@
   .tag { display:inline-block; padding:2px 9px; border-radius:10px; font-size:12px; font-weight:700; }
   .t-code { background:#E8F6EF; color:#1B8A5A; } .t-name { background:#FFF4D6; color:#7A5A19; } .t-none { background:#EEE; color:#555; }
 </style>
-<link rel="stylesheet" href="theme.css?v=live4">
-<script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live9"></script>
+<link rel="stylesheet" href="theme.css?v=r1">
+
+<script src="theme.js?v=r1"></script>
 </head>
 <body>
 <nav></nav>
@@ -50,7 +50,7 @@
   <table style="display:none" id="cutTable"><thead><tr><th><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5 9.5 17.5 19.5 6.5"/></svg></th><th>العميل</th><th>الافتتاحي الحالي في البرنامج</th><th>الافتتاحي الجديد (الساب)</th><th>تنبيه</th></tr></thead><tbody id="cutBody"></tbody></table>
 </div>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup } from './erp-data-layer.js?v=fu29';
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup } from './erp-data-layer.js?v=r1';
 import { readXlsx } from './xlsx-reader.js';
 initStorage();
 const $ = (id) => document.getElementById(id);

@@ -26,9 +26,9 @@
   .bad { color: var(--danger); font-weight: 700; } .ok { color: var(--ok); font-weight: 700; } .warn { color: #8A5A00; font-weight: 700; }
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
 </style>
-<link rel="stylesheet" href="theme.css?v=live4">
-<script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live9"></script>
+<link rel="stylesheet" href="theme.css?v=r1">
+
+<script src="theme.js?v=r1"></script>
 </head>
 <body>
 <nav><a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="dealer360.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.7-3.3 3.3-5.2 6.5-5.2s5.8 1.9 6.5 5.2"/></svg>‍<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h16V19H4z"/><path d="M9 8.5V6h6v2.5"/><path d="M4 13h16"/></svg> تاجر 360</a></nav>
@@ -86,7 +86,7 @@
 </div>
  
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS } from './erp-data-layer.js?v=fu29';
+import { esc, initStorage, getAll, STORAGE_KEYS } from './erp-data-layer.js?v=r1';
 import { buildXlsxMulti } from './xlsx-writer.js';
 import { renderDealer360 } from './dealer360.js';
 import { MONTHS, getDealersOverview360, buildDealer360Sheets } from './dealer360-data.js';

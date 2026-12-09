@@ -26,9 +26,9 @@
   .two { display: flex; gap: 14px; flex-wrap: wrap; } .two > div { flex: 1; min-width: 300px; }
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
 </style>
-<link rel="stylesheet" href="theme.css?v=live4">
-<script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live9"></script>
+<link rel="stylesheet" href="theme.css?v=r1">
+
+<script src="theme.js?v=r1"></script>
 </head>
 <body>
 <nav><a href="index.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="slow-models.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="11" cy="14" rx="7" ry="4.5"/><path d="M18 12.5h2.5"/><circle cx="7" cy="19" r="1.3"/><circle cx="12" cy="19" r="1.3"/><circle cx="16" cy="19" r="1.3"/></svg> الأصناف البطيئة</a></nav>
@@ -118,9 +118,9 @@
 </div>
 
 <script type="module">
-import { esc, initStorage, downloadBackup } from './erp-data-layer.js?v=fu29';
+import { esc, initStorage, downloadBackup } from './erp-data-layer.js?v=r1';
 import { buildXlsxMulti } from './xlsx-writer.js';
-import { loadHome, buildMonthReport, loadSellout, loadSelloutDealer, buildSelloutReport, loadMyNumbers, saveBaselineSales } from './index.js?v=ix1';
+import { loadHome, buildMonthReport, loadSellout, loadSelloutDealer, buildSelloutReport, loadMyNumbers, saveBaselineSales } from './index.js?v=r1';
 initStorage();
 
 const $ = (id) => document.getElementById(id);
@@ -223,8 +223,8 @@ render();
 </script>
 
 <script type="module">
-import { getTodayAlerts, getAlertSettings, setAlertSettings, dismissAlert, clearDismissed, ALERT_DEFAULTS } from './alerts.js?v=2';
-import { esc } from './erp-data-layer.js?v=fu29';
+import { getTodayAlerts, getAlertSettings, setAlertSettings, dismissAlert, clearDismissed, ALERT_DEFAULTS } from './alerts.js?v=r1';
+import { esc } from './erp-data-layer.js?v=r1';
 const $a = (id) => document.getElementById(id);
 const fmtA = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 let alTrade = true;
@@ -295,7 +295,7 @@ renderAlerts();
 </script>
 
 <script type="module">
-import { esc, getAgingReport, getActiveOrders, getPromos, localToday } from './erp-data-layer.js?v=fu29';
+import { esc, getAgingReport, getActiveOrders, getPromos, localToday } from './erp-data-layer.js?v=r1';
 const fmt = (n) => (Math.round(Number(n) || 0)).toLocaleString('en-US');
 const today = localToday();
 const items = [];

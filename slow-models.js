@@ -15,7 +15,7 @@
 import {
   getAll, STORAGE_KEYS, getSetting, setSetting, getSelloutEffective, getDealerStock, productCodeAndDesc,
   productFamily, getModelFamily, getPriceHistory, getTradeDealers, localDay, localToday,
-} from './erp-data-layer.js?v=fu28';
+} from './erp-data-layer.js?v=r1';
 
 export const SLOW_DEFAULTS = { days: 90, staleDays: 30 };
 const dayMs = 86400000;

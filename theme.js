@@ -370,7 +370,7 @@ if (location.protocol === 'file:') {
       } catch (e) {}
     });
 
-    const load = () => import('./erp-data-layer.js?v=fu28');
+    const load = () => import('./erp-data-layer.js?v=r1');
 
     document.getElementById('navBackup').addEventListener(
       'click',
@@ -457,39 +457,7 @@ if (location.protocol === 'file:') {
   });
 })();
 /* ===== النسخة الحقيقية: لينك الرجوع + تنبيه النسخة الاحتياطية (مش موجودين في المعاينة) ===== */
-(function liveVersion() {
-  document.addEventListener('DOMContentLoaded', () => {
-    const nav = document.querySelector('nav');
-    if (nav && !document.getElementById('navOldVersion')) {
-      const a = document.createElement('a');
-      a.id = 'navOldVersion';
-      a.href = 'old/index.html';
-      a.innerHTML = '<span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7H5v-4"/><path d="M5 7a9 9 0 1 1 2.5 9"/></svg></span><span class="nav-label">النسخة القديمة</span>';
-      a.style.cssText = 'margin-inline-start:auto;opacity:.85';
-      nav.appendChild(a);
-    }
-    let mark = null;
-    try { mark = localStorage.getItem('erp_backup_preupdate_20261206_at'); } catch (e) {}
-    let seen = null;
-    try { seen = localStorage.getItem('erp_preupdate_notice_seen'); } catch (e) {}
-    if (mark && !seen) {
-      const bar = document.createElement('div');
-      bar.id = 'preupdateBar';
-      bar.style.cssText = 'position:sticky;top:0;z-index:9998;background:#0F5132;color:#fff;padding:8px 12px;font:600 13px Cairo,sans-serif;text-align:center;display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap';
-      const when = new Date(mark).toLocaleString('en-GB');
-      bar.innerHTML = '<span> أخدنا نسخة احتياطية من بياناتك قبل التحديث (' + when + ') — تقدر ترجّعها في أي وقت.</span>'
-        + '<a href="backup.html" style="color:#fff;text-decoration:underline;">استعادة النسخة الاحتياطية</a>'
-        + '<a href="old/index.html" style="color:#fff;text-decoration:underline;">رجوع للنسخة القديمة</a>'
-        + '<button type="button" id="preupdateOk" style="background:#fff;color:#0F5132;border:none;border-radius:6px;padding:4px 10px;font-weight:700;cursor:pointer;">تم</button>';
-      document.body.insertBefore(bar, document.body.firstChild);
-      const ok = bar.querySelector('#preupdateOk');
-      if (ok) ok.addEventListener('click', () => {
-        try { localStorage.setItem('erp_preupdate_notice_seen', '1'); } catch (e) {}
-        bar.remove();
-      });
-    }
-  });
-})();
+
 
 /* ===== استبدال الإيموجي بأيقونات SVG =====
    الجهاز بتاعه مش بيرندر خط الإيموجي، فكل إيموجي في أي مكان في الصفحة

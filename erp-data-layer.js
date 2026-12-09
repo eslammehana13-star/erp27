@@ -16,8 +16,8 @@
  * ============================================================
  */
 
-import { FAMILY_MAP } from './family-map.js?v=8';
-import { normFamily } from './price-list.js?v=7';
+import { FAMILY_MAP } from './family-map.js?v=r1';
+import { normFamily } from './price-list.js?v=r1';
 
 const STORAGE_KEYS = {
   CUSTOMERS: 'erp_customers',
@@ -28,9 +28,7 @@ const STORAGE_KEYS = {
   AUDIT_LOG: 'erp_audit_log',
   RECEIPTS: 'erp_receipts',
   CHECKS: 'erp_checks',
-  TARGETS: 'erp_targets',
   KPIS: 'erp_monthly_kpis',
-  REPS: 'erp_sales_reps',
   STOCK_STATUS: 'erp_stock_status_log',
   DEALER_STOCK: 'erp_dealer_stock',
   VISIT_NOTES: 'erp_visit_notes', // ملاحظات زيارات التجار
@@ -40,6 +38,11 @@ const STORAGE_KEYS = {
   BALANCE_ENTRIES: 'erp_balance_entries', // أرصدة البداية المتاريخة لكل تاجر (صفوف بتتضاف ومش بتتعدل)
   DEALER_TARGETS: 'erp_dealer_targets', // تارجت التجار (Slabs + بوتاجاز)
   SELLOUT: 'erp_sellout', // سيل أوت البروموترز (عمليات add/void من شيت البروموتر)
+  SAP_SELLOUT: 'erp_sap_sellout', // سيل أوت الساب بالعائلات لكل عميل (شيت الساب)
+  PRICE_LIST: 'erp_price_list', // قايمة الأسعار السارية + الموديلات
+  PRICE_HISTORY: 'erp_price_history', // تاريخ سعر كل موديل
+  SALES_HISTORY: 'erp_sales_history', // تاريخ المبيعات المجمّع (عميل/موديل/شهر)
+  FORECAST: 'erp_forecast_submitted', // التوقعات اللي إسلام بيدخلها بنفسه
   SETTINGS: 'erp_settings',
   META: 'erp_meta', // آخر تحديث، رقم النسخة، إلخ
 };
@@ -197,11 +200,13 @@ function deleteRecord(key, id) {
   return filtered.length !== all.length;
 }
 
+/** المفاتيح اللي شكلها كائن مش جدول — مش بنعملها صفوف فاضية، بتفضل غير موجودة لحد ما تتكتب فعلاً */
+const OBJECT_KEYS = new Set([STORAGE_KEYS.SETTINGS, STORAGE_KEYS.META, STORAGE_KEYS.PRICE_LIST, STORAGE_KEYS.PRICE_HISTORY, STORAGE_KEYS.SALES_HISTORY, STORAGE_KEYS.FORECAST]);
+
 function initStorage() {
   Object.values(STORAGE_KEYS).forEach((key) => {
-    if (localStorage.getItem(key) === null) {
-      saveAll(key, key === STORAGE_KEYS.SETTINGS || key === STORAGE_KEYS.META ? {} : []);
-    }
+    if (OBJECT_KEYS.has(key)) return; // الكائنات بتتعمل وقت الحفظ الحقيقي (قايمة أسعار/تاريخ مبيعات/توقعات)
+    if (localStorage.getItem(key) === null) saveAll(key, []);
   });
   migrateDeliveredOrders();
   migrateCashLegacy();
@@ -4392,8 +4397,8 @@ function addVisitNote(customerId, text, date) {
 // مع الساب وتقرير البرومو يستخدموا القايمة اللي كانت سارية وقت الأوردر.
 // مطابقة الأكواد بالظبط: BGS412234 و BGS412234A صنفين مختلفين.
 // ------------------------------------------------------------
-const PRICE_LIST_KEY = 'erp_price_list'; // { listDate, appliedAt, source, counts, models: [..] }
-const PRICE_HISTORY_KEY = 'erp_price_history'; // { models: { CODE: [{ d: 'YYYY-MM-DD', p: 12999 }] } }
+const PRICE_LIST_KEY = STORAGE_KEYS.PRICE_LIST; // { listDate, appliedAt, source, counts, models: [..] }
+const PRICE_HISTORY_KEY = STORAGE_KEYS.PRICE_HISTORY; // { models: { CODE: [{ d: 'YYYY-MM-DD', p: 12999 }] } }
 
 function getPriceListInfo() { return getSetting(PRICE_LIST_KEY, null); }
 
@@ -4543,7 +4548,7 @@ function getProductsNotInList() {
 // ------------------------------------------------------------
 // تاريخ المبيعات المجمّع (من ملف JSON جاهز) — مفيش صفوف خام، تجميعات بس
 // ------------------------------------------------------------
-const SALES_HISTORY_KEY = 'erp_sales_history';
+const SALES_HISTORY_KEY = STORAGE_KEYS.SALES_HISTORY;
 const TRADE_DEALERS_KEY = 'tradeDealers';
 const HISTORY_SAFE_BYTES = 4 * 1024 * 1024;   // سقف آمن لإجمالي تخزين البرنامج من أصل ~5 ميجا (مش للتاريخ لوحده)
 const SALES_HISTORY_PREV_KEY = 'erp_sales_history__prev';   // نسخة اللي قبل آخر استيراد — بتترجّع بزرار

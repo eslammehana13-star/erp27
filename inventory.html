@@ -51,9 +51,9 @@
     .desc { max-width: 190px; }
   }
 </style>
-<link rel="stylesheet" href="theme.css?v=live4">
-<script src="preupdate-backup.js?v=1"></script>
-<script src="theme.js?v=live9"></script>
+<link rel="stylesheet" href="theme.css?v=r1">
+
+<script src="theme.js?v=r1"></script>
 </head>
 <body>
 <nav><a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="inventory.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z"/><path d="M4 7.5 12 11.5l8-4"/><path d="M12 11.5v9"/></svg> المخزون</a></nav>
@@ -176,7 +176,7 @@ import {
   DIVISIONS, productDivision, productSubPath, isClassified, setProductClassification, getCategoryTree, applyAutoClassification,
   archiveOrDeleteCatalog, clearHistoricalImports, clearAllManualOffers, productCodeAndDesc, downloadBackup, getSetting, setSetting,
   resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpBatch,
-} from './erp-data-layer.js?v=fu29';
+} from './erp-data-layer.js?v=r1';
 import { buildXlsxMulti } from './xlsx-writer.js';
 
 initStorage();
