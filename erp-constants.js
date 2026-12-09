@@ -21,3 +21,9 @@ export const normDealer = normCode;
 
 /** أسماء الشهور بالعربي بالترتيب (0 = يناير) */
 export const MONTHS = ['يناير', 'فبراير', 'مارس', 'إبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+/** تنسيق مبلغ بمنزلتين عشريتين (شكل الأرقام الموحّد في كل الصفحات) */
+export const fmt2 = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** تنسيق رقم صحيح/مبلغ من غير منازل عشرية */
+export const fmt0 = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');

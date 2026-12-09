@@ -27,7 +27,7 @@
 <body>
 <nav></nav>
 <div data-tabbed>
-<section data-tab="الأساسي">
+<section data-tab="حسابات الساب">
 
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3"/><path d="M17.5 4v3.5H14"/><path d="M6.5 20v-3.5H10"/></svg> حسابات الساب الشهرية</h1>
 <div class="card">
@@ -103,7 +103,6 @@
 <div id="out"></div>
 
 </section>
-</div>
 
 <section data-tab="مطابقة كشف الساب" id="sapMatchSection">
   <div class="card">
@@ -113,13 +112,15 @@
     </div>
     <div id="soaOut"></div>
 </section>
+</div>
 
 <script type="module">
+import { NET_DIV } from './erp-constants.js?v=r1';
 import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup } from './erp-data-layer.js?v=r1';
 import { readXlsx } from './xlsx-reader.js';
 initStorage();
 const $ = (id) => document.getElementById(id);
-const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
+import { fmt2 as fmt } from './erp-constants.js?v=r1';
 const STOP = new Set(['for','home','appliances','applainces','appliance','and','his','the','trade','trading','mall','group','co','company','electronic','electronics','of','al','el','agencies','center','store','ltd','shop']);
 const digits = (v) => String(v ?? '').replace(/\D/g, '');
 const norm = (s) => String(s || '').toLowerCase().replace(/[\u00a0]/g, ' ').replace(/[^a-z0-9\u0600-\u06FF ]/g, ' ').replace(/\b(al|el)(?=[a-z])/g, '').split(/\s+/).filter((w) => w && !STOP.has(w));
@@ -495,7 +496,7 @@ function impliedRates(sap, custs) {
     s.lines.forEach((l, mat) => {
       const list = getListPriceAt(mat, s.dt);
       if (!list || !l.qty || !(l.val >= 0)) return;
-      const imp = Math.round((1 - (l.val * 1.14) / (l.qty * list)) * 1000) / 10;
+      const imp = Math.round((1 - (l.val * NET_DIV) / (l.qty * list)) * 1000) / 10;
       if (!byAcc.has(s.acc)) byAcc.set(s.acc, { acc: s.acc, name: s.name, vals: [] });
       byAcc.get(s.acc).vals.push(imp);
     });
@@ -524,13 +525,13 @@ function compare(sap) {
   sap.orders.forEach((s) => {
     const o = em.get(s.doc);
     if (!o) { onlySap.push(s); return; }
-    const m = new Map(), netF = (1 - (o.discountRate || 0) / 100) / 1.14;
+    const m = new Map(), netF = (1 - (o.discountRate || 0) / 100) / NET_DIV;
     (o.items || []).forEach((it) => { const p = prods.get(it.productId); const k = norm(p && p.sku) || ('؟' + it.productId); const x = m.get(k) || { qty: 0, val: 0, name: p ? p.name : '' }; x.qty += it.qty; x.val += it.qty * it.unitPrice * netF; m.set(k, x); });
     const keys = new Set([...m.keys(), ...s.lines.keys()]);
     keys.forEach((k) => { const a = s.lines.get(k), b = m.get(k); const sq = a ? a.qty : 0, eq = b ? b.qty : 0; if (sq !== eq) qtyDiff.push({ doc: s.doc, cust: (custs.get(o.customerId) || {}).name || s.name, mat: k, desc: (a && a.desc) || (b && b.name) || '', sq, eq }); });
     const gross = (o.items || []).reduce((q, it) => q + it.qty * it.unitPrice, 0);
     const ev = gross * netF; // قيمة البرنامج صافي زي الساب: ÷1.14 × (1 − خصم الأوردر)
-    const implied = gross > 0 ? Math.round((1 - (s.val * 1.14) / gross) * 1000) / 10 : null; // الخصم اللي الساب طبّقه فعلًا
+    const implied = gross > 0 ? Math.round((1 - (s.val * NET_DIV) / gross) * 1000) / 10 : null; // الخصم اللي الساب طبّقه فعلًا
     if (Math.abs(ev - s.val) > 1) valDiff.push({ doc: s.doc, cust: (custs.get(o.customerId) || {}).name || s.name, sv: s.val, ev, ratio: ev ? s.val / ev : 0, disc: o.discountRate || 0, implied });
   });
   em.forEach((o, no) => { if (!sap.orders.has(no)) onlyErp.push({ o, cust: (custs.get(o.customerId) || {}).name || '', no }); });
@@ -574,7 +575,7 @@ import { readXlsx } from './xlsx-reader.js';
 import { buildXlsxMulti } from './xlsx-writer.js';
 initStorage();
 const $ = (id) => document.getElementById(id);
-const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
+import { fmt2 as fmt } from './erp-constants.js?v=r1';
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 let SOA = null, SOA_PARSED = null, SOA_ITEMS = [], soaFilter = 'diff';
 $('soaFrom').value = '2026-01-01';
@@ -670,7 +671,7 @@ function applySoa() {
   downloadBackup();
   const res = applySoaSync(items);
   alert(`تم \nحركات اتضافت: ${res.added}\nتسوية رصيد افتتاحي: ${res.openingAdjusted}\nأرقام فواتير اتربطت: ${res.linked}` + (res.skipped.length ? `\n اتخطّت:\n${res.skipped.slice(0, 8).join('\n')}` : ''));
-  refresh(); runSoa();
+  runSoa(); location.reload(); // الأرصدة في التابات التانية بتتحسب من جديد بعد التطبيق
 }
 </script>
 </body>

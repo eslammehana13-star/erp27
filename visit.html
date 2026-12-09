@@ -60,7 +60,7 @@
   <a href="visit.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5 13 13l-4.5 2.5L11 11z"/></svg> زيارة تاجر</a>
 </nav>
 <div data-tabbed>
-<section data-tab="الأساسي">
+<section data-tab="زيارة تاجر">
 
 
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5 13 13l-4.5 2.5L11 11z"/></svg> زيارة تاجر</h1>
@@ -195,7 +195,7 @@ import { FU_STATUS, listFollowups, dealerSummary, summaryLine, openFollowupDialo
 
 initStorage();
 const $ = (id) => document.getElementById(id);
-const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
+import { fmt2 as fmt } from './erp-constants.js?v=r1';
 const dayOf = (d) => String(d || '').slice(0, 10);
 const STATUS_LABEL = { unconfirmed: 'غير مؤكد', confirmed: 'مؤكد', release: 'Release', delivered: 'متسلّم' };
 const today = localToday();

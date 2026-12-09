@@ -12,6 +12,7 @@ import { FAMILY_MAP } from './family-map.js?v=r1';
 export const LS_KEY = 'erp_sap_sellout'; // نفس STORAGE_KEYS.SAP_SELLOUT — متسجل في النسخة الاحتياطية
 export const UNMAPPED = 'غير مصنف';
 import { MONTHS } from './erp-constants.js';
+import { saveStoredObject } from './erp-data-layer.js?v=r1';
 
 const norm = (h) => String(h == null ? '' : h).trim().toLowerCase().replace(/\s+/g, ' ');
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -300,7 +301,7 @@ export function sheetMatrix(m) {
 export function saveSellout(m) {
   try {
     const st = { ...(m.stored || {}), mapHash: mapFingerprint() };
-    localStorage.setItem(LS_KEY, JSON.stringify(st));
+    saveStoredObject(LS_KEY, st);          // من خلال الطبقة: الميتا والكاش بيتحدّثوا مع الحفظ
     if (m.stored) m.stored.mapHash = st.mapHash;
     return true;
   } catch (e) { return false; }

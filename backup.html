@@ -4,131 +4,86 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>النسخة الاحتياطية والرجوع</title>
-<style>
-  :root { --bg:#F4F5F6; --card:#fff; --text:#1B1F23; --muted:#5F6A73; --primary:#111; --danger:#C8102E; --ok:#1B8A5A; --border:#DDE1E4; --warn:#7A5A19; }
-  * { box-sizing: border-box; }
-  body { font-family: 'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
-  h1 { font-size: 22px; margin: 0 0 6px; }
-  h2 { font-size: 16px; margin: 0 0 8px; }
-  .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); }
-  .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-  .kpi { border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; flex: 1; min-width: 140px; }
-  .kpi .label { font-size: 12px; color: var(--muted); } .kpi .value { font-size: 20px; font-weight: 700; }
-  button { font-family: inherit; padding: 9px 16px; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; background: var(--primary); color: #fff; }
-  button.secondary { background: #EEF0F2; color: var(--text); }
-  button.danger { background: var(--danger); }
-  .muted { color: var(--muted); font-size: 13px; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .warnbox { background:#FFFBF0; border:1px solid #EBD6A6; color:#5A4416; border-radius:10px; padding:10px 12px; font-size:13px; }
-  .okbox { background:#F1FAF5; border:1px solid #BFE3D1; color:#14532D; border-radius:10px; padding:10px 12px; font-size:13px; }
-  table { width:100%; border-collapse: collapse; font-size:13.5px; margin-top:8px; }
-  th, td { padding:6px 8px; text-align:right; border-bottom:1px solid var(--border); }
-</style>
-
 <link rel="stylesheet" href="theme.css?v=r1">
 <script src="theme.js?v=r1"></script>
 </head>
 <body>
-<nav><a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="backup.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11l3.5 3.5V19.5H5z"/><path d="M8 4.5v5h7v-5"/><path d="M8 19.5v-5h8v5"/></svg> النسخة الاحتياطية</a></nav>
-
-<h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11l3.5 3.5V19.5H5z"/><path d="M8 4.5v5h7v-5"/><path d="M8 19.5v-5h8v5"/></svg> النسخة الاحتياطية والرجوع</h1>
-<p class="muted">قبل التحديث، البرنامج أخد نسخة من بياناتك تلقائيًا. من هنا تقدر ترجّعها زي ما كانت بالظبط، أو ترجع للنسخة القديمة من البرنامج.</p>
-
-<div id="state"></div>
+<nav></nav>
+<h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg> النسخة الاحتياطية والرجوع</h1>
 
 <div class="card">
-  <h2>1) استعادة بيانات ما قبل التحديث</h2>
-  <div class="warnbox" id="restoreWarn">الاستعادة بترجّع كل بيانات البرنامج (عملاء، فواتير، مخزون، عروض، شيكات، تارجتات) للحظة ما قبل التحديث. أي شغل اتعمل بعد كده هيضيع.</div>
+  <h2>نسخة احتياطية كاملة</h2>
+  <p class="muted">النسخة بتاخد كل بيانات البرنامج في ملف JSON واحد: العملاء، الأصناف، الفواتير، المرتجعات، التحصيلات، الشيكات، مخزون التجار، سيل أوت الساب، قايمة الأسعار وتاريخها، تاريخ المبيعات، والإعدادات. الاستعادة بترجّع الملف زي ما هو بالظبط (استبدال كامل، مش دمج)، ولو أي كتابة فشلت (المساحة ممتلئة) البيانات بترجع زي ما كانت ومفيش نص استعادة.</p>
   <div class="row" style="margin-top:10px;">
-    <button type="button" class="danger" id="btnRestore"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a6.5 6.5 0 0 1 0 13H8"/></svg> استعادة النسخة الاحتياطية</button>
-    <button type="button" class="secondary" id="btnDownload"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> نزّل النسخة كملف (احتياطي إضافي)</button>
+    <button type="button" id="btnDownload"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> تنزيل نسخة احتياطية</button>
+    <button type="button" class="secondary" id="btnPick"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17V4"/><path d="M6.5 9.5 12 4l5.5 5.5"/><path d="M4 20h16"/></svg> استعادة من ملف</button>
+    <input type="file" id="file" accept=".json,application/json" style="display:none">
     <span class="muted" id="msg"></span>
   </div>
+  <p class="muted" id="last" style="margin:10px 0 0"></p>
 </div>
 
 <div class="card">
-  <h2>2) الرجوع للنسخة القديمة من البرنامج</h2>
+  <h2>اللي في بياناتك دلوقتي</h2>
+  <div class="kpis" id="kpis"></div>
+  <div id="table"></div>
+  <p class="muted" style="margin-top:8px;">ده اللي هيتحفظ في الملف لو دوست «تنزيل نسخة احتياطية».</p>
 </div>
 
-<div class="card">
-  <h2>اللي في النسخة الاحتياطية</h2>
-  <div class="kpis" id="bkKpis"></div>
-  <div id="bkTable"></div>
-</div>
+<script type="module">
+import { initStorage, exportAllData, downloadBackup, importBackup, getDaysSinceLastBackup } from './erp-data-layer.js?v=r1';
 
-<script>
-const STAMP = '20261206';
-const MARK = 'erp_backup_preupdate_' + STAMP + '_at';
-const PRE = 'erp_backup_preupdate_' + STAMP + '_';
+initStorage();
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (Number(n) || 0).toLocaleString('en-US');
 const LABEL = {
-  erp_customers: 'عملاء', erp_products: 'أصناف', erp_sales_orders: 'فواتير',
-  erp_dealer_stock: 'مخزون التجار', erp_stock_status_log: 'ملفات ATP', erp_checks: 'شيكات',
-  erp_receipts: 'تحصيلات', erp_sellout: 'سيل أوت', erp_settings: 'إعدادات', erp_dealer_targets: 'تارجتات'
+  erp_customers: 'عملاء', erp_products: 'أصناف', erp_sales_orders: 'فواتير', erp_returns: 'مرتجعات',
+  erp_receipts: 'تحصيلات', erp_checks: 'شيكات', erp_dealer_stock: 'مخزون التجار', erp_stock_status_log: 'ملفات ATP',
+  erp_sap_sellout: 'سيل أوت الساب', erp_audit_log: 'سجل التدقيق', erp_visit_notes: 'ملاحظات الزيارات',
+  erp_balance_history: 'أرصدة البداية', erp_settings: 'الإعدادات (قايمة الأسعار وتاريخها وتاريخ المبيعات جواها)',
 };
 
-function backupKeys() {
-  const out = [];
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (k && k.indexOf(PRE) === 0 && k !== MARK) out.push(k);
-  }
-  return out.sort();
+function countOf(v) {
+  if (Array.isArray(v)) return v.length;
+  if (v && typeof v === 'object') return Object.keys(v).length;
+  return v === undefined || v === null ? 0 : 1;
 }
 
 function render() {
-  const mark = localStorage.getItem(MARK);
-  const keys = backupKeys();
-  if (!mark) {
-    $('state').innerHTML = '<div class="warnbox">مفيش نسخة احتياطية مسجّلة على الجهاز ده. لو دي أول مرة تفتح النسخة الجديدة، النسخة بتتاخد تلقائي أول تحميل.</div>';
-    $('btnRestore').disabled = true;
-    return;
-  }
-  const count = Number(localStorage.getItem(PRE + 'count') || keys.length) || keys.length;
-  $('state').innerHTML = `<div class="okbox"><i class="ic" data-ic="check"></i> نسخة احتياطية موجودة — اتاخدت في ${new Date(mark).toLocaleString('en-GB')} · ${fmt(count)} مجموعة بيانات.</div>`;
-  const rows = keys.filter((k) => k !== PRE + 'count').map((k) => {
-    const orig = k.slice(PRE.length);
-    let n = '';
-    try { const v = JSON.parse(localStorage.getItem(k)); n = Array.isArray(v) ? v.length : (v && typeof v === 'object' ? Object.keys(v).length : ''); } catch (e) {}
-    return `<tr><td>${LABEL[orig] || orig}</td><td dir="ltr" class="muted">${orig}</td><td>${n === '' ? '' : fmt(n)}</td></tr>`;
-  }).join('');
-  $('bkTable').innerHTML = `<table><thead><tr><th>النوع</th><th>المفتاح</th><th>عدد</th></tr></thead><tbody>${rows}</tbody></table>`;
-  $('bkKpis').innerHTML = `<div class="kpi"><div class="label">وقت النسخة</div><div class="value" style="font-size:15px;">${new Date(mark).toLocaleString('en-GB')}</div></div>
-    <div class="kpi"><div class="label">عدد المجموعات</div><div class="value">${fmt(count)}</div></div>`;
+  const d = exportAllData();
+  const rows = Object.keys(d).filter((k) => k.startsWith('erp_')).sort()
+    .map((k) => `<tr><td>${LABEL[k] || k}</td><td dir="ltr" class="muted">${k}</td><td>${fmt(countOf(d[k]))}</td></tr>`).join('');
+  $('table').innerHTML = `<table><thead><tr><th>النوع</th><th>المفتاح</th><th>العدد</th></tr></thead><tbody>${rows}</tbody></table>`;
+  const keys = Object.keys(d).filter((k) => k.startsWith('erp_')).length;
+  const last = getDaysSinceLastBackup();
+  $('kpis').innerHTML = `<div class="kpi"><div class="label">عدد المجموعات</div><div class="value">${fmt(keys)}</div></div>
+    <div class="kpi"><div class="label">آخر نسخة احتياطية</div><div class="value" style="font-size:15px;">${last === null ? 'مفيش نسخة مسجّلة' : (last === 0 ? 'النهاردة' : `من ${last} يوم`)}</div></div>`;
+  $('last').textContent = last === null ? 'مافيش نسخة احتياطية مسجّلة على الجهاز ده لحد الآن.' : `آخر نسخة احتياطية: ${last === 0 ? 'النهاردة' : `من ${last} يوم`}.`;
 }
 
 $('btnDownload').addEventListener('click', () => {
-  const dump = { takenAt: localStorage.getItem(MARK), stamp: STAMP, data: {} };
-  backupKeys().forEach((k) => { if (k !== PRE + 'count') dump.data[k.slice(PRE.length)] = localStorage.getItem(k); });
-  const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'erp-backup-preupdate-' + STAMP + '.json';
-  a.click();
-  URL.revokeObjectURL(a.href);
+  try { downloadBackup(); $('msg').textContent = 'اتنزلت النسخة الاحتياطية.'; render(); }
+  catch (e) { $('msg').textContent = 'تعذّر تنزيل النسخة: ' + e.message; }
 });
 
-$('btnRestore').addEventListener('click', () => {
-  if (!localStorage.getItem(MARK)) return;
-  if (!confirm('استعادة النسخة الاحتياطية؟ كل الشغل اللي اتعمل بعد التحديث هيضيع، والبيانات هترجع زي لحظة ما قبل التحديث.')) return;
-  const keys = backupKeys().filter((k) => k !== PRE + 'count');
-  // امسح الحالي (مفاتيح البرنامج فقط) وبعدين رجّع النسخة
-  const current = [];
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (k && k.indexOf('erp_') === 0 && k.indexOf('erp_backup_') !== 0) current.push(k);
-  }
-  current.forEach((k) => localStorage.removeItem(k));
-  let n = 0;
-  keys.forEach((k) => {
-    const v = localStorage.getItem(k);
-    if (v === null) return;
-    localStorage.setItem(k.slice(PRE.length), v);
-    n++;
-  });
-  $('msg').textContent = 'اترجعت ' + n + ' مجموعة  الصفحة هتعيد التحميل.';
-  setTimeout(() => location.href = 'index.html', 1200);
+$('btnPick').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data;
+    try { data = JSON.parse(reader.result); }
+    catch (err) { $('msg').textContent = 'الملف مش JSON صالح.'; e.target.value = ''; return; }
+    try {
+      if (importBackup(data) === true) {
+        $('msg').textContent = 'تمت الاستعادة. الصفحة هتعيد التحميل.';
+        setTimeout(() => location.reload(), 900);
+      } else { $('msg').textContent = 'اتلغت الاستعادة.'; }
+    } catch (err) { $('msg').textContent = err.message || 'الاستعادة فشلت.'; }
+    e.target.value = '';
+  };
+  reader.readAsText(f);
 });
 
 render();

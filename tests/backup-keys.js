@@ -1,4 +1,5 @@
-// النسخة الاحتياطية: كل مفاتيح البيانات لازم تكون داخلة فيها (كان erp_sap_sellout وقايمة الأسعار وتاريخ المبيعات بره)
+// النسخة الاحتياطية: لازم تاخد erp_settings نفسه (قايمة الأسعار وتاريخها وتاريخ المبيعات جواه)
+// وسيل أوت الساب ككائن، والاستعادة تبقى استبدال مش دمج، ولو الكتابة فشلت ترجّع كل حاجة زي ما كانت.
 const pp = require('/tmp/pp/node_modules/puppeteer-core');
 const BASE = process.env.BASE || 'http://127.0.0.1:8801';
 let pass = 0, fail = 0;
@@ -9,51 +10,86 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok  ', m); } else { fail+
   const p = await b.newPage();
   await p.goto(BASE + '/index.html', { waitUntil: 'networkidle2' });
   const res = await p.evaluate(async () => {
-    localStorage.clear();
-    localStorage.setItem('erp_customers', JSON.stringify([{ id: 'c1', name: 'تاجر', code: '8200100014' }]));
-    localStorage.setItem('erp_sap_sellout', JSON.stringify({ rows: [{ cc: '8200100014', code: 'AAA1', qty: 5 }], importedAt: '2026-12-09' }));
-    localStorage.setItem('erp_price_list', JSON.stringify({ listDate: '2026-12-01', models: [{ code: 'AAA1', price: 12999 }] }));
-    localStorage.setItem('erp_sales_history', JSON.stringify({ dealerMonth: { '8200100014|2026-11': 10 }, importedAt: '2026-12-01' }));
-    localStorage.setItem('erp_forecast_submitted', JSON.stringify({ 'AAA1|2026-12': 40 }));
-    const m = await import('./erp-data-layer.js?cb=' + Math.random());
-    m.initStorage();
     const out = {};
-    out.emptyObjectKeysCreated = ['erp_price_list_x'].concat([]).length && false; // placeholder
-    out.sapSelloutExported = null;
-    const dump = m.exportAllData();
-    out.keysInDump = Object.keys(dump).filter((k) => k.startsWith('erp_')).sort();
-    out.sapSellout = dump['erp_sap_sellout'];
-    out.priceList = dump['erp_price_list'];
-    out.salesHistory = dump['erp_sales_history'];
-    out.forecast = dump['erp_forecast_submitted'];
-    // استعادة على بيانات فاضية
-    localStorage.clear();
+    const m = await import('./erp-data-layer.js?cb=' + Math.random());
     window.confirm = () => true;
-    const done = m.importBackup(JSON.parse(JSON.stringify(dump)));
-    out.imported = done;
-    out.afterSapSellout = JSON.parse(localStorage.getItem('erp_sap_sellout') || 'null');
-    out.afterPriceList = JSON.parse(localStorage.getItem('erp_price_list') || 'null');
-    out.afterSalesHistory = JSON.parse(localStorage.getItem('erp_sales_history') || 'null');
-    out.afterForecast = JSON.parse(localStorage.getItem('erp_forecast_submitted') || 'null');
-    // مفاتيح مش موجودة مايتعملش لها صفوف فاضية
+
+    // 1) بيانات حقيقية بالشكل اللي البرنامج بيكتبه: قايمة الأسعار وتاريخها وتاريخ المبيعات جوه erp_settings
     localStorage.clear();
     m.initStorage();
-    out.createdKeys = Object.keys(localStorage).filter((k) => k.startsWith('erp_')).sort();
+    m.setSetting('erp_price_list', { listDate: '2026-12-01', models: [{ code: 'AAA1', price: 12999 }] });
+    m.setSetting('erp_price_history', { models: { AAA1: [{ d: '2026-12-01', p: 12999 }] } });
+    m.setSetting('erp_sales_history', { dealerMonth: { '8200100014|2026-11': 10 }, importedAt: '2026-12-01' });
+    localStorage.setItem('erp_sap_sellout', JSON.stringify({ rows: [{ cc: '8200100014', code: 'AAA1', qty: 5 }], importedAt: '2026-12-09' }));
+    localStorage.setItem('erp_customers', JSON.stringify([{ id: 'c1', name: 'تاجر', code: '8200100014' }]));
+
+    const dump = m.exportAllData();
+    out.dumpKeys = Object.keys(dump).filter((k) => k.startsWith('erp_')).sort();
+    out.settingsIsObject = dump.erp_settings && !Array.isArray(dump.erp_settings);
+    out.priceListInSettings = !!(dump.erp_settings && dump.erp_settings.erp_price_list);
+    out.priceHistoryInSettings = !!(dump.erp_settings && dump.erp_settings.erp_price_history);
+    out.salesHistoryInSettings = !!(dump.erp_settings && dump.erp_settings.erp_sales_history);
+    out.sapSelloutIsObject = dump.erp_sap_sellout && !Array.isArray(dump.erp_sap_sellout) && dump.erp_sap_sellout.rows.length === 1;
+    out.noVirtualKeys = !('erp_price_list' in dump) && !('erp_price_history' in dump) && !('erp_sales_history' in dump);
+    out.noForecastKey = !('erp_forecast_submitted' in dump);
+
+    // 2) initStorage ما بيعملش صف فاضي لسيل أوت الساب
+    localStorage.clear();
+    m.initStorage();
+    out.sapSelloutNotFaked = localStorage.getItem('erp_sap_sellout') === null;
+
+    // 3) استعادة على بيانات فاضية: كل حاجة ترجع
+    localStorage.clear();
+    out.imported = m.importBackup(JSON.parse(JSON.stringify(dump)));
+    out.afterPriceList = (JSON.parse(localStorage.getItem('erp_settings') || '{}').erp_price_list || {}).listDate || null;
+    out.afterSapSellout = (JSON.parse(localStorage.getItem('erp_sap_sellout') || 'null') || {}).rows || null;
+    out.afterCustomers = (JSON.parse(localStorage.getItem('erp_customers') || '[]')).length;
+
+    // 4) استبدال مش دمج: جدول موجود عندي ومش في النسخة بيتشال
+    localStorage.setItem('erp_checks', JSON.stringify([{ id: 'x', amount: 5 }]));
+    m.importBackup(JSON.parse(JSON.stringify(dump)));
+    out.merged = JSON.parse(localStorage.getItem('erp_checks') || '[]').length; // لازم يرجع زي النسخة (فاضي) مش يخلط
+
+    // 5) فشل الكتابة (مساحة ممتلئة): ترجّع كل حاجة زي ما كانت وترمي خطأ
+    const before = localStorage.getItem('erp_customers');
+    const orig = Storage.prototype.setItem;
+    let calls = 0;
+    Storage.prototype.setItem = function (k, v) {
+      calls++;
+      if (k === 'erp_sap_sellout') throw new Error('QuotaExceededError');
+      return orig.call(this, k, v);
+    };
+    let threw = false;
+    try { m.importBackup(JSON.parse(JSON.stringify(dump))); } catch (e) { threw = true; }
+    Storage.prototype.setItem = orig;
+    out.atomicThrew = threw;
+    out.atomicCustomersIntact = localStorage.getItem('erp_customers') === before;
+    out.atomicNoPartialSap = localStorage.getItem('erp_sap_sellout') === null || !!JSON.parse(localStorage.getItem('erp_sap_sellout')).rows;
+
+    // 6) نسخة غلط ما تتقبلش
+    let bad = false;
+    try { m.importBackup({ hello: 1 }); } catch (e) { bad = true; }
+    out.rejectsJunk = bad;
     return out;
   });
-  ok(res.keysInDump.includes('erp_sap_sellout'), 'سيل أوت الساب داخل في النسخة الاحتياطية');
-  ok(res.keysInDump.includes('erp_price_list') && res.keysInDump.includes('erp_price_history'), 'قايمة الأسعار وتاريخ الأسعار داخلين');
-  ok(res.keysInDump.includes('erp_sales_history'), 'تاريخ المبيعات داخل');
-  ok(res.keysInDump.includes('erp_forecast_submitted'), 'التوقعات داخلّة');
-  ok(res.sapSellout && res.sapSellout.rows && res.sapSellout.rows.length === 1, 'سيل أوت الساب بيتصدّر بمحتواه مش فاضي');
-  ok(res.priceList && res.priceList.models && res.priceList.models.length === 1, 'قايمة الأسعار بتتصدّر بمحتواها');
-  ok(res.imported === true, 'الاستعادة اتنفذت');
-  ok(res.afterSapSellout && res.afterSapSellout.rows.length === 1, 'سيل أوت الساب رجع بعد الاستعادة');
-  ok(res.afterPriceList && res.afterPriceList.listDate === '2026-12-01', 'قايمة الأسعار رجعت بعد الاستعادة');
-  ok(res.afterSalesHistory && res.afterSalesHistory.importedAt === '2026-12-01', 'تاريخ المبيعات رجع بعد الاستعادة');
-  ok(res.afterForecast && res.afterForecast['AAA1|2026-12'] === 40, 'التوقعات رجعت بعد الاستعادة');
-  ok(!res.createdKeys.includes('erp_price_list') && !res.createdKeys.includes('erp_sales_history'), 'مفيش صفوف فاضية بتتعمل لمفاتيح القوايم/التاريخ: ' + res.createdKeys.join(','));
-  ok(!res.createdKeys.includes('erp_sales_reps') && !res.createdKeys.includes('erp_targets'), 'الجدولين الفاضيين REPS/TARGETS اتشالوا');
+
+  ok(res.settingsIsObject, 'erp_settings بيتصدّر ككائن');
+  ok(res.priceListInSettings, 'قايمة الأسعار جوه erp_settings في النسخة');
+  ok(res.priceHistoryInSettings, 'تاريخ الأسعار جوه erp_settings');
+  ok(res.salesHistoryInSettings, 'تاريخ المبيعات جوه erp_settings');
+  ok(res.sapSelloutIsObject, 'سيل أوت الساب بيتصدّر ككائن مش []');
+  ok(res.noVirtualKeys, 'مفيش مفاتيح وهمية فاضية في النسخة');
+  ok(res.noForecastKey, 'مفيش مفتاح توقعات غير مستخدم');
+  ok(res.sapSelloutNotFaked, 'initStorage ما بيكتبش [] في سيل أوت الساب');
+  ok(res.imported === true, 'الاستعادة رجعت true');
+  ok(res.afterPriceList === '2026-12-01', 'قايمة الأسعار رجعت');
+  ok(res.afterSapSellout && res.afterSapSellout.length === 1, 'سيل أوت الساب رجع');
+  ok(res.afterCustomers === 1, 'العملاء رجعوا');
+  ok(res.merged === 0, 'الاستعادة استبدال مش دمج (جدول مش في النسخة بيرجع فاضي)');
+  ok(res.atomicThrew, 'فشل الكتابة بيرمي خطأ مش نجاح كاذب');
+  ok(res.atomicCustomersIntact, 'بعد الفشل البيانات القديمة زي ما كانت');
+  ok(res.rejectsJunk, 'ملف مش نسخة احتياطية بيترفض');
+
   console.log(`\n${pass} passed, ${fail} failed`);
   await b.close();
   process.exit(fail ? 1 : 0);

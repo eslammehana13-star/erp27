@@ -42,7 +42,7 @@
 <body>
 <nav><a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="targets.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg> نسبة التحقيق</a></nav>
 <div data-tabbed>
-<section data-tab="الأساسي">
+<section data-tab="التارجت">
 
 
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg> نسبة التحقيق</h1>
@@ -203,7 +203,7 @@ import {
 initStorage();
 const $ = (id) => document.getElementById(id);
 const TYPE = (k) => KPI_TYPES.find((t) => t.key === k) || KPI_TYPES[0];
-const VAT = 14;
+import { VAT_PCT as VAT } from './erp-constants.js?v=r1';
 let ED = [], WSG = [];
 
 function currentPeriod() { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`; }
@@ -355,7 +355,7 @@ import { buildXlsxMulti } from './xlsx-writer.js';
 import { NET, supplyMap, buildDealerReport } from './dealer-targets.js';
 initStorage();
 
-const MONTHS = ['يناير', 'فبراير', 'مارس', 'إبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+import { MONTHS } from './erp-constants.js?v=r1';
 const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const pct = (n) => (n === null || n === undefined ? '-' : `${n}%`);
 const $ = (id) => document.getElementById(id);

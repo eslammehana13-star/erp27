@@ -815,14 +815,24 @@ if (location.protocol === 'file:') {
           tabs.forEach((x, k) => { x.style.display = k === i ? '' : 'none'; });
           bar.querySelectorAll('.page-tab').forEach((x, k) => x.classList.toggle('active', k === i));
           if (location.hash.slice(1) !== sec.id && sec.id) history.replaceState(null, '', '#' + sec.id);
+          // أي صفحة فيها رسم جوه تاب مخفي تسمع الحدث ده وترسم تاني لما التاب يفتح
+          window.dispatchEvent(new CustomEvent('erp:tabshown', { detail: { id: sec.id, index: i } }));
+          window.dispatchEvent(new Event('resize'));
         });
         bar.appendChild(b);
       });
       box.insertBefore(bar, box.firstChild);
       tabs.forEach((x, k) => { x.style.display = k === 0 ? '' : 'none'; });
       // فتح تاب معيّن من اللينك (#id)
-      const want = location.hash.slice(1);
-      if (want) { const idx = tabs.findIndex((x) => x.id === want); if (idx > 0) bar.querySelectorAll('.page-tab')[idx].click(); }
+      const openHash = () => {
+        const want = location.hash.slice(1);
+        if (!want) return;
+        const idx = tabs.findIndex((x) => x.id === want);
+        if (idx >= 0) bar.querySelectorAll('.page-tab')[idx].click();
+      };
+      openHash();
+      // اللينكات جوه الصفحة والتقدّم/الرجوع بيغيّروا الـhash — التاب لازم يتبع
+      window.addEventListener('hashchange', openHash);
     });
   });
 })();

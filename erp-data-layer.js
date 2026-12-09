@@ -44,7 +44,6 @@ const STORAGE_KEYS = {
   PRICE_LIST: 'erp_price_list', // قايمة الأسعار السارية + الموديلات
   PRICE_HISTORY: 'erp_price_history', // تاريخ سعر كل موديل
   SALES_HISTORY: 'erp_sales_history', // تاريخ المبيعات المجمّع (عميل/موديل/شهر)
-  FORECAST: 'erp_forecast_submitted', // التوقعات اللي إسلام بيدخلها بنفسه
   SETTINGS: 'erp_settings',
   META: 'erp_meta', // آخر تحديث، رقم النسخة، إلخ
 };
@@ -203,7 +202,11 @@ function deleteRecord(key, id) {
 }
 
 /** المفاتيح اللي شكلها كائن مش جدول — مش بنعملها صفوف فاضية، بتفضل غير موجودة لحد ما تتكتب فعلاً */
-const OBJECT_KEYS = new Set([STORAGE_KEYS.SETTINGS, STORAGE_KEYS.META, STORAGE_KEYS.PRICE_LIST, STORAGE_KEYS.PRICE_HISTORY, STORAGE_KEYS.SALES_HISTORY, STORAGE_KEYS.FORECAST]);
+const OBJECT_KEYS = new Set([STORAGE_KEYS.SETTINGS, STORAGE_KEYS.META, STORAGE_KEYS.SAP_SELLOUT, STORAGE_KEYS.PRICE_LIST, STORAGE_KEYS.PRICE_HISTORY, STORAGE_KEYS.SALES_HISTORY]);
+/** مفاتيح مالهاش وجود لوحدها في localStorage — بياناتها جوه erp_settings (قايمة الأسعار/تاريخها/تاريخ المبيعات) */
+const VIRTUAL_KEYS = new Set([STORAGE_KEYS.PRICE_LIST, STORAGE_KEYS.PRICE_HISTORY, STORAGE_KEYS.SALES_HISTORY]);
+/** المفاتيح اللي بتتصدّر وتترجّع في النسخة الاحتياطية */
+function backupKeys() { return Object.values(STORAGE_KEYS).filter((k) => !VIRTUAL_KEYS.has(k)); }
 
 function initStorage() {
   Object.values(STORAGE_KEYS).forEach((key) => {
@@ -2585,6 +2588,8 @@ function getSalesLines({ basis = 'delivery', includeReturns = true, vatRate = 0 
       itemStatus: it.status || 'unconfirmed', historical: false, promo: false, deferred: !!o.deferred,
     };
   };
+  const retsByOrder = new Map();
+  if (includeReturns) validReturns().forEach((r) => { const a = retsByOrder.get(r.orderId) || []; a.push(r); retsByOrder.set(r.orderId, a); });
   const lines = [];
   orders.forEach((o) => {
     const c = cMap.get(o.customerId), f = 1 - (o.discountRate || 0) / 100;
@@ -2601,7 +2606,7 @@ function getSalesLines({ basis = 'delivery', includeReturns = true, vatRate = 0 
       lines.push(l);
     });
     if (!includeReturns) return;
-    const rets = validReturns().filter((r) => r.orderId === o.id);
+    const rets = retsByOrder.get(o.id) || [];
     rets.forEach((r) => r.items.forEach((ri) => {
       // في أساس التسليم: المرتجع بيتحسب للأصناف اللي اتسلّمت بس. في أساس الأوردر: كل المرتجعات.
       if (basis === 'delivery' && !delivered.has(`${o.id}|${ri.productId}`)) return;
@@ -4310,9 +4315,11 @@ function getDealerSellThrough(customerId, { from = '', to = '' } = {}) {
 // ------------------------------------------------------------
 
 function exportAllData() {
-  const dump = {};
-  Object.values(STORAGE_KEYS).forEach((key) => {
-    dump[key] = getAll(key);
+  const dump = { _format: 2 };
+  backupKeys().forEach((key) => {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return;                 // مفيش بيانات: ما نكتبش صف فاضي مضلل
+    dump[key] = getAll(key);                  // المصفوفات والكائنات (زي الإعدادات وسيل أوت الساب) زي ما هي
   });
   dump.exportedAt = new Date().toISOString();
   return dump;
@@ -4337,18 +4344,56 @@ function getDaysSinceLastBackup() {
   return Math.floor((Date.now() - new Date(last).getTime()) / (1000 * 60 * 60 * 24));
 }
 
+/** حفظ كائن كامل من خلال الطبقة (الميتا والكاش يتحدّثوا معاه) — للحاجات اللي بتتحفظ كائن زي سيل أوت الساب */
+function saveStoredObject(key, obj) {
+  if (!OBJECT_KEYS.has(key)) throw new Error('مفتاح مش كائن: ' + key);
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('القيمة لازم تكون كائن');
+  if (!saveAll(key, obj)) throw new Error('تعذّر الحفظ — المساحة ممتلئة على الأرجح');
+  return true;
+}
+
 function importBackup(jsonData) {
-  const known = jsonData && typeof jsonData === 'object' ? Object.keys(jsonData).filter((k) => Object.values(STORAGE_KEYS).includes(k)) : [];
-  if (known.length === 0) throw new Error('invalid backup');
-  if (typeof confirm === 'function' && !confirm(' الاستعادة هتستبدل الجداول الموجودة في الملف ده بس (اللي مش موجود في الملف هيفضل زي ما هو). هنعمل نسخة احتياطية من وضعك الحالي أول قبل ما نبدأ، احتياطاً. متأكد إنك عايز تكمل؟')) return false;
-  downloadBackup(); // نسخة أمان تلقائية من الوضع الحالي قبل الاستبدال
-  Object.entries(jsonData).forEach(([key, value]) => {
-    if (Object.values(STORAGE_KEYS).includes(key)) {
-      saveAll(key, value);
+  if (!jsonData || typeof jsonData !== 'object' || Array.isArray(jsonData)) throw new Error('invalid backup');
+  const keys = backupKeys();
+  const incoming = keys.filter((k) => Object.prototype.hasOwnProperty.call(jsonData, k));
+  if (!incoming.length) throw new Error('invalid backup');
+
+  // 1) تحقق كامل قبل أي كتابة: كل قيمة لازم تتحوّل لـJSON، والإعدادات لازم تبقى كائن مش مصفوفة
+  const plan = [];
+  for (const k of incoming) {
+    const v = jsonData[k];
+    if (k === STORAGE_KEYS.SETTINGS && (v === null || typeof v !== 'object' || Array.isArray(v))) {
+      throw new Error('نسخة غير صالحة: الإعدادات مش كائن');
     }
-  });
-  migrateDeliveredOrders();
-  migrateCashLegacy();
+    if (v !== null && typeof v === 'object' && !Array.isArray(v) && !OBJECT_KEYS.has(k)) {
+      throw new Error(`نسخة غير صالحة: ${k} المفروض جدول مش كائن`);
+    }
+    let str;
+    try { str = JSON.stringify(v); } catch (e) { throw new Error(`نسخة غير صالحة: ${k}`); }
+    if (str === undefined) throw new Error(`نسخة غير صالحة: ${k}`);
+    plan.push([k, str]);
+  }
+
+  if (typeof confirm === 'function' && !confirm(' الاستعادة هتستبدل بيانات البرنامج كلها باللي في الملف (أي حاجة مش في الملف هتتشال). هنعمل نسخة احتياطية من وضعك الحالي أول، احتياطاً. متأكد إنك عايز تكمل؟')) return false;
+  downloadBackup(); // نسخة أمان من الوضع الحالي قبل الاستبدال
+
+  // 2) كتابة ذرّية: نحفظ القديم، ونكتب، ولو أي كتابة فشلت (مساحة) نرجّع كل حاجة زي ما كانت
+  const before = new Map();
+  keys.forEach((k) => before.set(k, localStorage.getItem(k)));
+  const rollback = () => {
+    before.forEach((v, k) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* تجاهل */ } });
+    _readCache.clear();
+  };
+  try {
+    plan.forEach(([k, str]) => localStorage.setItem(k, str));
+    // استبدال مش دمج: أي جدول مش موجود في الملف بيتشال عشان ما يحصلش خلط نسختين
+    keys.filter((k) => !incoming.includes(k)).forEach((k) => localStorage.removeItem(k));
+    _readCache.clear();
+  } catch (e) {
+    rollback();
+    throw new Error('الاستعادة فشلت (المساحة مش كافية؟) — البيانات رجعت زي ما كانت');
+  }
+  try { migrateDeliveredOrders(); migrateCashLegacy(); } catch (e) { console.error('migrate after restore', e); }
   return true;
 }
 
@@ -4635,13 +4680,17 @@ function isTradeDealer(code) { const list = getTradeDealers(); return !list.leng
 // عائلات الأصناف: خريطة الموديل ← العائلة، وتفصيل التاجر
 // ------------------------------------------------------------
 /** خريطة الموديل ← العائلة: المولّدة من قوايم الأسعار + أي استيراد قايمة جديد (بيتغلب عليها) */
+let _famMapCache = { raw: null, val: null };
 function getFamilyMap() {
+  const raw = localStorage.getItem(STORAGE_KEYS.SETTINGS) || '';
+  if (_famMapCache.raw === raw) return _famMapCache.val;
   const extra = getSetting('familyByModel', null);
   const out = {};
   if (extra && typeof extra === 'object') Object.keys(extra).forEach((k) => { if (extra[k]) out[k] = extra[k]; });
   // الخريطة المولّدة من قوايم الأسعار الحقيقية هي الحاكمة للموديلات اللي فيها،
   // عشان أي استيراد قديم اتسجل بعائلة غلط ما يفضلش ماسك الشاشة
   Object.keys(FAMILY_MAP).forEach((k) => { out[k] = FAMILY_MAP[k]; });
+  _famMapCache = { raw, val: out };
   return out;
 }
 /** بيسجل عائلات القايمة وقت الاستيراد، عشان العائلات تتحل من غير أي تصنيف يدوي */
@@ -4876,5 +4925,5 @@ export {
   importSellout, pullSellout, getSelloutEffective, getSelloutAnalysis, getDealerSellThrough, getSelloutDetail,
   getPromos, importPromos, deletePromo, getPromoPerformance,
   // نسخ احتياطي
-  exportAllData, downloadBackup, importBackup, getDaysSinceLastBackup,
+  exportAllData, downloadBackup, importBackup, saveStoredObject, getDaysSinceLastBackup,
 };

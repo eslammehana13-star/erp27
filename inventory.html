@@ -58,7 +58,7 @@
 <body>
 <nav><a href="index.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg> الرئيسية</a><a href="inventory.html" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z"/><path d="M4 7.5 12 11.5l8-4"/><path d="M12 11.5v9"/></svg> المخزون</a></nav>
 <div data-tabbed>
-<section data-tab="الأساسي">
+<section data-tab="المخزون">
 
 
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z"/><path d="M4 7.5 12 11.5l8-4"/><path d="M12 11.5v9"/></svg> المخزون</h1>
@@ -201,7 +201,7 @@ import { buildXlsxMulti } from './xlsx-writer.js';
 initStorage();
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (Math.round(Number(n) || 0)).toLocaleString('en-US');
-const NET = 1.14;
+import { NET_DIV as NET } from './erp-constants.js?v=r1';
 let ov = 'item', editingId = null;
 
 // ---------- العروض اليدوية القديمة: تتمسح بموافقتك (العروض بقت مجدولة من صفحة العروض) ----------
