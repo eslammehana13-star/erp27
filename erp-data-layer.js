@@ -3399,14 +3399,32 @@ function previewSapSync(text, { vatRate = 14, priceTolerancePct = 1, comparePric
         diffIds: [cu.id], items: [...sapAgg.values()].map((a) => ({ key: a.key, sku: a.material, desc: a.desc, localQty: null, sapQty: a.qty, localNet: null, sapNet: a.net, localState: null, sapState: a.state, diffIds: [] })) });
       return; }
 
-    // مفيش أوردر برقمه: دوّر على فاتورة ليك لنفس العميل ونفس الأصناف (يمكن رقمها ناقص أو غلط)
+    // مفيش أوردر برقمه: دوّر على فاتورة ليك لنفس العميل (يمكن رقمها ناقص أو غلط).
+    // قاعدة واحدة للربط — من غيرها بيتعمل نسخة تانية والأوردر الأصلي بيفضل مكانه (مبيعات وأرصدة مرتين).
+    // الشروط كلها لازم تتحقق: نفس العميل · الأوردر من غير رقم طلبية خالص · التاريخ في حدود ٣٠ يوم ·
+    // أكتر من نص الأصناف مشتركة · كمية كل صنف مشترك هي هي · الأصناف المشتركة تمثّل نص قيمة كل طرف على الأقل ·
+    // مفيش غير مرشّح واحد · مستند الساب مش مرتجع (كمية سالبة).
+    let linkTier = '';
     if (!local) {
       const sapKeys = [...sapAgg.keys()].sort().join('|'), t0 = new Date(sd.date).getTime();
-      const pool = locals.filter((o) => !o.historicalImport && !claimed.has(o.id) && o.customerId === customer.id
-        && !docKeys.has(normDoc(o.orderNumber)) && Math.abs(new Date(o.date).getTime() - t0) <= 30 * dayMs
-        && [...aggLocal(o).map.keys()].sort().join('|') === sapKeys)
-        .sort((a, b) => Math.abs(new Date(a.date) - t0) - Math.abs(new Date(b.date) - t0));
-      if (pool.length) { local = pool[0]; linkedNow = true; }
+      const near = (o) => Math.abs(new Date(o.date).getTime() - t0);
+      const linkable = sd.lines.some((l) => l.qty < 0) ? [] : locals.filter((o) => {
+        if (o.historicalImport || o.voided || claimed.has(o.id) || o.customerId !== customer.id) return false;
+        if (String(o.orderNumber || '').trim()) return false; // عليه رقم طلبية = أوردر تاني، مش بنلمسه
+        if (near(o) > 30 * dayMs) return false;
+        const lm2 = aggLocal(o).map, ks = [...lm2.keys()], common = ks.filter((k) => sapAgg.has(k));
+        if (!common.length) return false;
+        if (common.length / (ks.length + sapAgg.size - common.length) < 0.5) return false;
+        // نفس الصنف بكمية مختلفة غالباً أوردر تاني أو توريد جزئي — مش بنربطه
+        if (common.some((k) => lm2.get(k).qty !== sapAgg.get(k).qty)) return false;
+        const val = (m, keys) => keys.reduce((sum, k) => sum + m.get(k).qty * m.get(k).net, 0);
+        const localVal = val(lm2, ks), sapVal = val(sapAgg, [...sapAgg.keys()]);
+        return localVal > 0 && sapVal > 0 && val(lm2, common) >= 0.5 * localVal && val(sapAgg, common) >= 0.5 * sapVal;
+      });
+      if (linkable.length === 1) {
+        local = linkable[0]; linkedNow = true;
+        linkTier = [...aggLocal(local).map.keys()].sort().join('|') === sapKeys ? 'same' : 'partial';
+      }
     }
 
     if (!local) {
@@ -3422,7 +3440,15 @@ function previewSapSync(text, { vatRate = 14, priceTolerancePct = 1, comparePric
     const before = out.diffs.length;
     const base = { doc: sd.doc, orderId: local.id, customerName: customer ? customer.name : cname };
 
-    if (linkedNow) push({ ...base, kind: 'link', label: 'ربط برقم الساب', localText: `رقمك: ${local.orderNumber || 'فاضي'}`, sapText: sd.doc, note: 'نفس العميل ونفس الأصناف في تاريخ قريب — غالباً نفس الأوردر', sapDate: sd.date });
+    if (linkedNow) {
+      // فرق الأيام ظاهر في البند: ربط بفرق أكتر من أسبوع بيتعرض بتاريخ الأوردر عشان إسلام يراجعه قبل التطبيق (أوردرات متكررة بنفس الأصناف)
+      const gap = Math.round(Math.abs(new Date(local.date).getTime() - new Date(sd.date).getTime()) / dayMs);
+      const gapTxt = gap > 7 ? ` — الأوردر بتاعك بتاريخ ${String(local.date).slice(0, 10)} (فرق ${gap} يوم)، راجعه قبل التطبيق` : '';
+      push({ ...base, kind: 'link', label: linkTier === 'partial' ? 'ربط برقم الساب (الأصناف مختلفة)' : 'ربط برقم الساب', localText: `رقمك: ${local.orderNumber || 'فاضي'}`, sapText: sd.doc,
+        note: (linkTier === 'partial'
+          ? `نفس العميل وتاريخ قريب وأكتر من نص الأصناف مشتركة — بنربطهم بأوردر واحد بدل ما يتعمل نسخة تانية. راجع فروق الأصناف قبل التطبيق`
+          : 'نفس العميل ونفس الأصناف في تاريخ قريب — غالباً نفس الأوردر') + gapTxt, sapDate: sd.date });
+    }
     if (customer && local.customerId !== customer.id) push({ ...base, kind: 'customer', canApply: false, label: 'عميل مختلف', localText: (cById.get(local.customerId) || {}).name || '(محذوف)', sapText: customer.name });
 
     const { map: lm, dup } = aggLocal(local);
