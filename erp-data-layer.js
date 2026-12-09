@@ -3684,16 +3684,19 @@ function buildAtpMap() {
   getAll(STORAGE_KEYS.SALES_ORDERS).forEach((o) => {
     if (o.voided || o.historicalImport || o.sapSynced || o.deferred || !o.createdAt) return;
     // قاعدة 12/13: أي طلبية اتأكدت (Confirmed) بعد تاريخ آخر ملف ATP بتتخصم من المتاح فوراً، والملف الجاي هو الحقيقة.
-    // اللي اتأكدت قبل الملف مفترض إن الداشبورد حاسبها، واللي لسه Unconfirmed بيظهر في عمود «لسه ما اتحجزش» ومش بيتخصم.
-    // بوابة الحالة الأول: أي طلبية لسه Unconfirmed مبتتخصمش مهما كان فيها ختم قديم.
-    // وقت الحسم = الأكبر بين وقت التأكيد ووقت الحجز على الساب، عشان الطلبية المؤجلة اللي اتحجزت بعد الملف تتخصم.
-    const stamp = o.status === 'unconfirmed' ? null : (o.confirmedAt || o.bookedAt || o.orderNumberUpdatedAt || o.createdAt);
-    const bookedAt = o.bookedAt || null;
-    const basis = stamp && bookedAt && bookedAt > stamp ? bookedAt : stamp;
+    // اللي لسه Unconfirmed بيظهر في عمود «لسه ما اتحجزش» ومش بيتخصم مهما كان فيها ختم قديم.
+    // الأوردر اللي على الساب (ليه رقم طلبية) الساب نفسه بيحسبه في عمود Orders جوه ملف ATP، فمعياره يوم الحجز على
+    // الساب مش وقت التأكيد في البرنامج: اتحجز في يوم الملف أو قبله → الملف حسبه خلاص (ده اللي كان بيتخصم مرتين
+    // لما يتأكد بعد الملف، والمتاح كان بينزل سالب)، واتحجز بعد يوم الملف → بيتخصم هنا لحد ما الملف الجديد ينزل.
+    // الأوردر اللي لسه مش على الساب (من غير رقم) مفيش حد بيحسبه غيرنا، فمعياره وقت التأكيد زي ما كان.
+    const hasSapNo = !!(o.orderNumber && String(o.orderNumber).trim());
+    const sapDay = hasSapNo ? String(o.bookedAt || o.orderNumberUpdatedAt || '').slice(0, 10) : '';
+    const basis = o.status === 'unconfirmed' ? null : (o.bookedAt || o.orderNumberUpdatedAt || o.confirmedAt || o.createdAt || null);
     o.items.forEach((it) => {
       const st = latest.get(it.productId);
       if (!st) return;
-      const counts = !!basis && basis > st.date;
+      const fileDay = String(st.date || '').slice(0, 10);
+      const counts = !!basis && (sapDay ? sapDay > fileDay : basis > st.date);
       if (!basis && it.status !== 'delivered') unbooked.set(it.productId, (unbooked.get(it.productId) || 0) + it.qty);
       if (counts) pending.set(it.productId, (pending.get(it.productId) || 0) + it.qty);
     });
