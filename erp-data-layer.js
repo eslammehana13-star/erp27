@@ -2447,57 +2447,13 @@ function periodLabel(key, granularity) {
  * أساس كل حسابات التحليل.
  */
 function getAnalyticsLines(vatRate = 14) {
-  const products = getAll(STORAGE_KEYS.PRODUCTS);
-  const pMap = new Map(products.map((p) => [p.id, p]));
-  const customers = getAll(STORAGE_KEYS.CUSTOMERS);
-  const cMap = new Map(customers.map((c) => [c.id, c]));
-  const returns = validReturns();
-  const returnsByOrder = new Map();
-  returns.forEach((r) => {
-    if (!returnsByOrder.has(r.orderId)) returnsByOrder.set(r.orderId, []);
-    returnsByOrder.get(r.orderId).push(r);
-  });
-  const vatDivisor = 1 + (vatRate || 0) / 100;
-
-  const byDelivery = getAnalyticsDateBasis() === 'delivery';
-  const lines = [];
-  getReportOrders().forEach((o) => {
-    const customer = cMap.get(o.customerId);
-    const deliveredKeys = new Set();
-    o.items.forEach((it) => {
-      // بتاريخ التسليم: الأصناف المسلَّمة بس، بتاريخ تسليم الصنف (زي لوحة التارجت)
-      if (byDelivery) { if (it.status !== 'delivered') return; deliveredKeys.add(it.productId); }
-      const p = pMap.get(it.productId);
-      lines.push({
-        date: localDay(byDelivery ? (it.deliveredAt || o.deliveredAt || o.date) : o.date),
-        customerId: o.customerId,
-        customerName: customer ? customer.name : '(محذوف)',
-        productId: it.productId,
-        productName: p ? p.name : '(منتج محذوف)',
-        family: p ? getModelFamily(p.sku, p.category) : 'بدون تصنيف',
-        qty: it.qty,
-        value: (it.qty * it.unitPrice * (1 - (o.discountRate || 0) / 100)) / vatDivisor,
-      });
-    });
-    // المرتجعات بتتخصم كسطر سالب بنفس الصنف والفاميلي، بنفس تاريخ المرتجع
-    (returnsByOrder.get(o.id) || []).forEach((r) => {
-      r.items.forEach((ri) => {
-        if (byDelivery && !deliveredKeys.has(ri.productId)) return; // المرتجع بيتحسب للأصناف المسلَّمة بس
-        const p = pMap.get(ri.productId);
-        lines.push({
-          date: localDay(r.date),
-          customerId: o.customerId,
-          customerName: customer ? customer.name : '(محذوف)',
-          productId: ri.productId,
-          productName: p ? p.name : '(منتج محذوف)',
-          family: p ? getModelFamily(p.sku, p.category) : 'بدون تصنيف',
-          qty: -ri.qty,
-          value: -(ri.qty * (ri.unitPrice || 0)) / vatDivisor,
-        });
-      });
-    });
-  });
-  return lines;
+  const basis = getAnalyticsDateBasis() === 'delivery' ? 'delivery' : 'order';
+  return getSalesLines({ basis, includeReturns: true, vatRate }).map((l) => ({
+    date: l.date, customerId: l.customerId, customerName: l.customer,
+    productId: l.productId, productName: l.productName, family: l.family,
+    qty: l.kind === 'return' ? -l.qty : l.qty,
+    value: l.kind === 'return' ? -l.net : l.net,
+  }));
 }
 
 /**
@@ -2599,44 +2555,87 @@ function memoRaw(name, keys, fn) {
   return val.slice();
 }
 
-function getDeliveredLines() { return memoRaw('deliveredLines', [STORAGE_KEYS.SALES_ORDERS, STORAGE_KEYS.PRODUCTS], _deliveredLines); }
-function _deliveredLines() {
+
+// ------------------------------------------------------------
+// محرك المبيعات الوحيد — كل صفحة وكل تقرير بيجمّع فوق الأسطر دي، مفيش حساب تاني في أي مكان.
+// basis: 'delivery' = تاريخ تسليم الصنف (الأصناف المسلَّمة بس) · 'order' = تاريخ الأوردر (كل الأصناف)
+// المرتجعات بتترجّع كسطر kind='return' بكمية وقيمة موجبة، وكل مستهو بيخصمها بنفسه.
+// ------------------------------------------------------------
+function getSalesLines({ basis = 'delivery', includeReturns = true, vatRate = 0 } = {}) {
+  const div = 1 + (Number(vatRate) || 0) / 100;
   const pMap = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
+  const cMap = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c]));
+  const orders = getReportOrders();
+  const oMap = new Map(orders.map((o) => [o.id, o]));
+  const delivered = new Set(); // orderId|productId — اللي اتسلّم فعلاً في الأوردر
+  orders.forEach((o) => o.items.forEach((it) => { if (it.status === 'delivered') delivered.add(`${o.id}|${it.productId}`); }));
+  const line = (o, it, p, c, extra) => {
+    const f = 1 - (o.discountRate || 0) / 100;
+    const gross = (Number(extra && extra.gross != null ? extra.gross : it.qty * it.unitPrice) || 0) * (extra && extra.noDiscount ? 1 : f);
+    return {
+      orderId: o.id, customerId: o.customerId, repId: o.repId || null,
+      customer: c ? c.name : '(محذوف)', code: c ? c.code || '' : '',
+      productId: p ? p.id : it.productId, sku: p ? p.sku || '' : '', productName: p ? p.name : '(منتج محذوف)',
+      category: p ? p.category || '' : '', division: p ? productDivision(p.category) : 'بدون تصنيف',
+      family: p ? getModelFamily(o.code || p.sku, p.category) : 'بدون تصنيف',
+      invoiceNo: o.invoiceNo || '', orderNumber: o.orderNumber || '', orderStatus: o.status || '',
+      qty: Number(it.qty) || 0, gross, net: gross / div, date: '', kind: 'sale',
+      itemStatus: it.status || 'unconfirmed', historical: false, promo: false, deferred: !!o.deferred,
+    };
+  };
   const lines = [];
-  getReportOrders().forEach((o) => {
-    const factor = 1 - (o.discountRate || 0) / 100;
+  orders.forEach((o) => {
+    const c = cMap.get(o.customerId), f = 1 - (o.discountRate || 0) / 100;
     o.items.forEach((it) => {
-      if (it.status !== 'delivered') return;
+      const isDel = it.status === 'delivered';
+      if (basis === 'delivery' && !isDel) return;
       const p = pMap.get(it.productId);
-      lines.push({
-        orderId: o.id, customerId: o.customerId, repId: o.repId || null, productId: it.productId,
-        productName: p ? p.name : '(منتج محذوف)', category: p ? p.category : '',
-        qty: it.qty, value: it.qty * it.unitPrice * factor, date: localDay(it.deliveredAt || o.deliveredAt || o.date), historical: !!o.historicalImport && (!it.deliveredAt || !!it.deliveredProxy), promo: isPromoItem(it),
-      });
+      const l = line(o, it, p, c);
+      l.gross = it.qty * it.unitPrice * f;
+      l.net = l.gross / div;
+      l.date = localDay(basis === 'delivery' ? (it.deliveredAt || o.deliveredAt || o.date) : o.date);
+      l.historical = !!o.historicalImport && (!it.deliveredAt || !!it.deliveredProxy);
+      l.promo = isPromoItem(it);
+      lines.push(l);
     });
+    if (!includeReturns) return;
+    const rets = validReturns().filter((r) => r.orderId === o.id);
+    rets.forEach((r) => r.items.forEach((ri) => {
+      // في أساس التسليم: المرتجع بيتحسب للأصناف اللي اتسلّمت بس. في أساس الأوردر: كل المرتجعات.
+      if (basis === 'delivery' && !delivered.has(`${o.id}|${ri.productId}`)) return;
+      const p = pMap.get(ri.productId);
+      const v = ri.qty * (ri.unitPrice || 0);
+      lines.push({
+        orderId: o.id, customerId: o.customerId, repId: o.repId || null,
+        customer: c ? c.name : '(محذوف)', code: c ? c.code || '' : '',
+        productId: ri.productId, sku: p ? p.sku || '' : '', productName: p ? p.name : '(منتج محذوف)',
+        category: p ? p.category || '' : '', division: p ? productDivision(p.category) : 'بدون تصنيف',
+        family: p ? getModelFamily(o.code || p.sku, p.category) : 'بدون تصنيف',
+        invoiceNo: o.invoiceNo || '', orderNumber: o.orderNumber || '', orderStatus: o.status || '',
+        qty: Number(ri.qty) || 0, gross: v, net: v / div, date: localDay(r.date), kind: 'return',
+        itemStatus: 'returned', historical: false, promo: false, deferred: false,
+      });
+    }));
   });
   return lines;
+}
+
+function getDeliveredLines() { return memoRaw('deliveredLines', [STORAGE_KEYS.SALES_ORDERS, STORAGE_KEYS.PRODUCTS], _deliveredLines); }
+function _deliveredLines() {
+  return getSalesLines({ basis: 'delivery', includeReturns: false }).map((l) => ({
+    orderId: l.orderId, customerId: l.customerId, repId: l.repId, productId: l.productId,
+    productName: l.productName, category: l.category, qty: l.qty, value: l.gross,
+    date: l.date, historical: l.historical, promo: l.promo,
+  }));
 }
 
 /** المرتجعات المرتبطة بأصناف مسلَّمة فعلاً، بتاريخ المرتجع */
 function getDeliveredReturns() { return memoRaw('deliveredReturns', [STORAGE_KEYS.SALES_ORDERS, STORAGE_KEYS.RETURNS, STORAGE_KEYS.PRODUCTS], _deliveredReturns); }
 function _deliveredReturns() {
-  const orders = getReportOrders();
-  const oMap = new Map(orders.map((o) => [o.id, o]));
-  const delivered = new Map();
-  orders.forEach((o) => o.items.forEach((it) => { if (it.status === 'delivered') delivered.set(`${o.id}|${it.productId}`, isPromoItem(it)); }));
-  const pMap = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
-  const out = [];
-  validReturns().forEach((r) => {
-    const o = oMap.get(r.orderId);
-    if (!o) return;
-    r.items.forEach((ri) => {
-      if (!delivered.has(`${r.orderId}|${ri.productId}`)) return;
-      const p = pMap.get(ri.productId);
-      out.push({ orderId: r.orderId, customerId: o.customerId, repId: o.repId || null, productId: ri.productId, category: p ? p.category : '', qty: ri.qty, value: ri.qty * (ri.unitPrice || 0), date: localDay(r.date), promo: !!delivered.get(`${r.orderId}|${ri.productId}`) });
-    });
-  });
-  return out;
+  return getSalesLines({ basis: 'delivery', includeReturns: true }).filter((l) => l.kind === 'return').map((l) => ({
+    orderId: l.orderId, customerId: l.customerId, repId: l.repId, productId: l.productId,
+    category: l.category, qty: l.qty, value: l.gross, date: l.date, promo: l.promo,
+  }));
 }
 
 /** تفاصيل رقم كل KPI: مين العملاء والمنتجات اللي كوّنوه (للمراجعة ومقارنة الأرقام) */
@@ -4010,30 +4009,13 @@ function applyPromoPrices(chosen) {
 // net = بعد خصم التاجر ÷ (1+vat). basis: 'delivery' (Delivered بتاريخ التسليم) أو 'order' (كل الأصناف بتاريخ الطلب).
 // ------------------------------------------------------------
 function getFactRows({ basis = 'delivery', vatRate = 14 } = {}) {
-  const div = 1 + (Number(vatRate) || 0) / 100;
-  const pMap = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
-  const cMap = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c]));
-  const rets = new Map();
-  validReturns().forEach((r) => { if (!rets.has(r.orderId)) rets.set(r.orderId, []); rets.get(r.orderId).push(r); });
-  const rows = [];
-  const base = (o, p, c) => ({ customerId: o.customerId, customer: c ? c.name : '(محذوف)', code: c ? c.code || '' : '', productId: p ? p.id : '', sku: p ? p.sku || '' : '', product: p ? p.name : '(منتج محذوف)',
-    category: p ? p.category || '' : '', division: p ? productDivision(p.category) : 'بدون تصنيف', family: p ? getModelFamily(o.code || p.sku, p.category) : 'بدون تصنيف', invoiceNo: o.invoiceNo || '', orderNumber: o.orderNumber || '', orderStatus: o.status || '' });
-  getReportOrders().forEach((o) => {
-    const c = cMap.get(o.customerId), f = 1 - (o.discountRate || 0) / 100, delivered = new Set();
-    o.items.forEach((it) => {
-      const isDel = it.status === 'delivered';
-      if (basis === 'delivery' && !isDel) return;
-      if (isDel) delivered.add(it.productId);
-      const p = pMap.get(it.productId), date = localDay(basis === 'delivery' ? (it.deliveredAt || o.deliveredAt || o.date) : o.date);
-      rows.push({ ...base(o, p, c), date, itemStatus: it.status || 'unconfirmed', qty: it.qty, gross: it.qty * it.unitPrice * f, net: (it.qty * it.unitPrice * f) / div, kind: 'بيع', deferred: !!o.deferred });
-    });
-    (rets.get(o.id) || []).forEach((r) => r.items.forEach((ri) => {
-      if (basis === 'delivery' && !delivered.has(ri.productId)) return;
-      const p = pMap.get(ri.productId), v = ri.qty * (ri.unitPrice || 0);
-      rows.push({ ...base(o, p, c), date: localDay(r.date), itemStatus: 'returned', qty: -ri.qty, gross: -v, net: -v / div, kind: 'مرتجع', deferred: false });
-    }));
-  });
-  return rows;
+  return getSalesLines({ basis, includeReturns: true, vatRate }).map((l) => ({
+    customerId: l.customerId, customer: l.customer, code: l.code, productId: l.productId, sku: l.sku, product: l.productName,
+    category: l.category, division: l.division, family: l.family, invoiceNo: l.invoiceNo, orderNumber: l.orderNumber, orderStatus: l.orderStatus,
+    date: l.date, itemStatus: l.itemStatus, qty: l.kind === 'return' ? -l.qty : l.qty,
+    gross: l.kind === 'return' ? -l.gross : l.gross, net: l.kind === 'return' ? -l.net : l.net,
+    kind: l.kind === 'return' ? 'مرتجع' : 'بيع', deferred: l.deferred,
+  }));
 }
 
 
