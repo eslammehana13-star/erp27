@@ -826,3 +826,98 @@ window.erpOpenTab = function (id) {
     });
   });
 })();
+
+/* ===== PWA: تسجيل الـservice worker + سطر «ثبّت البرنامج» =====
+   الـservice worker شبكة أولًا: أي تحديث بينزل بيوصل على طول، والكاش للاحتياط لو النت قطع.
+   البيانات نفسها (localStorage) زي ما هي — مفيش أي نقل أو تغيير في مكانها. */
+(function () {
+  const isStandalone = () => (
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    window.navigator.standalone === true
+  );
+
+  const isChromium = () => {
+    const brands = navigator.userAgentData && navigator.userAgentData.brands;
+    if (brands && brands.length) {
+      return brands.some((b) => /Chromium|Google Chrome|Microsoft Edge|Opera/i.test(b.brand));
+    }
+    return /Chrome\/|Edg\/|OPR\//.test(navigator.userAgent);
+  };
+
+  let installPrompt = null;
+  let installBtn = null;
+
+  function removeBtn() {
+    if (installBtn && installBtn.parentNode) installBtn.parentNode.removeChild(installBtn);
+    installBtn = null;
+  }
+
+  function render() {
+    if (isStandalone()) { removeBtn(); return; }
+    if (!installPrompt && !isChromium()) { removeBtn(); return; }
+    if (installBtn) return;
+
+    const nav = document.querySelector('body > nav');
+    if (!nav) return;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'nav-install';
+    btn.title = 'ثبّت البرنامج على الجهاز — يفتح في نافذة لوحده';
+    btn.innerHTML =
+      '<span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"/><path d="M8 10l4 4 4-4"/><path d="M5 17v2a1 1 0 001 1h12a1 1 0 001-1v-2"/></svg></span>' +
+      '<span class="nav-label">ثبّت البرنامج</span>';
+
+    btn.addEventListener('click', async () => {
+      if (!installPrompt) {
+        if (window.toast) {
+          window.toast('التثبيت من قائمة المتصفح: النقاط التلاتة فوق، بعدين «تثبيت التطبيق» / Install app', 'info');
+        }
+        return;
+      }
+      const prompt = installPrompt;
+      installPrompt = null;
+      btn.disabled = true;
+      try {
+        prompt.prompt();
+        const choice = await prompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          if (window.toast) window.toast('اتثبت البرنامج على الجهاز', 'ok');
+          removeBtn();
+          return;
+        }
+      } catch (err) { /* لو المتصفح رفض، بنسيب السطر مكانه */ }
+      btn.disabled = false;
+    });
+
+    const head = nav.querySelector('.nav-sidebar-head');
+    if (head && head.nextSibling) nav.insertBefore(btn, head.nextSibling);
+    else nav.insertBefore(btn, nav.firstChild);
+
+    installBtn = btn;
+  }
+
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    installPrompt = event;
+    render();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    removeBtn();
+  });
+
+  const start = () => {
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+    render();
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();

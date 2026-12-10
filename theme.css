@@ -503,3 +503,27 @@ body.nav-collapsed .nav-group-title{ display:none; }
 .page-tab{background:transparent;border:1px solid rgba(0,0,0,.12);border-radius:10px;padding:7px 14px;font:700 13.5px Cairo,sans-serif;color:inherit;cursor:pointer}
 .page-tab.active{background:#0F5132;color:#fff;border-color:#0F5132}
 .page-tab:hover{border-color:#0F5132}
+
+/* ===== تثبيت البرنامج على الجهاز (PWA) ===== */
+body>nav>.nav-install{
+  width:100%;
+  min-height:40px;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:8px 12px;
+  margin:0 0 8px;
+  border:1px dashed rgba(226,0,21,.35);
+  border-radius:11px;
+  background:rgba(226,0,21,.05);
+  color:var(--accent);
+  font-family:inherit;
+  font-size:12.5px;
+  font-weight:700;
+  text-align:right;
+  white-space:nowrap;
+  box-shadow:none;
+}
+body>nav>.nav-install:hover{background:rgba(226,0,21,.1);transform:none}
+body>nav>.nav-install:disabled{opacity:.6}
+body>nav>.nav-install .nav-icon svg{width:17px;height:17px;display:block}

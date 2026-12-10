@@ -77,7 +77,7 @@ if (problems.length) problems.slice(0, 25).forEach((p) => console.log('   -', p)
   const mods = fs.readdirSync(ROOT).filter((x) => x.endsWith('.js'));
   const bad = [];
   for (const m of mods) {
-    try { await import(path.join(ROOT, m) + '?t=' + Date.now()); } catch (e) { if (!/document is not defined|window is not defined|localStorage is not defined|location is not defined|history is not defined/.test(e.message)) bad.push(m + ': ' + e.message.slice(0, 60)); }
+    try { await import(path.join(ROOT, m) + '?t=' + Date.now()); } catch (e) { if (!/document is not defined|window is not defined|localStorage is not defined|location is not defined|history is not defined|self is not defined|caches is not defined|clients is not defined|importScripts is not defined/.test(e.message)) bad.push(m + ': ' + e.message.slice(0, 60)); }
   }
   ok(bad.length === 0, 'كل ملفات JS بتتحمّل');
   bad.forEach((b) => console.log('   -', b));
