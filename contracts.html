@@ -21,20 +21,20 @@ th{background:#F7F8F9;font-size:11px;white-space:normal;line-height:1.35}
 tr:hover td{background:#FAFAFB}
 select,input,button,textarea{padding:6px 8px;font-size:13px;font-family:inherit;border:1px solid var(--border);border-radius:8px;background:#fff}
 button{border:none;font-weight:700;cursor:pointer}
-.num{width:52px}
-.date{width:110px}
+.num{width:72px}
+.date{width:104px}
 td.contract input.date{display:block;margin-top:3px}
 .cline{display:flex;align-items:center;gap:4px;white-space:nowrap;margin-bottom:2px}
-.cline .num{width:56px}
-.name{max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cline .num{width:62px}
+.name{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .muted{color:var(--muted);font-size:12.5px}
 .ok{color:var(--ok);font-weight:700}
 .bad{color:var(--danger);font-weight:700}
 .warn{color:#8A5A00;font-weight:700}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 tr.saved td{background:#EAF7F0}
-.slab{display:inline-block;background:#EFEAFE;color:#4B3F8F;border-radius:6px;padding:0 3px;margin-inline-start:2px;font-size:10.5px}
-td.note input{width:104px;font-size:11.5px;margin-top:3px}
+.slab{display:inline-block;background:#EFEAFE;color:#4B3F8F;border-radius:5px;padding:0 2px;margin-inline-start:1px;font-size:10px}
+td.note input{width:100px;font-size:11.5px;margin-top:3px}
 </style>
 <link rel="stylesheet" href="theme.css?v=r4">
 <link rel="stylesheet" href="dash.css?v=r4">
@@ -163,11 +163,12 @@ function render() {
       <td dir="ltr">${esc(c.code || '')}</td>
       <td class="note"><div class="name" title="${esc(c.name || '')}">${esc(c.name || '')} <span class="muted">${c.payType === 'cash' ? 'كاش' : 'آجل'}</span></div><input type="text" data-k="note" value="${esc(k.note || '')}" placeholder="ملاحظات العقد…"></td>
       <td><input type="number" class="num" data-f="discountRate" value="${Number(c.discountRate) || 0}" min="0" max="100" step="0.5"></td>
-      <td><input type="number" class="num" data-f="creditLimit" value="${Number(c.creditLimit) || 0}" min="0" step="1000" style="width:76px"></td>
-      <td><input type="number" class="num" data-f="checkDays" value="${Number(c.checkDays) || 0}" min="0" max="365" step="1" style="width:50px"></td>
+      <td><input type="number" class="num" data-f="creditLimit" value="${Number(c.creditLimit) || 0}" min="0" step="1000" style="width:98px"></td>
+      <td><input type="number" class="num" data-f="checkDays" value="${Number(c.checkDays) || 0}" min="0" max="365" step="1" style="width:56px"></td>
       <td>${slabCell(c)}</td>
       <td class="contract">
-        <div class="cline"><span class="muted">متعاقد</span> <input type="number" class="num" data-k="cookers" value="${agreed || ''}" min="0" step="1" placeholder="—" title="بوتاجازات متعاقد عليها"> <span class="muted">· مسلَّم</span> <b class="${delCls}">${from || to ? fmt(del) + (pct == null ? '' : ` (${pct}%)`) : '—'}</b></div>
+        <div class="cline"><span class="muted">متعاقد</span> <input type="number" class="num" data-k="cookers" value="${agreed || ''}" min="0" step="1" placeholder="—" title="بوتاجازات متعاقد عليها"></div>
+        <div class="cline"><span class="muted">مسلَّم</span> <b class="${delCls}">${from || to ? fmt(del) + (pct == null ? '' : ` (${pct}%)`) : '—'}</b></div>
         <input type="date" class="date" data-k="from" value="${esc(from)}" min="${MIN_DATE}" max="${MAX_DATE}" title="من">
         <input type="date" class="date" data-k="to" value="${esc(to)}" min="${MIN_DATE}" max="${MAX_DATE}" title="إلى">
       </td>
