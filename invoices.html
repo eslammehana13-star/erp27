@@ -83,7 +83,7 @@
 
   /* ===== نافذة أصناف الفاتورة: هيدر وفوتر ثابتين، الجدول بس بيسكرول ===== */
   #itemsModalOverlay{align-items:center;padding:12px;}
-  #itemsModalOverlay .modal-box{width:1240px;max-width:96vw;height:700px;max-height:92vh;padding:0;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;}
+  #itemsModalOverlay .modal-box{width:1240px;max-width:96vw;height:auto;min-height:360px;max-height:min(700px,92vh);padding:0;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;}
   .inv-head{height:56px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px;background:#F6F3FF;border-bottom:1px solid #E8E3F7;}
   .inv-title{font-size:16px;font-weight:800;color:#1F1A3D;}
   .inv-sub{font-size:12px;color:#6B648C;margin-top:2px;}
@@ -110,6 +110,7 @@
   .inv-dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block;}
   .inv-sku{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;font-weight:700;direction:ltr;unicode-bidi:isolate;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .inv-c-desc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .inv-c-qty,.inv-c-price{display:flex;justify-content:center;}
   .inv-c-qty input,.inv-c-price input{width:72px;height:32px;border:1px solid transparent;border-radius:8px;background:#F6F3FF;font-size:15px;font-variant-numeric:tabular-nums;text-align:center;font-family:inherit;direction:ltr;}
   .inv-c-qty input:focus,.inv-c-price input:focus{border-color:#6C4DE6;background:#fff;outline:none;}
   .inv-row.over .inv-c-qty input{border:1.5px solid #A31D1D;background:#FFF5F5;}
