@@ -137,6 +137,7 @@
     <div class="muted" style="margin-bottom:6px;"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5H6v15.5h12V5h-2.5"/><path d="M8.5 4.5h7V7h-7z"/><path d="M9 11.5h6M9 15h6"/></svg> استيراد سريع من إكسل / جوجل شيت: الصق (كود المنتج، ثم الكمية) — كل صنف في سطر</div>
     <textarea id="bulkPaste" rows="3" placeholder="مثال:&#10;EG01&#9;5&#10;EG02&#9;3" style="width:100%; padding:8px; border:1px solid var(--border); border-radius:8px; font-family:monospace; font-size:13px;"></textarea>
     <button type="button" class="secondary" id="btnBulkImport" style="margin-top:6px;">استيراد الأصناف</button>
+    <div id="bulkResult" style="display:none; margin-top:8px;"></div>
   </div>
 
   <div id="atpAgeBox"></div>
@@ -759,31 +760,78 @@ document.getElementById('s_discount').addEventListener('input', updateSaleTotals
 
 document.getElementById('addLine').addEventListener('click', () => addLineItemRow());
 
+// أرقام عربية/فارسية ← إنجليزية، والفاصلة العشرية العربية ← نقطة
+function fixDigits(s) {
+  return String(s == null ? '' : s)
+    .replace(/[\u0660-\u0669]/g, d => String('\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.indexOf(d)))
+    .replace(/[\u06F0-\u06F9]/g, d => String('\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9'.indexOf(d)))
+    .replace(/\u066B/g, '.');
+}
+
 document.getElementById('btnBulkImport').addEventListener('click', () => {
-  const text = document.getElementById('bulkPaste').value.trim();
+  const box = document.getElementById('bulkPaste');
+  const out = document.getElementById('bulkResult');
+  const text = box.value.trim();
   if (!text) return;
+
   const products = getAll(STORAGE_KEYS.PRODUCTS).filter(p => !isProductHidden(p));
-  const notFound = [];
-  let addedCount = 0;
+  const bySku = new Map(products.map(p => [(p.sku || '').trim().toLowerCase(), p]));
+  const skipped = [];
+  let addedCount = 0, total = 0;
 
-  text.split('\n').forEach(line => {
-    const parts = line.split('\t').map(p => p.trim()).filter(Boolean);
-    const finalParts = parts.length >= 2 ? parts : line.trim().split(/\s+/).filter(Boolean);
-    if (finalParts.length < 2) return;
-    const [code, qtyStr] = finalParts;
-    const qty = Number(qtyStr);
-    if (!code || !qty) return;
+  text.split(/\r?\n/).forEach((raw, i) => {
+    const lineNo = i + 1;
+    const line = raw.trim();
+    if (!line) return; // السطور الفاضية مش خطأ
+    total++;
 
-    const product = products.find(p => (p.sku || '').trim().toLowerCase() === code.trim().toLowerCase());
-    if (!product) { notFound.push(code); return; }
+    // الفاصل: تاب (من إكسل) أو فاصلة عربية/إنجليزية أو مسافة — الكود الأول والكمية بعده
+    let parts;
+    if (line.includes('\t')) parts = line.split('\t');
+    else if (/[,\u060C]/.test(line)) parts = line.split(/[,\u060C]/);
+    else parts = line.split(/\s+/);
+    parts = parts.map(x => x.trim()).filter(Boolean);
+
+    if (parts.length < 2) {
+      skipped.push(`السطر ${lineNo}: مفيهوش كمية بعد الكود («${line}») — اتخطّى`);
+      return;
+    }
+
+    const code = parts[0];
+    const qty = Number(fixDigits(parts[1]));
+    if (!isFinite(qty) || qty <= 0) {
+      const swapped = isFinite(Number(fixDigits(parts[0]))) && !isFinite(Number(fixDigits(parts[1])));
+      skipped.push(swapped
+        ? `السطر ${lineNo}: الترتيب مقلوب — الكود الأول وبعده الكمية («${line}») — اتخطّى`
+        : `السطر ${lineNo}: الكمية «${parts[1]}» مش رقم صحيح — اتخطّى`);
+      return;
+    }
+
+    const product = bySku.get(code.trim().toLowerCase());
+    if (!product) {
+      skipped.push(`السطر ${lineNo}: الكود ${code} مش موجود في الأصناف — اتخطّى`);
+      return;
+    }
+
     addLineItemRow({ productId: product.id, qty });
     addedCount++;
   });
 
-  document.getElementById('bulkPaste').value = '';
-  if (notFound.length) {
-    alert(`تم إضافة ${addedCount} صنف.\nالأكواد دي مالهاش منتج مطابق: ${notFound.join(', ')}`);
+  box.value = '';
+  const plural = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : (n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${many}`));
+  const addedTxt = addedCount ? `هيتضاف ${plural(addedCount, 'صنف واحد', 'صنفين', 'أصناف', 'صنف')}` : 'مفيش صنف هيتضاف';
+  const summary = `${addedTxt}، واتخطّى ${plural(skipped.length, 'سطر واحد', 'سطرين', 'سطور', 'سطر')} من ${total}`;
+  if (out) {
+    out.style.display = '';
+    out.innerHTML =
+      `<div class="alert${skipped.length ? ' danger-alert' : ''}" style="margin:0;">` +
+        `<strong>${esc(summary)}</strong>` +
+        (skipped.length
+          ? `<ul>${skipped.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`
+          : `<div class="muted" style="margin-top:6px;">كل السطور اتقرأت صح.</div>`) +
+      `</div>`;
   }
+  if (window.toast) window.toast(summary, skipped.length ? 'warn' : 'ok');
 });
 
 document.getElementById('saleForm').addEventListener('submit', async (e) => {
