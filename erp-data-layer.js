@@ -15,7 +15,7 @@
  *    أو لا شيء (شبه-Transaction) لتفادي حالات البيانات الناقصة.
  * ============================================================
  */
-import { NET_DIV, r2, normCode, MONTHS } from './erp-constants.js?v=r2';
+import { VAT_PCT, NET_DIV, r2, normCode, MONTHS } from './erp-constants.js?v=r2';
 
 
 import { FAMILY_MAP } from './family-map.js?v=r2';
@@ -1027,7 +1027,7 @@ function getTopProducts(period = null, limit = 5) {
   // نفس محرك المبيعات: المسلَّم بس، والمرتجع بيتخصم — مش تاريخ الأوردر
   const products = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
   const totals = new Map();
-  getSalesLines({ basis: 'delivery' })
+  getSalesLines({ basis: 'delivery', vatRate: 0 }) // إجمالي قبل الضريبة
     .filter((l) => !period || inPeriod(l.date, period))
     .forEach((l) => {
       const sign = l.kind === 'return' ? -1 : 1;
@@ -1121,7 +1121,7 @@ function importPromos(text, { from, to = '', label = '' } = {}) {
 }
 function deletePromo(id) { setSetting('promos', getPromos().filter((x) => x.id !== id)); }
 /** أداء كل عرض: كمية وقيمة الطلبيات في فترته مقابل نفس المدة قبله (بتاريخ الطلب، صافي) */
-function getPromoPerformance({ vatRate = 14 } = {}) {
+function getPromoPerformance({ vatRate = VAT_PCT } = {}) {
   const today = localToday(), day = 86400000;
   const rows = getFactRows({ basis: 'order', vatRate }).filter((r) => r.kind === 'بيع');
   return getPromos().map((p) => {
@@ -1448,7 +1448,7 @@ function parseHistRows(text, { useDeliveryDate = false } = {}) {
  * - الصنف اللي كوده مش موجود في الكتالوج الحالي بيتسجّل تلقائياً كمنتج "مؤرشف" (بسعر الاستيراد كسعر مبدئي)
  *   عشان القيمة متضيعش، وبيترجع في autoCreatedProducts عشان تراجعه.
  */
-function importHistoricalOrders(text, { cutoffDate = null, vatRate = 14, updateMode = false, useDeliveryDate = false } = {}) {
+function importHistoricalOrders(text, { cutoffDate = null, vatRate = VAT_PCT, updateMode = false, useDeliveryDate = false } = {}) {
   const STATUS_MAP = { Completed: 'delivered', 'Not Delivered': 'confirmed', 'Partially Delivered': 'release' };
   const existingOrders = getAll(STORAGE_KEYS.SALES_ORDERS);
   // في وضع التحديث: الطلبيات المستوردة تاريخياً بس هي اللي ممكن تتستبدل — أي فاتورة دخّلتها إنت يدوياً مش بتتلمس أبداً
@@ -2405,7 +2405,7 @@ function importProducts(text, { update = false, archivedOnly = false } = {}) {
  * بسيط بالنسبة المئوية فوق الصافي (زي خصم ترويجي أو تحفظي إضافي، مش ضريبة).
  * onlyDelivered (اختياري): يحسب بس من الطلبيات اللي حالتها Delivered.
  */
-function addKpi({ period, name, metricType, category = null, weight, targetValue, deductionPercent = 0, onlyDelivered = false, minFamilies = 4, vatRate = 14, manualPercent = null }) {
+function addKpi({ period, name, metricType, category = null, weight, targetValue, deductionPercent = 0, onlyDelivered = false, minFamilies = 4, vatRate = VAT_PCT, manualPercent = null }) {
   return addRecord(STORAGE_KEYS.KPIS, { period, name, metricType, category, weight, targetValue, deductionPercent, onlyDelivered, minFamilies: Math.max(Math.floor(Number(minFamilies)) || 4, 1), vatRate: Number(vatRate) || 0, manualPercent });
 }
 
@@ -2446,7 +2446,7 @@ function periodLabel(key, granularity) {
  * كل سطر فيه صنف واحد من طلبية، بالفاميلي والعميل والتاريخ وصافي القيمة بعد الضريبة.
  * أساس كل حسابات التحليل.
  */
-function getAnalyticsLines(vatRate = 14) {
+function getAnalyticsLines(vatRate = VAT_PCT) {
   const basis = getAnalyticsDateBasis() === 'delivery' ? 'delivery' : 'order';
   return getSalesLines({ basis, includeReturns: true, vatRate }).map((l) => ({
     date: l.date, customerId: l.customerId, customerName: l.customer,
@@ -2561,7 +2561,7 @@ function memoRaw(name, keys, fn) {
 // basis: 'delivery' = تاريخ تسليم الصنف (الأصناف المسلَّمة بس) · 'order' = تاريخ الأوردر (كل الأصناف)
 // المرتجعات بتترجّع كسطر kind='return' بكمية وقيمة موجبة، وكل مستهو بيخصمها بنفسه.
 // ------------------------------------------------------------
-function getSalesLines({ basis = 'delivery', includeReturns = true, vatRate = 0 } = {}) {
+function getSalesLines({ basis = 'delivery', includeReturns = true, vatRate = VAT_PCT } = {}) {
   const div = 1 + (Number(vatRate) || 0) / 100;
   const pMap = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
   const cMap = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c]));
@@ -2624,7 +2624,7 @@ function getSalesLines({ basis = 'delivery', includeReturns = true, vatRate = 0 
 
 function getDeliveredLines() { return memoRaw('deliveredLines', [STORAGE_KEYS.SALES_ORDERS, STORAGE_KEYS.PRODUCTS], _deliveredLines); }
 function _deliveredLines() {
-  return getSalesLines({ basis: 'delivery', includeReturns: false }).map((l) => ({
+  return getSalesLines({ basis: 'delivery', includeReturns: false, vatRate: 0 }).map((l) => ({ // القيمة قبل الضريبة
     orderId: l.orderId, customerId: l.customerId, repId: l.repId, productId: l.productId,
     productName: l.productName, category: l.category, qty: l.qty, value: l.gross,
     date: l.date, historical: l.historical, promo: l.promo,
@@ -2634,7 +2634,7 @@ function _deliveredLines() {
 /** المرتجعات المرتبطة بأصناف مسلَّمة فعلاً، بتاريخ المرتجع */
 function getDeliveredReturns() { return memoRaw('deliveredReturns', [STORAGE_KEYS.SALES_ORDERS, STORAGE_KEYS.RETURNS, STORAGE_KEYS.PRODUCTS], _deliveredReturns); }
 function _deliveredReturns() {
-  return getSalesLines({ basis: 'delivery', includeReturns: true }).filter((l) => l.kind === 'return').map((l) => ({
+  return getSalesLines({ basis: 'delivery', includeReturns: true, vatRate: 0 }).filter((l) => l.kind === 'return').map((l) => ({ // القيمة قبل الضريبة
     orderId: l.orderId, customerId: l.customerId, repId: l.repId, productId: l.productId,
     category: l.category, qty: l.qty, value: l.gross, date: l.date, promo: l.promo,
   }));
@@ -2659,7 +2659,7 @@ function getKpiDetailsFor(kpi) {
 }
 
 /** إجمالي القيمة المسلَّمة صافي بعد الضريبة في شهر معيّن (للشريط العلوي) */
-function getPeriodTotalValue(period, vatRate = 14) {
+function getPeriodTotalValue(period, vatRate = VAT_PCT) {
   return Math.round(computeKpiAchieved({ period, metricType: 'total_value', vatRate }) * 100) / 100;
 }
 
@@ -2669,7 +2669,7 @@ function getPeriodTotalValue(period, vatRate = 14) {
 // ------------------------------------------------------------
 
 /** كل السنين اللي فيها بيانات فعلاً، تصاعدياً */
-function getSalesYears(vatRate = 14) {
+function getSalesYears(vatRate = VAT_PCT) {
   const years = new Set(getAnalyticsLines(vatRate).map((l) => new Date(l.date).getFullYear()).filter((y) => !isNaN(y)));
   return [...years].sort();
 }
@@ -2758,7 +2758,7 @@ function growthOf(current, previous) {
  * نظرة عامة شاملة لفترة معيّنة: KPIs الحالية، مقارنة عادلة بنفس الفترة في السنة اللي فاتت،
  * جودة البيانات، وملخص تنفيذي مُولّد ديناميكياً من الأرقام الفعلية.
  */
-function getSalesOverview({ year, periodType = 'ytd', months = [], quarters = [], halves = [], from = null, to = null, customerIds = [], familyNames = [], productIds = [], vatRate = 14 } = {}) {
+function getSalesOverview({ year, periodType = 'ytd', months = [], quarters = [], halves = [], from = null, to = null, customerIds = [], familyNames = [], productIds = [], vatRate = VAT_PCT } = {}) {
   const allLines = getAnalyticsLines(vatRate);
   const range = resolvePeriodRange(year, periodType, { months, quarters, halves, from, to }, allLines);
 
@@ -2825,7 +2825,7 @@ function getSalesOverview({ year, periodType = 'ytd', months = [], quarters = []
 function periodRangeOnly(year, periodType, params, lines) { return resolvePeriodRange(year, periodType, params, lines); }
 
 /** صفوف تحليل كل عميل (حتى لو مالوش بيع في الفترة الحالية، عشان العملاء المفقودين يظهروا) */
-function getCustomerAnalysisRows({ year, periodType = 'ytd', months = [], quarters = [], halves = [], familyNames = [], productIds = [], vatRate = 14 } = {}) {
+function getCustomerAnalysisRows({ year, periodType = 'ytd', months = [], quarters = [], halves = [], familyNames = [], productIds = [], vatRate = VAT_PCT } = {}) {
   const allLines = getAnalyticsLines(vatRate);
   const range = periodRangeOnly(year, periodType, { months, quarters, halves }, allLines);
   const curLines = filterLines(allLines, { from: range.from, to: range.to, familyNames, productIds });
@@ -2851,7 +2851,7 @@ function getCustomerAnalysisRows({ year, periodType = 'ytd', months = [], quarte
 }
 
 /** صفوف تحليل كل فاميلي، شاملة عدد العملاء وعدد المنتجات داخل كل فاميلي في الفترة الحالية */
-function getFamilyAnalysisRows({ year, periodType = 'ytd', months = [], quarters = [], halves = [], customerIds = [], vatRate = 14 } = {}) {
+function getFamilyAnalysisRows({ year, periodType = 'ytd', months = [], quarters = [], halves = [], customerIds = [], vatRate = VAT_PCT } = {}) {
   const allLines = getAnalyticsLines(vatRate);
   const range = periodRangeOnly(year, periodType, { months, quarters, halves }, allLines);
   const curLines = filterLines(allLines, { from: range.from, to: range.to, customerIds });
@@ -2874,7 +2874,7 @@ function getFamilyAnalysisRows({ year, periodType = 'ytd', months = [], quarters
 }
 
 /** صفوف تحليل كل منتج، مع ملاحظة (جديد / توقف بيعه / صفر مبيعات) */
-function getProductAnalysisRows({ year, periodType = 'ytd', months = [], quarters = [], halves = [], customerIds = [], familyNames = [], vatRate = 14 } = {}) {
+function getProductAnalysisRows({ year, periodType = 'ytd', months = [], quarters = [], halves = [], customerIds = [], familyNames = [], vatRate = VAT_PCT } = {}) {
   const allLines = getAnalyticsLines(vatRate);
   const range = periodRangeOnly(year, periodType, { months, quarters, halves }, allLines);
   const curLines = filterLines(allLines, { from: range.from, to: range.to, customerIds, familyNames });
@@ -2902,7 +2902,7 @@ function getProductAnalysisRows({ year, periodType = 'ytd', months = [], quarter
 // ------------------------------------------------------------
 
 /** مصفوفة عميل × فاميلي: لكل عميل عنده بيع في الفترة، قيمة/كمية/نمو كل فاميلي */
-function getCustomerFamilyMatrix({ year, periodType = 'ytd', months = [], quarters = [], halves = [], vatRate = 14 } = {}) {
+function getCustomerFamilyMatrix({ year, periodType = 'ytd', months = [], quarters = [], halves = [], vatRate = VAT_PCT } = {}) {
   const allLines = getAnalyticsLines(vatRate);
   const range = periodRangeOnly(year, periodType, { months, quarters, halves }, allLines);
   const curLines = filterLines(allLines, { from: range.from, to: range.to });
@@ -2939,7 +2939,7 @@ function getCustomerFamilyMatrix({ year, periodType = 'ytd', months = [], quarte
 }
 
 /** كل سطور المبيعات المفلترة بالفترة والفلاتر الحالية — أساس جدول البيانات التفصيلي والتصدير */
-function getDetailedSalesLines({ year, periodType = 'ytd', months = [], quarters = [], halves = [], customerIds = [], familyNames = [], productIds = [], vatRate = 14 } = {}) {
+function getDetailedSalesLines({ year, periodType = 'ytd', months = [], quarters = [], halves = [], customerIds = [], familyNames = [], productIds = [], vatRate = VAT_PCT } = {}) {
   const allLines = getAnalyticsLines(vatRate);
   const range = periodRangeOnly(year, periodType, { months, quarters, halves }, allLines);
   return filterLines(allLines, { from: range.from, to: range.to, customerIds, familyNames, productIds })
@@ -2947,7 +2947,7 @@ function getDetailedSalesLines({ year, periodType = 'ytd', months = [], quarters
 }
 
 /** جدول مقارنة شهر-بشهر بين سنتين لنفس الفلاتر (للرسم البياني والجدول الزمني) */
-function getSalesTimeBreakdown({ year, granularity = 'month', customerIds = [], familyNames = [], productIds = [], vatRate = 14 } = {}) {
+function getSalesTimeBreakdown({ year, granularity = 'month', customerIds = [], familyNames = [], productIds = [], vatRate = VAT_PCT } = {}) {
   const allLines = getAnalyticsLines(vatRate);
   const filtered = allLines.filter((l) =>
     (!customerIds || !customerIds.length || customerIds.includes(l.customerId)) &&
@@ -3257,7 +3257,7 @@ const ACHIEVED_VIEW = [
   { name: 'NonPromo', metricType: 'nonpromo_value', unit: 'ج.م' },
   { name: 'WhiteSpace', metricType: 'white_space_dealers', unit: 'تاجر' },
 ];
-function getAchievedOnlyKpis(period, { vatRate = 14 } = {}) {
+function getAchievedOnlyKpis(period, { vatRate = VAT_PCT } = {}) {
   return ACHIEVED_VIEW.map((t) => {
     const kpi = { id: null, period, name: t.name, metricType: t.metricType, category: null, categories: t.categories || [], weight: 0, targetValue: 0, deductionPercent: 0, minFamilies: 4, manualPercent: null, vatRate: ['category_value', 'promo_value', 'nonpromo_value'].includes(t.metricType) ? (Number(vatRate) || 0) : 0 };
     return { ...kpi, unit: t.unit, achieved: Math.round(computeKpiAchieved(kpi) * 100) / 100 };
@@ -3295,7 +3295,7 @@ function sapDocState(lines) { const st = new Set(lines.map((l) => l.state)); ret
 /** حالة صنف عندك: حالته لو كلها واحدة، وإلا mixed */
 function localItemState(l) { return l.statuses && l.statuses.size === 1 ? [...l.statuses][0] : 'mixed'; }
 
-function previewSapSync(text, { vatRate = 14, priceTolerancePct = 1, comparePrice = false, compareStatus = false } = {}) {
+function previewSapSync(text, { vatRate = VAT_PCT, priceTolerancePct = 1, comparePrice = false, compareStatus = false } = {}) {
   const vatDiv = 1 + (Number(vatRate) || 0) / 100;
   const tol = Math.max(Number(priceTolerancePct) || 0, 0);
   const customers = getAll(STORAGE_KEYS.CUSTOMERS);
@@ -3533,7 +3533,7 @@ function migrateSapOrderDiscounts() {
 }
 
 /** بيطبّق الفروقات المختارة بس (من ناتج previewSapSync). deliveryDate: تاريخ التسليم للأصناف اللي هتتعلّم Delivered (التقرير مفيهوش Goods Issue) */
-function applySapSync(diffs, { deliveryDate = null, vatRate = 14 } = {}) {
+function applySapSync(diffs, { deliveryDate = null, vatRate = VAT_PCT } = {}) {
   const vatDiv = 1 + (Number(vatRate) || 0) / 100;
   const dDate = /^\d{4}-\d{2}-\d{2}$/.test(deliveryDate || '') ? deliveryDate : localToday();
   const res = { created: 0, linked: 0, updatedOrders: 0, applied: 0, skipped: [], autoCreatedProducts: [] };
@@ -4008,7 +4008,7 @@ function applyPromoPrices(chosen) {
 // جدول الحقائق (Fact Table): سطر لكل صنف مباع (والمرتجع بالسالب) بكل أبعاده، أساس المستكشف.
 // net = بعد خصم التاجر ÷ (1+vat). basis: 'delivery' (Delivered بتاريخ التسليم) أو 'order' (كل الأصناف بتاريخ الطلب).
 // ------------------------------------------------------------
-function getFactRows({ basis = 'delivery', vatRate = 14 } = {}) {
+function getFactRows({ basis = 'delivery', vatRate = VAT_PCT } = {}) {
   return getSalesLines({ basis, includeReturns: true, vatRate }).map((l) => ({
     customerId: l.customerId, customer: l.customer, code: l.code, productId: l.productId, sku: l.sku, product: l.productName,
     category: l.category, division: l.division, family: l.family, invoiceNo: l.invoiceNo, orderNumber: l.orderNumber, orderStatus: l.orderStatus,
@@ -4024,7 +4024,7 @@ function getFactRows({ basis = 'delivery', vatRate = 14 } = {}) {
 // نفس أساس المحقق بالحرف: المسلَّم فعلياً بتاريخ التسليم ناقص المرتجعات بتاريخها،
 // والقيمة صافي بعد خصم التاجر ÷ (1 + الضريبة). مفيش أي مصدر تاني للأرقام.
 // ------------------------------------------------------------
-function getRangeReport({ from = '', to = '', family = '', productId = '', customerIds = [], groupBy = 'dealer', vatRate = 14 } = {}) {
+function getRangeReport({ from = '', to = '', family = '', productId = '', customerIds = [], groupBy = 'dealer', vatRate = VAT_PCT } = {}) {
   const div = 1 + (Number(vatRate) || 0) / 100;
   const pMap = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
   const cMap = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c]));
@@ -4080,7 +4080,7 @@ function getRangeReport({ from = '', to = '', family = '', productId = '', custo
 // القيم صافي بعد خصم التاجر ÷ (1+ضريبة)؛ أعمدة "gross" شاملة الضريبة بعد الخصم (للمقارنة مع Slabs التجار).
 // الفترة بتاريخ الطلب. requested = delivered + open + deferred.
 // ------------------------------------------------------------
-function getSupplyAnalysis({ from = '', to = '', vatRate = 14 } = {}) {
+function getSupplyAnalysis({ from = '', to = '', vatRate = VAT_PCT } = {}) {
   const div = 1 + (Number(vatRate) || 0) / 100;
   const pMap = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
   const cMap = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c]));
@@ -4126,7 +4126,7 @@ function getSupplyAnalysis({ from = '', to = '', vatRate = 14 } = {}) {
 // ------------------------------------------------------------
 // التاجر 360°: كل حاجة عن تاجر في سنة: مبيعات شهرية ومقارنة، فاميلي ومنتجات، White Space وفرصه، مخزونه، تارجته، والإمداد.
 // ------------------------------------------------------------
-function getDealer360(customerId, year, { vatRate = 14, cmpYear = null } = {}) {
+function getDealer360(customerId, year, { vatRate = VAT_PCT, cmpYear = null } = {}) {
   year = Number(year);
   const cy = cmpYear ? Number(cmpYear) : year - 1;
   const all = getFactRows({ basis: 'delivery', vatRate }), mine = all.filter((r) => r.customerId === customerId);
@@ -4219,7 +4219,7 @@ function getSelloutEffective() {
   return all.filter((o) => o.type === 'add' && !voided.has(o.id));
 }
 /** تحليل سيل أوت لفترة (بتاريخ تسجيل البروموتر). القيمة تقديرية بسعر اللست الحالي ÷ (1+ضريبة). sellIn = المسلَّم للتاجر (صافي المرتجعات) في نفس الفترة بالقطع */
-function getSelloutAnalysis({ from = '', to = '', vatRate = 14 } = {}) {
+function getSelloutAnalysis({ from = '', to = '', vatRate = VAT_PCT } = {}) {
   const div = 1 + (Number(vatRate) || 0) / 100;
   const cBy = new Map(getAll(STORAGE_KEYS.CUSTOMERS).filter((c) => c.code).map((c) => [normCode(c.code), c]));
   const pBy = new Map(getAll(STORAGE_KEYS.PRODUCTS).filter((p) => p.sku).map((p) => [p.sku.trim().toLowerCase(), p]));
@@ -4250,7 +4250,7 @@ function getSelloutAnalysis({ from = '', to = '', vatRate = 14 } = {}) {
  * وملخص لكل صنف (عدد العمليات، الكمية، أول/آخر بيع، المتوسط الأسبوعي، سيل إن المسلَّم، آخر عدّ، المخزون التقديري، نسبة البيع للتوريد)، ويومي.
  * القيمة تقديرية بسعر اللست الحالي ÷ (1+ضريبة). الفترة بتاريخ تسجيل البروموتر.
  */
-function getSelloutDetail(customerId, { from = '', to = '', vatRate = 14 } = {}) {
+function getSelloutDetail(customerId, { from = '', to = '', vatRate = VAT_PCT } = {}) {
   const c = getAll(STORAGE_KEYS.CUSTOMERS).find((x) => x.id === customerId);
   if (!c) return null;
   const div = 1 + (Number(vatRate) || 0) / 100, key = normCode(c.code);
@@ -4795,7 +4795,7 @@ function monthsBetween(from, to) {
  * تجميع المبيعات: تاريخ المبيعات (شهري) هو الأساس، وأي شهر مالوش صفوف في التاريخ
  * بيتحسب من الفواتير المسلَّمة ناقص المرتجعات. القيمة شامل الضريبة بعد خصم التاجر.
  */
-function _salesByMonth({ from = '', to = '', customerIds = [], family = '', productId = '', vatRate = 14 } = {}) {
+function _salesByMonth({ from = '', to = '', customerIds = [], family = '', productId = '', vatRate = VAT_PCT } = {}) {
   const div = 1 + (Number(vatRate) || 0) / 100;
   const customers = getAll(STORAGE_KEYS.CUSTOMERS);
   const byCode = new Map(customers.filter((c) => c.code).map((c) => [String(c.code).trim(), c]));
@@ -4877,7 +4877,7 @@ function _salesByMonth({ from = '', to = '', customerIds = [], family = '', prod
 }
 
 /** إجماليات كل تاجر على نفس أساس التفصيل — القائمة والتفصيل من نفس الحساب */
-function getDealerTotals({ from = '', to = '', customerIds = [], family = '', productId = '', vatRate = 14 } = {}) {
+function getDealerTotals({ from = '', to = '', customerIds = [], family = '', productId = '', vatRate = VAT_PCT } = {}) {
   const { perDealer, div } = _salesByMonth({ from, to, customerIds, family, productId, vatRate });
   const rows = [...perDealer.values()].map((r) => ({
     key: r.cust.id, code: r.cust.code || '', name: r.cust.name || '',
@@ -4890,7 +4890,7 @@ function getDealerTotals({ from = '', to = '', customerIds = [], family = '', pr
 }
 
 /** تفصيل العائلات لكل تاجر في الفترة — مرة واحدة، ونفس أساس القائمة والتفصيل */
-function getDealersFamilyDetail({ customerIds = [], from = '', to = '', family = '', productId = '', vatRate = 14 } = {}) {
+function getDealersFamilyDetail({ customerIds = [], from = '', to = '', family = '', productId = '', vatRate = VAT_PCT } = {}) {
   const { perDealer, div } = _salesByMonth({ from, to, customerIds, family, productId, vatRate });
   const customers = getAll(STORAGE_KEYS.CUSTOMERS);
   const byId = new Map(customers.map((c) => [c.id, c]));
@@ -4923,7 +4923,7 @@ function getDealersFamilyDetail({ customerIds = [], from = '', to = '', family =
 }
 
 /** تفصيل تاجر واحد: العائلات والأصناف، بنفس أساس القائمة */
-function getDealerFamilyDetail({ customerId = '', from = '', to = '', vatRate = 14 } = {}) {
+function getDealerFamilyDetail({ customerId = '', from = '', to = '', vatRate = VAT_PCT } = {}) {
   const empty = { dealer: { id: customerId, code: '', name: '' }, from, to, rows: [], totals: { qty: 0, gross: 0, net: 0 }, unclassified: 0, unclassifiedShare: 0, historyMonths: [], orderMonths: [], granularity: 'month' };
   if (!customerId) return empty;
   return getDealersFamilyDetail({ customerIds: [customerId], from, to, vatRate })[0] || empty;
