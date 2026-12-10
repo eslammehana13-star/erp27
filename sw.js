@@ -9,8 +9,8 @@ const CACHE = 'erp27-' + VERSION;
 const CORE = [
   './',
   './index.html',
-  './theme.css?v=r2',
-  './theme.js?v=r2',
+  './theme.css?v=r3',
+  './theme.js?v=r3',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'
