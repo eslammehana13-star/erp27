@@ -69,15 +69,16 @@ const seed = {
   const b2 = await bal('تاجر أ');
   ok(b2.bal === 2000 && b2.avail === 8000, 'قبل الإغلاق: الشيك والإيداع الاتنين بيخصموا (2,000، متاح 8,000) — ده الحساب المكرر', b2);
 
-  // 4) اقفله من صفحة العملاء نفسها كـ«اتغطّى بإيداع» مع علامة السند اللوحده
-  await p.goto(BASE + '/customers.html'); await sleep(1400);
+  // 4) اقفله من صفحة الشيكات كـ«اتغطّى بإيداع» مع علامة السند اللوحده
+  //    (جدول الشيكات وأزرار الإقفال مكانهم checks.html بعد ما الصفحات اتفصلت)
+  await p.goto(BASE + '/checks.html'); await sleep(1400);
   await p.evaluate(() => {
-    const tr = [...document.querySelectorAll('#checksBody tr')].find((x) => x.innerText.includes('44444'));
+    const tr = [...document.querySelectorAll('#body tr')].find((x) => x.innerText.includes('44444'));
     tr.querySelector('[data-ck="close"]').click();
   });
   await sleep(400);
   const pv = await p.evaluate(() => {
-    const tr = document.querySelector('#checksBody tr .c-reason').closest('tr');
+    const tr = document.querySelector('#body tr .c-reason').closest('tr');
     const sel = tr.querySelector('.c-reason'); sel.value = 'covered_deposit'; sel.dispatchEvent(new Event('change', { bubbles: true }));
     const chk = tr.querySelector('.c-keep'); chk.checked = true; chk.dispatchEvent(new Event('change', { bubbles: true }));
     const prev = (tr.querySelector('#c_prev') || {}).innerText || '';
@@ -86,7 +87,8 @@ const seed = {
     window.alert = oa;
     return { prev, alerts: window.__alerts };
   });
-  ok(/رصيد العميل:\s*2,000\s*6,000/.test(pv.prev.replace(/\s+/g, ' ')), 'المعاينة في صفحة العميل: 2,000 → 6,000', pv.prev);
+  // نص المعاينة بقى بيتكتب بمنزلتين وسهم: «رصيد العميل: 2,000.00 → 6,000.00»
+  ok(/رصيد العميل:\s*2,000(\.00)?\s*(→|-|>)?\s*6,000(\.00)?/.test(pv.prev.replace(/\s+/g, ' ')), 'المعاينة: 2,000 → 6,000', pv.prev);
   await sleep(600);
   let ck = await checks();
   const ckA = ck.find((c) => c.checkNumber === '44444');
@@ -108,14 +110,14 @@ const seed = {
   await addCheck('cB', 3000, '55555');
   const bB1 = await bal('تاجر ب');
   ok(bB1.bal === 7000 && bB1.avail === 3000, 'تاجر ب: بعد الشيك 7,000 والمتاح 3,000', bB1);
-  await p.goto(BASE + '/customers.html'); await sleep(1400);
+  await p.goto(BASE + '/checks.html'); await sleep(1400);
   await p.evaluate(() => {
-    const tr = [...document.querySelectorAll('#checksBody tr')].find((x) => x.innerText.includes('55555'));
+    const tr = [...document.querySelectorAll('#body tr')].find((x) => x.innerText.includes('55555'));
     tr.querySelector('[data-ck="close"]').click();
   });
   await sleep(400);
   await p.evaluate(() => {
-    const tr = document.querySelector('#checksBody tr .c-reason').closest('tr');
+    const tr = document.querySelector('#body tr .c-reason').closest('tr');
     const sel = tr.querySelector('.c-reason'); sel.value = 'covered_deposit'; sel.dispatchEvent(new Event('change', { bubbles: true }));
     const chk = tr.querySelector('.c-keep'); chk.checked = false; chk.dispatchEvent(new Event('change', { bubbles: true }));
     window.__alerts = []; const oa = window.alert; window.alert = (m) => window.__alerts.push(String(m));
@@ -139,13 +141,14 @@ const seed = {
   });
   await p.goto(BASE + '/customers.html'); await sleep(1400);
   const before7 = await p.evaluate(() => [...document.querySelectorAll('#custBody tr')].find((x) => x.innerText.includes('تاجر ب')));
+  await p.goto(BASE + '/checks.html'); await sleep(1300);
   await p.evaluate(() => {
-    const tr = [...document.querySelectorAll('#checksBody tr')].find((x) => x.innerText.includes('99999'));
+    const tr = [...document.querySelectorAll('#body tr')].find((x) => x.innerText.includes('99999'));
     tr.querySelector('[data-ck="close"]').click();
   });
   await sleep(400);
   await p.evaluate(() => {
-    const tr = document.querySelector('#checksBody tr .c-reason').closest('tr');
+    const tr = document.querySelector('#body tr .c-reason').closest('tr');
     const sel = tr.querySelector('.c-reason'); sel.value = 'covered_deposit'; sel.dispatchEvent(new Event('change', { bubbles: true }));
     window.__alerts = []; const oa = window.alert; window.alert = (m) => window.__alerts.push(String(m));
     tr.querySelector('[data-close-save]').click();

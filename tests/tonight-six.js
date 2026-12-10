@@ -68,7 +68,8 @@ const seed = {
   let R = await readAlerts();
   console.log('SUMMARY:', R.summary);
   console.log('CREDIT:', JSON.stringify(R.credit));
-  ok(/شامل أوردرات لسه ما اتأكدتش/.test(R.credit.items.join(' ')), 'سطر الحد الائتماني بيقول إن الرصيد شامل أوردرات غير مؤكدة', R.credit.items[0]);
+  // الجملة القديمة (شامل أوردرات لسه ما اتأكدتش) كانت غلط واتصححت: الرصيد بيسجّل المسلَّم بس
+  ok(/الرصيد بيسجّل اللي اتسلّم بس/.test(R.credit.items.join(' ')), 'سطر الحد الائتماني بيقول إن الرصيد مسلَّم بس', R.credit.items[0]);
   ok(/قربوا من حد الائتمان \(2\)/.test(R.credit.head), 'تاجرين في الحد الائتماني', R.credit.head);
   ok(!R.credit.items.some((t) => t.includes('بره التجارة')), 'برّه التجارة مخفي (كود T01 اتطابق رغم إنه t01 صغير)', R.credit.items);
   ok(/1 شيك مفتوح من غير تاريخ استحقاق/.test(R.summary) && /999/.test(R.summary), 'شيك من غير تاريخ استحقاق بيتقال ومعه رقمه', R.summary);
