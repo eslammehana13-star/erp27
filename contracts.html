@@ -15,22 +15,26 @@ h2{font-size:16px;margin:0 0 8px}
 .kpi{padding:10px 14px;flex:1;min-width:130px}
 .kpi .label{font-size:12px}
 .kpi .value{font-size:19px}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap}
-th{background:#F7F8F9;font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:4px 5px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap}
+th{background:#F7F8F9;font-size:11px;white-space:normal;line-height:1.35}
 tr:hover td{background:#FAFAFB}
 select,input,button,textarea{padding:6px 8px;font-size:13px;font-family:inherit;border:1px solid var(--border);border-radius:8px;background:#fff}
 button{border:none;font-weight:700;cursor:pointer}
-.num{width:64px}
-.date{width:132px}
+.num{width:52px}
+.date{width:110px}
+td.contract input.date{display:block;margin-top:3px}
+.cline{display:flex;align-items:center;gap:4px;white-space:nowrap;margin-bottom:2px}
+.cline .num{width:56px}
+.name{max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .muted{color:var(--muted);font-size:12.5px}
 .ok{color:var(--ok);font-weight:700}
 .bad{color:var(--danger);font-weight:700}
 .warn{color:#8A5A00;font-weight:700}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 tr.saved td{background:#EAF7F0}
-.slab{display:inline-block;background:#EFEAFE;color:#4B3F8F;border-radius:6px;padding:0 4px;margin-inline-start:2px;font-size:11px}
-td.note input{width:132px;font-size:11.5px;margin-top:3px}
+.slab{display:inline-block;background:#EFEAFE;color:#4B3F8F;border-radius:6px;padding:0 3px;margin-inline-start:2px;font-size:10.5px}
+td.note input{width:104px;font-size:11.5px;margin-top:3px}
 </style>
 <link rel="stylesheet" href="theme.css?v=r4">
 <link rel="stylesheet" href="dash.css?v=r4">
@@ -81,12 +85,14 @@ let contracts = loadContracts();
 /** أوسع مدة في سجل العقود — المسلَّم بيتحسب عليها عشان عقد قديم ميطلعش أقل من الحقيقة */
 const MIN_DATE = '2020-01-01', MAX_DATE = '2035-12-31';
 function contractRange() {
-  let from = '2027-01-01', to = '2027-12-31', any = false;
+  let from = null, to = null;
   Object.values(contracts).forEach((k) => {
-    if (k.from) { from = any ? (k.from < from ? k.from : from) : k.from; any = true; }
-    if (k.to) { to = any ? (k.to > to ? k.to : to) : k.to; any = true; }
+    if (k.from) from = from === null ? k.from : (k.from < from ? k.from : from);
+    if (k.to) to = to === null ? k.to : (k.to > to ? k.to : to);
   });
-  if (!any) return { from: '2025-01-01', to: '2027-12-31' };
+  // عقد بتاريخ نهاية بس (أو مفيش تواريخ خالص): نبدأ من أوسع مدة عشان المسلَّم ميبقاش صفر
+  if (from === null) from = MIN_DATE;
+  if (to === null) to = '2027-12-31';
   return { from: from < MIN_DATE ? MIN_DATE : from, to: to > MAX_DATE ? MAX_DATE : to };
 }
 let _matrix = null, _matrixKey = '';
@@ -135,7 +141,8 @@ function renderKpis() {
 
 function slabCell(c) {
   const t = getDealerTarget(c.id, YEAR);
-  const vals = (t.slabs || []).map((v, i) => (Number(v) ? `<span class="slab" title="${DEALER_SLAB_NAMES[i]}">${fmt(v)}</span>` : '')).join('');
+  const short = (v) => (Number(v) >= 1e6 ? (Number(v) / 1e6).toFixed(2).replace(/\.00$/, '') + 'M' : fmt(v));
+  const vals = (t.slabs || []).map((v, i) => (Number(v) ? `<span class="slab" title="${DEALER_SLAB_NAMES[i]}: ${fmt(v)}">${short(v)}</span>` : '')).join('');
   return vals || '<span class="muted">مفيش سلاب</span>';
 }
 
@@ -144,7 +151,7 @@ function render() {
   const list = dealers();
   const head = `<thead><tr>
     <th>الكود</th><th>التاجر</th><th>الخصم %</th><th>حد الائتمان</th><th>الدفع (يوم)</th>
-    <th>السلابس ${YEAR}</th><th>بوتاجازات متعاقد عليها</th><th title="بيتحسب على أوسع مدة في سجل العقود، مش على تاريخ ثابت">المسلَّم في العقد</th><th>من</th><th>إلى</th></tr></thead>`;
+    <th>السلابس ${YEAR}</th><th title="المتعاقد عليه، والمسلَّم محسوب على أوسع مدة في سجل العقود، ومدة العقد">العقد: متعاقد / مسلَّم / المدة</th></tr></thead>`;
   const body = list.map((c) => {
     const k = contracts[c.id] || {};
     const from = k.from || '', to = k.to || '';
@@ -154,18 +161,19 @@ function render() {
     const delCls = pct == null ? 'muted' : pct >= 100 ? 'ok' : pct >= 70 ? 'warn' : 'bad';
     return `<tr data-cid="${c.id}">
       <td dir="ltr">${esc(c.code || '')}</td>
-      <td class="note"><div>${esc(c.name || '')} <span class="muted">${c.payType === 'cash' ? 'كاش' : 'آجل'}</span></div><input type="text" data-k="note" value="${esc(k.note || '')}" placeholder="ملاحظات العقد…"></td>
+      <td class="note"><div class="name" title="${esc(c.name || '')}">${esc(c.name || '')} <span class="muted">${c.payType === 'cash' ? 'كاش' : 'آجل'}</span></div><input type="text" data-k="note" value="${esc(k.note || '')}" placeholder="ملاحظات العقد…"></td>
       <td><input type="number" class="num" data-f="discountRate" value="${Number(c.discountRate) || 0}" min="0" max="100" step="0.5"></td>
-      <td><input type="number" class="num" data-f="creditLimit" value="${Number(c.creditLimit) || 0}" min="0" step="1000" style="width:88px"></td>
-      <td><input type="number" class="num" data-f="checkDays" value="${Number(c.checkDays) || 0}" min="0" max="365" step="1" style="width:58px"></td>
+      <td><input type="number" class="num" data-f="creditLimit" value="${Number(c.creditLimit) || 0}" min="0" step="1000" style="width:76px"></td>
+      <td><input type="number" class="num" data-f="checkDays" value="${Number(c.checkDays) || 0}" min="0" max="365" step="1" style="width:50px"></td>
       <td>${slabCell(c)}</td>
-      <td><input type="number" class="num" data-k="cookers" value="${agreed || ''}" min="0" step="1" placeholder="—"></td>
-      <td class="${delCls}">${from || to ? fmt(del) + (pct == null ? '' : ` (${pct}%)`) : '<span class="muted">حدّد المدة</span>'}</td>
-      <td><input type="date" class="date" data-k="from" value="${esc(from)}" min="${MIN_DATE}" max="${MAX_DATE}"></td>
-      <td><input type="date" class="date" data-k="to" value="${esc(to)}" min="${MIN_DATE}" max="${MAX_DATE}"></td>
+      <td class="contract">
+        <div class="cline"><span class="muted">متعاقد</span> <input type="number" class="num" data-k="cookers" value="${agreed || ''}" min="0" step="1" placeholder="—" title="بوتاجازات متعاقد عليها"> <span class="muted">· مسلَّم</span> <b class="${delCls}">${from || to ? fmt(del) + (pct == null ? '' : ` (${pct}%)`) : '—'}</b></div>
+        <input type="date" class="date" data-k="from" value="${esc(from)}" min="${MIN_DATE}" max="${MAX_DATE}" title="من">
+        <input type="date" class="date" data-k="to" value="${esc(to)}" min="${MIN_DATE}" max="${MAX_DATE}" title="إلى">
+      </td>
     </tr>`;
   }).join('');
-  document.getElementById('ckTbl').innerHTML = head + '<tbody>' + (body || `<tr><td colspan="10" class="muted">مفيش تجار مطابقين للفلتر.</td></tr>`) + '</tbody>';
+  document.getElementById('ckTbl').innerHTML = head + '<tbody>' + (body || `<tr><td colspan="7" class="muted">مفيش تجار مطابقين للفلتر.</td></tr>`) + '</tbody>';
   document.getElementById('ckNote').textContent = 'الخصم وحد الائتمان ومدة الدفع بيتحفظوا على كارت العميل. البوتاجازات والمدة والملاحظات بيتحفظوا في سجل العقود. المسلَّم بيتحسب من الفواتير المسلَّمة بالصنف ناقص المرتجعات.';
   document.getElementById('ckTbl').querySelectorAll('tbody tr[data-cid]').forEach((tr) => {
     const cid = tr.dataset.cid;

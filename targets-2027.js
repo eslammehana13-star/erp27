@@ -176,7 +176,8 @@ function allocate(famIdx, target, ds) {
     const base = bases[i], qty = out[i], starter = starters[i], best = bestYear(c.id, fam);
     const mult = base > 0 ? qty / base : null;
     let why;
-    if (base > 0 && capped) why = `مسحوباته 2026 في ${fam}: ${fmt(base)} — السقف ${capPct}% بيخلي أقصى رقم ${fmt(qty)} (×${capMult.toFixed(2)})، والسقف هو اللي وقف الرقم مش نسبته.`;
+    if (base > 0 && capped && rateMult === 0) why = `مسحوباته 2026 في ${fam}: ${fmt(base)} — البدايات المكتوبة غطّت تارجت الفاميلي كله، فمفيش توزيع على اللي عندهم تاريخ.`;
+    else if (base > 0 && capped) why = `مسحوباته 2026 في ${fam}: ${fmt(base)} — السقف ${capPct}% بيخلي أقصى رقم ${fmt(qty)} (×${capMult.toFixed(2)})، والسقف هو اللي وقف الرقم مش نسبته.`;
     else if (base > 0) why = `مسحوباته 2026 في ${fam}: ${fmt(base)} — نفس نمو الفاميلي الموحّد ×${rateMult.toFixed(2)}.`;
     else if (starter > 0) why = `مالوش مسحوبات 2026 في ${fam} — بداية كتبتها إنت بنفسك (${fmt(starter)}).`;
     else why = `مالوش مسحوبات 2026 في ${fam} — ومن غير بداية مكتوبة مفيش تارجت.`;
@@ -256,8 +257,8 @@ function renderFamSum() {
   $('p27FamSum').innerHTML = `<table><thead><tr><th>الفاميلي</th><th>تارجت 2027</th><th>مسحوبات 2026</th><th>بدايات</th><th>موزّع</th><th>ناقص</th><th>النمو المطلوب للخطة</th><th>النمو المستخدم</th></tr></thead><tbody>
     ${fams.map((x) => `<tr><td><b>${esc(x.fam)}</b></td><td>${fmt(x.target)}</td><td>${fmt(x.baseTotal)}</td><td>${fmt(x.starterTotal)}</td>
       <td><b>${fmt(x.total)}</b></td><td class="${x.shortfall > 0 ? 'bad' : x.shortfall < 0 ? 'warn' : 'ok'}">${x.shortfall > 0 ? fmt(x.shortfall) : x.shortfall < 0 ? 'زيادة +' + fmt(-x.shortfall) : '—'}</td>
-      <td>${x.neededMult == null ? '<span class="muted">مفيش مبيعات 2026</span>' : '<span dir="ltr" style="display:inline-block">×' + x.neededMult.toFixed(2) + '</span> <span class="muted">(' + Math.round((x.neededMult - 1) * 100) + '%)</span>'}</td>
-      <td>${x.rateMult == null ? '<span class="muted">—</span>' : '<span dir="ltr" style="display:inline-block">×' + x.rateMult.toFixed(2) + '</span>'}</td></tr>`).join('')}
+      <td>${x.starterTotal >= x.target && x.target > 0 ? '<span class="warn">البدايات غطّت الخطة</span>' : x.neededMult == null ? '<span class="muted">مفيش مبيعات 2026</span>' : '<span dir="ltr" style="display:inline-block">×' + x.neededMult.toFixed(2) + '</span> <span class="muted">(' + Math.round((x.neededMult - 1) * 100) + '%)</span>'}</td>
+      <td>${x.rateMult == null ? '<span class="muted">—</span>' : x.rateMult === 0 && x.starterTotal > 0 ? '<span class="warn">البدايات غطّت الخطة</span>' : '<span dir="ltr" style="display:inline-block">×' + x.rateMult.toFixed(2) + '</span>'}</td></tr>`).join('')}
     </tbody><tfoot><tr><th>الإجمالي</th><th>${fmt(sum(fams.map((x) => x.target)))}</th><th></th><th>${fmt(sum(fams.map((x) => x.starterTotal)))}</th><th class="${shortfallOf(fams) > 0 ? 'warn' : 'ok'}">${fmt(sum(fams.map((x) => x.total)))}</th><th class="${shortfallOf(fams) > 0 ? 'bad' : surplusOf(fams) > 0 ? 'warn' : 'ok'}">${shortfallOf(fams) > 0 ? fmt(shortfallOf(fams)) : surplusOf(fams) > 0 ? 'زيادة +' + fmt(surplusOf(fams)) : '—'}</th><th></th><th></th></tr></tfoot></table>
     ${capped.length ? `<p class="hint bad">${fmt(capped.length)} فاميلي فيها ناقص عن الخطة — والناقص ظاهر فوق مش متوزّع على حد:</p><ul class="muted" style="margin:4px 18px 0 0;padding:0;font-size:13px;line-height:1.9">${lines}</ul>` : `<p class="hint ok">مفيش ناقص — التوزيع موزّع ${fmt(sum(fams.map((x) => x.total)))} من ${fmt(sum(fams.map((x) => x.target)))}.</p>`}`;
 }

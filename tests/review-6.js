@@ -148,10 +148,50 @@ const FT = [1537, 388, 340, 499, 978, 1348];
   const range = await p.evaluate(async () => {
     // عقد 2024: لازم يشوف التسليم المسلَّم في 2024
     const cells = [...document.querySelectorAll('#ckTbl tbody tr[data-cid="c0"] td')].map((c) => c.textContent.trim());
-    const deliveredCell = cells[7];
+    const deliveredCell = cells[6];
     return { deliveredCell };
   });
-  ok(/6/.test(range.deliveredCell), 'المسلَّم في عقد 2024 بيتحسب (6 قطع) — المدة مش مقفولة على 2025+', range.deliveredCell);
+  ok(/مسلَّم\s*6\b/.test(range.deliveredCell), 'المسلَّم في عقد 2024 بيتحسب (6 قطع) — المدة مش مقفولة على 2025+', range.deliveredCell);
+
+  // ===== مراجعة تانية: عقد بتاريخ نهاية بس + العرض 1082 =====
+  await p.evaluate(() => {
+    const now = new Date().toISOString();
+    localStorage.setItem('erp_dealer_contracts', JSON.stringify({ c0: { from: '', to: '2024-12-31', cookers: 10, note: '', updatedAt: now } }));
+  });
+  await p.reload({ waitUntil: 'networkidle2' });
+  await sleep(1500);
+  const onlyTo = await p.evaluate(() => {
+    const tr = document.querySelector('#ckTbl tbody tr[data-cid="c0"]');
+    return { cell: tr.children[6].textContent.replace(/\s+/g, ' ').trim() };
+  });
+  ok(/مسلَّم\s*6\b/.test(onlyTo.cell) && !/مسلَّم\s*0\b/.test(onlyTo.cell), 'عقد بتاريخ «إلى» بس بيحسب المسلَّم (6 قطع) مش صفر', onlyTo.cell);
+  await p.setViewport({ width: 1082, height: 900 });
+  await sleep(600);
+  const fit = await p.evaluate(() => {
+    const tbl = document.getElementById('ckTbl');
+    const card = tbl.closest('.card');
+    const inside = [...document.querySelectorAll('#ckTbl tbody tr[data-cid] input[data-k="from"], #ckTbl tbody tr[data-cid] input[data-k="to"]')]
+      .map((i) => { const r = i.getBoundingClientRect(), c = card.getBoundingClientRect(); return r.left >= c.left - 1 && r.right <= c.right + 1; });
+    return { cardOver: card.scrollWidth - card.clientWidth, tblOver: tbl.scrollWidth - tbl.clientWidth, pageW: document.documentElement.scrollWidth, allDatesInside: inside.length > 0 && inside.every(Boolean), dates: inside.length };
+  });
+  ok(fit.cardOver === 0 && fit.tblOver === 0, 'على 1082 بكسل (زوم 92% على 1366): جدول العقود جوّه الكارت من غير سكرول أفقي', fit);
+  ok(fit.allDatesInside, 'وخانات «من» و«إلى» كلها ظاهرة جوّه الكارت — مش محتاجة سكرول', fit);
+
+  // ===== البدايات غطّت الخطة =====
+  await p.setViewport({ width: 1366, height: 900 });
+  await p.goto(BASE + '/targets.html', { waitUntil: 'networkidle2' });
+  await sleep(2000);
+  const covered = await p.evaluate(async () => {
+    const api = window.erpTarget2027, ds = api.yearAllocation().ds;
+    const plan = api.plan();
+    plan.starters = { [ds[0].id]: { FS90: 1537 } };
+    localStorage.setItem('erp_target_2027', JSON.stringify(plan));
+    location.href = location.pathname + '?r=' + Math.random();
+    return true;
+  });
+  await sleep(2500);
+  const coveredTxt = await p.evaluate(() => document.getElementById('p27FamSum').textContent);
+  ok(/البدايات غطّت الخطة/.test(coveredTxt) && !/×0\.00/.test(coveredTxt), 'لما البدايات تغطي تارجت الفاميلي: «البدايات غطّت الخطة» بدل ×0.00 (−100%)', coveredTxt.slice(0, 90));
 
   ok(errs.filter((e) => /PAGEERROR|CONSOLE/.test(e)).length === 0, 'مفيش أخطاء JS', errs.slice(0, 3));
   console.log(`\nreview-6: ${pass} ok, ${fail} fail`);
