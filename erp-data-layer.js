@@ -5142,6 +5142,13 @@ function getDealerFamilyDetail({ customerId = '', from = '', to = '', vatRate = 
    - مفيش أي رسالة أو تنبيه: الصفحة بتتحدّث في مكانها.
    ============================================================ */
 let _tabSyncOn = false;
+let _tabSyncReset = null;
+/** بعد حفظ ناجح: نبدأ لقطة جديدة للمزامنة بدل ما نعتمد على إن السطر الجديد طلع بنفس بصمة التحميل بالظبط */
+export function resetTabSyncBaseline() {
+  if (typeof _tabSyncReset !== 'function') return false;
+  try { _tabSyncReset(); return true; } catch (e) { return false; }
+}
+
 export function installTabSync() {
   if (_tabSyncOn || typeof window === 'undefined' || !window.addEventListener) return false;
   _tabSyncOn = true;
@@ -5181,6 +5188,9 @@ export function installTabSync() {
     document.querySelectorAll('input,select,textarea').forEach((el) => { if (!touched.has(el)) base.set(el, val(el)); });
     if (!interacted || rowBase === null) rowBase = rowSig();   // اللقطة بتتجمّد أول ما المستخدم يعمل أي حاجة
   };
+  // الحفظ بينضّف الصفحة، فلازم نبدأ لقطة جديدة: لو قايمة الأصناف اتغيّرت والصفحة مفتوحة،
+  // السطر الفاضي الجديد بيطلع بسعر مختلف عن بصمة التحميل، وكان التاب يفضل «مش نضيف» ويسكت عن التحديث.
+  _tabSyncReset = () => { interacted = false; rowBase = null; snap(); };
   const mark = (e) => {
     interacted = true;
     const el = e && e.target;
