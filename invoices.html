@@ -99,7 +99,9 @@
   .inv-search:focus{border-color:#6C4DE6;background:#fff;outline:none;}
   .inv-paste{height:34px;border-radius:9px;white-space:nowrap;}
   .inv-count{font-size:12px;color:#6B648C;white-space:nowrap;}
-  .inv-thead,.inv-row{display:grid;grid-template-columns:110px minmax(0,1fr) 90px 110px 110px 76px 120px 40px;align-items:center;gap:6px;}
+  .inv-thead,.inv-row{display:grid;grid-template-columns:34px 110px minmax(0,1fr) 90px 110px 110px 76px 120px 40px;align-items:center;gap:6px;}
+  .inv-c-sel{display:flex;align-items:center;justify-content:center;}
+  .inv-c-sel input{width:16px;height:16px;accent-color:#6C4DE6;cursor:pointer;margin:0;}
   .inv-thead{height:34px;flex:none;padding:0 16px;background:#EFEAFE;color:#4B3F8F;font-size:12px;font-weight:800;}
   .inv-body{flex:1;min-height:0;overflow-y:auto;}
   .inv-empty{padding:24px;text-align:center;color:#8B87A3;font-size:13px;}
@@ -139,6 +141,9 @@
   .inv-over-pop button{height:26px;border-radius:7px;border:1px solid #F3C9C9;background:#FFF5F5;color:#A31D1D;font-size:11.5px;font-weight:700;cursor:pointer;padding:0 8px;}
   .inv-sub-actions{height:44px;flex:none;display:flex;align-items:center;gap:8px;padding:0 16px;background:#fff;border-top:1px solid #E8E3F7;}
   .inv-sub-hint{font-size:11.5px;color:#8B87A3;margin-inline-end:auto;}
+  .inv-box .inv-sub-actions .secondary{background:#fff !important;color:#4B3F8F !important;border:1px solid #E8E3F7 !important;box-shadow:none !important;}
+  .inv-box .inv-split-btn:not(:disabled){background:#6C4DE6 !important;color:#fff !important;border-color:#6C4DE6 !important;font-weight:800 !important;}
+  .inv-box .inv-split-btn:disabled{opacity:.45;cursor:not-allowed;}
   .inv-foot{height:72px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;background:#F6F3FF;border-top:1px solid #E8E3F7;}
   .inv-totals{display:flex;gap:16px;align-items:center;font-size:12px;color:#6B648C;white-space:nowrap;}
   .inv-totals b{font-variant-numeric:tabular-nums;color:#1F1A3D;}
@@ -169,7 +174,8 @@
     body>*:not(#itemsModalOverlay){display:none !important;}
     #itemsModalOverlay{position:static !important;display:block !important;background:#fff !important;padding:0 !important;}
     #itemsModalOverlay .modal-box{width:100% !important;height:auto !important;max-width:none !important;box-shadow:none !important;}
-    .inv-tools,.inv-actions,.inv-over-chip,.inv-c-more{display:none !important;}
+    .inv-tools,.inv-actions,.inv-over-chip,.inv-c-more,.inv-c-sel,.inv-split-btn{display:none !important;}
+    .inv-thead,.inv-row{grid-template-columns:110px minmax(0,1fr) 90px 110px 110px 76px 120px !important;}
     .inv-body{overflow:visible !important;}
   }
 
@@ -212,10 +218,10 @@
   .cc-badge { background: #E2D4F7; color: #4B2A82; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 10px; margin-inline-start: 4px; white-space: nowrap; }
 .avail-none{color:var(--muted);font-size:11.5px}.avail-over{color:var(--danger)}tr.over td{background:rgba(200,16,46,.06)}.trk{width:196px;display:grid;grid-template-columns:1fr 1fr;gap:3px;align-items:center}.trk .trk-in{display:block;width:100%;min-width:0;box-sizing:border-box;font-size:12px;padding:3px 6px;margin:0;height:26px}.trk .trk-in[type="date"]{grid-column:1 / -1}.trk .countdown{grid-column:1 / -1;display:inline-block}
 </style>
-<link rel="stylesheet" href="theme.css?v=r3">
-<link rel="stylesheet" href="dash.css?v=r3">
+<link rel="stylesheet" href="theme.css?v=r4">
+<link rel="stylesheet" href="dash.css?v=r4">
 
-<script src="theme.js?v=r3"></script>
+<script src="theme.js?v=r4"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#E20015">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -431,12 +437,12 @@ import {
   updateRecord, deleteRecord, downloadBackup, importHistoricalOrders, isProductHidden, productPath, DIVISIONS, setOrderItemDeliveredAt,
   importLedgerAdjustments, importOpeningBalances, getReconciliationReport,
   previewSapSync, applySapSync, buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
-  splitOrder, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
+  splitOrder, splitUnconfirmedItems, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   localDay, customerPayType, getCustomerBalance, createCookerCreditOrder, settleCookerCredit, getCookerCreditOrders,
-} from './erp-data-layer.js?v=r2';
-import { VAT_PCT, NET_DIV } from './erp-constants.js?v=r2';
-import { buildXlsx } from './xlsx-writer.js?v=r2';
-import { openReleaseEmail } from './release-email.js?v=r2';
+} from './erp-data-layer.js?v=r4';
+import { VAT_PCT, NET_DIV } from './erp-constants.js?v=r4';
+import { buildXlsx } from './xlsx-writer.js?v=r4';
+import { openReleaseEmail } from './release-email.js?v=r4';
 document.getElementById('btnReleaseEmail').addEventListener('click', () => openReleaseEmail({ getBalance: getCustomerBalance, setRelease: (id) => updateOrderStatus(id, 'release', null), onDone: () => refresh() }));
 
 /** نص المنتج في القايمة: كود — وصف — سعر (الكود بيتضاف لو الاسم مش بادئ بيه) */
@@ -523,6 +529,7 @@ function buildItemsPanelHtml(order) {
     const discPct = listP > 0 && listP > it.unitPrice ? Math.round((1 - it.unitPrice / listP) * 100) : 0;
     return `
       <div class="inv-row" data-product-id="${it.productId}" data-idx="${idx}">
+        <div class="inv-c-sel">${status === 'unconfirmed' ? `<input type="checkbox" class="inv-pick" data-pick="${it.productId}" aria-label="تحديد ${esc(p.sku || '')}">` : ''}</div>
         <div class="inv-c-code"><span class="inv-dot" style="background:${STATUS_DOT[status] || STATUS_DOT.unconfirmed}" title="حالة الصنف: ${esc(STATUS_META[status] || status)}"></span><span class="inv-sku" dir="ltr">${esc(p.sku || '')}</span></div>
         <div class="inv-c-desc" title="${esc(p.name || '')}">${esc(p.name || '?')}${hasOffer ? ' <span class="offer-badge">عرض</span>' : ''}${p.listDiscontinued ? ' <span class="hint">مسحوب</span>' : ''}</div>
         <div class="inv-c-qty"><input type="number" class="edit-item-qty" value="${it.qty}" min="1" inputmode="numeric"></div>
@@ -573,6 +580,7 @@ function buildItemsPanelHtml(order) {
         <span class="inv-count" id="invCount-${order.id}">${order.items.length} صنف · ${order.items.reduce((s, x) => s + (Number(x.qty) || 0), 0)} قطعة</span>
       </div>
       <div class="inv-thead">
+        <span class="inv-c-sel"><input type="checkbox" class="inv-pick-all" title="تحديد كل الأصناف غير المؤكدة"></span>
         <span>الكود</span><span>الوصف</span><span>الكمية</span><span>المتاح</span><span>السعر</span><span>خصم</span><span>الإجمالي</span><span></span>
       </div>
       <div class="inv-body" id="itemsBody-${order.id}">${rowsHtml}${order.items.length ? '' : '<div class="inv-empty">مفيش أصناف — ابحث بالكود فوق وأضف.</div>'}</div>
@@ -580,6 +588,7 @@ function buildItemsPanelHtml(order) {
       <div class="inv-sub-actions">
         <button type="button" class="secondary" data-split-order="${order.id}">احجز على الساب</button>
         <button type="button" class="secondary" data-record-return="${order.id}">تسجيل مرتجع</button>
+        <button type="button" class="secondary inv-split-btn" data-split-unconfirmed="${order.id}" disabled>افصل المحدد في فاتورة بدون رقم</button>
       </div>
       <div class="inv-foot">
         <div class="inv-totals">
@@ -646,6 +655,34 @@ function refreshItemsAvail(orderId) {
       chip.style.display = 'none';
     }
   }
+  // تحديد أصناف غير مؤكدة على الساب وفصلهم في فاتورة بدون رقم
+  const splitBtn = body.querySelector('[data-split-unconfirmed]');
+  const picked = () => [...body.querySelectorAll('.inv-pick:checked')].map((c) => c.dataset.pick);
+  const syncSplitBtn = () => {
+    if (!splitBtn) return;
+    const n = picked().length;
+    splitBtn.disabled = n === 0;
+    splitBtn.textContent = n ? `افصل ${n} في فاتورة بدون رقم` : 'افصل المحدد في فاتورة بدون رقم';
+  };
+  body.querySelectorAll('.inv-pick').forEach((c) => c.addEventListener('change', syncSplitBtn));
+  const pickAll = body.querySelector('.inv-pick-all');
+  if (pickAll) {
+    pickAll.addEventListener('change', () => {
+      body.querySelectorAll('.inv-pick').forEach((c) => { c.checked = pickAll.checked; });
+      syncSplitBtn();
+    });
+  }
+  if (splitBtn) splitBtn.addEventListener('click', () => {
+    const ids = picked();
+    if (!ids.length) return;
+    const n = ids.reduce((s2, pid) => s2 + [...body.querySelectorAll('.inv-row[data-product-id]')].filter((r) => r.dataset.productId === pid).reduce((s3, r) => s3 + (Number(r.querySelector('.edit-item-qty').value) || 0), 0), 0);
+    if (!confirm(`هيتنقل ${ids.length} صنف (${n} قطعة) لفاتورة منفصلة بدون رقم، والباقي يفضل في الطلبية دي. الأرقام والإجماليات مش بتتغيّر. تكمل؟`)) return;
+    let res;
+    try { res = splitUnconfirmedItems(orderId, ids); } catch (err) { alert(' ' + err.message); return; }
+    refresh();
+    openItemsModal(res.child.id);
+  });
+  syncSplitBtn();
   const discIn = document.getElementById(`editDisc-${orderId}`);
   const rate = discIn ? Math.min(100, Math.max(0, Number(discIn.value) || 0)) : 0;
   const net = sub * (1 - rate / 100);
@@ -669,7 +706,9 @@ function openItemsModal(orderId) {
   const order = getAll(STORAGE_KEYS.SALES_ORDERS).find(o => o.id === orderId);
   if (!order) { closeItemsModal(); return; }
   const customer = getAll(STORAGE_KEYS.CUSTOMERS).find(c => c.id === order.customerId);
-  document.getElementById('itemsModalTitle').textContent = order.invoiceNo ? `فاتورة #${order.invoiceNo}` : 'أصناف الطلبية';
+  document.getElementById('itemsModalTitle').textContent = order.invoiceNo
+    ? `فاتورة #${order.invoiceNo}`
+    : (order.unconfirmedSplit ? 'فاتورة بدون رقم' : 'أصناف الطلبية');
   document.getElementById('itemsModalSub').textContent =
     `${customer?.name || '(محذوف)'} · ${new Date(order.date).toLocaleDateString('en-GB').replace(/\//g, '-')}${order.deferred ? ' · مؤجَّلة' : ''}`;
   document.getElementById('itemsModalBody').innerHTML = buildItemsPanelHtml(order);

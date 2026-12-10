@@ -59,10 +59,10 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 }
 </style>
 
-<link rel="stylesheet" href="theme.css?v=r3">
-<link rel="stylesheet" href="dash.css?v=r3">
+<link rel="stylesheet" href="theme.css?v=r4">
+<link rel="stylesheet" href="dash.css?v=r4">
 
-<script src="theme.js?v=r3"></script>
+<script src="theme.js?v=r4"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#E20015">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -244,9 +244,9 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 </section>
 </div>
 <script type="module">
-import { esc, initStorage, importSellout, pullSellout, getSetting, setSetting, getSelloutAnalysis, getSelloutDetail } from './erp-data-layer.js?v=r2';
-import { VAT_PCT } from './erp-constants.js?v=r2';
-import { buildXlsxMulti } from './xlsx-writer.js?v=r2';
+import { esc, initStorage, importSellout, pullSellout, getSetting, setSetting, getSelloutAnalysis, getSelloutDetail } from './erp-data-layer.js?v=r4';
+import { VAT_PCT } from './erp-constants.js?v=r4';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 initStorage();
 const $ = (i) => document.getElementById(i), n = (v) => Math.round(v || 0).toLocaleString('en-US'), t = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 $('from').value = t.slice(0, 8) + '01'; $('to').value = t;
@@ -472,13 +472,13 @@ window.addEventListener('sellout-pulled', () => { drawCfg(); run(); }); drawCfg(
 </script>
 
 <script type="module">
-import { readXlsx } from './xlsx-reader.js?v=r2';
-import { VAT_PCT, NET_DIV } from './erp-constants.js?v=r2';
-import { buildXlsxMulti } from './xlsx-writer.js?v=r2';
+import { readXlsx } from './xlsx-reader.js?v=r4';
+import { VAT_PCT, NET_DIV } from './erp-constants.js?v=r4';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 import {
   parseSellout, saveSellout, loadSellout, clearSellout,
   sheetFamilies, sheetMatrix, fmtNum, fmtInt, fmtPct, UNMAPPED,
-} from './sap-sellout.js?v=r2';
+} from './sap-sellout.js?v=r4';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

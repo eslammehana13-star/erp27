@@ -51,10 +51,10 @@
     .desc { max-width: 190px; }
   }
 </style>
-<link rel="stylesheet" href="theme.css?v=r3">
-<link rel="stylesheet" href="dash.css?v=r3">
+<link rel="stylesheet" href="theme.css?v=r4">
+<link rel="stylesheet" href="dash.css?v=r4">
 
-<script src="theme.js?v=r3"></script>
+<script src="theme.js?v=r4"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#E20015">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -204,14 +204,14 @@ import {
   DIVISIONS, productDivision, productSubPath, isClassified, setProductClassification, getCategoryTree, applyAutoClassification,
   archiveOrDeleteCatalog, clearHistoricalImports, clearAllManualOffers, productCodeAndDesc, downloadBackup, getSetting, setSetting,
   resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpBatch,
-} from './erp-data-layer.js?v=r2';
-import { VAT_PCT } from './erp-constants.js?v=r2';
-import { buildXlsxMulti } from './xlsx-writer.js?v=r2';
+} from './erp-data-layer.js?v=r4';
+import { VAT_PCT } from './erp-constants.js?v=r4';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (Math.round(Number(n) || 0)).toLocaleString('en-US');
-import { NET_DIV as NET } from './erp-constants.js?v=r2';
+import { NET_DIV as NET } from './erp-constants.js?v=r4';
 let ov = 'item', editingId = null;
 
 // ---------- العروض اليدوية القديمة: تتمسح بموافقتك (العروض بقت مجدولة من صفحة العروض) ----------
@@ -540,9 +540,9 @@ $('btnWipeHist').addEventListener('click', () => {
 refresh();
 </script>
 <script type="module">
-import { esc, initStorage, getSupplyAnalysis } from './erp-data-layer.js?v=r2';
-import { NET_DIV } from './erp-constants.js?v=r2';
-import { VAT_PCT } from './erp-constants.js?v=r2';
+import { esc, initStorage, getSupplyAnalysis } from './erp-data-layer.js?v=r4';
+import { NET_DIV } from './erp-constants.js?v=r4';
+import { VAT_PCT } from './erp-constants.js?v=r4';
 initStorage();
 const $=i=>document.getElementById(i),n=v=>Math.round(v||0).toLocaleString('en-US'),p=v=>v===null?'-':v+'%',y=new Date().getFullYear();
 $('from').value=`${y}-01-01`;let last=null;

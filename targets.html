@@ -35,10 +35,10 @@
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
   @media (max-width: 720px) { .gauge-card { width: 46%; } }
 </style>
-<link rel="stylesheet" href="theme.css?v=r3">
-<link rel="stylesheet" href="dash.css?v=r3">
+<link rel="stylesheet" href="theme.css?v=r4">
+<link rel="stylesheet" href="dash.css?v=r4">
 
-<script src="theme.js?v=r3"></script>
+<script src="theme.js?v=r4"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#E20015">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -207,12 +207,12 @@ import {
   esc, initStorage, getMonthlyScorecard, getKpiDetails, getKpiDetailsFor, getAchievedOnlyKpis, isPeriodApproximate, getPeriodTotalValue,
   KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis,
   getWhiteSpaceGroups, setWhiteSpaceGroups, setSetting, getTargetCap, setTargetCap,
-} from './erp-data-layer.js?v=r2';
+} from './erp-data-layer.js?v=r4';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
 const TYPE = (k) => KPI_TYPES.find((t) => t.key === k) || KPI_TYPES[0];
-import { VAT_PCT as VAT } from './erp-constants.js?v=r2';
+import { VAT_PCT as VAT } from './erp-constants.js?v=r4';
 let ED = [], WSG = [];
 
 function currentPeriod() { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`; }
@@ -359,12 +359,12 @@ import {
   esc, initStorage, getAll, STORAGE_KEYS,
   DEALER_SLAB_NAMES, distributeEvenly, distributeCount, getDealerTarget, saveDealerTarget, setDealerFocus, deleteDealerTarget,
   getDealerTargetProgress, getDealerTargetsOverview, getDealerNotCounted, getStatusMismatchOrders,
-} from './erp-data-layer.js?v=r2';
-import { buildXlsxMulti } from './xlsx-writer.js?v=r2';
-import { NET, supplyMap, buildDealerReport } from './dealer-targets.js?v=r2';
+} from './erp-data-layer.js?v=r4';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
+import { NET, supplyMap, buildDealerReport } from './dealer-targets.js?v=r4';
 initStorage();
 
-import { MONTHS } from './erp-constants.js?v=r2';
+import { MONTHS } from './erp-constants.js?v=r4';
 const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const pct = (n) => (n === null || n === undefined ? '-' : `${n}%`);
 const $ = (id) => document.getElementById(id);

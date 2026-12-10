@@ -30,10 +30,10 @@
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
   .box { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: #fff; }
 </style>
-<link rel="stylesheet" href="theme.css?v=r3">
-<link rel="stylesheet" href="dash.css?v=r3">
+<link rel="stylesheet" href="theme.css?v=r4">
+<link rel="stylesheet" href="dash.css?v=r4">
 
-<script src="theme.js?v=r3"></script>
+<script src="theme.js?v=r4"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#E20015">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -83,9 +83,9 @@
 </div>
 
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPrice, previewPriceList, applyPriceList, getProductsNotInList } from './erp-data-layer.js?v=r2';
-import { readXlsx } from './xlsx-reader.js?v=r2';
-import { parseWorkbook, mergePriceLists } from './price-list.js?v=r2';
+import { esc, initStorage, getAll, STORAGE_KEYS, getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPrice, previewPriceList, applyPriceList, getProductsNotInList } from './erp-data-layer.js?v=r4';
+import { readXlsx } from './xlsx-reader.js?v=r4';
+import { parseWorkbook, mergePriceLists } from './price-list.js?v=r4';
 
 initStorage();
 const $ = (i) => document.getElementById(i);

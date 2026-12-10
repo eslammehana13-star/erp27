@@ -51,11 +51,11 @@
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
   nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
 </style>
-<link rel="stylesheet" href="theme.css?v=r3">
-<link rel="stylesheet" href="dash.css?v=r3">
+<link rel="stylesheet" href="theme.css?v=r4">
+<link rel="stylesheet" href="dash.css?v=r4">
 
-<script src="cities.js?v=r2"></script>
-<script src="theme.js?v=r3"></script>
+<script src="cities.js?v=r4"></script>
+<script src="theme.js?v=r4"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#E20015">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -171,14 +171,14 @@ import {
   getCustomerStatementDetailed, productCodeAndDesc, localDay, getCashLegacyPreview, applyCashSettlement, deleteRecord, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup,
   zeroCustomerBalances, undoCustomerZero, getCustomerZeroInfo,
   resetDealerStock, undoDealerStockReset, getDealerStockResetInfo,
-} from './erp-data-layer.js?v=r2';
-import { readXlsx } from './xlsx-reader.js?v=r2';
-import { openFollowupDialog, summaryMap, summaryLine } from './followups.js?v=r2';
-import { buildXlsxMulti } from './xlsx-writer.js?v=r2';
+} from './erp-data-layer.js?v=r4';
+import { readXlsx } from './xlsx-reader.js?v=r4';
+import { openFollowupDialog, summaryMap, summaryLine } from './followups.js?v=r4';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
-import { fmt2 as fmt } from './erp-constants.js?v=r2';
+import { fmt2 as fmt } from './erp-constants.js?v=r4';
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const PAY_LABEL = { cash: 'كاش', credit: 'ائتمان' };
 const FIELD_LABEL = { city: 'المدينة', payType: 'النوع', openingBalance: 'الرصيد الافتتاحي', openingBalanceDate: 'تاريخ الرصيد الافتتاحي', creditLimit: 'الحد الائتماني', discountRate: 'الخصم', checkDays: 'أيام الشيك' };

@@ -20,10 +20,10 @@
   .tag { display:inline-block; padding:2px 9px; border-radius:10px; font-size:12px; font-weight:700; }
   .t-code { background:#E8F6EF; color:#1B8A5A; } .t-name { background:#FFF4D6; color:#7A5A19; } .t-none { background:#EEE; color:#555; }
 </style>
-<link rel="stylesheet" href="theme.css?v=r3">
-<link rel="stylesheet" href="dash.css?v=r3">
+<link rel="stylesheet" href="theme.css?v=r4">
+<link rel="stylesheet" href="dash.css?v=r4">
 
-<script src="theme.js?v=r3"></script>
+<script src="theme.js?v=r4"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#E20015">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -124,12 +124,12 @@
 </div>
 
 <script type="module">
-import { NET_DIV } from './erp-constants.js?v=r2';
-import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup, saveTable } from './erp-data-layer.js?v=r2';
-import { readXlsx } from './xlsx-reader.js?v=r2';
+import { NET_DIV } from './erp-constants.js?v=r4';
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup, saveTable } from './erp-data-layer.js?v=r4';
+import { readXlsx } from './xlsx-reader.js?v=r4';
 initStorage();
 const $ = (id) => document.getElementById(id);
-import { fmt2 as fmt } from './erp-constants.js?v=r2';
+import { fmt2 as fmt } from './erp-constants.js?v=r4';
 const STOP = new Set(['for','home','appliances','applainces','appliance','and','his','the','trade','trading','mall','group','co','company','electronic','electronics','of','al','el','agencies','center','store','ltd','shop']);
 const digits = (v) => String(v ?? '').replace(/\D/g, '');
 const norm = (s) => String(s || '').toLowerCase().replace(/[\u00a0]/g, ' ').replace(/[^a-z0-9\u0600-\u06FF ]/g, ' ').replace(/\b(al|el)(?=[a-z])/g, '').split(/\s+/).filter((w) => w && !STOP.has(w));
@@ -336,8 +336,8 @@ renderCut();
 renderCheck();
 </script>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getBalanceOverview, addBalanceEntry, getBalanceHistory, importBalanceEntries, getTradeDealers, isTradeDealer, localDay } from './erp-data-layer.js?v=r2';
-import { readXlsx } from './xlsx-reader.js?v=r2';
+import { esc, initStorage, getAll, STORAGE_KEYS, getBalanceOverview, addBalanceEntry, getBalanceHistory, importBalanceEntries, getTradeDealers, isTradeDealer, localDay } from './erp-data-layer.js?v=r4';
+import { readXlsx } from './xlsx-reader.js?v=r4';
 initStorage();
 const $ = (i) => document.getElementById(i);
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -491,10 +491,10 @@ $('bDate').value = today();
 render();
 </script>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getListPriceAt, updateCustomer, logAudit } from './erp-data-layer.js?v=r2';
-import { NET_DIV } from './erp-constants.js?v=r2';
-import { readXlsx } from './xlsx-reader.js?v=r2';
-import { norm, parseSapOrders } from './sap-orders-parse.js?v=r2';
+import { esc, initStorage, getAll, STORAGE_KEYS, getListPriceAt, updateCustomer, logAudit } from './erp-data-layer.js?v=r4';
+import { NET_DIV } from './erp-constants.js?v=r4';
+import { readXlsx } from './xlsx-reader.js?v=r4';
+import { norm, parseSapOrders } from './sap-orders-parse.js?v=r4';
 initStorage();
 const $ = (i) => document.getElementById(i);
 const fmt = (n) => (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -581,12 +581,12 @@ $('file_m').addEventListener('change', async (e) => {
 </script>
 
 <script type="module">
-import { esc, initStorage, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup } from './erp-data-layer.js?v=r2';
-import { readXlsx } from './xlsx-reader.js?v=r2';
-import { buildXlsxMulti } from './xlsx-writer.js?v=r2';
+import { esc, initStorage, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup } from './erp-data-layer.js?v=r4';
+import { readXlsx } from './xlsx-reader.js?v=r4';
+import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 initStorage();
 const $ = (id) => document.getElementById(id);
-import { fmt2 as fmt, NET_DIV } from './erp-constants.js?v=r2';
+import { fmt2 as fmt, NET_DIV } from './erp-constants.js?v=r4';
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 let SOA = null, SOA_PARSED = null, SOA_ITEMS = [], soaFilter = 'diff';
 $('soaFrom').value = '2026-01-01';

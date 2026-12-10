@@ -3854,6 +3854,50 @@ function splitOrder(orderId, deferQty) {
 }
 
 /** تعليم طلبية كاملة كمؤجَّلة (لو كل أصنافها هتتأجل، فمفيش حاجة تفضل في الأصلية) */
+
+/** بيفصل أصناف مش مؤكدة على الساب من الطلبية لفاتورة منفصلة من غير رقم فاتورة ولا رقم طلبية.
+ *  الباقي بيفضل في الطلبية الأصلية. مفيش أي حساب بيتغيّر — نفس الكميات ونفس الأسعار، بس متوزعة على فاتورتين. */
+function splitUnconfirmedItems(orderId, productIds) {
+  const order = getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === orderId);
+  if (!order || order.voided) throw new Error('الطلبية مش موجودة أو ملغية');
+  const ids = new Set((productIds || []).map(String));
+  if (!ids.size) throw new Error('مفيش أصناف محددة');
+  const move = order.items.filter((it) => ids.has(it.productId));
+  if (!move.length) throw new Error('الأصناف المحددة مش في الطلبية');
+  const bad = move.filter((it) => (it.status || 'unconfirmed') !== 'unconfirmed');
+  if (bad.length) throw new Error('فيه أصناف متأكدة على الساب ضمن المحدد — الفصل للأصناف غير المؤكدة بس');
+  const keep = order.items.filter((it) => !ids.has(it.productId));
+  if (!keep.length) throw new Error('مينفعش تفصل كل أصناف الطلبية — لازم يفضل صنف واحد على الأقل');
+  const retQ = new Map();
+  validReturns().filter((r) => r.orderId === orderId).forEach((r) => r.items.forEach((ri) => retQ.set(ri.productId, (retQ.get(ri.productId) || 0) + ri.qty)));
+  if (move.some((it) => retQ.get(it.productId))) throw new Error('فيه مرتجع مسجّل على الأصناف دي — مش هينفع تتنقل');
+
+  const discountRate = order.discountRate || 0;
+  const subtotal = move.reduce((s, i) => s + i.qty * i.unitPrice, 0);
+  const discountAmount = subtotal * (discountRate / 100);
+  const child = addRecord(STORAGE_KEYS.SALES_ORDERS, {
+    customerId: order.customerId, repId: order.repId || null,
+    items: move.map((i) => ({
+      productId: i.productId, qty: i.qty, unitPrice: i.unitPrice,
+      ...(i.listPriceAtSale != null ? { listPriceAtSale: i.listPriceAtSale } : {}),
+      status: 'unconfirmed',
+    })),
+    subtotal, cashDiscount: discountRate > 0, discountRate, discountAmount, total: subtotal - discountAmount,
+    date: order.date, invoiceNo: null, orderNumber: null, sentByEmail: false, archived: false,
+    status: 'unconfirmed', deferred: false,
+    splitFrom: order.id, splitFromInvoice: order.invoiceNo || '', unconfirmedSplit: true,
+    ...(order.cookerCredit ? { cookerCredit: true, creditDays: order.creditDays, creditSettled: !!order.cookerCredit && !!order.creditSettled } : {}),
+  });
+  if (!child) throw new Error('تعذّر حفظ الفاتورة الجديدة — المساحة ممتلئة على الأرجح. اعمل نسخة احتياطية وفرّغ مساحة.');
+  move.forEach((i) => addInventoryTransaction({ productId: i.productId, type: 'out', qty: i.qty, refType: 'sales_order', refId: child.id }));
+  const parent = updateOrderItems(orderId, keep);
+  const pNames = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p.sku || p.name]));
+  const txt = move.map((i) => `${pNames.get(i.productId) || '?'} × ${i.qty}`).join('، ');
+  logAudit(orderId, 'فصل أصناف غير مؤكدة', `اتنقلت لفاتورة بدون رقم: ${txt}`);
+  logAudit(child.id, 'فاتورة بدون رقم', `اتفصلت من ${order.invoiceNo ? `فاتورة #${order.invoiceNo}` : 'طلبية بدون رقم'}: ${txt}`);
+  return { parent, child };
+}
+
 function markOrderDeferred(orderId) {
   const order = getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === orderId);
   if (!order) return null;
@@ -4983,7 +5027,7 @@ export {
   getAchievedOnlyKpis, KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis, isPeriodApproximate, getKpiDetailsFor, previewSapSync, applySapSync, migrateSapOrderDiscounts,
   buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
   resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpClearedAt, getAtpWatchlist, getAtpBatch, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows, atpRemainingMismatch,
-  splitOrder, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
+  splitOrder, splitUnconfirmedItems, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   previewPromoPrices, applyPromoPrices,
   getFactRows, getSupplyAnalysis, getDealer360, getRangeReport,
   getFamilyMap, getModelFamily, getDealerFamilyDetail, getDealersFamilyDetail, getDealerTotals,
