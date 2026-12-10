@@ -214,7 +214,7 @@
         </label>
         <label style="display:flex; align-items:center; gap:6px; font-size:13px;">
           ضريبة % (لتحويل Net Price لسعر شامل الضريبة)
-          <input type="number" id="histVat" value="14" data-vat-default data-vat-default min="0" max="100" step="0.5" style="width:70px;">
+          <input type="number" id="histVat" value="14" data-vat-default min="0" max="100" step="0.5" style="width:70px;">
         </label>
         <label style="display:flex; align-items:center; gap:6px; font-size:13px;" title="لو فعّلتها: أي رقم Sales Document موجود أصلاً من استيراد سابق هيتستبدل ببياناته الجديدة بدل ما يتخطى. الفواتير اللي دخّلتها إنت يدوياً مش بتتأثر أبداً حتى لو نفس الرقم بالصدفة.">
           <input type="checkbox" id="histUpdateMode" style="flex:none; width:auto;"> تحديث السجلات الموجودة بدل تخطيها (للتصحيح لاحقاً)
@@ -280,7 +280,7 @@
       <textarea id="sapSyncText" rows="5" placeholder="الصق تقرير الساب كامل (مع صف العناوين)" style="width:100%; padding:8px; font-family:monospace; font-size:12px;"></textarea>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; align-items:center;">
         <label style="display:flex; align-items:center; gap:6px; font-size:13px;">هامش فرق السعر % <input type="number" id="syncTol" value="1" min="0" step="0.5" style="width:70px;"></label>
-        <label style="display:flex; align-items:center; gap:6px; font-size:13px;">ضريبة % <input type="number" id="syncVat" value="14" data-vat-default data-vat-default min="0" step="0.5" style="width:70px;"></label>
+        <label style="display:flex; align-items:center; gap:6px; font-size:13px;">ضريبة % <input type="number" id="syncVat" value="14" data-vat-default min="0" step="0.5" style="width:70px;"></label>
         <label style="display:flex; align-items:center; gap:6px; font-size:13px;" title="التقرير مفيهوش Goods Issue، فالأصناف اللي هتتعلّم Delivered هتاخد التاريخ ده (والتارجت بيتحسب بيه)">تاريخ التسليم للأصناف الجديدة المسلَّمة <input type="date" id="syncDelDate" style="width:150px;"></label>
         <label style="display:flex; align-items:center; gap:6px; font-size:13px;" title="مقفولة افتراضياً لأنها بتطلّع فروق كاذبة لو الخصم مختلف"><input type="checkbox" id="syncComparePrice" style="flex:none; width:auto;"> قارن الأسعار كمان</label>
         <label style="display:flex; align-items:center; gap:6px; font-size:13px;" title="مقفولة افتراضياً"><input type="checkbox" id="syncCompareStatus" style="flex:none; width:auto;"> قارن حالة التسليم كمان</label>

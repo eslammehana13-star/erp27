@@ -385,7 +385,6 @@ const openTab = (id) => window.erpOpenTab(id);
  
 $('tabs_m').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
-  document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b));
   window.erpSwitchTab(b);
 });
  

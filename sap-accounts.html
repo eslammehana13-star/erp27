@@ -85,7 +85,7 @@
 
 <div class="card">
   <h2>٣) الأرصدة المسجلة</h2>
-  <div class="row"><label class="muted"><input type="checkbox" id="bTradeOnly" checked> التجارة بس (23 تاجر)</label><a href="#" class="lnk muted" id="bToggleAll">اعرض الباقي</a></div>
+  <div class="row"><label class="muted"><input type="checkbox" id="bTradeOnly" checked> التجارة بس (<span id="tradeCount">—</span> تاجر)</label><a href="#" class="lnk muted" id="bToggleAll">اعرض الباقي</a></div>
   <div id="bKpis" class="kpis"></div>
   <div id="bTable"></div>
 </div>
@@ -354,6 +354,7 @@ function dealers() {
 function fillDealerSelect() {
   const list = dealers();
   const trade = getTradeDealers();
+  if ($('tradeCount')) $('tradeCount').textContent = trade.length.toLocaleString('en-US');
   const inTrade = (d) => !trade.length || trade.includes(d.code);
   const first = list.filter(inTrade), rest = list.filter((d) => !inTrade(d));
   const opt = (d) => `<option value="${esc(d.id)}">${esc(d.name)}${d.code ? ' — ' + esc(d.code) : ''}</option>`;
