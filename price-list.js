@@ -13,6 +13,8 @@
  * entry = { model, price, description, origin, barcode, promo, type, pxx, section, sheet, file, discontinued }
  */
 
+import { parseSapDay } from './sap-dates.js?v=r1';
+
 const isBlank = (v) => v === null || v === undefined || String(v).trim() === '';
 
 /** خلية سعر: بترجّع الرقم، أو بتقول إن فيها أكتر من رقم (زي «12999 بدل 11999») فمينفعش تتجمع */
@@ -34,14 +36,10 @@ function looksLikeCode(s) {
 }
 
 /** تاريخ من خلية: 'YYYY-MM-DD' من القارئ، أو نص/رقم إكسل */
+/** تاريخ من خلية: 'YYYY-MM-DD' من القارئ، أو نص/رقم إكسل — من القارئ الموحّد */
 function toDate(v) {
   if (isBlank(v)) return '';
-  const s = String(v).trim();
-  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-  m = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/.exec(s);
-  if (m) { const a = +m[1], b = +m[2], y = m[3]; const mo = a > 12 ? b : a, d = a > 12 ? a : b; return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
-  return '';
+  return parseSapDay(String(v).trim());
 }
 
 const HEADERS = [
