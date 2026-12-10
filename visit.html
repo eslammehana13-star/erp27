@@ -321,11 +321,11 @@ function dealerStatus(id) {
   else if (balance < 0) { debtTone = 'ok'; debtValue = 'ليه رصيد'; debtSub = `${fmt(-balance)} ليه`; }
 
   let goal, why;
-  if (balance > 0 && (overdue > 0 || overLimit)) { goal = '<i class="ic" data-ic="money"></i> تحصيل'; why = overLimit ? 'الرصيد فوق الحد الائتماني — لمّ الفلوس قبل أي أوردر جديد' : `عليه ${fmt(overdue)} متأخر أكثر من 30 يوم`; }
+  if (balance > 0 && (overdue > 0 || overLimit)) { goal = 'تحصيل'; why = overLimit ? 'الرصيد فوق الحد الائتماني — لمّ الفلوس قبل أي أوردر جديد' : `عليه ${fmt(overdue)} متأخر أكثر من 30 يوم`; }
   else if (need.length || (coverMonths !== null && coverMonths < 1)) { goal = ' أوردر'; why = need.length ? `${need.length} ${need.length === 1 ? 'صنف محتاج' : 'أصناف محتاجة'} بضاعة عنده` : 'بيبيع أسرع من المخزون اللي عنده'; }
   else if (counted.length && sellOutTotal === 0 && estTotal > 0) { goal = ' تحريك سيل أوت'; why = 'مفيش سيل أوت مسجل خالص — لازم يبدأ يتسجل أو تتحرك البضاعة القاعدة'; }
   else if (coverMonths !== null && coverMonths > 3) { goal = ' تحريك سيل أوت'; why = `بضاعة قاعدة ${coverMonths.toFixed(1)} شهر — رتّب عرض أو نقل بضاعة`; }
-  else if (balance > 0) { goal = '<i class="ic" data-ic="money"></i> تحصيل'; why = `عليه ${fmt(balance)} جوّه المدة — اتفق على موعد السداد`; }
+  else if (balance > 0) { goal = 'تحصيل'; why = `عليه ${fmt(balance)} جوّه المدة — اتفق على موعد السداد`; }
   else if (!counted.length) { goal = '<i class="ic" data-ic="clipboard"></i> عدّ مخزون'; why = 'مفيش عدّ حديث — اعمل عدّ قبل أي قرار'; }
   else { goal = '<i class="ic" data-ic="wave"></i> متابعة عادية'; why = 'المخزون والبيع والحساب في وضع طبيعي'; }
 
@@ -452,7 +452,7 @@ function renderToday() {
       const fu = dealerSummary(c.id);
       if (fu.overdue) { score += 3; reasons.push('متابعة متأخرة'); }
       else if (fu.dueToday) { score += 1; reasons.push('متابعة النهاردة'); }
-      const goal = overLimit || balance > 0 ? '<i class="ic" data-ic="money"></i> تحصيل' : zeroItems > 0 ? '<i class="ic" data-ic="cart"></i> أوردر' : missing > 0 ? '<i class="ic" data-ic="out"></i> تحريك سيل أوت' : '<i class="ic" data-ic="wave"></i> متابعة';
+      const goal = overLimit || balance > 0 ? 'تحصيل' : zeroItems > 0 ? '<i class="ic" data-ic="cart"></i> أوردر' : missing > 0 ? '<i class="ic" data-ic="out"></i> تحريك سيل أوت' : '<i class="ic" data-ic="wave"></i> متابعة';
       return { c, score, reasons, goal, fuOverdue: fu.overdue };
     })
     .filter((x) => x.score > 0)

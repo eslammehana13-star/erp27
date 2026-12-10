@@ -165,9 +165,9 @@ const seed = {
   ok((await bal()) === 3000, 'الرصيد 3,000: الشيك رجع يخصم (7,000 − 4,000)');
 
   // ---------- 7) الكشف بيقول سبب الخروج ----------
-  await p.goto(BASE + '/customers.html'); await sleep(1300);
+  await p.goto(BASE + '/statement.html'); await sleep(1300); // الكشف بقى صفحة لوحده
   const stTxt = await p.evaluate(() => {
-    const pick = document.querySelector('#stPick [data-pick="cA"]');
+    const pick = document.querySelector('#stPick [data-pick="cA"]') || document.querySelector('#stPick input[type=checkbox]');
     if (pick) { pick.checked = true; pick.dispatchEvent(new Event('change', { bubbles: true })); }
     document.getElementById('st_from').value = ''; document.getElementById('st_to').value = '';
     window.__alerts = []; const oldAlert = window.alert; window.alert = (m) => { window.__alerts.push(String(m)); };

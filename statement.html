@@ -203,7 +203,7 @@ $('stPreview').addEventListener('click', showPreview);
 
 function titleBlock(d, extra) {
   const c = d.customer;
-  return [['كشف حساب', c.name], ['كود العميل', c.code || ''], ['نوع العميل', PAY_LABEL[customerPayType(c)]], ['الفترة', `${d.from || 'من البداية'} <i class="ic" data-ic="left"></i> ${d.to || today()}`], ['أساس الأرقام', 'شامل الضريبة (زي الفاتورة)'], ...(c.openingBalanceDate ? [['تاريخ الرصيد الافتتاحي', `${localDay(c.openingBalanceDate)} (الحركات لحد اليوم ده داخلة في الرصيد الافتتاحي)`]] : []), ...(extra || []), []];
+  return [['كشف حساب', c.name], ['كود العميل', c.code || ''], ['نوع العميل', PAY_LABEL[customerPayType(c)]], ['الفترة', `${d.from || 'من البداية'} - ${d.to || today()}`], ['أساس الأرقام', 'شامل الضريبة (زي الفاتورة)'], ...(c.openingBalanceDate ? [['تاريخ الرصيد الافتتاحي', `${localDay(c.openingBalanceDate)} (الحركات لحد اليوم ده داخلة في الرصيد الافتتاحي)`]] : []), ...(extra || []), []];
 }
 function statementSheet(d, { company = false } = {}) {
   const head = titleBlock(d, company ? [['نسخة للمراجعة مع الشركة', 'برقم طلبية الساب ورقم الفاتورة']] : []);
@@ -258,6 +258,7 @@ $('stExport').addEventListener('click', () => {
   alert(`تم سحب كشف ${data.length} عميل `);
 });
 
+renderPick(); // القايمة بتتبني أول ما الصفحة تفتح — قبل كده كانت فاضية لحد ما تكتب في البحث
 build();
 </script>
 </body>

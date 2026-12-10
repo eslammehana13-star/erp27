@@ -298,7 +298,7 @@ $('clrSku').addEventListener('click', () => { skuFilter = null; renderDetail(); 
 $('dExport').addEventListener('click', () => {
   if (!DET) return;
   const d = DET, c = d.customer, T = d.totals, p = range();
-  const head = (title) => [[title, c.name], ['كود التاجر', c.code || ''], ['الفترة', `${p.from || 'البداية'} <i class="ic" data-ic="left"></i> ${p.to || t}`], ['أساس القيمة', `تقديرية بسعر اللست الحالي ÷${Math.round((1 + vatOf() / 100) * 1000) / 1000}`], []];
+  const head = (title) => [[title, c.name], ['كود التاجر', c.code || ''], ['الفترة', `${p.from || 'البداية'} - ${p.to || t}`], ['أساس القيمة', `تقديرية بسعر اللست الحالي ÷${Math.round((1 + vatOf() / 100) * 1000) / 1000}`], []];
   const h1 = head('سيل أوت: ملخص الأصناف'), h2 = head('سيل أوت: كل العمليات'), h3 = head('سيل أوت: يومي');
   const items = [...h1, ['الكود', 'الصنف', 'الفاميلي', 'عدد العمليات', 'سيل أوت', 'قيمة تقديرية', 'أول بيع', 'آخر بيع', 'متوسط/أسبوع', 'سيل إن (مسلَّم)', 'بيع/توريد %', 'آخر عدّ', 'تاريخ العدّ', 'مخزون تقديري', 'البروموترز']];
   d.items.forEach((r) => items.push([r.sku, String(r.name).split(' — ').pop(), r.family, r.ops, r.qty, r.value, r.first, r.last, r.perWeek, r.sellIn, r.sellThrough === null ? '' : r.sellThrough, r.count === null ? '' : r.count, r.countDate || '', r.est === null ? '' : r.est, r.promoters.join('، ')]));

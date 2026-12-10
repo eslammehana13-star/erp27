@@ -224,7 +224,7 @@ $('body').addEventListener('click', (e) => {
     try {
       const res = closeCheck(b.dataset.closeSave, { reason, keepReceipt: keep, date, note });
       closingId = null; render();
-      alert(`اتقفل: ${res.label} \nرصيد العميل: ${fmt(res.before)}  ${fmt(res.after)}`);
+      alert(`اتقفل: ${res.label} \nرصيد العميل: ${fmt(res.before)} - ${fmt(res.after)}`);
     } catch (err) { alert(' ' + err.message); }
     return;
   }
