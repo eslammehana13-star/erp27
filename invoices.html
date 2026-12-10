@@ -192,6 +192,7 @@
   .inv-box .inv-sub-actions .secondary{background:#fff !important;color:#4B3F8F !important;border:1px solid #E8E3F7 !important;box-shadow:none !important;}
   .inv-box .inv-split-btn:not(:disabled){background:#6C4DE6 !important;color:#fff !important;border-color:#6C4DE6 !important;font-weight:800 !important;}
   .inv-box .inv-split-btn:disabled{opacity:.45;cursor:not-allowed;}
+  .inv-split-note{flex:none;display:block;padding:8px 16px;background:#FFF4D6;border-top:1px solid #F2D48A;font-size:12px;font-weight:700;color:#8A5A00;line-height:1.6;}
   .inv-foot{height:72px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;background:#F6F3FF;border-top:1px solid #E8E3F7;}
   .inv-totals{display:flex;gap:16px;align-items:center;font-size:12px;color:#6B648C;white-space:nowrap;}
   .inv-totals b{font-variant-numeric:tabular-nums;color:#1F1A3D;}
@@ -222,7 +223,7 @@
     body>*:not(#itemsModalOverlay){display:none !important;}
     #itemsModalOverlay{position:static !important;display:block !important;background:#fff !important;padding:0 !important;}
     #itemsModalOverlay .modal-box{width:100% !important;height:auto !important;max-width:none !important;box-shadow:none !important;}
-    .inv-tools,.inv-actions,.inv-over-chip,.inv-c-more,.inv-c-sel,.inv-split-btn{display:none !important;}
+    .inv-tools,.inv-actions,.inv-over-chip,.inv-c-more,.inv-c-sel,.inv-split-btn,.inv-split-note{display:none !important;}
     .inv-thead,.inv-row{grid-template-columns:110px minmax(0,1fr) 90px 110px 110px 76px 120px !important;}
     .inv-body{overflow:visible !important;}
   }
@@ -485,9 +486,9 @@ import {
   updateRecord, deleteRecord, downloadBackup, importHistoricalOrders, isProductHidden, productPath, DIVISIONS, setOrderItemDeliveredAt,
   importLedgerAdjustments, importOpeningBalances, getReconciliationReport,
   previewSapSync, applySapSync, buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
-  splitOrder, splitUnconfirmedItems, isItemSplittable, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
+  splitOrder, splitUnconfirmedItems, isItemSplittable, splitBlockedReason, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   localDay, customerPayType, getCustomerBalance, createCookerCreditOrder, settleCookerCredit, getCookerCreditOrders,
-} from './erp-data-layer.js?v=r5';
+} from './erp-data-layer.js?v=r6';
 import { VAT_PCT, NET_DIV } from './erp-constants.js?v=r4';
 import { buildXlsx } from './xlsx-writer.js?v=r4';
 import { openReleaseEmail } from './release-email.js?v=r4';
@@ -587,8 +588,9 @@ function buildItemsPanelHtml(order) {
   const products = getAll(STORAGE_KEYS.PRODUCTS);
   const pById = new Map(products.map(p => [p.id, p]));
   const atpAv = getOrderAtpAvailability(order.id);
-  // فاتورة بدون رقم مفيش منها حاجة تتفصل (اللي فيها أصلاً مش على الساب)
-  const canSplit = !order.unconfirmedSplit;
+  // فاتورة بدون رقم أو عليها أمر ساب: مفيش فصل منها خالص — والسبب بيتعرض فوق زراير الفوتر
+  const splitBlock = splitBlockedReason(order);
+  const canSplit = !splitBlock;
 
   const rowsHtml = order.items.map((it, idx) => {
     const p = pById.get(it.productId) || {};
@@ -600,7 +602,7 @@ function buildItemsPanelHtml(order) {
     const desc = descWithoutSku(p.name, p.sku) || p.name || '';
     return `
       <div class="inv-row" data-product-id="${it.productId}" data-idx="${idx}">
-        <div class="inv-c-sel">${canSplit && isItemSplittable(it) ? `<input type="checkbox" class="inv-pick" data-pick="${it.productId}" aria-label="تحديد ${esc(p.sku || '')}">` : `<span class="inv-lock" title="${canSplit ? 'الصنف اتصرف أو اتسلّم — مش هينفع يتفصل' : 'الفاتورة دي أصلاً بدون رقم'}">—</span>`}</div>
+        <div class="inv-c-sel">${canSplit && isItemSplittable(it, order) ? `<input type="checkbox" class="inv-pick" data-pick="${it.productId}" aria-label="تحديد ${esc(p.sku || '')}">` : `<span class="inv-lock" title="${esc(splitBlock || 'الصنف اتصرف أو اتسلّم — مش هينفع يتفصل')}">—</span>`}</div>
         <div class="inv-c-code"><span class="inv-dot" style="background:${STATUS_DOT[status] || STATUS_DOT.unconfirmed}" title="حالة الصنف: ${esc(STATUS_META[status] || status)}"></span><span class="inv-sku" dir="ltr">${esc(p.sku || '')}</span></div>
         <div class="inv-c-desc ${descDirClass(desc)}" title="${esc(desc)}">${esc(desc || '?')}${hasOffer ? ' <span class="offer-badge">عرض</span>' : ''}${p.listDiscontinued ? ' <span class="hint">مسحوب</span>' : ''}</div>
         <div class="inv-c-qty"><input type="number" class="edit-item-qty" value="${it.qty}" min="1" inputmode="numeric"></div>
@@ -656,6 +658,7 @@ function buildItemsPanelHtml(order) {
       </div>
       <div class="inv-body" id="itemsBody-${order.id}">${rowsHtml}${order.items.length ? '' : '<div class="inv-empty">مفيش أصناف — ابحث بالكود فوق وأضف.</div>'}</div>
       ${returnsHtml}${auditHtml}
+      ${splitBlock ? `<div class="inv-split-note" data-split-note="${order.id}">${esc(splitBlock)}</div>` : ''}
       <div class="inv-sub-actions">
         <button type="button" class="secondary" data-split-order="${order.id}">احجز على الساب</button>
         <button type="button" class="secondary" data-record-return="${order.id}">تسجيل مرتجع</button>

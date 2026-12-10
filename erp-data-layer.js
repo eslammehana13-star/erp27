@@ -3857,13 +3857,36 @@ function splitOrder(orderId, deferQty) {
 /** تعليم طلبية كاملة كمؤجَّلة (لو كل أصنافها هتتأجل، فمفيش حاجة تفضل في الأصلية) */
 
 /**
- * الصنف ينفع يتفصل في فاتورة بدون رقم؟
- * «لسه ما نزلش على الساب» = حالته مش release (صرف) ولا delivered (تسليم)، ومفيش عليه تاريخ تسليم مسجّل.
- * مصدر واحد للحقيقة: الشاشة بتستخدمه عشان توري مربع التحديد، وsplitUnconfirmedItems بيتحقق بيه قبل التنفيذ.
- * ملاحظة: الأصناف اللي بتتضاف لفاتورة جديدة بتتخزن confirmed افتراضياً — وده مش معناه إنها على الساب.
+ * الفاتورة عليها أمر ساب (رقم طلبية)؟ معناه إن الفاتورة كلها بقت Sales Document على الساب،
+ * فأي صنف فيها — حتى لو حالته المحلية confirmed — كميته محجوزة/مفوترة على الساب خلاص.
  */
-function isItemSplittable(item) {
+function hasSapOrderNumber(order) {
+  return !!(order && String(order.orderNumber || '').trim());
+}
+
+/**
+ * سبب إن الفاتورة كلها مش هينفع يتفصل منها صنف. null = ينفع.
+ * مصدر واحد للحقيقة للشاشة وللتنفيذ مع بعض.
+ */
+function splitBlockedReason(order) {
+  if (!order) return 'الطلبية مش موجودة';
+  if (order.voided) return 'الطلبية ملغية — مفيش حاجة تتفصل منها';
+  if (order.unconfirmedSplit) return 'الفاتورة دي أصلاً بدون رقم — مفيش أصناف تتفصل منها';
+  if (hasSapOrderNumber(order)) return `مفيش فصل من الفاتورة دي — عليها أمر ساب ${String(order.orderNumber).trim()}، وكل أصنافها محجوزة على الساب. لو اتفصلت هتتحجز تاني لنفس الكمية.`;
+  return null;
+}
+
+/**
+ * الصنف ينفع يتفصل في فاتورة بدون رقم؟
+ * «لسه ما نزلش على الساب» = حالته مش release (صرف) ولا delivered (تسليم)، ومفيش عليه تاريخ تسليم مسجّل،
+ * والفاتورة نفسها مش عليها أمر ساب (لو عليها أمر ساب، كل أصنافها محجوزة على الساب).
+ * مصدر واحد للحقيقة: الشاشة بتستخدمه عشان توري مربع التحديد، وsplitUnconfirmedItems بيتحقق بيه قبل التنفيذ.
+ * ملاحظة: الأصناف اللي بتتضاف لفاتورة جديدة بتتخزن confirmed افتراضياً — وده مش معناه إنها على الساب،
+ * إلا لو الفاتورة عليها رقم طلبية ساب، ساعتها هي فعلاً على الساب.
+ */
+function isItemSplittable(item, order) {
   if (!item) return false;
+  if (order && splitBlockedReason(order)) return false;
   const st = item.status || 'unconfirmed';
   if (st === 'release' || st === 'delivered') return false;
   if (item.deliveredAt) return false;
@@ -3875,7 +3898,8 @@ function isItemSplittable(item) {
 function splitUnconfirmedItems(orderId, productIds) {
   const order = getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === orderId);
   if (!order || order.voided) throw new Error('الطلبية مش موجودة أو ملغية');
-  if (order.unconfirmedSplit) throw new Error('الفاتورة دي أصلاً بدون رقم — مفيش أصناف تتفصل منها');
+  const blocked = splitBlockedReason(order); // فاتورة بدون رقم، ملغية، أو عليها أمر ساب = مفيش فصل خالص
+  if (blocked) throw new Error(blocked);
   const ids = new Set((productIds || []).map(String));
   if (!ids.size) throw new Error('مفيش أصناف محددة');
   const move = order.items.filter((it) => ids.has(it.productId));
@@ -5047,7 +5071,7 @@ export {
   getAchievedOnlyKpis, KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis, isPeriodApproximate, getKpiDetailsFor, previewSapSync, applySapSync, migrateSapOrderDiscounts,
   buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
   resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpClearedAt, getAtpWatchlist, getAtpBatch, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows, atpRemainingMismatch,
-  splitOrder, splitUnconfirmedItems, isItemSplittable, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
+  splitOrder, splitUnconfirmedItems, isItemSplittable, hasSapOrderNumber, splitBlockedReason, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   previewPromoPrices, applyPromoPrices,
   getFactRows, getSupplyAnalysis, getDealer360, getRangeReport,
   getFamilyMap, getModelFamily, getDealerFamilyDetail, getDealersFamilyDetail, getDealerTotals,

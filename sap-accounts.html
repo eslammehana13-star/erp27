@@ -125,7 +125,7 @@
 
 <script type="module">
 import { NET_DIV } from './erp-constants.js?v=r4';
-import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup, saveTable } from './erp-data-layer.js?v=r5';
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup, saveTable } from './erp-data-layer.js?v=r6';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 initStorage();
 const $ = (id) => document.getElementById(id);
@@ -336,7 +336,7 @@ renderCut();
 renderCheck();
 </script>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getBalanceOverview, addBalanceEntry, getBalanceHistory, importBalanceEntries, getTradeDealers, isTradeDealer, localDay } from './erp-data-layer.js?v=r5';
+import { esc, initStorage, getAll, STORAGE_KEYS, getBalanceOverview, addBalanceEntry, getBalanceHistory, importBalanceEntries, getTradeDealers, isTradeDealer, localDay } from './erp-data-layer.js?v=r6';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 initStorage();
 const $ = (i) => document.getElementById(i);
@@ -491,7 +491,7 @@ $('bDate').value = today();
 render();
 </script>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getListPriceAt, updateCustomer, logAudit } from './erp-data-layer.js?v=r5';
+import { esc, initStorage, getAll, STORAGE_KEYS, getListPriceAt, updateCustomer, logAudit } from './erp-data-layer.js?v=r6';
 import { NET_DIV } from './erp-constants.js?v=r4';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { norm, parseSapOrders } from './sap-orders-parse.js?v=r4';
@@ -581,7 +581,7 @@ $('file_m').addEventListener('change', async (e) => {
 </script>
 
 <script type="module">
-import { esc, initStorage, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup } from './erp-data-layer.js?v=r5';
+import { esc, initStorage, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup } from './erp-data-layer.js?v=r6';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 initStorage();
