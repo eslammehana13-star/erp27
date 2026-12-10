@@ -69,6 +69,16 @@ const today = () => new Date().toISOString().slice(0, 10);
   const bal3 = await call('getCustomerBalance', 'c1');
   ok(Math.round(bal3) === 1000, 'فاتورة 2026-06-01 وكارت اتعمل النهاردة: الرصيد 1000 مش صفر', bal3);
 
+  // 4b) رصيد افتتاحي مكتوب من غير تاريخ: فاتورة أقدم من الكارت ما تتحسبش (منع العدّ المزدوج)
+  await seed({
+    erp_customers: [{ id: 'c1', name: 'تاجر برصيد', code: 'T08', creditLimit: 0, payType: 'credit', openingBalance: 5000, createdAt: new Date().toISOString() }],
+    erp_products: [{ id: 'p1', sku: 'P1', name: 'صنف', basePrice: 1000, category: 'عام' }],
+    erp_sales_orders: [{ id: 'o1', customerId: 'c1', total: 1000, discountRate: 0, date: '2026-06-01', items: [{ productId: 'p1', qty: 10, unitPrice: 100, status: 'delivered', deliveredAt: '2026-06-01' }] }],
+    erp_settings: { tradeDealers: ['T08'] },
+  });
+  const bal4 = await call('getCustomerBalance', 'c1');
+  ok(Math.round(bal4) === 5000, 'رصيد افتتاحي 5000 من غير تاريخ: الرصيد 5000 (الفاتورة القديمة ما اتعدّتش مرتين)', bal4);
+
   // 5) شهر السيل أوت: تاريخ بصيغة يوم/شهر مايطلعش «undefined»
   const so = await p.evaluate(async () => {
     const m = await import('/sap-sellout.js');
