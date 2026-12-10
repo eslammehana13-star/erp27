@@ -402,8 +402,23 @@ function saveCustomer(id, row) {
   editingId = null; refresh();
 }
 function delCustomer(id) {
-  if (getAll(STORAGE_KEYS.SALES_ORDERS).some((o) => o.customerId === id) || getAll(STORAGE_KEYS.RECEIPTS).some((r) => r.customerId === id)) { alert('مينفعش تحذف عميل عليه فواتير أو تحصيلات — سجلاته لازم تفضل في الحسابات.'); return; }
-  if (confirm('تأكيد حذف العميل؟')) { deleteRecord(STORAGE_KEYS.CUSTOMERS, id); refresh(); }
+  // الحذف بيشيل العميل من كل حساب، فأي أثر مالي أو متابعة عليه معناها إن حد هيشوف أرقام ناقصة
+  const hasOrders = getAll(STORAGE_KEYS.SALES_ORDERS).some((o) => o.customerId === id);
+  const hasReceipts = getAll(STORAGE_KEYS.RECEIPTS).some((r) => r.customerId === id);
+  const hasCheques = getAll(STORAGE_KEYS.CHECKS).some((k) => k.customerId === id);
+  const hasFollow = getAll(STORAGE_KEYS.FOLLOWUPS).some((f) => f.customerId === id);
+  const bal = Math.abs(Number(getCustomerBalance(id)) || 0) > 0.004;
+  const reasons = [];
+  if (hasOrders) reasons.push('عليه فواتير');
+  if (hasReceipts) reasons.push('عليه تحصيلات');
+  if (hasCheques) reasons.push('عليه شيكات');
+  if (bal) reasons.push(`رصيده ${fmt(getCustomerBalance(id))} مش صفر`);
+  if (hasFollow) reasons.push('عليه متابعات');
+  if (reasons.length) {
+    alert(`مينفعش تحذف العميل ده — ${reasons.join(' و ')}.\nسجلاته لازم تفضل في الحسابات. لو مش عايزه يظهر، سيب الرصيد صفر واقفله من التقارير بدل الحذف.`);
+    return;
+  }
+  if (confirm('تأكيد حذف العميل؟ مفيش عليه أي حركة مالية ولا متابعات.')) { deleteRecord(STORAGE_KEYS.CUSTOMERS, id); refresh(); }
 }
 async function remind(id) {
   const c = getAll(STORAGE_KEYS.CUSTOMERS).find((x) => x.id === id), b = getCustomerBalance(id);

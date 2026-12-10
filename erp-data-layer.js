@@ -5066,6 +5066,10 @@ function _salesByMonth({ from = '', to = '', customerIds = [], family = '', prod
   const pBySku = new Map(products.filter((p) => p.sku).map((p) => [String(p.sku).trim().toLowerCase(), p]));
   const pById = new Map(products.map((p) => [p.id, p]));
   const cidSet = customerIds && customerIds.length ? new Set(customerIds) : null;
+  // عميل اتحذف وسجلاته لسه موجودة: بيفضل ظاهر باسم «(محذوف)» بدل ما سطوره تختفي
+  // والتقرير يقول صفر في حين إن التحليل بيقول رقم تاني.
+  const ghost = (id) => ({ id: String(id), code: '', name: '(محذوف)' });
+  const custOf = (id) => byId.get(id) || ghost(id);
   const famOk = (sku, cat) => (!family || getModelFamily(sku, cat) === family);
   const pidOk = (sku) => { if (!productId) return true; const p = pBySku.get(String(sku || '').trim().toLowerCase()); return !!p && p.id === productId; };
   const hist = getSalesHistory();
@@ -5075,8 +5079,8 @@ function _salesByMonth({ from = '', to = '', customerIds = [], family = '', prod
   if (hist) {
     Object.entries(hist.dealerModelMonth || {}).forEach(([k, v]) => {
       const parts = String(k).split('|'); const code = parts[0], mod = parts[1], ym = parts[2];
-      const cust = byCode.get(String(code).trim());
-      if (!cust || (cidSet && !cidSet.has(cust.id))) return;
+      const cust = byCode.get(String(code).trim()) || { id: `code:${String(code).trim()}`, code: String(code).trim(), name: '(محذوف)' };
+      if (cidSet && !cidSet.has(cust.id)) return;
       const p = pBySku.get(String(mod).trim().toLowerCase());
       const cat = p ? p.category : '';
       if (!famOk(mod, cat) || !pidOk(mod)) return;
@@ -5128,11 +5132,11 @@ function _salesByMonth({ from = '', to = '', customerIds = [], family = '', prod
     }
     (orderByMonth.get(ym) || []).forEach((l) => {
       const p = pById.get(l.productId); const sku = p ? (p.sku || '') : '';
-      addLine(byId.get(l.customerId), sku, p ? p.name : l.productName, getModelFamily(sku, p ? p.category : ''), l.qty, l.value, 'o', ym);
+      addLine(custOf(l.customerId), sku, p ? p.name : l.productName, getModelFamily(sku, p ? p.category : ''), l.qty, l.value, 'o', ym);
     });
     (retByMonth.get(ym) || []).forEach((r) => {
       const p = pById.get(r.productId); const sku = p ? (p.sku || '') : '';
-      addLine(byId.get(r.customerId), sku, p ? p.name : '', getModelFamily(sku, p ? p.category : ''), -r.qty, -r.value, 'o', ym);
+      addLine(custOf(r.customerId), sku, p ? p.name : '', getModelFamily(sku, p ? p.category : ''), -r.qty, -r.value, 'o', ym);
     });
   });
   return { perDealer, div };
