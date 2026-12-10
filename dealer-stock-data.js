@@ -4,7 +4,7 @@
  * (سجل عدّ: سطر لكل صنف في كل عدّ، وآخر عدّ للصنف هو اللي بيتحسب).
  * القاعدة: عدّ واحد للصنف في اليوم الواحد (لو عدّيت نفس الصنف تاني في نفس اليوم، الجديد بيحل محل القديم).
  */
-import { localDay, localToday, getAll, getSetting, STORAGE_KEYS, getDealerSellThrough, productCodeAndDesc, productFamily, getModelFamily, isProductHidden } from './erp-data-layer.js?v=r2';
+import { localDay, localToday, getAll, getSetting, STORAGE_KEYS, getDealerSellThrough, productCodeAndDesc, productFamily, getModelFamily, isProductHidden } from './erp-data-layer.js?v=r9';
  
 import { NET_DIV } from './erp-constants.js?v=r2';
 export const NET = NET_DIV; // أسعار اللست شاملة الضريبة، والقيمة هنا صافي ÷1.14

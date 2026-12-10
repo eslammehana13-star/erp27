@@ -1,6 +1,6 @@
 /* سجل المتابعة: كل متابعة سجل واحد مربوط بتاجر.
    التخزين: erp_followups في localStorage بس (داخل في النسخة الاحتياطية). */
-import { esc, getAll, addRecord, updateRecord, deleteRecord, STORAGE_KEYS, localToday } from './erp-data-layer.js?v=r2';
+import { esc, getAll, addRecord, updateRecord, deleteRecord, STORAGE_KEYS, localToday } from './erp-data-layer.js?v=r9';
 
 export const FU_TYPES = ['زيارة', 'مكالمة', 'تحصيل', 'ورقة', 'أخرى'];
 export const FU_STATUS = { open: 'مفتوح', waiting: 'مستني رد التاجر', done: 'اتحلت' };
