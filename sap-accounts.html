@@ -281,7 +281,7 @@ function detailHtml(s) {
   const d = analyse(s), pd = Math.round((d.sapPrev - d.erpPrev) * 100) / 100;
   const li = (arr, f) => arr.length ? `<table><thead><tr><th>التاريخ</th><th>النوع</th><th>المستند</th><th class="num">المبلغ</th></tr></thead><tbody>${arr.map(f).join('')}</tbody></table>` : '<p class="muted">مفيش.</p>';
   return `<p class="muted">فرق أول الشهر (رصيد ${esc(d.prevEnd)}): الساب ${fmt(d.sapPrev)} — البرنامج ${fmt(d.erpPrev)} = <b class="${Math.abs(pd) >= 1 ? 'bad' : 'good'}">${fmt(pd)}</b>. ${Math.abs(pd) >= 1 ? 'ده فرق قديم من قبل الشهر، مش من حركات الشهر.' : ''} حركات الشهر: ${d.nPaired} متطابقة بالمبلغ من ${d.nSap} في الساب و ${d.nErp} في البرنامج.</p>
-  ${d.und ? `<p class="muted">في البرنامج أوردرات لسه مش مسلَّمة داخلة في رصيد البرنامج: مؤكدة/في الطريق ${d.nC} بقيمة ${fmt(d.sC)}، وغير مؤكدة (مسودة) ${d.nU} بقيمة ${fmt(d.sU)} (لحد ${esc(list0asOf)}). لو الساب بيسجّل عند الفاتورة أو التسليم ده ممكن يفسّر جزء من الفرق.</p>` : ''}
+  ${d.und ? `<p class="muted">في البرنامج أوردرات لسه مش مسلَّمة، ومش داخلة في رصيد البرنامج (الرصيد بيسجّل اللي اتسلّم بس): مؤكدة/في الطريق ${d.nC} بقيمة ${fmt(d.sC)}، وغير مؤكدة (مسودة) ${d.nU} بقيمة ${fmt(d.sU)} (لحد ${esc(list0asOf)}). لو الساب بيسجّل عند الفاتورة أو التسليم ده ممكن يفسّر جزء من الفرق.</p>` : ''}
   <b>في الساب ومش في البرنامج (بنفس المبلغ)</b>${li(d.onlySap, (r) => `<tr><td>${esc(r.dt)}</td><td>${esc(TL[r.t] || r.t)}${r.adj ? ' (تسوية)' : ''}</td><td dir="ltr">${esc(r.doc || r.ref)}</td><td class="num">${fmt(r.a)}</td></tr>`)}
   <b>في البرنامج ومش في الساب (بنفس المبلغ)</b>${li(d.onlyErp, (r) => `<tr><td>${esc(r.dt)}</td><td>${esc(r.type)}</td><td dir="ltr">${esc(r.doc)}</td><td class="num">${fmt(r.a)}</td></tr>`)}`;
 }

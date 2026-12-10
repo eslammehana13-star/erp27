@@ -386,7 +386,13 @@ function renderCust() {
 }
 function renderProd() {
   const q = $('prodQ').value.trim().toLowerCase();
-  $('prodBody').innerHTML = D.products.filter((x) => !q || `${x.name} ${x.family}`.toLowerCase().includes(q)).slice(0, 100).map((x, i) => `<tr><td>${i + 1}</td><td dir="ltr">${esc(x.name)}</td><td>${esc(x.family)}</td><td><b>${fmt(x.curValue)}</b></td><td>${fmt(x.prevValue)}</td><td>${gh(x.valueGrowth)}</td><td>${fmt(x.curQty)}</td><td>${esc(x.note)}</td></tr>`).join('');
+  const prodAll = D.products.filter((x) => !q || `${x.name} ${x.family}`.toLowerCase().includes(q));
+  const prodShown = prodAll.slice(0, 100);
+  // الجدول بيعرض أول 100 صنف بس — بنقول ده بصراحة وبنكتب العدد الكلي بدل ما الأرقام تبان ناقصة من غير ما حد يعرف
+  const prodMore = prodAll.length > prodShown.length
+    ? `<tr><td colspan="8" class="muted">الجدول بيعرض أول ${prodShown.length} صنف من إجمالي ${prodAll.length}. ضيّق البحث بالكود أو العائلة، أو نزّل الإكسل لكل الأصناف.</td></tr>`
+    : '';
+  $('prodBody').innerHTML = prodShown.map((x, i) => `<tr><td>${i + 1}</td><td dir="ltr">${esc(x.name)}</td><td>${esc(x.family)}</td><td><b>${fmt(x.curValue)}</b></td><td>${fmt(x.prevValue)}</td><td>${gh(x.valueGrowth)}</td><td>${fmt(x.curQty)}</td><td>${esc(x.note)}</td></tr>`).join('') + prodMore;
 }
 $('custQ').addEventListener('input', renderCust); $('prodQ').addEventListener('input', renderProd);
 $('f_type').addEventListener('change', () => { fillSub(); run(); });
