@@ -1903,6 +1903,36 @@ function voidOrder(orderId) {
  * ورجع منه كذا" بوضوح بدل ما تعدّل الفاتورة نفسها.
  * items: [{ productId, qty }] - السعر بيتاخد من نفس سعر الفاتورة الأصلية.
  */
+/**
+ * السعر الافتراضي لأي مرتجع، ومصدره:
+ *   1) سعر القايمة الحالي للصنف (آخر سعر معروف في تاريخ أسعار القايمة)
+ *   2) مفيش سعر قايمة ← آخر سعر اتباع بيه الصنف لنفس العميل (أحدث طلبية فيها الصنف، وآخر سطر ليه فيها)
+ *   3) مفيش ← آخر سطر للصنف في الفاتورة دي
+ * بيرجّع السعر قبل خصم الفاتورة، والشاشة بتضربه في نفس معامل الخصم اللي recordReturn بيستخدمه.
+ */
+function getReturnDefaultPrice({ orderId, productId }) {
+  const order = getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === orderId) || null;
+  const product = getAll(STORAGE_KEYS.PRODUCTS).find((p) => p.id === productId) || null;
+  const model = product ? String(product.sku || '').trim() : '';
+  if (model) {
+    const listPrice = getListPrice(model);
+    if (Number(listPrice) > 0) return { price: Number(listPrice), source: 'list', model };
+  }
+  const customerId = order ? order.customerId : '';
+  const lastLinePrice = (o) => {
+    const lines = (o.items || []).filter((it) => it.productId === productId && Number(it.unitPrice) > 0);
+    return lines.length ? Number(lines[lines.length - 1].unitPrice) : 0;
+  };
+  const sales = getAll(STORAGE_KEYS.SALES_ORDERS)
+    .filter((o) => o && !o.voided && o.customerId === customerId && (o.items || []).some((it) => it.productId === productId))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  for (let i = 0; i < sales.length; i++) {
+    const p = lastLinePrice(sales[i]);
+    if (p > 0) return { price: p, source: 'lastSold', orderId: sales[i].id, model };
+  }
+  return { price: 0, source: 'none', model };
+}
+
 function recordReturn({ orderId, items, date = new Date().toISOString() }) {
   const order = getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === orderId);
   if (!order) return null;
@@ -1916,12 +1946,23 @@ function recordReturn({ orderId, items, date = new Date().toISOString() }) {
     const id = it.productId;
     asked.set(id, (asked.get(id) || 0) + (Number(it.qty) || 0));
   });
+  // سعر القطعة في المرتجع: اللي المستخدم كتبه في الشاشة هو النهائي زي ما هو،
+  // ولو ما كتبش: سعر القايمة الحالي (أو آخر سعر بيع) × معامل خصم الفاتورة — نفس معامل اليوم.
+  const typedPrice = (productId) => {
+    const typed = items
+      .filter((it) => it.productId === productId && it.unitPrice !== undefined && it.unitPrice !== null && it.unitPrice !== '')
+      .map((it) => Number(it.unitPrice))
+      .filter((n) => isFinite(n) && n >= 0);
+    return typed.length ? typed[typed.length - 1] : null;
+  };
   const itemsWithPrice = [...asked.entries()].map(([productId, qty]) => {
     const sold = order.items.filter((oi) => oi.productId === productId).reduce((s, oi) => s + oi.qty, 0);
     const done = prevReturns.flatMap((r) => r.items).filter((ri) => ri.productId === productId).reduce((s, ri) => s + ri.qty, 0);
     if (qty > sold - done) throw new Error(`الكمية المرتجعة (${qty}) أكبر من المتاح للإرجاع (${sold - done})`);
-    const orig = order.items.find((oi) => oi.productId === productId);
-    return { productId, qty, unitPrice: (orig ? orig.unitPrice : 0) * factor };
+    const manual = typedPrice(productId);
+    if (manual !== null) return { productId, qty, unitPrice: manual, priceSource: 'manual' };
+    const def = getReturnDefaultPrice({ orderId, productId });
+    return { productId, qty, unitPrice: Math.round(def.price * factor * 100) / 100, priceSource: def.source };
   });
   const totalValue = itemsWithPrice.reduce((sum, i) => sum + i.qty * i.unitPrice, 0);
 
@@ -5132,7 +5173,7 @@ try { installTabSync(); } catch (e) { /* لو المتصفح مش مدعوم: م
 export {
   STORAGE_KEYS,
   getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPriceInfo, getListPrice, getProductBySku, previewPriceList, applyPriceList, getProductsNotInList,
-  getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers,
+  getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, getReturnDefaultPrice,
   getBalanceEntries, getLatestBalanceEntry, addBalanceEntry, openingAmountOf, openingDateOf, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, storageUsage,
   initStorage, localDay, localToday, syncCashSettlement, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
   // عام
