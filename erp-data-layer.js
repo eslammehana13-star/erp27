@@ -116,7 +116,9 @@ function afterOpen(c, date, doc) {
     return true;
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false; // تاريخ مش مفهوم مايتحسبش كحركة بعد نقطة البداية
-  return d > od;
+  // من غير صف رصيد بداية ولا تاريخ افتتاحي، نقطة البداية = تاريخ إنشاء الكارت: الحركة في نفس اليوم بتتحسب
+  const realOpen = !!getLatestBalanceEntry(c.id) || !!c.openingBalanceDate;
+  return realOpen ? d > od : d >= od;
 }
 
 function generateId(prefix = 'id') {
@@ -471,9 +473,8 @@ function deliveredSaleOf(o) {
   }
   const dels = items.filter((it) => it.status === 'delivered');
   if (!dels.length) return { value: 0, day: '' };
-  const value = dels.length === items.length
-    ? (Number(o.total) || 0)
-    : Math.round(dels.reduce((t, it) => t + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor, 0) * 100) / 100;
+  // مصدر واحد للرقم: مجموع السطور المسلَّمة زي getSalesLines، مش الإجمالي المتخزّن — عشان الرصيد والمبيعات ما يختلفوش
+  const value = Math.round(dels.reduce((t, it) => t + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor, 0) * 100) / 100;
   const day = dels.map((it) => localDay(it.deliveredAt || o.deliveredAt || o.date)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().pop() || localDay(o.date);
   return { value, day };
 }
@@ -2598,8 +2599,6 @@ function getSalesLines({ basis = 'delivery', includeReturns = true, vatRate = VA
       if (basis === 'delivery' && !isDel) return;
       const p = pMap.get(it.productId);
       const l = line(o, it, p, c);
-      l.gross = it.qty * it.unitPrice * f;
-      l.net = l.gross / div;
       l.date = localDay(basis === 'delivery' ? (it.deliveredAt || o.deliveredAt || o.date) : o.date);
       l.historical = !!o.historicalImport && (!it.deliveredAt || !!it.deliveredProxy);
       l.promo = isPromoItem(it);
