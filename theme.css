@@ -342,8 +342,27 @@ tr.clk:hover,tr.sel{background:rgba(226,0,21,.07)}
 .card{overflow-x:auto}
 
 /* Status, alerts, badges and progress */
-.alert{background:var(--warn-bg);border:1px solid rgba(217,145,0,.18);border-inline-start:5px solid var(--warn-border);border-radius:12px}
+.alert{
+  background:var(--warn-bg);
+  border:1px solid rgba(217,145,0,.18);
+  border-inline-start:5px solid var(--warn-border);
+  border-radius:12px;
+  padding:12px 14px;
+  font-size:13.5px;
+  font-weight:500;
+  line-height:1.9;
+  color:var(--text);
+}
 .alert.danger-alert{background:#FDE8EA;border-inline-start-color:var(--danger)}
+.alert>strong{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;font-weight:700;line-height:1.7}
+.alert>strong .ic{margin:0}
+.alert ul{margin:9px 0 0;padding-inline-start:20px;display:grid;gap:6px}
+.alert ol{margin:9px 0 0;padding-inline-start:20px;display:grid;gap:6px}
+.alert li{margin:0;line-height:1.85}
+.alert li::marker{color:var(--muted)}
+.alert .ic{margin-inline-end:5px}
+.alert p{margin:8px 0 0}
+.alert p:first-child{margin-top:0}
 .offer-badge{display:inline-block;background:#FDE8EA;color:var(--danger);font-size:11px;padding:2px 9px;border-radius:20px;margin-inline-start:4px;font-weight:800;white-space:nowrap}
 .badge,.countdown{border-radius:20px;font-weight:800}
 .progress-wrap{height:10px;border-radius:20px;background:var(--bar-bg);overflow:hidden}
