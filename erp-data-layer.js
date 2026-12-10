@@ -1875,9 +1875,10 @@ function voidOrder(orderId) {
     .filter((t) => !(t.refType === 'sales_order' && t.refId === orderId));
   const retIds = new Set(getAll(STORAGE_KEYS.RETURNS).filter((r) => r.orderId === orderId).map((r) => r.id));
   saveAll(STORAGE_KEYS.INVENTORY_TX, remainingTx.filter((t) => !(t.refType === 'sales_return' && retIds.has(t.refId))));
-  // الجزء المؤجَّل اللي لسه ما اتحجزش (اتقسم من الطلبية دي) بيتلغي معاها، وإلا يفضل شغال في الرصيد وفي كارت المؤجل
-  const kids = getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => o.deferredFrom === orderId && o.deferred && !o.voided);
-  logAudit(orderId, 'إلغاء الطلبية', `تم إلغاء الطلبية بالكامل (كانت بقيمة ${order.total.toLocaleString()})${kids.length ? ` واتلغى معاها ${kids.length} جزء مؤجَّل` : ''}`);
+  // الأجزاء اللي اتقسمت من الطلبية دي (مؤجَّلة أو فاتورة بدون رقم) بتتلغي معاها، وإلا تفضل شغالة في الرصيد والمخزون
+  const kids = getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => !o.voided
+    && ((o.deferredFrom === orderId && o.deferred) || (o.splitFrom === orderId && o.unconfirmedSplit)));
+  logAudit(orderId, 'إلغاء الطلبية', `تم إلغاء الطلبية بالكامل (كانت بقيمة ${order.total.toLocaleString()})${kids.length ? ` واتلغى معاها ${kids.length} فاتورة مرتبطة` : ''}`);
   const done = updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, { voided: true, voidedAt: new Date().toISOString() });
   syncCashSettlement(orderId);
   kids.forEach((k) => { logAudit(k.id, 'إلغاء الطلبية', 'اتلغت لأن الطلبية الأصلية اللي اتقسمت منها اتلغت'); voidOrder(k.id); });
@@ -3855,17 +3856,35 @@ function splitOrder(orderId, deferQty) {
 
 /** تعليم طلبية كاملة كمؤجَّلة (لو كل أصنافها هتتأجل، فمفيش حاجة تفضل في الأصلية) */
 
+/**
+ * الصنف ينفع يتفصل في فاتورة بدون رقم؟
+ * «لسه ما نزلش على الساب» = حالته مش release (صرف) ولا delivered (تسليم)، ومفيش عليه تاريخ تسليم مسجّل.
+ * مصدر واحد للحقيقة: الشاشة بتستخدمه عشان توري مربع التحديد، وsplitUnconfirmedItems بيتحقق بيه قبل التنفيذ.
+ * ملاحظة: الأصناف اللي بتتضاف لفاتورة جديدة بتتخزن confirmed افتراضياً — وده مش معناه إنها على الساب.
+ */
+function isItemSplittable(item) {
+  if (!item) return false;
+  const st = item.status || 'unconfirmed';
+  if (st === 'release' || st === 'delivered') return false;
+  if (item.deliveredAt) return false;
+  return true;
+}
+
 /** بيفصل أصناف مش مؤكدة على الساب من الطلبية لفاتورة منفصلة من غير رقم فاتورة ولا رقم طلبية.
  *  الباقي بيفضل في الطلبية الأصلية. مفيش أي حساب بيتغيّر — نفس الكميات ونفس الأسعار، بس متوزعة على فاتورتين. */
 function splitUnconfirmedItems(orderId, productIds) {
   const order = getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === orderId);
   if (!order || order.voided) throw new Error('الطلبية مش موجودة أو ملغية');
+  if (order.unconfirmedSplit) throw new Error('الفاتورة دي أصلاً بدون رقم — مفيش أصناف تتفصل منها');
   const ids = new Set((productIds || []).map(String));
   if (!ids.size) throw new Error('مفيش أصناف محددة');
   const move = order.items.filter((it) => ids.has(it.productId));
   if (!move.length) throw new Error('الأصناف المحددة مش في الطلبية');
-  const bad = move.filter((it) => it.status === 'delivered' || it.status === 'release');
-  if (bad.length) throw new Error('فيه أصناف اتصرفت أو اتسلّمت ضمن المحدد — دي مش هينفع تتنقل لفاتورة تانية');
+  const bad = move.filter((it) => !isItemSplittable(it));
+  if (bad.length) {
+    const badNames = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p.sku || p.name]));
+    throw new Error(`فيه أصناف اتصرفت أو اتسلّمت ضمن المحدد (${bad.map((it) => badNames.get(it.productId) || '?').join('، ')}) — دي مش هينفع تتنقل لفاتورة تانية`);
+  }
   const keep = order.items.filter((it) => !ids.has(it.productId));
   if (!keep.length) throw new Error('مينفعش تفصل كل أصناف الطلبية — لازم يفضل صنف واحد على الأقل');
   const retQ = new Map();
@@ -3889,7 +3908,8 @@ function splitUnconfirmedItems(orderId, productIds) {
     ...(order.cookerCredit ? { cookerCredit: true, creditDays: order.creditDays, creditSettled: !!order.cookerCredit && !!order.creditSettled } : {}),
   });
   if (!child) throw new Error('تعذّر حفظ الفاتورة الجديدة — المساحة ممتلئة على الأرجح. اعمل نسخة احتياطية وفرّغ مساحة.');
-  move.forEach((i) => addInventoryTransaction({ productId: i.productId, type: 'out', qty: i.qty, refType: 'sales_order', refId: child.id }));
+  // الطلبية المستوردة تاريخياً مالهاش حركات مخزون، فما نضيفش ليها حركة للجزء اللي اتفصل
+  if (!order.historicalImport) move.forEach((i) => addInventoryTransaction({ productId: i.productId, type: 'out', qty: i.qty, refType: 'sales_order', refId: child.id }));
   const parent = updateOrderItems(orderId, keep);
   const pNames = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p.sku || p.name]));
   const txt = move.map((i) => `${pNames.get(i.productId) || '?'} × ${i.qty}`).join('، ');
@@ -5027,7 +5047,7 @@ export {
   getAchievedOnlyKpis, KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis, isPeriodApproximate, getKpiDetailsFor, previewSapSync, applySapSync, migrateSapOrderDiscounts,
   buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
   resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpClearedAt, getAtpWatchlist, getAtpBatch, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows, atpRemainingMismatch,
-  splitOrder, splitUnconfirmedItems, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
+  splitOrder, splitUnconfirmedItems, isItemSplittable, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   previewPromoPrices, applyPromoPrices,
   getFactRows, getSupplyAnalysis, getDealer360, getRangeReport,
   getFamilyMap, getModelFamily, getDealerFamilyDetail, getDealersFamilyDetail, getDealerTotals,

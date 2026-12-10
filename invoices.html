@@ -111,7 +111,12 @@
   .inv-c-code{display:flex;align-items:center;gap:6px;min-width:0;}
   .inv-dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block;}
   .inv-sku{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;font-weight:700;direction:ltr;unicode-bidi:isolate;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .inv-c-desc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext;text-align:start;}
+  .inv-c-desc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-inline:2px;}
+  .inv-c-desc.rtl{direction:rtl;text-align:right;}
+  .inv-c-desc.ltr{direction:ltr;text-align:left;}
+  .inv-lock{display:inline-block;width:16px;text-align:center;color:#C9C4DA;font-size:12px;line-height:1;cursor:not-allowed;}
+  .inv-no-split .inv-thead,.inv-no-split .inv-row{grid-template-columns:110px minmax(0,1fr) 90px 110px 110px 76px 120px 40px;}
+  .inv-no-split .inv-c-sel{display:none;}
   .inv-c-desc .offer-badge{margin-inline-start:6px;}
   .inv-c-qty,.inv-c-price{display:flex;justify-content:center;}
   .inv-c-qty input,.inv-c-price input{width:72px;height:32px;border:1px solid transparent;border-radius:8px;background:#F6F3FF;font-size:15px;font-variant-numeric:tabular-nums;text-align:center;font-family:inherit;direction:ltr;}
@@ -437,9 +442,9 @@ import {
   updateRecord, deleteRecord, downloadBackup, importHistoricalOrders, isProductHidden, productPath, DIVISIONS, setOrderItemDeliveredAt,
   importLedgerAdjustments, importOpeningBalances, getReconciliationReport,
   previewSapSync, applySapSync, buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
-  splitOrder, splitUnconfirmedItems, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
+  splitOrder, splitUnconfirmedItems, isItemSplittable, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   localDay, customerPayType, getCustomerBalance, createCookerCreditOrder, settleCookerCredit, getCookerCreditOrders,
-} from './erp-data-layer.js?v=r4';
+} from './erp-data-layer.js?v=r5';
 import { VAT_PCT, NET_DIV } from './erp-constants.js?v=r4';
 import { buildXlsx } from './xlsx-writer.js?v=r4';
 import { openReleaseEmail } from './release-email.js?v=r4';
@@ -504,19 +509,25 @@ function availCellHtml(av, want) {
   return `<span class="inv-badge ${info.cls}">${mark}${info.label}${inc}</span>`;
 }
 
-/** الوصف للعرض: بيشيل كود الصنف من أول الاسم أو آخره (الكود ليه عمود لوحده). الاسم المتخزن مابيتغيّرش. */
+/** الوصف للعرض: بيشيل كود الصنف من أول الاسم أو آخره (الكود ليه عمود لوحده). الاسم المتخزن مابيتغيّرش.
+ *  بيتعامل مع كل أشكال الفواصل اللي في الداتا: شرطة عادية أو — أو – أو نقطتين أو قوس أو فاصلة أو مسافة،
+ *  وبيراعي إن الكود ميتشالش وهو جزء من كود أطول (BGS41200 جوّا BGS412000). */
 function descWithoutSku(name, sku) {
   const t = String(name || '').trim();
   const s = String(sku || '').trim();
   if (!t || !s) return t;
   const q = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const sep = '[\\s\\-—–:|,;/()\\[\\]]';           // أي فاصل ممكن يبقى حوالين الكود
   const out = t
-    .replace(new RegExp('^\\s*' + q + '\\s*[—–\\-]\\s*', 'i'), '')
-    .replace(new RegExp('^\\s*' + q + '\\s+', 'i'), '')
-    .replace(new RegExp('\\s*[—–\\-]\\s*' + q + '\\s*$', 'i'), '')
+    .replace(new RegExp('^' + sep + '*' + q + '(?:' + sep + '+|$)', 'i'), '')
+    .replace(new RegExp('(?:^|' + sep + '+)' + q + sep + '*$', 'i'), '')
     .trim();
   return out || t;
 }
+
+/** اتجاه نص الوصف: عربي/عبري = RTL، غير كده LTR — عشان النقط (…) تيجي في آخر النص من الناحية الصح */
+const RTL_CHARS = /[\u0590-\u05FF\u0600-\u06FF\u0700-\u074F\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+function descDirClass(text) { return RTL_CHARS.test(String(text || '')) ? 'rtl' : 'ltr'; }
 
 const STATUS_DOT = { unconfirmed: '#B9B4CC', confirmed: '#6C4DE6', release: '#D99100', delivered: '#1B8A5A' };
 
@@ -533,6 +544,8 @@ function buildItemsPanelHtml(order) {
   const products = getAll(STORAGE_KEYS.PRODUCTS);
   const pById = new Map(products.map(p => [p.id, p]));
   const atpAv = getOrderAtpAvailability(order.id);
+  // فاتورة بدون رقم مفيش منها حاجة تتفصل (اللي فيها أصلاً مش على الساب)
+  const canSplit = !order.unconfirmedSplit;
 
   const rowsHtml = order.items.map((it, idx) => {
     const p = pById.get(it.productId) || {};
@@ -541,11 +554,12 @@ function buildItemsPanelHtml(order) {
     const lineTotal = (Number(it.qty) || 0) * (Number(it.unitPrice) || 0);
     const listP = Number(it.listPriceAtSale || 0);
     const discPct = listP > 0 && listP > it.unitPrice ? Math.round((1 - it.unitPrice / listP) * 100) : 0;
+    const desc = descWithoutSku(p.name, p.sku) || p.name || '';
     return `
       <div class="inv-row" data-product-id="${it.productId}" data-idx="${idx}">
-        <div class="inv-c-sel">${(status === 'delivered' || status === 'release') ? '' : `<input type="checkbox" class="inv-pick" data-pick="${it.productId}" aria-label="تحديد ${esc(p.sku || '')}">`}</div>
+        <div class="inv-c-sel">${canSplit && isItemSplittable(it) ? `<input type="checkbox" class="inv-pick" data-pick="${it.productId}" aria-label="تحديد ${esc(p.sku || '')}">` : `<span class="inv-lock" title="${canSplit ? 'الصنف اتصرف أو اتسلّم — مش هينفع يتفصل' : 'الفاتورة دي أصلاً بدون رقم'}">—</span>`}</div>
         <div class="inv-c-code"><span class="inv-dot" style="background:${STATUS_DOT[status] || STATUS_DOT.unconfirmed}" title="حالة الصنف: ${esc(STATUS_META[status] || status)}"></span><span class="inv-sku" dir="ltr">${esc(p.sku || '')}</span></div>
-        <div class="inv-c-desc" title="${esc(descWithoutSku(p.name, p.sku) || p.name || '')}">${esc(descWithoutSku(p.name, p.sku) || '?')}${hasOffer ? ' <span class="offer-badge">عرض</span>' : ''}${p.listDiscontinued ? ' <span class="hint">مسحوب</span>' : ''}</div>
+        <div class="inv-c-desc ${descDirClass(desc)}" title="${esc(desc)}">${esc(desc || '?')}${hasOffer ? ' <span class="offer-badge">عرض</span>' : ''}${p.listDiscontinued ? ' <span class="hint">مسحوب</span>' : ''}</div>
         <div class="inv-c-qty"><input type="number" class="edit-item-qty" value="${it.qty}" min="1" inputmode="numeric"></div>
         <div class="inv-c-avail item-avail">${availCellHtml(atpAv[it.productId], it.qty)}</div>
         <div class="inv-c-price"><input type="text" inputmode="decimal" class="edit-item-price" value="${(Number(it.unitPrice) || 0).toLocaleString('en-US')}"></div>
@@ -587,14 +601,14 @@ function buildItemsPanelHtml(order) {
     : '';
 
   return `
-    <div class="inv-panel">
+    <div class="inv-panel${canSplit ? '' : ' inv-no-split'}">
       <div class="inv-tools">
         <input type="search" class="inv-search" id="invSearch-${order.id}" placeholder="ابحث بالكود أو الاسم… (F2)" autocomplete="off">
         <button type="button" class="secondary inv-paste" data-inv-paste="${order.id}">لصق من شيت</button>
         <span class="inv-count" id="invCount-${order.id}">${order.items.length} صنف · ${order.items.reduce((s, x) => s + (Number(x.qty) || 0), 0)} قطعة</span>
       </div>
       <div class="inv-thead">
-        <span class="inv-c-sel"><input type="checkbox" class="inv-pick-all" title="تحديد كل الأصناف غير المؤكدة"></span>
+        <span class="inv-c-sel">${canSplit ? '<input type="checkbox" class="inv-pick-all" title="تحديد كل الأصناف اللي لسه ما اتصرفتش ولا اتسلّمت">' : ''}</span>
         <span>الكود</span><span>الوصف</span><span>الكمية</span><span>المتاح</span><span>السعر</span><span>خصم</span><span>الإجمالي</span><span></span>
       </div>
       <div class="inv-body" id="itemsBody-${order.id}">${rowsHtml}${order.items.length ? '' : '<div class="inv-empty">مفيش أصناف — ابحث بالكود فوق وأضف.</div>'}</div>
@@ -602,7 +616,7 @@ function buildItemsPanelHtml(order) {
       <div class="inv-sub-actions">
         <button type="button" class="secondary" data-split-order="${order.id}">احجز على الساب</button>
         <button type="button" class="secondary" data-record-return="${order.id}">تسجيل مرتجع</button>
-        <button type="button" class="secondary inv-split-btn" data-split-unconfirmed="${order.id}" disabled>افصل المحدد في فاتورة بدون رقم</button>
+        ${canSplit ? `<button type="button" class="secondary inv-split-btn" data-split-unconfirmed="${order.id}" disabled>افصل المحدد في فاتورة بدون رقم</button>` : ''}
       </div>
       <div class="inv-foot">
         <div class="inv-totals">
@@ -682,7 +696,7 @@ function refreshItemsAvail(orderId) {
   const pickAll = body.querySelector('.inv-pick-all');
   if (pickAll) {
     pickAll.addEventListener('change', () => {
-      body.querySelectorAll('.inv-pick').forEach((c) => { c.checked = pickAll.checked; });
+      body.querySelectorAll('.inv-pick').forEach((c) => { if (c.closest('.inv-row').style.display !== 'none') c.checked = pickAll.checked; });
       syncSplitBtn();
     });
   }
@@ -690,7 +704,9 @@ function refreshItemsAvail(orderId) {
     const ids = picked();
     if (!ids.length) return;
     const n = ids.reduce((s2, pid) => s2 + [...body.querySelectorAll('.inv-row[data-product-id]')].filter((r) => r.dataset.productId === pid).reduce((s3, r) => s3 + (Number(r.querySelector('.edit-item-qty').value) || 0), 0), 0);
-    if (!confirm(`هيتنقل ${ids.length} صنف (${n} قطعة) لفاتورة منفصلة بدون رقم، والباقي يفضل في الطلبية دي. الأرقام والإجماليات مش بتتغيّر. تكمل؟`)) return;
+    const ord = getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === orderId);
+    const sapNote = ord && String(ord.orderNumber || '').trim() ? `\n\nتنبيه: الطلبية دي عليها أمر ساب ${String(ord.orderNumber).trim()} — الأصناف المحددة لسه ظاهرة عليه.` : '';
+    if (!confirm(`هيتنقل ${ids.length} صنف (${n} قطعة) لفاتورة منفصلة بدون رقم، والباقي يفضل في الطلبية دي. الأرقام والإجماليات مش بتتغيّر. تكمل؟${sapNote}`)) return;
     let res;
     try { res = splitUnconfirmedItems(orderId, ids); } catch (err) { alert(' ' + err.message); return; }
     refresh();

@@ -178,7 +178,7 @@
 
 </div>
 <script type="module">
-import { esc, initStorage, downloadBackup } from './erp-data-layer.js?v=r4';
+import { esc, initStorage, downloadBackup } from './erp-data-layer.js?v=r5';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 import { loadHome, buildMonthReport, loadSellout, loadSelloutDealer, buildSelloutReport, loadMyNumbers, saveBaselineSales } from './index.js?v=r4';
 initStorage();
@@ -284,7 +284,7 @@ render();
 
 <script type="module">
 import { getTodayAlerts, getAlertSettings, setAlertSettings, dismissAlert, clearDismissed, ALERT_DEFAULTS } from './alerts.js?v=r4';
-import { esc } from './erp-data-layer.js?v=r4';
+import { esc } from './erp-data-layer.js?v=r5';
 const $a = (id) => document.getElementById(id);
 const fmtA = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 let alTrade = true;
@@ -355,7 +355,7 @@ renderAlerts();
 </script>
 
 <script type="module">
-import { esc, getAgingReport, getActiveOrders, getPromos, localToday } from './erp-data-layer.js?v=r4';
+import { esc, getAgingReport, getActiveOrders, getPromos, localToday } from './erp-data-layer.js?v=r5';
 const fmt = (n) => (Math.round(Number(n) || 0)).toLocaleString('en-US');
 const today = localToday();
 const items = [];
