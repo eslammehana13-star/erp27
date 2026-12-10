@@ -21,16 +21,16 @@ th{background:#F7F8F9;font-size:12px}
 tr:hover td{background:#FAFAFB}
 select,input,button,textarea{padding:6px 8px;font-size:13px;font-family:inherit;border:1px solid var(--border);border-radius:8px;background:#fff}
 button{border:none;font-weight:700;cursor:pointer}
-.num{width:70px}
-.date{width:104px}
+.num{width:64px}
+.date{width:132px}
 .muted{color:var(--muted);font-size:12.5px}
 .ok{color:var(--ok);font-weight:700}
 .bad{color:var(--danger);font-weight:700}
 .warn{color:#8A5A00;font-weight:700}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 tr.saved td{background:#EAF7F0}
-.slab{display:inline-block;background:#EFEAFE;color:#4B3F8F;border-radius:6px;padding:0 5px;margin-inline-start:3px;font-size:11.5px}
-td.note input{width:150px;font-size:11.5px;margin-top:3px}
+.slab{display:inline-block;background:#EFEAFE;color:#4B3F8F;border-radius:6px;padding:0 4px;margin-inline-start:2px;font-size:11px}
+td.note input{width:132px;font-size:11.5px;margin-top:3px}
 </style>
 <link rel="stylesheet" href="theme.css?v=r4">
 <link rel="stylesheet" href="dash.css?v=r4">
@@ -156,8 +156,8 @@ function render() {
       <td dir="ltr">${esc(c.code || '')}</td>
       <td class="note"><div>${esc(c.name || '')} <span class="muted">${c.payType === 'cash' ? 'كاش' : 'آجل'}</span></div><input type="text" data-k="note" value="${esc(k.note || '')}" placeholder="ملاحظات العقد…"></td>
       <td><input type="number" class="num" data-f="discountRate" value="${Number(c.discountRate) || 0}" min="0" max="100" step="0.5"></td>
-      <td><input type="number" class="num" data-f="creditLimit" value="${Number(c.creditLimit) || 0}" min="0" step="1000" style="width:96px"></td>
-      <td><input type="number" class="num" data-f="checkDays" value="${Number(c.checkDays) || 0}" min="0" max="365" step="1" style="width:64px"></td>
+      <td><input type="number" class="num" data-f="creditLimit" value="${Number(c.creditLimit) || 0}" min="0" step="1000" style="width:88px"></td>
+      <td><input type="number" class="num" data-f="checkDays" value="${Number(c.checkDays) || 0}" min="0" max="365" step="1" style="width:58px"></td>
       <td>${slabCell(c)}</td>
       <td><input type="number" class="num" data-k="cookers" value="${agreed || ''}" min="0" step="1" placeholder="—"></td>
       <td class="${delCls}">${from || to ? fmt(del) + (pct == null ? '' : ` (${pct}%)`) : '<span class="muted">حدّد المدة</span>'}</td>
