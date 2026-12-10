@@ -332,7 +332,7 @@ function migrateDeliveredOrders() {
 // ------------------------------------------------------------
 
 function addCustomer({ name, category = 'عام', openingBalance = 0, creditLimit = 0, phone = '', discountRate = 0, code = '', openingBalanceDate = null, payType = 'credit', checkDays = 0 }) {
-  return addRecord(STORAGE_KEYS.CUSTOMERS, { name, code, category, openingBalance, creditLimit, phone, discountRate, openingBalanceDate, payType: payType === 'cash' ? 'cash' : 'credit', checkDays: Number(checkDays) || 0, changeLog: [] });
+  return addRecord(STORAGE_KEYS.CUSTOMERS, { name, code, category, openingBalance, creditLimit, phone, discountRate: clampRate(discountRate), openingBalanceDate, payType: payType === 'cash' ? 'cash' : 'credit', checkDays: clampCheckDays(checkDays), changeLog: [] });
 }
 
 /**
@@ -640,17 +640,38 @@ function getAgingReport() {
 function customerPayType(c) { return c && c.payType === 'cash' ? 'cash' : 'credit'; }
 
 /** تعديل بيانات عميل، وأي تغيير في (النوع، الرصيد الافتتاحي وتاريخه، الحد، الخصم، أيام الشيك) بيتسجل في changeLog */
+/**
+ * نسبة الخصم المسموحة 0..100. أي رقم برّه النطاق بيتقص لآخره (سالب = 0، فوق 100 = 100)،
+ * وأي حاجة مش رقم = 0. الحماية هنا في طبقة البيانات عشان أي طريق (شاشة، استيراد، نداء مباشر)
+ * ما يقدرش يخزّن نسبة بتعمل فاتورة بالسالب.
+ */
+function clampRate(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(100, Math.max(0, n));
+}
+
+/** أيام مهلة الشيك: 0..365 — تحت الصفر ولا رقم كبير بيخلّي الشيك ما يتأخرش أبداً */
+function clampCheckDays(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(365, Math.max(0, Math.round(n)));
+}
+
 function updateCustomer(id, changes) {
   const c = getAll(STORAGE_KEYS.CUSTOMERS).find((x) => x.id === id);
   if (!c) return null;
   const log = Array.isArray(c.changeLog) ? c.changeLog.slice() : [];
   const now = new Date().toISOString();
+  const patch = { ...changes };
+  if ('discountRate' in patch) patch.discountRate = clampRate(patch.discountRate);
+  if ('checkDays' in patch) patch.checkDays = clampCheckDays(patch.checkDays);
   ['payType', 'openingBalance', 'openingBalanceDate', 'creditLimit', 'discountRate', 'checkDays'].forEach((k) => {
-    if (!(k in changes)) return;
-    const from = k === 'payType' ? customerPayType(c) : c[k], to = changes[k];
+    if (!(k in patch)) return;
+    const from = k === 'payType' ? customerPayType(c) : c[k], to = patch[k];
     if (String(from ?? '') !== String(to ?? '')) log.push({ date: now, field: k, from: from ?? null, to: to ?? null });
   });
-  return updateRecord(STORAGE_KEYS.CUSTOMERS, id, { ...changes, changeLog: log });
+  return updateRecord(STORAGE_KEYS.CUSTOMERS, id, { ...patch, changeLog: log });
 }
 
 /** شيكات لسه ما اتحصلتش وعدّى عليها عدد أيام العميل (checkDays) من تاريخ تسليمها */
@@ -1343,7 +1364,8 @@ function resolveDiscountRate(customerId, requested) {
     return Math.min(100, Math.max(0, Number(requested)));
   }
   const customer = getAll(STORAGE_KEYS.CUSTOMERS).find((c) => c.id === customerId);
-  return customer?.discountRate || 0;
+  // خط دفاع تاني: لو العميل متخزّن بنسبة قديمة برّه النطاق، الفاتورة ما تتأثرش بيها
+  return clampRate(customer?.discountRate || 0);
 }
 
 /**
@@ -1906,6 +1928,13 @@ function voidOrder(orderId) {
 function recordReturn({ orderId, items, date = new Date().toISOString() }) {
   const order = getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === orderId);
   if (!order) return null;
+
+  // كل كمية لازم تكون رقم صحيح وأكبر من صفر — قبل التجميع وقبل أي كتابة،
+  // عشان مايتسجلش مرتجع فاضي ولا حركة مخزون بصفر ولا مرتجع بالسالب.
+  (items || []).forEach((it) => {
+    const q = Number(it && it.qty);
+    if (!Number.isFinite(q) || q <= 0) throw new Error(`كمية المرتجع لازم تكون رقم أكبر من صفر (جالك: ${it && it.qty})`);
+  });
 
   const factor = 1 - (order.discountRate || 0) / 100; // المرتجع بنفس صافي الفاتورة بعد الخصم
   const prevReturns = getAll(STORAGE_KEYS.RETURNS).filter((r) => r.orderId === orderId);
