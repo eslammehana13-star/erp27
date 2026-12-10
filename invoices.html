@@ -490,7 +490,8 @@ import {
   previewSapSync, applySapSync, buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
   splitOrder, splitUnconfirmedItems, isItemSplittable, splitBlockedReason, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   localDay, customerPayType, getCustomerBalance, createCookerCreditOrder, settleCookerCredit, getCookerCreditOrders,
-} from './erp-data-layer.js?v=r7';
+  getReturnDefaultPrice,
+} from './erp-data-layer.js?v=r8';
 import { VAT_PCT, NET_DIV } from './erp-constants.js?v=r4';
 import { buildXlsx } from './xlsx-writer.js?v=r4';
 import { openReleaseEmail } from './release-email.js?v=r4';
@@ -602,6 +603,9 @@ function buildItemsPanelHtml(order) {
     const listP = Number(it.listPriceAtSale || 0);
     const discPct = listP > 0 && listP > it.unitPrice ? Math.round((1 - it.unitPrice / listP) * 100) : 0;
     const desc = descWithoutSku(p.name, p.sku) || p.name || '';
+    // سعر المرتجع الافتراضي: قايمة/آخر بيع × خصم الفاتورة — نفس اللي recordReturn بيحسبه لو المستخدم ما لمسش الخانة
+    const retDef = getReturnDefaultPrice({ orderId: order.id, productId: it.productId });
+    const retPrice = Math.round((Number(retDef.price) || 0) * (1 - (Number(order.discountRate) || 0) / 100) * 100) / 100;
     return `
       <div class="inv-row" data-product-id="${it.productId}" data-idx="${idx}">
         <div class="inv-c-sel">${canSplit && isItemSplittable(it, order) ? `<input type="checkbox" class="inv-pick" data-pick="${it.productId}" aria-label="تحديد ${esc(p.sku || '')}">` : `<span class="inv-lock" title="${esc(splitBlock || 'الصنف اتصرف أو اتسلّم — مش هينفع يتفصل')}">—</span>`}</div>
@@ -623,6 +627,9 @@ function buildItemsPanelHtml(order) {
             </label>
             <label class="inv-menu-f">كمية مرتجع
               <input type="number" class="item-return-qty" value="0" min="0" max="${it.qty}">
+            </label>
+            <label class="inv-menu-f" title="سعر القطعة في المرتجع — افتراضي من القايمة الحالية أو آخر سعر بيع، وتقدر تعدّله قبل التسجيل">سعر المرتجع
+              <input type="text" inputmode="decimal" class="item-return-price" value="${retPrice.toLocaleString('en-US')}" data-price-source="${retDef.source}">
             </label>
             <label class="inv-menu-f" title="الكمية اللي هتفضل محجوزة على الساب. الباقي بيتأجل">محجوز على الساب
               <input type="number" class="split-keep" data-qty="${it.qty}" value="${keepDefault(it, atpAv)}" min="0" max="${it.qty}">
@@ -1057,7 +1064,13 @@ function attachItemsPanelListeners(orderId) {
   body.querySelectorAll('[data-record-return]').forEach(btn => btn.addEventListener('click', () => {
     const rows = document.querySelectorAll(`#itemsBody-${orderId} .inv-row[data-product-id], #itemsBody-${orderId} tr[data-product-id]`);
     const items = Array.from(rows)
-      .map(row => ({ productId: row.dataset.productId, qty: Number(row.querySelector('.item-return-qty').value) || 0 }))
+      .map(row => {
+        const it = { productId: row.dataset.productId, qty: Number(row.querySelector('.item-return-qty').value) || 0 };
+        const priceEl = row.querySelector('.item-return-price');
+        const raw = priceEl ? fixDigits(String(priceEl.value).replace(/,/g, '')).trim() : '';   // أرقام عربية/فارسية تتحوّل زي باقي الصفحة
+        if (raw !== '' && isFinite(Number(raw)) && Number(raw) >= 0) it.unitPrice = Number(raw);   // السعر اللي في الشاشة هو اللي يتسجل
+        return it;
+      })
       .filter(it => it.qty > 0);
     if (items.length === 0) { alert('حدد كمية مرتجعة لصنف واحد على الأقل'); return; }
     if (confirm('تأكيد تسجيل المرتجع؟ الكمية هترجع للمخزون وتتخصم من مديونية العميل.')) {
