@@ -115,10 +115,12 @@
   .inv-c-qty input:focus,.inv-c-price input:focus{border-color:#6C4DE6;background:#fff;outline:none;}
   .inv-row.over .inv-c-qty input{border:1.5px solid #A31D1D;background:#FFF5F5;}
   .inv-c-avail{display:flex;flex-direction:column;align-items:flex-start;gap:2px;position:relative;}
-  .inv-badge{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:60px;height:24px;border-radius:7px;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;direction:ltr;}
+  .inv-badge{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:60px;height:24px;border-radius:7px;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;direction:ltr;}
   .inv-badge.ok{background:#E7F6EC;color:#1B6B3A;}
   .inv-badge.low{background:#FFF3D6;color:#8A5A00;}
   .inv-badge.over{background:#FDE8E8;color:#A31D1D;}
+  .inv-badge.over .ic-wrap{margin-inline-end:2px;}
+  .inv-badge .ic{width:13px;height:13px;}
   .inv-badge.none{background:transparent;color:#8B87A3;font-weight:600;font-size:11px;min-width:auto;height:auto;line-height:1.15;direction:rtl;white-space:normal;text-align:right;padding:0;}
   .inv-inc{font-size:10.5px;color:#6B648C;}
   .inv-c-disc,.inv-c-total{font-variant-numeric:tabular-nums;direction:ltr;text-align:center;color:#1F1A3D;}
@@ -489,9 +491,10 @@ function availInfo(av, want) {
 function availCellHtml(av, want) {
   const info = availInfo(av, want);
   if (info.cls === 'none') return `<span class="inv-badge none">${info.label}</span>`;
-  const mark = info.cls === 'over' ? '⚠' : info.cls === 'low' ? '!' : '✓';
+  // اللون لوحده هو اللي بيقول الحالة — مفيش علامة ملزوقة في الرقم (كانت بتتقري ١٢ بدل ٢)
+  const mark = info.cls === 'over' ? '<i class="ic" data-ic="warn"></i>' : '';
   const inc = info.incoming ? `<span class="inv-inc">+${info.incoming} جاي</span>` : '';
-  return `<span class="inv-badge ${info.cls}">${mark} ${info.label}</span>${inc}`;
+  return `<span class="inv-badge ${info.cls}">${mark}${info.label}</span>${inc}`;
 }
 
 const STATUS_DOT = { unconfirmed: '#B9B4CC', confirmed: '#6C4DE6', release: '#D99100', delivered: '#1B8A5A' };
