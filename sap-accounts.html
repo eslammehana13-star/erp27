@@ -53,7 +53,7 @@
 <div class="card" id="checkCard" style="display:none">
   <h2>٢) مقارنة الأرصدة: الساب مقابل البرنامج</h2>
   <p class="muted" id="checkSummary"></p>
-  <table><thead><tr><th>العميل</th><th>رصيد الساب</th><th>رصيد البرنامج</th><th>الفرق</th><th></th></tr></thead><tbody id="checkBody"></tbody></table>
+  <table><thead><tr><th>العميل</th><th>تاريخ الكشف</th><th>رصيد الساب</th><th>رصيد البرنامج</th><th>الفرق</th><th></th></tr></thead><tbody id="checkBody"></tbody></table>
 </div>
 <div class="card" id="cutCard" style="display:none">
   <h2>٣) الرصيد الافتتاحي من الساب (تاريخ القطع)</h2>
@@ -127,6 +127,7 @@
 import { NET_DIV } from './erp-constants.js?v=r4';
 import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup, saveTable } from './erp-data-layer.js?v=r7';
 import { readXlsx } from './xlsx-reader.js?v=r4';
+import { parseSapDay } from './sap-dates.js?v=r1';
 initStorage();
 const $ = (id) => document.getElementById(id);
 import { fmt2 as fmt } from './erp-constants.js?v=r4';
@@ -161,18 +162,10 @@ const typeCode = (t) => /beg/i.test(t) ? 'B' : /invoice/i.test(t) ? 'I' : /colle
 /* تواريخ الساب: ISO جاهز، أو نص M/D/YYYY و D/M/YYYY و D.M.YYYY، أو رقم إكسل. أي حاجة تانية (نص ملخبط) = من غير تاريخ */
 let dateFixes = 0;
 function normDate(v) {
-  if (v === null || v === undefined) return '';
-  if (typeof v === 'number') { if (v > 20000 && v < 80000) { dateFixes++; return new Date(Date.UTC(1899, 11, 30) + Math.round(v * 86400000)).toISOString().slice(0, 10); } return ''; }
-  const t = String(v).trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10);
-  let m = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/.exec(t); if (!m) return '';
-  let a = Number(m[1]), b = Number(m[2]); const y = Number(m[3]);
-  const dot = t.includes('.');
-  let d, mo;
-  if (dot) { d = a; mo = b; } else if (a > 12) { d = a; mo = b; } else if (b > 12) { mo = a; d = b; } else { mo = a; d = b; }
-  if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
-  dateFixes++;
-  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  if (v === null || v === undefined || v === '') return '';
+  const d = parseSapDay(v, { excelSerial: true });
+  if (d) dateFixes++;
+  return d;
 }
 function parse(wb) {
   dateFixes = 0;
@@ -293,8 +286,10 @@ function renderCheck() {
     return { s, erp, diff: Math.round((s.balance - erp) * 100) / 100 };
   });
   const bad = body.filter((b) => Math.abs(b.diff) >= 1).length;
-  $('checkSummary').textContent = `رصيد لحد ${list[0].asOf}. ${body.length} عميل، منهم ${bad} فيهم فرق (أكتر من جنيه). الفرق = الساب − البرنامج. دوس «تفاصيل» عشان تشوف المستندات ورا الفرق.`;
-  $('checkBody').innerHTML = body.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).map((b, i) => `<tr data-k="${i}"><td><a href="statement.html?c=${encodeURIComponent(b.s.customerId)}">${esc(names.get(b.s.customerId) || '(محذوف)')}</a></td><td class="num">${fmt(b.s.balance)}</td><td class="num">${fmt(b.erp)}</td><td class="num ${Math.abs(b.diff) >= 1 ? 'bad' : 'good'}">${fmt(b.diff)}</td><td><button class="secondary" data-det="${esc(b.s.id)}">تفاصيل</button></td></tr>`).join('');
+  const dates = [...new Set(list.map((s) => String(s.asOf || '').slice(0, 10)).filter(Boolean))].sort();
+  const when = dates.length === 1 ? `رصيد لحد ${dates[0]}` : `أرصدة لحد ${dates[0]} — ${dates[dates.length - 1]} (كل عميل بتاريخ ملفه)`;
+  $('checkSummary').textContent = `${when}. ${body.length} عميل، منهم ${bad} فيهم فرق (أكتر من جنيه). الفرق = الساب − البرنامج. دوس «تفاصيل» عشان تشوف المستندات ورا الفرق.`;
+  $('checkBody').innerHTML = body.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).map((b, i) => `<tr data-k="${i}"><td><a href="statement.html?c=${encodeURIComponent(b.s.customerId)}">${esc(names.get(b.s.customerId) || '(محذوف)')}</a></td><td class="num">${esc(String(b.s.asOf || '').slice(0, 10))}</td><td class="num">${fmt(b.s.balance)}</td><td class="num">${fmt(b.erp)}</td><td class="num ${Math.abs(b.diff) >= 1 ? 'bad' : 'good'}">${fmt(b.diff)}</td><td><button class="secondary" data-det="${esc(b.s.id)}">تفاصيل</button></td></tr>`).join('');
   $('checkCard').style.display = '';
 }
 $('checkBody').addEventListener('click', (e) => {
@@ -302,7 +297,7 @@ $('checkBody').addEventListener('click', (e) => {
   const tr = btn.closest('tr'), nx = tr.nextElementSibling;
   if (nx && nx.classList.contains('det')) { nx.remove(); return; }
   const s = getAll(STORAGE_KEYS.SAP_STATEMENTS).find((x) => x.id === btn.dataset.det); if (!s) return;
-  const d = document.createElement('tr'); d.className = 'det'; d.innerHTML = `<td colspan="5" style="white-space:normal;background:#FAFAFA">${detailHtml(s)}</td>`; tr.after(d);
+  const d = document.createElement('tr'); d.className = 'det'; d.innerHTML = `<td colspan="6" style="white-space:normal;background:#FAFAFA">${detailHtml(s)}</td>`; tr.after(d);
 });
 const sapAt = (s, cut) => Math.round(s.rows.filter((r) => sapDate(r, s) <= cut).reduce((q, r) => q + r.a, 0) * 100) / 100;
 let cutPlan = null;
@@ -313,7 +308,11 @@ $('btnCutPrev').addEventListener('click', () => {
   cutPlan = null; $('btnCutApply').disabled = true;
   if (!cut) { alert('اكتب تاريخ القطع'); return; }
   const over = list.filter((s) => cut > s.asOf);
-  if (over.length) { alert(' تاريخ القطع بعد آخر تاريخ في ملف الساب (' + list[0].asOf + '). محتاج ملف أحدث.'); return; }
+  if (over.length) {
+    const ds = [...new Set(list.map((s) => String(s.asOf || '').slice(0, 10)).filter(Boolean))].sort();
+    const range = ds.length > 1 ? `${ds[0]} — ${ds[ds.length - 1]}` : (ds[0] || '');
+    alert(' تاريخ القطع بعد آخر تاريخ في ملفات الساب (' + range + '). محتاج ملف أحدث.'); return;
+  }
   const firsts = list.flatMap((s) => s.rows.filter((r) => r.t !== 'B').map((r) => sapDate(r, s))).filter((d) => d && d >= '1990');
   const first = firsts.sort()[0];
   if (first && cut < first) { alert(' تاريخ القطع قبل أول حركة في ملف الساب (' + first + '). مش هينفع.'); return; }
@@ -338,6 +337,7 @@ renderCheck();
 <script type="module">
 import { esc, initStorage, getAll, STORAGE_KEYS, getBalanceOverview, addBalanceEntry, getBalanceHistory, importBalanceEntries, getTradeDealers, isTradeDealer, localDay } from './erp-data-layer.js?v=r7';
 import { readXlsx } from './xlsx-reader.js?v=r4';
+import { parseSapDay } from './sap-dates.js?v=r1';
 initStorage();
 const $ = (i) => document.getElementById(i);
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -346,12 +346,7 @@ const today = () => localDay(new Date());
 let SHOW_ALL = false;
 
 function isoDay(v) {
-  const s = String(v == null ? '' : v).trim();
-  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-  m = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/.exec(s);
-  if (m) { const a = +m[1], b = +m[2]; const mo = a > 12 ? b : a, d = a > 12 ? a : b; return `${m[3]}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
-  return '';
+  return parseSapDay(v, { excelSerial: true });
 }
 
 // ---------- قايمة التجار ----------
@@ -392,7 +387,7 @@ $('bSave').addEventListener('click', () => {
 
 // ---------- استيراد ----------
 function parseSheet(wb) {
-  const out = [];
+  const out = [], warns = [];
   (wb.sheets || []).forEach((sh) => {
     const rows = sh.rows || [];
     let head = null;
@@ -410,20 +405,27 @@ function parseSheet(wb) {
       const amount = head ? r[head.bi] : r[1];
       const date = head ? (head.di >= 0 ? r[head.di] : '') : r[2];
       if (String(code == null ? '' : code).trim() === '' && String(amount == null ? '' : amount).trim() === '') continue;
-      out.push({ code: String(code == null ? '' : code).trim(), amount: Number(String(amount).replace(/[^\d.-]/g, '')), date: isoDay(date) || today(), sheet: sh.name });
+      // مفيش ملء صامت: التاريخ الناقص والرصيد الفاضي بيظهروا كتحذير بدل ما يتحوّلوا لتاريخ النهاردة أو صفر
+      const dv = isoDay(date);
+      const amtRaw = String(amount == null ? '' : amount).trim();
+      const num = amtRaw === '' ? NaN : Number(amtRaw.replace(/[^\d.-]/g, ''));
+      const where = `شيت «${sh.name}» سطر ${i + 1}`;
+      if (!dv) warns.push(`${where}: تاريخ الرصيد ${date === '' || date == null ? 'فاضي' : `«${String(date).trim()}» مش مفهوم`} — السطر ما اتسجلش.`);
+      if (!Number.isFinite(num)) warns.push(`${where}: الرصيد فاضي أو مش رقم — السطر ما اتسجلش.`);
+      out.push({ code: String(code == null ? '' : code).trim(), amount: num, date: dv, sheet: sh.name });
     }
   });
-  return out;
+  return { rows: out, warns };
 }
 $('bFile').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
   $('bFileMsg').textContent = '… بقرا';
   try {
     const wb = await readXlsx(await f.arrayBuffer());
-    const rows = parseSheet(wb);
+    const { rows, warns } = parseSheet(wb);
     const r = importBalanceEntries(rows);
     $('bFileMsg').textContent = '  ' + f.name;
-    showImport(r, rows.length);
+    showImport(r, rows.length, warns);
     render();
   } catch (err) { $('bFileMsg').textContent = ''; alert(' ' + (err.message || err)); }
 });
@@ -438,9 +440,10 @@ $('bPasteGo').addEventListener('click', () => {
   showImport(r, rows.length);
   render();
 });
-function showImport(r, total) {
+function showImport(r, total, warns) {
   const bad = r.skipped.slice(0, 6).map((s) => `${esc(s.row.code || s.row.name || '')}: ${esc(s.why)}`).join(' · ');
-  $('bImportOut').innerHTML = `<div class="box"><b>${r.added}</b> صف اتسجل لـ <b>${r.dealers}</b> تاجر من ${total}.${r.skipped.length ? ` <span class="bad">${r.skipped.length} سطر اتخطّى</span> <span class="muted">${bad}${r.skipped.length > 6 ? '…' : ''}</span>` : ''}</div>`;
+  const w = (warns || []).slice(0, 8).map((x) => `<li>${esc(x)}</li>`).join('');
+  $('bImportOut').innerHTML = `<div class="box"><b>${r.added}</b> صف اتسجل لـ <b>${r.dealers}</b> تاجر من ${total}.${r.skipped.length ? ` <span class="bad">${r.skipped.length} سطر اتخطّى</span> <span class="muted">${bad}${r.skipped.length > 6 ? '…' : ''}</span>` : ''}${w ? `<div class="hint"><b>تحذيرات في الملف (${(warns || []).length}):</b><ul style="margin:4px 0;">${w}</ul>${(warns || []).length > 8 ? '<span class="muted">…</span>' : ''}</div>` : ''}</div>`;
 }
 
 // ---------- العرض ----------
@@ -581,7 +584,7 @@ $('file_m').addEventListener('change', async (e) => {
 </script>
 
 <script type="module">
-import { esc, initStorage, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup } from './erp-data-layer.js?v=r7';
+import { esc, initStorage, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup, backupIsFresh, soaDefaultFrom } from './erp-data-layer.js?v=r7';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 initStorage();
@@ -589,14 +592,18 @@ const $ = (id) => document.getElementById(id);
 import { fmt2 as fmt, NET_DIV } from './erp-constants.js?v=r4';
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 let SOA = null, SOA_PARSED = null, SOA_ITEMS = [], soaFilter = 'diff';
-$('soaFrom').value = '2026-01-01';
+$('soaFrom').value = ''; // بتتحدد من الكشف نفسه بعد ما يتقرا
 $('soaRun').addEventListener('click', async () => {
   const f = $('soaFile').files[0]; if (!f) { alert('اختار ملف كشف الساب (xlsx) الأول'); return; }
   $('soaMsg').textContent = '⏳ بقرا الملف...';
-  try { SOA_PARSED = parseSoaWorkbook(await readXlsx(await f.arrayBuffer())); runSoa(); $('soaMsg').textContent = ''; }
+  try {
+    SOA_PARSED = parseSoaWorkbook(await readXlsx(await f.arrayBuffer()));
+    if (!$('soaFrom').value) $('soaFrom').value = soaDefaultFrom(SOA_PARSED); // من أول حركة في الكشف
+    runSoa(); $('soaMsg').textContent = '';
+  }
   catch (e) { $('soaMsg').textContent = ''; alert('تعذّر قراءة الملف: ' + e.message); }
 });
-function runSoa() { SOA = previewSoaSync(SOA_PARSED, { from: $('soaFrom').value || '2026-01-01' }); renderSoa(); }
+function runSoa() { SOA = previewSoaSync(SOA_PARSED, { from: $('soaFrom').value || soaDefaultFrom(SOA_PARSED) }); renderSoa(); }
 const ST_INV = { match: ['<i class="ic" data-ic="check"></i> مطابقة', 'cleared'], amount_diff: ['<i class="ic" data-ic="warn"></i> القيمة مختلفة', 'bounced'], guess: ['<i class="ic" data-ic="link"></i> نفس القيمة والتاريخ برقم مختلف', 'holding'], sap_only: ['<i class="ic" data-ic="info"></i> في الساب بس (ملاحظة)', 'credit'], local_only: ['<i class="ic" data-ic="info"></i> عندك بس', 'credit'] };
 function itemBox(payload, checked) { SOA_ITEMS.push(payload); return `<input type="checkbox" class="soa-chk" data-k="${SOA_ITEMS.length - 1}" ${checked ? 'checked' : ''}>`; }
 const effCls = (n) => (n > 0 ? 'debt' : n < 0 ? 'credit' : '');
@@ -628,7 +635,7 @@ function exportSoa() {
   });
   const un = [['الشيت', 'الكود', 'الاسم', 'الرصيد'], ...r.unmatched.map((u) => [u.sheet, u.account, u.name || '', u.balance])];
   const sheets = [
-    { name: 'ملخص المطابقة', rows: sum, headerRow: head.length, moneyCols: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], widths: [28, 12, 14, 14, 14, 16, 16, 16, 16, 14, 18, 18, 16, 12] },
+    { name: 'ملخص المطابقة', rows: sum, headerRow: head.length, moneyCols: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], widths: [28, 12, 14, 14, 14, 16, 16, 16, 16, 14, 18, 18, 16, 14] },
     { name: 'تفاصيل الفروق', rows: det, headerRow: head.length, moneyCols: [5], widths: [26, 12, 26, 12, 60, 14, 50] },
     { name: 'بعد تاريخ الكشف', rows: aft, headerRow: head.length, moneyCols: [4], widths: [26, 12, 20, 16, 14] },
     { name: 'شيتات مش عندك', rows: un, widths: [24, 14, 28, 14], moneyCols: [3] },
@@ -679,8 +686,10 @@ function applySoa() {
   const items = [...document.querySelectorAll('#soaOut .soa-chk:checked')].map((c) => SOA_ITEMS[c.dataset.k]);
   if (!items.length) return;
   if (!confirm(`هتطبّق ${items.length} تعديل. هننزّل نسخة احتياطية الأول تلقائياً. بعد الاعتماد متسجلش نفس التحصيلات تاني يدوي عشان ما تتكررش. تكمل؟`)) return;
-  downloadBackup();
-  const res = applySoaSync(items);
+  try { downloadBackup(); } catch (e) { alert('النسخة الاحتياطية فشلت، اتوقفت العملية ومفيش أي تغيير.\n' + (e && e.message ? e.message : '')); return; }
+  if (!backupIsFresh()) { alert('النسخة الاحتياطية ما اتسجلتش، اتوقفت العملية ومفيش أي تغيير.'); return; }
+  let res;
+  try { res = applySoaSync(items); } catch (e) { alert('التطبيق اتوقف: ' + (e && e.message ? e.message : e) + '\nالأرقام زي ما هي، والنسخة الاحتياطية اتنزّلت.'); return; }
   alert(`تم \nحركات اتضافت: ${res.added}\nتسوية رصيد افتتاحي: ${res.openingAdjusted}\nأرقام فواتير اتربطت: ${res.linked}` + (res.skipped.length ? `\n اتخطّت:\n${res.skipped.slice(0, 8).join('\n')}` : ''));
   runSoa(); location.reload(); // الأرصدة في التابات التانية بتتحسب من جديد بعد التطبيق
 }
