@@ -46,6 +46,7 @@ export function buildXlsxMulti(sheets) {
     const body = rows.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => {
       if (v === '' || v === null || v === undefined) return '';
       const ref = col(ci) + (ri + 1);
+      if (typeof v === 'number' && !Number.isFinite(v)) return ''; // NaN/Infinity بيكسر ملف إكسل عند الفتح
       const style = ri === hr ? 1 : ri < hr ? 4 : (ri === totalRow || bolds.indexOf(ri) >= 0) ? (money.includes(ci) ? 3 : 4) : (money.includes(ci) ? 2 : 0);
       return typeof v === 'number' ? `<c r="${ref}" s="${style}"><v>${v}</v></c>` : `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
     }).join('')}</row>`).join('');

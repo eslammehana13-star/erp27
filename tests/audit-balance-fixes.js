@@ -85,6 +85,15 @@ const today = () => new Date().toISOString().slice(0, 10);
   ok(so.b === 'ديسمبر 2026' && so.bFrom === '2026-12', 'سيل أوت 31.12.2026: ديسمبر 2026', so);
   ok(so.c === 'مايو 2026', 'سيل أوت 2026-05 زي ما كان', so.c);
 
+  // 6) تصدير إكسل: مفيش NaN/Infinity جوّه الخلية
+  const xw = await p.evaluate(async () => {
+    const w = await import('/xlsx-writer.js');
+    const blob = w.buildXlsxMulti([{ name: 't', rows: [['a', 'b'], ['x', NaN], ['y', Infinity], ['z', 5]] }]);
+    const txt = new TextDecoder('latin1').decode(new Uint8Array(await blob.arrayBuffer()));
+    return { hasNaN: txt.includes('>NaN<'), hasInf: txt.includes('>Infinity<'), has5: txt.includes('>5<') };
+  });
+  ok(!xw.hasNaN && !xw.hasInf && xw.has5, 'تصدير إكسل: مفيش NaN/Infinity والأرقام السليمة لسه بتتكتب', xw);
+
   ok(errs.length === 0, 'صفر أخطاء JS', errs.slice(0, 2));
   await b.close();
   console.log(fail ? `\nFAILURES: ${fail}` : '\nALL PASS');
