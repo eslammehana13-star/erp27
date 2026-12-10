@@ -112,7 +112,7 @@ function afterOpen(c, date, doc) {
     const xCreated = row && row.createdAt ? new Date(row.createdAt).getTime() : 0;
     // الترتيب الزمني هو اللي بيحكم: لو التسوية اتعملت بعد صف الرصيد يبقى الصف مش شايلها، فبتتحسب ولو تاريخها قبله
     // (ده حال التسوية اللي بتتعمل بعد ما يتستورد الرصيد عشان تظبّط فرق قبل نقطة البداية). ولو اتعملت قبله فهي داخلة فيه.
-    if (xCreated && eCreated) return xCreated > eCreated;
+    if (xCreated && eCreated) return xCreated >= eCreated; // نفس الملّي ثانية بيتحسب (الكتابة الحقيقية بينهم وقت طويل)
     const ed = localDay(e.date);
     if (!ed || !d) return false;               // مقارنة مش ممكنة: ما نعدّش تسوية على رصيد بداية
     return ed < d;                             // من غير وقت إنشاء: التسوية الأقدم من الصف شايلها الصف
