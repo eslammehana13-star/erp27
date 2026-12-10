@@ -52,7 +52,7 @@
 <link rel="stylesheet" href="theme.css?v=r4">
 <link rel="stylesheet" href="dash.css?v=r4">
 
-<script src="theme.js?v=r4"></script>
+<script src="theme.js?v=r5"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#E20015">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -165,7 +165,7 @@
 <script type="module">
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 import { VAT_PCT } from './erp-constants.js?v=r4';
-import { esc, initStorage, getAll, STORAGE_KEYS, getFamilies, getRangeReport, getTradeDealers, getDealerFamilyDetail, getDealersFamilyDetail, getDealerTotals, getSalesHistory } from './erp-data-layer.js?v=r6';
+import { esc, initStorage, getAll, STORAGE_KEYS, getFamilies, getRangeReport, getTradeDealers, getDealerFamilyDetail, getDealersFamilyDetail, getDealerTotals, getSalesHistory } from './erp-data-layer.js?v=r7';
 
 const $ = (id) => document.getElementById(id);
 const n0 = (v) => (Math.round(Number(v) || 0)).toLocaleString('en-US');
@@ -549,7 +549,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else boot();
 </script>
 <script type="module">
-import { esc, initStorage, getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, setTradeDealers, storageUsage, getSetting, setSetting } from './erp-data-layer.js?v=r6';
+import { esc, initStorage, getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, setTradeDealers, storageUsage, getSetting, setSetting } from './erp-data-layer.js?v=r7';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 initStorage();
 const $ = (i) => document.getElementById(i);

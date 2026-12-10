@@ -29,7 +29,7 @@
 <link rel="stylesheet" href="theme.css?v=r4">
 <link rel="stylesheet" href="dash.css?v=r4">
 
-<script src="theme.js?v=r4"></script>
+<script src="theme.js?v=r5"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#E20015">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@
 
 </div>
 <script type="module">
-import { esc, initStorage, downloadBackup } from './erp-data-layer.js?v=r6';
+import { esc, initStorage, downloadBackup } from './erp-data-layer.js?v=r7';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 import { loadHome, buildMonthReport, loadSellout, loadSelloutDealer, buildSelloutReport, loadMyNumbers, saveBaselineSales } from './index.js?v=r4';
 initStorage();
@@ -284,7 +284,7 @@ render();
 
 <script type="module">
 import { getTodayAlerts, getAlertSettings, setAlertSettings, dismissAlert, clearDismissed, ALERT_DEFAULTS } from './alerts.js?v=r4';
-import { esc } from './erp-data-layer.js?v=r6';
+import { esc } from './erp-data-layer.js?v=r7';
 const $a = (id) => document.getElementById(id);
 const fmtA = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 let alTrade = true;
@@ -355,7 +355,7 @@ renderAlerts();
 </script>
 
 <script type="module">
-import { esc, getAgingReport, getActiveOrders, getPromos, localToday } from './erp-data-layer.js?v=r6';
+import { esc, getAgingReport, getActiveOrders, getPromos, localToday } from './erp-data-layer.js?v=r7';
 const fmt = (n) => (Math.round(Number(n) || 0)).toLocaleString('en-US');
 const today = localToday();
 const items = [];

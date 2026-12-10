@@ -1,7 +1,7 @@
 import {
   localDay, localToday, getAll, STORAGE_KEYS, DEALER_SLAB_NAMES, getDealerTargetProgress, getDealerTargetsOverview,
-  getDeliveredLines, getDeliveredReturns, getReportOrders, getSupplyAnalysis, productCodeAndDesc,
-} from './erp-data-layer.js?v=r2';
+  getDeliveredLines, getDeliveredReturns, getReportOrders, getSupplyAnalysis, productCodeAndDesc, getModelFamily,
+} from './erp-data-layer.js?v=r7';
 
 import { NET_DIV } from './erp-constants.js?v=r2';
 export const NET = NET_DIV;
@@ -21,6 +21,30 @@ export function supplyMap(year) {
 
 function ctxBuild() {
   return { lines: getDeliveredLines(), rets: getDeliveredReturns(), oMap: new Map(getReportOrders().map((o) => [o.id, o])), pMap: new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p])) };
+}
+
+/**
+ * المسلَّم لكل تاجر × عائلة، من نفس ctxBuild بالظبط (Line-level delivered + المرتجعات بالسالب).
+ * مصدر واحد لأي رقم «مسحوبات» في البرنامج — تارجت 2027 بيقرا من هنا ومش بيحسب لنفسه.
+ */
+export function deliveredFamilyMatrix({ from = '', to = '' } = {}) {
+  const ctx = ctxBuild();
+  const famOf = (pid) => { const p = ctx.pMap.get(pid); return p ? getModelFamily(p.sku, p.category) : 'غير مصنف'; };
+  const inR = (d) => (!from || d >= from) && (!to || d <= to);
+  const out = new Map(); // customerId -> { byFam, byMonth, byYear }
+  const bump = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
+  const add = (cid, fam, qty, date) => {
+    if (!cid || !qty) return;
+    const rec = out.get(cid) || { byFam: new Map(), byMonth: new Map(), byYear: new Map() };
+    bump(rec.byFam, fam, qty);
+    const ym = String(date).slice(0, 7), y = String(date).slice(0, 4);
+    const mm = rec.byMonth.get(ym) || new Map(); bump(mm, fam, qty); rec.byMonth.set(ym, mm);
+    const yy = rec.byYear.get(y) || new Map(); bump(yy, fam, qty); rec.byYear.set(y, yy);
+    out.set(cid, rec);
+  };
+  ctx.lines.forEach((l) => { if (inR(l.date)) add(l.customerId, famOf(l.productId), l.qty, l.date); });
+  ctx.rets.forEach((l) => { if (inR(l.date)) add(l.customerId, famOf(l.productId), -l.qty, l.date); });
+  return out;
 }
 
 /** مسحوبات تاجر في المدة: Delivered بتاريخ التسليم + المرتجعات بالسالب، القيمة صافي ÷1.14 */

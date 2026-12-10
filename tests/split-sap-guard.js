@@ -8,7 +8,7 @@ let pass = 0, fail = 0;
 const ok = (c, m, extra) => { if (c) { pass++; console.log('  ok  ', m); } else { fail++; console.log('  FAIL', m, extra === undefined ? '' : JSON.stringify(extra)); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const DL = 'erp-data-layer.js?v=r6';
+const DL = 'erp-data-layer.js?v=r7';
 
 (async () => {
   const b = await pp.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });

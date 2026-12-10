@@ -307,10 +307,14 @@ function applyCashSettlement(customerIds) {
 function migrateDeliveredOrders() {
   const orders = JSON.parse(localStorage.getItem(STORAGE_KEYS.SALES_ORDERS) || '[]');
   let changed = false;
+  // السطر اللي حالته متسجلة بنفسه (release / returned / pending / أي حالة) مبيتلمسش أبداً.
+  // الترحيل ده للطلبيات القديمة اللي أصنافها اتسجلت من غير حالة خالص.
+  const noStatus = (it) => it && (it.status === undefined || it.status === null || it.status === '');
   orders.forEach((o) => {
     if (o.deliveryMigrated) return;
-    if (o.status === 'delivered' && o.items.some((it) => it.status !== 'delivered')) {
-      o.items = o.items.map((it) => (it.status === 'delivered' ? it : { ...it, status: 'delivered', deliveredAt: it.deliveredAt || o.deliveredAt || o.date }));
+    const items = Array.isArray(o.items) ? o.items : [];
+    if (o.status === 'delivered' && items.some(noStatus)) {
+      o.items = items.map((it) => (noStatus(it) ? { ...it, status: 'delivered', deliveredAt: it.deliveredAt || o.deliveredAt || o.date } : it));
     }
     o.deliveryMigrated = true;
     changed = true;

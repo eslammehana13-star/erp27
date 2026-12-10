@@ -120,13 +120,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(after.childBoxes === 0 && !after.childSplitBtn && after.noSplitClass, 'الفاتورة بدون رقم مالهاش تحديد ولا زرار فصل', { boxes: after.childBoxes, btn: after.childSplitBtn, cls: after.noSplitClass });
 
   const guard = await p.evaluate(async (cid) => {
-    const mod = await import('./erp-data-layer.js?v=r6');
+    const mod = await import('./erp-data-layer.js?v=r7');
     try { mod.splitUnconfirmedItems(cid, ['p1']); return 'NO-THROW'; } catch (e) { return e.message; }
   }, after.childId);
   ok(/بدون رقم/.test(guard), 'فصل تاني من فاتورة بدون رقم بيترفض', guard);
 
   const voided = await p.evaluate(async () => {
-    const mod = await import('./erp-data-layer.js?v=r6');
+    const mod = await import('./erp-data-layer.js?v=r7');
     mod.voidOrder('o1');
     const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
     return all.filter((o) => o.voided).map((o) => o.id).length;
