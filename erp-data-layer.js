@@ -107,14 +107,15 @@ function afterOpen(c, date, doc) {
   if (isSoaOpen(doc)) {
     const e = getLatestBalanceEntry(c.id);
     if (!e) return true;                       // مفيش صف رصيد بداية: التسوية بتتحسب زي الأول
-    const ed = localDay(e.date);
-    if (!ed || !d) return false;               // مقارنة مش ممكنة: ما نعدّش تسوية على رصيد بداية
-    if (ed >= d) return false;                 // التسوية قبل/في يوم الصف: داخلة فيه أصلاً
     const row = doc && typeof doc === 'object' ? doc : null;
     const eCreated = e.createdAt ? new Date(e.createdAt).getTime() : 0;
     const xCreated = row && row.createdAt ? new Date(row.createdAt).getTime() : 0;
-    if (xCreated && eCreated && xCreated <= eCreated) return false; // اتعملت قبل صف البداية: محسوبة على رصيد قديم
-    return true;
+    // الترتيب الزمني هو اللي بيحكم: لو التسوية اتعملت بعد صف الرصيد يبقى الصف مش شايلها، فبتتحسب ولو تاريخها قبله
+    // (ده حال التسوية اللي بتتعمل بعد ما يتستورد الرصيد عشان تظبّط فرق قبل نقطة البداية). ولو اتعملت قبله فهي داخلة فيه.
+    if (xCreated && eCreated) return xCreated > eCreated;
+    const ed = localDay(e.date);
+    if (!ed || !d) return false;               // مقارنة مش ممكنة: ما نعدّش تسوية على رصيد بداية
+    return ed < d;                             // من غير وقت إنشاء: التسوية الأقدم من الصف شايلها الصف
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false; // تاريخ مش مفهوم مايتحسبش كحركة بعد نقطة البداية
   // من غير صف رصيد بداية ولا تاريخ افتتاحي ولا رصيد مكتوب: تاريخ الكارت مش حد للحركة، فكل حركة بتتحسب.
@@ -1028,7 +1029,7 @@ function previewSoaSync(parsed, { from = '', tol = 1 } = {}) {
 
 /** بيطبّق اللي اتحدد بس: add_movement (حركة ناقصة بنفس القيمة والاسم)، opening_adjust (تسوية رصيد افتتاحي بتاريخ اليوم اللي قبل بداية المقارنة)، link_invoice (رقم فاتورة الساب على الأوردر) */
 function applySoaSync(items) {
-  const res = { added: 0, openingAdjusted: 0, linked: 0, skipped: [] };
+  const res = { added: 0, openingAdjusted: 0, openingCorrected: 0, linked: 0, skipped: [] };
   items.forEach((it) => {
     const adj = getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS);
     if (it.kind === 'add_movement') {
@@ -1036,8 +1037,20 @@ function applySoaSync(items) {
       if (addRecord(STORAGE_KEYS.LEDGER_ADJUSTMENTS, { customerId: it.customerId, date: it.date, docType: it.docType || 'حركة', amount: Number(it.amount), note: it.note || '', docNumber: it.docNumber || '', soaImport: true })) res.added++;
     } else if (it.kind === 'opening_adjust') {
       const dn = `SOA-OPEN-${it.customerId}-${it.from}`;
-      if (adj.some((a) => a.docNumber === dn)) { res.skipped.push('تسوية الرصيد الافتتاحي اتعملت قبل كده لنفس التاريخ'); return; }
-      if (addRecord(STORAGE_KEYS.LEDGER_ADJUSTMENTS, { customerId: it.customerId, date: it.date, docType: 'تسوية رصيد افتتاحي مع كشف الساب', amount: Number(it.amount), note: `الفرق بين رصيد الساب ورصيد البرنامج في ${it.date}`, docNumber: dn, soaImport: true })) res.openingAdjusted++;
+      const cur = adj.find((a) => a.docNumber === dn);
+      const amt = Math.round((Number(it.amount) || 0) * 100) / 100;
+      if (cur) {
+        // نفس التسوية لنفس التاريخ: الكشف الجديد بيصحّحها مش بيتخطّاها. الفرق اللي اتقاس دلوقتي بيتضاف على
+        // الموجود (لأن الموجود داخل في رصيد البرنامج اللي اتحسب عليه الفرق)، فالرصيد بيوصل لرقم الساب الأخير.
+        const before = Math.round((Number(cur.amount) || 0) * 100) / 100;
+        const next = Math.round((before + amt) * 100) / 100;
+        if (Math.abs(next - before) < 0.005) { res.skipped.push('تسوية الرصيد الافتتاحي مطابقة للي معمول قبل كده'); return; }
+        const upd = updateRecord(STORAGE_KEYS.LEDGER_ADJUSTMENTS, cur.id, { amount: next, date: it.date, note: `الفرق بين رصيد الساب ورصيد البرنامج في ${it.date} (اتصحّحت من ${before.toLocaleString('en-US')} لـ${next.toLocaleString('en-US')})` });
+        if (upd) { logAudit('', 'تصحيح تسوية رصيد افتتاحي', `${before.toLocaleString('en-US')} ← ${next.toLocaleString('en-US')} بتاريخ ${it.date}`); res.openingAdjusted++; res.openingCorrected = (res.openingCorrected || 0) + 1; }
+        else res.skipped.push('تصحيح التسوية فشل في الحفظ');
+        return;
+      }
+      if (addRecord(STORAGE_KEYS.LEDGER_ADJUSTMENTS, { customerId: it.customerId, date: it.date, docType: 'تسوية رصيد افتتاحي مع كشف الساب', amount: amt, note: `الفرق بين رصيد الساب ورصيد البرنامج في ${it.date}`, docNumber: dn, soaImport: true })) res.openingAdjusted++;
     } else if (it.kind === 'link_invoice') {
       const dup = getAll(STORAGE_KEYS.SALES_ORDERS).some((o) => o.id !== it.orderId && !o.voided && String(o.invoiceNo || '').trim() === String(it.invoiceNo).trim());
       if (dup) { res.skipped.push(`رقم الفاتورة ${it.invoiceNo} مستخدم في فاتورة تانية`); return; }
