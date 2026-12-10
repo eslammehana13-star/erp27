@@ -64,6 +64,49 @@
   #ordersTable th:nth-child(6), #ordersTable td:nth-child(6) { width: 44px; padding-inline: 2px !important; }
   #ordersTable td.row-actions { white-space: nowrap; }
   #ordersTable td.row-actions button { padding: 2px 5px; font-size: 13px; min-height: 26px; }
+  /* ===== صف الفاتورة: مضغوط — التتبع سطرين بدل تلاتة، والأزرار أيقونات رقيقة ===== */
+  #ordersTbl { table-layout: fixed; }
+  #ordersTable td { padding: 10px 6px !important; vertical-align: middle; overflow: hidden; }
+  #ordersTbl th:nth-child(1), #ordersTbl td:nth-child(1) { width: 210px; }
+  #ordersTbl th:nth-child(2), #ordersTbl td:nth-child(2) { width: 58px; }
+  #ordersTbl th:nth-child(3), #ordersTbl td:nth-child(3) { width: 140px; }
+  #ordersTbl th:nth-child(4), #ordersTbl td:nth-child(4) { width: 190px; }
+  #ordersTbl th:nth-child(5), #ordersTbl td:nth-child(5) { width: 70px; }
+  #ordersTbl th:nth-child(6), #ordersTbl td:nth-child(6) { width: 96px; }
+  #ordersTbl th:nth-child(7), #ordersTbl td:nth-child(7) { width: 46px; padding-inline: 0 !important; text-align: center; }
+  #ordersTable td input[type=checkbox] { width: 15px; height: 15px; min-width: 0; min-height: 0; margin: 0; display: inline-block; vertical-align: middle; accent-color: var(--primary); }
+  #ordersTbl th:nth-child(8), #ordersTbl td:nth-child(8) { width: 96px; }
+  #ordersTbl th:nth-child(9), #ordersTbl td:nth-child(9) { width: 104px; }
+  #ordersTable .inv-cust { gap: 3px; }
+  #ordersTable .inv-cust .inv-line { gap: 4px; }
+  #ordersTable .inv-lbl { font-size: 10.5px; color: var(--muted); }
+  #ordersTable .inv-number-input { width: 58px; height: 22px; min-height: 0; font-size: 11.5px; padding: 0 5px; text-align: center; border-radius: 6px !important; }
+  #ordersTable .inv-name { font-size: 13px; max-width: 100%; }
+  #ordersTable .inv-code { font-size: 11px; }
+  #ordersTable .mini-save { height: 20px; min-height: 0; padding: 0 7px; font-size: 10.5px; line-height: 1; border-radius: 6px; }
+  #ordersTable .inv-meta { gap: 4px; }
+  #ordersTable .inv-meta .toggle-items { font-size: 10.5px; min-height: 17px; padding: 0 5px; }
+  #ordersTable .inv-meta .offer-badge { font-size: 10px; padding: 1px 5px; }
+  #ordersTable .cc-badge { font-size: 10px; padding: 0 6px; }
+  #ordersTable .ord-number-input { height: 26px; min-height: 0; font-size: 12px; padding: 0 6px; border-radius: 7px !important; }
+  #ordersTable .order-number-cell button { height: 26px; min-height: 0; padding: 0 8px; font-size: 11px; }
+  #ordersTable .trk { width: 100%; gap: 4px; }
+  #ordersTable .trk .trk-in { height: 26px; min-height: 0; font-size: 11.5px; padding: 2px 5px; border-radius: 7px !important; }
+  #ordersTable .trk .trk-row2 { grid-column: 1 / -1; display: flex; align-items: center; gap: 5px; }
+  #ordersTable .trk .trk-row2 .trk-in { flex: 1; min-width: 0; }
+  #ordersTable .trk .countdown { flex: none; font-size: 11px; padding: 1px 6px; }
+  #ordersTable .countdown { font-size: 11px; padding: 2px 7px; }
+  #ordersTable .status-select { font-size: 11.5px; padding: 3px 5px; }
+  /* أزرار الصف: أيقونات 16px رقيقة، رمادي باهت وبتبقى بنفسجي عند الهوفر */
+  #ordersTable td.row-actions { gap: 3px; }
+  #ordersTable .copy-btn, #ordersTable td.row-actions .act-btn { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; min-height: 0; padding: 0; border: none; background: transparent; box-shadow: none !important; color: #9AA0A6; border-radius: 6px; cursor: pointer; flex: none; font-size: 13px; line-height: 1; }
+  #ordersTable .copy-btn svg, #ordersTable td.row-actions .act-btn svg { width: 16px; height: 16px; display: block; }
+  #ordersTable .copy-btn:hover, #ordersTable td.row-actions .act-btn:hover { background: #F1ECFF; color: #6C4DE6; }
+  #ordersTable td.row-actions .act-btn.act-danger:hover { background: #FDE8EA; color: var(--danger); }
+  #ordersTable .copy-btn .ic-done, #ordersTable td.row-actions .act-btn .ic-done { display: none; }
+  #ordersTable .copy-btn.copied, #ordersTable td.row-actions .act-btn.copied { color: var(--ok); background: #E8F6EF; }
+  #ordersTable .copy-btn.copied .ic-copy, #ordersTable td.row-actions .act-btn.copied .ic-copy { display: none; }
+  #ordersTable .copy-btn.copied .ic-done, #ordersTable td.row-actions .act-btn.copied .ic-done { display: block; }
   .order-number-cell { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
   .row-actions button { padding: 4px 8px; font-size: 12px; }
   .line-items { display: flex; flex-direction: column; gap: 6px; width: 100%; }
@@ -317,7 +360,7 @@
   </div>
   <div id="ordFilters" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;"></div>
   <input type="text" id="orderSearch" placeholder=" دور باسم عميل أو رقم طلبية (البحث يشمل الأرشيف)..." style="width:100%; margin-bottom:8px;">
-  <table>
+  <table id="ordersTbl">
     <thead><tr><th>العميل</th><th>التاريخ</th><th>رقم الطلبية</th><th>تتبع الريليز والتسليم</th><th>العد التنازلي</th><th>الحالة</th><th>إيميل</th><th>الإجمالي</th><th>إجراءات</th></tr></thead>
     <tbody id="ordersTable"></tbody>
   </table>
@@ -1409,6 +1452,11 @@ function renderOrdersTable() {
 
   const statusOptions = (current) => ORDER_STATUSES.map(s => `<option value="${s}" ${s === current ? 'selected' : ''}>${STATUS_META[s]}</option>`).join('');
 
+  // أيقونات النسخ: خط رفيع 16px (مش مربعات مليانة) + علامة ✓ مؤقتة بعد النسخ
+  const ICON_COPY = '<svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11.5" height="11.5" rx="2.4"/><path d="M15.4 5.7A2.6 2.6 0 0 0 12.9 3.1H6.6A2.6 2.6 0 0 0 4 5.7v6.3a2.6 2.6 0 0 0 2.6 2.6"/></svg>';
+  const ICON_DONE = '<svg class="ic-done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 12.6 9.6 17.4 19.2 6.6"/></svg>';
+  const ICON_DUP = '<svg class="ic-dup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11.5" height="11.5" rx="2.4"/><path d="M15.4 5.7A2.6 2.6 0 0 0 12.9 3.1H6.6A2.6 2.6 0 0 0 4 5.7v6.3a2.6 2.6 0 0 0 2.6 2.6"/><path d="M14.75 11.9v5.2M12.15 14.5h5.2"/></svg>';
+
   tbody.innerHTML = orders.map(o => {
     const customer = customers.find(c => c.id === o.customerId);
     const daysLeft = getRenewalDaysLeft(o);
@@ -1423,13 +1471,13 @@ function renderOrdersTable() {
         <td>
           <div class="inv-cust">
             <div class="inv-line">
-              <span class="muted" style="font-size:11px;">رقم الفاتورة:</span>
-              <input type="text" class="inv-number-input" data-id="${o.id}" value="${esc(o.invoiceNo || '')}" placeholder="—" style="width:72px; font-size:12px; padding:2px 5px;">
-              <button class="secondary" data-save-invoiceno="${o.id}" style="padding:2px 6px; font-size:11px;">حفظ</button>
+              <span class="inv-lbl">رقم الفاتورة:</span>
+              <input type="text" class="inv-number-input" data-id="${o.id}" value="${esc(o.invoiceNo || '')}" placeholder="—">
+              <button class="secondary mini-save" data-save-invoiceno="${o.id}">حفظ</button>
             </div>
             <div class="inv-line">
               <span class="inv-name" title="${esc(customer?.name || '')}">${esc(customer?.name || '(محذوف)')}</span>
-              ${customer?.code ? `<span class="inv-code" dir="ltr">${esc(customer.code)}</span><button class="secondary" data-copy-phone="${esc(customer.code)}" style="padding:0 4px; font-size:10.5px; min-height:18px;" title="نسخ كود العميل" aria-label="نسخ كود العميل"><i class="ic" data-ic="clipboard"></i></button>` : ''}
+              ${customer?.code ? `<span class="inv-code" dir="ltr">${esc(customer.code)}</span><button type="button" class="copy-btn" data-copy-phone="${esc(customer.code)}" title="نسخ" aria-label="نسخ">${ICON_COPY}${ICON_DONE}</button>` : ''}
             </div>
             <div class="inv-meta">
               <button class="toggle-items" data-toggle="${o.id}"><i class="ic" data-ic="clipboard"></i> الأصناف (${o.items.length})</button>${unconfirmedBadge}
@@ -1444,19 +1492,19 @@ function renderOrdersTable() {
             <button class="secondary" data-save-num="${o.id}">حفظ</button>
           </div>
         </td>
-        <td style="width:206px;max-width:206px;">${(() => {
+        <td>${(() => {
           const late = o.etd && o.status !== 'delivered' && o.etd < new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) ? Math.round((Date.parse(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)) - Date.parse(o.etd)) / 86400000) : 0;
-          return `<div class="trk"><input type="text" class="trk-in" placeholder="Finance Release" title="Finance Release" data-trk="financeRelease" data-id="${o.id}" value="${esc(o.financeRelease || '')}"><input type="text" class="trk-in" placeholder="Delivery No" title="Delivery No" data-trk="deliveryNo" data-id="${o.id}" value="${esc(o.deliveryNo || '')}"><input type="date" class="trk-in" title="ETD" data-trk="etd" data-id="${o.id}" value="${esc(o.etd || '')}">${late ? `<span class="countdown expired">متأخر ${late} يوم</span>` : ''}</div>`;
+          return `<div class="trk"><input type="text" class="trk-in" placeholder="Finance Release" title="Finance Release" data-trk="financeRelease" data-id="${o.id}" value="${esc(o.financeRelease || '')}"><input type="text" class="trk-in" placeholder="Delivery No" title="Delivery No" data-trk="deliveryNo" data-id="${o.id}" value="${esc(o.deliveryNo || '')}"><div class="trk-row2"><input type="date" class="trk-in" title="ETD" data-trk="etd" data-id="${o.id}" value="${esc(o.etd || '')}">${late ? `<span class="countdown expired">متأخر ${late} يوم</span>` : ''}</div></div>`;
         })()}</td>
         <td>${o.deferred ? '<span class="countdown warn">⏳ مؤجّل</span>' : `<span class="countdown ${cdClass}">${cdLabel}</span>`}</td>
         <td><select class="status-select ${o.status || 'unconfirmed'}" data-order-status="${o.id}">${statusOptions(o.status || 'unconfirmed')}</select></td>
         <td style="text-align:center;"><input type="checkbox" data-email-sent="${o.id}" ${o.sentByEmail ? 'checked' : ''} title="تم الإرسال بالإيميل"></td>
         <td>${o.total.toLocaleString()}${o.discountRate > 0 ? ` <span class="muted">(خصم ${o.discountRate}%)</span>` : ''}${cashPaid.has(o.id) ? ' <span class="muted" title="عميل كاش: اتخصم رصيده تلقائي عند الاستلام"><i class="ic" data-ic="bill"></i> اتسدد عند الاستلام</span>' : ''}</td>
         <td class="row-actions">
-          <button class="secondary" data-wa="${o.id}" title="يتلصق في إكسيل والمعادلات شغالة، الصقه في A1" title="نسخ واتساب / إكسيل — يتلصق في A1 والمعادلات شغالة" aria-label="نسخ واتساب أو إكسيل"><i class="ic" data-ic="clipboard"></i></button>
-          <button class="secondary" data-sap="${o.id}" title="نسخ للساب" aria-label="نسخ للساب"><i class="ic" data-ic="receipt"></i></button>
-          <button class="secondary" data-dup="${o.id}" title="تكرار: فاتورة جديدة بنفس العميل والأصناف" aria-label="تكرار الطلبية">⧉</button>
-          <button class="danger" data-void="${o.id}" title="إلغاء الطلبية" aria-label="إلغاء الطلبية"><i class="ic" data-ic="trash"></i></button>
+          <button type="button" class="act-btn" data-wa="${o.id}" title="نسخ واتساب / إكسل — يتلصق في A1" aria-label="نسخ واتساب أو إكسل">${ICON_COPY}${ICON_DONE}</button>
+          <button type="button" class="act-btn" data-sap="${o.id}" title="نسخ للساب" aria-label="نسخ للساب"><i class="ic" data-ic="receipt"></i></button>
+          <button type="button" class="act-btn" data-dup="${o.id}" title="تكرار: فاتورة جديدة بنفس العميل والأصناف" aria-label="تكرار الطلبية">${ICON_DUP}</button>
+          <button type="button" class="act-btn act-danger" data-void="${o.id}" title="إلغاء الطلبية" aria-label="إلغاء الطلبية"><i class="ic" data-ic="trash"></i></button>
         </td>
       </tr>`;
   }).join('');
@@ -1496,8 +1544,9 @@ function renderOrdersTable() {
       refresh();
     }
   }));
-  tbody.querySelectorAll('[data-wa]').forEach(btn => btn.addEventListener('click', () => copyOrderForWhatsapp(btn.dataset.wa)));
-  tbody.querySelectorAll('[data-sap]').forEach(btn => btn.addEventListener('click', () => copyOrderForSap(btn.dataset.sap)));
+  const flashCopied = (btn) => { if (!btn) return; btn.classList.add('copied'); clearTimeout(btn._ct); btn._ct = setTimeout(() => btn.classList.remove('copied'), 1400); };
+  tbody.querySelectorAll('[data-wa]').forEach(btn => btn.addEventListener('click', () => { copyOrderForWhatsapp(btn.dataset.wa).then(ok => { if (ok) flashCopied(btn); }); }));
+  tbody.querySelectorAll('[data-sap]').forEach(btn => btn.addEventListener('click', () => { copyOrderForSap(btn.dataset.sap).then(ok => { if (ok) flashCopied(btn); }); }));
   tbody.querySelectorAll('[data-dup]').forEach(btn => btn.addEventListener('click', () => duplicateOrder(btn.dataset.dup)));
   tbody.querySelectorAll('[data-save-num]').forEach(btn => btn.addEventListener('click', () => {
     const id = btn.dataset.saveNum;
@@ -1516,7 +1565,7 @@ function renderOrdersTable() {
     updateRecord(STORAGE_KEYS.SALES_ORDERS, id, { invoiceNo: val });
     refresh();
   }));
-  tbody.querySelectorAll('[data-copy-phone]').forEach(btn => btn.addEventListener('click', () => copyToClipboard(btn.dataset.copyPhone)));
+  tbody.querySelectorAll('[data-copy-phone]').forEach(btn => btn.addEventListener('click', () => { copyToClipboard(btn.dataset.copyPhone).then(ok => { if (ok) flashCopied(btn); }); }));
 }
 
 
@@ -1569,7 +1618,7 @@ function renderDeferred() {
       if (take > 0) { left[it.productId] -= take; lines.push([products.find(p => p.id === it.productId)?.sku || '', take, 'eg01'].join('\t')); }
     });
     if (!lines.length) { alert('اكتب كمية أكبر من صفر لصنف واحد على الأقل'); return; }
-    copyToClipboard(lines.join('\n'));
+    return copyToClipboard(lines.join('\n'));
   }));
   box.querySelectorAll('[data-def-release]').forEach(btn => btn.addEventListener('click', () => {
     const grp = btn.closest('[data-def]'), id = btn.dataset.defRelease, book = readBook(grp);
@@ -1703,9 +1752,11 @@ function getOrderDetails(orderId) {
 async function copyToClipboard(text) {
   try {
     await navigator.clipboard.writeText(text);
-    alert('تم النسخ ');
+    if (window.toast) toast('تم النسخ'); else alert('تم النسخ');
+    return true;
   } catch {
     alert('تعذّر النسخ التلقائي، انسخ النص يدوياً:\n\n' + text);
+    return false;
   }
 }
 
@@ -1744,13 +1795,13 @@ function copyOrderForWhatsapp(orderId) {
     const last = first + items.length - 1;
     rows.push(['', '', '', '', '', '', '', 'الإجمالي', `=SUM(I${first}:I${last})`]);
   }
-  copyToClipboard(rows.map(r => r.join('\t')).join('\n'));
+  return copyToClipboard(rows.map(r => r.join('\t')).join('\n'));
 }
 
 function copyOrderForSap(orderId) {
   const { items } = getOrderDetails(orderId);
   const lines = items.map(i => [i.product?.sku || i.product?.name || '', i.qty, 'eg01'].join('\t'));
-  copyToClipboard(lines.join('\n'));
+  return copyToClipboard(lines.join('\n'));
 }
 
 document.getElementById('btnImportHistorical').addEventListener('click', () => {
