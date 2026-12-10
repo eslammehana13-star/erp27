@@ -116,9 +116,10 @@ function afterOpen(c, date, doc) {
     return true;
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false; // تاريخ مش مفهوم مايتحسبش كحركة بعد نقطة البداية
-  // من غير صف رصيد بداية ولا تاريخ افتتاحي، نقطة البداية = تاريخ إنشاء الكارت: الحركة في نفس اليوم بتتحسب
-  const realOpen = !!getLatestBalanceEntry(c.id) || !!c.openingBalanceDate;
-  return realOpen ? d > od : d >= od;
+  // مفيش صف رصيد بداية ولا تاريخ افتتاحي ولا رصيد مكتوب: تاريخ إنشاء الكارت مش حد للحركة، فكل حركة بتتحسب
+  const realOpen = !!getLatestBalanceEntry(c.id) || !!c.openingBalanceDate || (Number(c.openingBalance) || 0) !== 0;
+  if (!realOpen) return true;
+  return d > od;
 }
 
 function generateId(prefix = 'id') {

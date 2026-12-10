@@ -51,9 +51,15 @@ function findHeaderRow(rows) {
 const monthOf = (v) => {
   const s = String(v == null ? '' : v).trim();
   const m = /^(\d{4})-(\d{2})/.exec(s);
-  if (m) return m[1] + '-' + m[2];
+  if (m) { const mo = Number(m[2]); return mo >= 1 && mo <= 12 ? m[1] + '-' + m[2] : ''; }
   const d = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/.exec(s);
-  if (d) return d[3] + '-' + String(Number(d[1])).padStart(2, '0');
+  if (d) {
+    const a = Number(d[1]), b = Number(d[2]);
+    // لو أول رقم أكبر من 12 يبقى الترتيب يوم/شهر، وإلا بنفترض يوم/شهر برضه (نفس السلوك القديم)
+    const mo = a > 12 ? b : a;
+    if (mo < 1 || mo > 12) return '';
+    return d[3] + '-' + String(mo).padStart(2, '0');
+  }
   return '';
 };
 const monthName = (ym) => { const [y, m] = ym.split('-'); return MONTHS[Number(m) - 1] + ' ' + y; };
