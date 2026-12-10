@@ -337,7 +337,7 @@ window.addEventListener('sellout-pulled', () => { drawCfg(); run(); }); drawCfg(
 
   const chartConfigs = [
     { tableId: 'byDealer', containerId: 'dealerChart', title: '<i class="ic" data-ic="bars"></i> قيمة السيل أوت حسب التاجر — أعلى 10', nameColumn: 0, valueColumn: 3, limit: 10 },
-    { tableId: 'dItems', containerId: 'merchantItemChart', title: '<i class="ic" data-ic="box"></i> القيمة التقديرية حسب الصنف — التاجر المحدد', nameColumn: 1, valueColumn: 5, limit: 15 },
+    { tableId: 'dItems', containerId: 'merchantItemChart', title: '<i class="ic" data-ic="box"></i> القيمة التقديرية حسب الصنف — التاجر المحدد', nameColumn: 1, codeColumn: 0, valueColumn: 5, limit: 15 },
     { tableId: 'sku', containerId: 'overallItemChart', title: '<i class="ic" data-ic="trophy"></i> أعلى 15 صنف (بالكود) — القيمة التقديرية', nameColumn: 0, valueColumn: 2, limit: 15 }
   ];
 
@@ -374,14 +374,16 @@ window.addEventListener('sellout-pulled', () => { drawCfg(); run(); }); drawCfg(
     const rows = Array.from(table.querySelectorAll('tbody tr'))
       .map((tr) => {
         const cells = tr.querySelectorAll('td');
-        if (cells.length <= Math.max(config.nameColumn, config.valueColumn)) return null;
+        if (cells.length <= Math.max(config.nameColumn, config.valueColumn, config.codeColumn || 0)) return null;
 
         const name = (cells[config.nameColumn].textContent || '').trim();
+        // كود الصنف جنب الوصف (العمود اللي فيه الكود في الجدول نفسه)
+        const code = config.codeColumn != null && cells[config.codeColumn] ? (cells[config.codeColumn].textContent || '').trim() : '';
         const value = parseNumber(cells[config.valueColumn].textContent);
 
         if (!name || name === 'لا توجد بيانات.' || value <= 0) return null;
 
-        return { name, value };
+        return { name: code ? code + ' — ' + name : name, value };
       })
       .filter(Boolean)
       .sort((a, b) => b.value - a.value)
