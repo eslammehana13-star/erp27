@@ -2716,7 +2716,7 @@ function resolvePeriodRange(year, periodType, params, lines) {
     label = hs.length === 1 ? `H${minH} ${year}` : `H1-H2 ${year}`;
   } else if (periodType === 'custom') {
     from = params.from || ANALYTICS_RANGE.from || `${year}-01-01`; to = params.to || ANALYTICS_RANGE.to || `${year}-12-31`;
-    label = `${from} <i class="ic" data-ic="right"></i> ${to}`;
+    label = `${from} - ${to}`;
   } else {
     from = `${year}-01-01`; to = `${year}-12-31`; label = String(year);
   }
@@ -2724,7 +2724,7 @@ function resolvePeriodRange(year, periodType, params, lines) {
   // نفس الفترة بالظبط سنة قبل كده
   const shiftYear = (dateStr, delta) => { const [y, m, d] = dateStr.split('-'); return `${Number(y) + delta}-${m}-${d}`; };
   const o = ANALYTICS_RANGE;
-  if (o.cmpFrom && o.cmpTo) return { from, to, label, prevFrom: o.cmpFrom, prevTo: o.cmpTo, prevYear: `${o.cmpFrom} <i class="ic" data-ic="right"></i> ${o.cmpTo}` };
+  if (o.cmpFrom && o.cmpTo) return { from, to, label, prevFrom: o.cmpFrom, prevTo: o.cmpTo, prevYear: `${o.cmpFrom} - ${o.cmpTo}` };
   const delta = o.cmpYear ? Number(o.cmpYear) - Number(from.slice(0, 4)) : -1;
   return { from, to, label, prevFrom: shiftYear(from, delta), prevTo: shiftYear(to, delta), prevYear: Number(from.slice(0, 4)) + delta };
 }
@@ -3593,7 +3593,7 @@ function applySapSync(diffs, { deliveryDate = null, vatRate = 14 } = {}) {
     });
     const link = list.find((d) => d.kind === 'link');
     if (link) { updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, { orderNumber: link.doc, orderNumberUpdatedAt: `${link.sapDate}T12:00:00`, deferred: false }); res.linked++; }
-    logAudit(orderId, 'مزامنة الساب', list.map((d) => `${d.label}${d.sku ? ' (' + d.sku + ')' : ''}: ${d.localText} ${d.sapText}`).join(' | '));
+    logAudit(orderId, 'مزامنة الساب', list.map((d) => `${d.label}${d.sku ? ' (' + d.sku + ')' : ''}: ${d.localText} - ${d.sapText}`).join(' | '));
     res.updatedOrders++; res.applied += list.length;
   });
   return res;

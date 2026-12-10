@@ -29,29 +29,35 @@ const SEED = `
   const errs = [];
   p.on('pageerror', (e) => errs.push(String(e)));
 
-  for (const page of ['reports.html', 'manager.html', 'checks.html', 'prices.html']) {
+  for (const page of ['reports.html', 'manager.html', 'checks.html', 'prices.html', 'analytics.html']) {
     await p.goto(BASE + '/' + page, { waitUntil: 'networkidle0' });
     await p.evaluate(SEED);
     await p.reload({ waitUntil: 'networkidle0' });
     const got = await p.evaluate(async () => {
       const blobs = [];
+      const names = [];
       const orig = URL.createObjectURL;
+      const origClick = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () { if (this.download) names.push(this.download); return origClick.call(this); };
       URL.createObjectURL = (blob) => { blobs.push(blob); return orig.call(URL, blob); };
       const btns = [...document.querySelectorAll('button')].filter((x) => /excel|xlsx|تنزيل|سحب/i.test(x.textContent || ''));
       for (const btn of btns.slice(0, 4)) { try { btn.click(); } catch (e) {} await new Promise((r) => setTimeout(r, 250)); }
       URL.createObjectURL = orig;
+      HTMLAnchorElement.prototype.click = origClick;
       const out = [];
       for (const bl of blobs) {
         const buf = new Uint8Array(await bl.arrayBuffer());
         let s = ''; for (let i = 0; i < buf.length; i++) s += String.fromCharCode(buf[i]);
         out.push(btoa(s));
       }
-      return { count: out.length, labels: btns.slice(0, 4).map((x) => (x.textContent || '').trim().slice(0, 30)), data: out };
+      return { count: out.length, labels: btns.slice(0, 4).map((x) => (x.textContent || '').trim().slice(0, 30)), data: out, names };
     });
     got.data.forEach((d, i) => fs.writeFileSync(`${OUT}/${page.replace('.html', '')}-${i}.b64`, d));
     console.log(`${page}: ${got.count} ملف — الأزرار: ${JSON.stringify(got.labels)}`);
     if (got.labels.length) ok(got.count > 0, `${page}: فيه ملف Excel اتصدّر فعلاً`);
     else console.log(`   (مفيش زرار تصدير ظاهر في ${page} بالبيانات الحالية — اتخطّى)`);
+    const dirty = (got.names || []).filter((n) => /[<>]|class=|data-ic|&lt;/.test(n));
+    ok(dirty.length === 0, `${page}: أسماء الملفات نضيفة${dirty.length ? ' → ' + dirty.join(' | ') : (got.names && got.names.length ? ' (' + got.names[0] + ')' : '')}`);
   }
   ok(fs.readdirSync(OUT).filter((f) => f.endsWith('.b64')).length >= 3, '3 ملفات Excel حقيقية على الأقل اتصدّرت');
   ok(errs.length === 0, `مفيش أخطاء JS وقت التصدير${errs.length ? ': ' + errs.slice(0, 2).join('; ') : ''}`);

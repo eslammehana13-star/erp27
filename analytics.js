@@ -1,13 +1,14 @@
 import {
   localToday, getSalesOverview, getCustomerAnalysisRows, getFamilyAnalysisRows, getProductAnalysisRows, getSalesTimeBreakdown,
 } from './erp-data-layer.js?v=r2';
+import { VAT_PCT } from './erp-constants.js?v=r2';
 
 const rd = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const today = () => localToday();
 
 /** بيحوّل اختيارات الصفحة لباراميترات دوال التحليل الموجودة في erp-data-layer.js */
 export function periodParams({ year, periodType, sub }) {
-  const p = { year: Number(year), periodType, vatRate: 14 };
+  const p = { year: Number(year), periodType, vatRate: VAT_PCT };
   if (periodType === 'month') p.months = [Number(sub)];
   if (periodType === 'quarter') p.quarters = [Number(sub)];
   if (periodType === 'half') p.halves = [Number(sub)];
@@ -22,14 +23,14 @@ export function loadAnalytics(ui) {
     customers: getCustomerAnalysisRows(p).sort((a, b) => b.curValue - a.curValue),
     families: getFamilyAnalysisRows(p).sort((a, b) => b.curValue - a.curValue),
     products: getProductAnalysisRows(p).sort((a, b) => b.curValue - a.curValue),
-    time: getSalesTimeBreakdown({ year: p.year, granularity: ui.periodType === 'quarter' ? 'quarter' : ui.periodType === 'half' ? 'half' : 'month', vatRate: 14 }),
+    time: getSalesTimeBreakdown({ year: p.year, granularity: ui.periodType === 'quarter' ? 'quarter' : ui.periodType === 'half' ? 'half' : 'month', vatRate: VAT_PCT }),
   };
 }
 
-/** <i class="ic" data-ic="left"></i> { sheets, fileName } لملف Excel (أرقام صافي ÷1.14) */
+/** { sheets, fileName } لملف Excel (أرقام صافي بعد خصم الضريبة) */
 export function buildAnalyticsReport(d) {
   const r = d.ov.range, g = (x) => x.label;
-  const head = [['تقرير تحليل المبيعات', r.label], ['المقارنة بـ', `${r.prevFrom} <i class="ic" data-ic="left"></i> ${r.prevTo}`], ['أساس القيم', 'صافي بعد خصم التاجر ÷1.14'], ['تاريخ السحب', today()], []];
+  const head = [['تقرير تحليل المبيعات', r.label], ['المقارنة بـ', `${r.prevFrom} - ${r.prevTo}`], ['أساس القيم', `صافي بعد خصم التاجر ÷ ${VAT_PCT / 100 + 1}`], ['تاريخ السحب', today()], []];
   const c = d.ov.current, p = d.ov.previous;
   const sum = [...head, ['المؤشر', 'الفترة الحالية', 'الفترة المقارنة', 'النمو'],
     ['المبيعات (صافي)', c.value, p.value, g(d.ov.growth.value)], ['الكمية (قطع)', c.qty, p.qty, g(d.ov.growth.qty)], ['تجار نشطين', c.customers, p.customers, g(d.ov.growth.customers)],
