@@ -2821,14 +2821,24 @@ function getKpiDetailsFor(kpi) {
   if (!kpi || kpi.metricType === 'manual_percent') return null;
   if (kpi.metricType === 'white_space_dealers') return { kind: 'whitespace', rows: getWhiteSpaceDetail(kpi) };
   const customers = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c.name]));
-  const lines = getDeliveredLines().filter((l) => inPeriod(l.date, kpi.period) && (kpi.metricType === 'promo_value' ? l.promo : kpi.metricType === 'nonpromo_value' ? !l.promo : kpiCatMatch(kpi, l.category)));
+  const prodNames = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p.name]));
+  const scoped = (x) => (kpi.metricType === 'promo_value' ? !!x.promo : kpi.metricType === 'nonpromo_value' ? !x.promo : kpiCatMatch(kpi, x.category));
+  const lines = getDeliveredLines().filter((l) => inPeriod(l.date, kpi.period) && scoped(l));
+  // نفس اللي بيحسبه computeKpiAchieved: المرتجعات بتتخصم من التفاصيل كمان،
+  // وإلا الجدول اللي بيفتحه يتأكد من رقم الكارت بيوريه رقم تاني.
+  const rets = getDeliveredReturns().filter((r) => inPeriod(r.date, kpi.period) && scoped(r));
   const vatDiv = 1 + (kpi.vatRate || 0) / 100;
   const agg = (keyFn, nameFn) => {
     const m = new Map();
-    lines.forEach((l) => { const k = keyFn(l); const a = m.get(k) || { name: nameFn(l), value: 0, qty: 0 }; a.value += l.value / vatDiv; a.qty += l.qty; m.set(k, a); });
-    return [...m.values()].map((a) => ({ ...a, value: Math.round(a.value * 100) / 100 })).sort((a, b) => (kpi.metricType === 'category_count' ? b.qty - a.qty : b.value - a.value));
+    const add = (l, sign) => { const k = keyFn(l); const a = m.get(k) || { name: nameFn(l), value: 0, qty: 0 }; a.value += sign * l.value / vatDiv; a.qty += sign * l.qty; m.set(k, a); };
+    lines.forEach((l) => add(l, 1));
+    rets.forEach((l) => add(l, -1));
+    return [...m.values()]
+      .filter((a) => Math.abs(a.qty) > 1e-9 || Math.abs(a.value) > 0.004)
+      .map((a) => ({ ...a, value: Math.round(a.value * 100) / 100 }))
+      .sort((a, b) => (kpi.metricType === 'category_count' ? b.qty - a.qty : b.value - a.value));
   };
-  return { kind: 'lines', byCustomer: agg((l) => l.customerId, (l) => customers.get(l.customerId) || '(محذوف)'), byProduct: agg((l) => l.productId, (l) => l.productName) };
+  return { kind: 'lines', byCustomer: agg((l) => l.customerId, (l) => customers.get(l.customerId) || '(محذوف)'), byProduct: agg((l) => l.productId, (l) => l.productName || prodNames.get(l.productId) || '(منتج محذوف)') };
 }
 
 /** إجمالي القيمة المسلَّمة صافي بعد الضريبة في شهر معيّن (للشريط العلوي) */
