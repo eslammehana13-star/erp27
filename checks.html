@@ -98,6 +98,7 @@
 <div class="card">
   <div class="row">
     <label class="f">الحالة<select id="f_status"><option value="open">المفتوحة (لسه ما اتحصلتش)</option><option value="all">الكل</option><option value="holding">في الحيازة</option><option value="delivered_office">تم التسليم للمكتب</option><option value="deposited_bank">تم الإيداع بالبنك</option><option value="cleared">اتحصلت</option><option value="bounced">مرتدة</option><option value="closed">مقفولة بسبب (اتغطّى / اتلغى / مترجع)</option><option value="covered_deposit">اتغطّى بإيداع</option><option value="cancelled">اتلغى</option><option value="returned">مترجع</option></select></label>
+    <button type="button" class="secondary fbtn" id="btnCleared" title="الشيكات اللي اتحصلت — من هنا بترجع أي تحصيل بالغلط">متحصّل (<span id="clearedN">0</span>)</button>
     <label class="f" style="min-width:200px;">العميل<select id="f_customer"></select></label>
     <label class="f">بحث (رقم الشيك أو البنك)<input type="search" id="f_q" placeholder=""></label>
     <label class="f">استحقاق من<input type="date" id="f_from"></label>
@@ -156,7 +157,10 @@ function render() {
   const closedList = all.filter((c) => CLOSED.includes(c.status));
   const late = getChecksOverdue(), lateMap = new Map(late.map((c) => [c.id, c])), soon = getChecksDueSoon(7);
   const pastDue = open.filter((c) => c.dueDate && c.dueDate < t);
-  const month = t.slice(0, 7), clearedMonth = all.filter((c) => c.status === 'cleared' && localDay(c.clearedDate).slice(0, 7) === month);
+  const month = t.slice(0, 7), clearedAll = all.filter((c) => c.status === 'cleared'), clearedMonth = clearedAll.filter((c) => localDay(c.clearedDate).slice(0, 7) === month);
+  // شيك اتحصّل بيخرج من «المفتوحة»، فالزرار ده بيوصّله من غير ما يدوّر في فلتر الحالة
+  const chip = $('btnCleared');
+  if (chip) { $('clearedN').textContent = clearedAll.length; chip.disabled = !clearedAll.length; chip.classList.toggle('on', $('f_status').value === 'cleared'); chip.title = clearedAll.length ? `الشيكات اللي اتحصلت (${clearedAll.length}) — اضغط تشوفها وترجع أي تحصيل بالغلط` : 'مفيش شيكات متحصّلة'; }
   const k = (l, v, sub = '', cls = '') => `<div class="kpi"><div class="label">${l}</div><div class="value ${cls}">${v}</div><div class="sub">${sub}</div></div>`;
   $('kpis').innerHTML = k('شيكات مفتوحة', open.length, `بقيمة ${fmt(open.reduce((s, c) => s + c.amount, 0))}`)
     + k('فات تاريخ تحصيلها', pastDue.length, pastDue.length ? `بقيمة ${fmt(pastDue.reduce((s, c) => s + c.amount, 0))}` : '', pastDue.length ? 'bad' : '')
@@ -274,6 +278,7 @@ $('body').addEventListener('change', (e) => {
   if (row && row.dataset.id === closingId) refreshClosePreview(row);
 });
 ['f_status', 'f_customer', 'f_from', 'f_to'].forEach((id) => $(id).addEventListener('change', render));
+$('btnCleared').addEventListener('click', () => { const s = $('f_status'); s.value = s.value === 'cleared' ? 'open' : 'cleared'; s.dispatchEvent(new Event('change', { bubbles: true })); });
 $('f_q').addEventListener('input', render);
 
 $('a_date').value = today();
