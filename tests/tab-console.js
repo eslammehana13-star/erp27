@@ -5,7 +5,7 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ok  ', m); } else { fail++; console.log('  FAIL', m); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const PAGES = ['index.html', 'customers.html', 'dealer-stock.html', 'prices.html', 'reports.html', 'manager.html', 'targets.html', 'inventory.html', 'promos.html', 'sap-accounts.html', 'sellout.html', 'visit.html', 'backup.html'];
+const PAGES = ['index.html', 'customers.html', 'dealer-stock.html', 'prices.html', 'reports.html', 'manager.html', 'targets.html', 'inventory.html', 'promos.html', 'sap-accounts.html', 'sellout.html', 'visit.html', 'contracts.html', 'backup.html'];
 
 (async () => {
   const b = await pp.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'], headless: 'new' });
