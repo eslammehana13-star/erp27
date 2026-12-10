@@ -31,7 +31,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const m = await import('/erp-data-layer.js?v=r9');
     const late = m.getChecksOverdue();
     const byId = new Map(late.map((x) => [x.id, x]));
-    const tot = m.getDealerTotals({ from: '2026-01-01', to: '2026-03-31' });
+    // من غير مدى تواريخ: الشهور بتيجي من الحركات + ملف التاريخ (monthsBetween بترجع فاضي هنا)
+    const tot = m.getDealerTotals({});
     const jan = tot.rows.find((r) => r.code === 'T01');
     return {
       c1: byId.get('k1') ? { allowedDays: byId.get('k1').allowedDays, lateDays: byId.get('k1').lateDays } : null,
