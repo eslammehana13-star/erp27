@@ -172,6 +172,12 @@ const REAL_PAGES = fs.readdirSync(REPO).filter((f) => f.endsWith('.html'))
   ok(stale.seeded, 'حطينا نسخة قديمة متعمّدة في الكاش (' + stale.name + ')');
   await page.reload({ waitUntil: 'networkidle2' });
   await sleep(500);
+  const fetchFresh = await page.evaluate(async () => {
+    const r = await fetch('index.html', { cache: 'no-store' });
+    const t = await r.text();
+    return { stale: t.includes('STALE-COPY'), hasManifest: t.includes('manifest.webmanifest') };
+  });
+  ok(!fetchFresh.stale && fetchFresh.hasManifest, 'fetch() عادي من الكود بياخد النسخة الحقيقية مش الكاش');
   const afterStale = await page.evaluate(() => ({ title: document.title, hasStale: document.body.innerHTML.includes('STALE-COPY') }));
   ok(!afterStale.hasStale, 'مع النت شغال، الصفحة بتجي من الشبكة مش من الكاش القديم (العنوان: ' + afterStale.title + ')');
 

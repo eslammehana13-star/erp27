@@ -84,14 +84,9 @@ self.addEventListener('fetch', (event) => {
   if (!sameOrigin && !isFont(url)) return;
 
   const dest = request.destination;
-  const freshFirst = (
-    request.mode === 'navigate' ||
-    dest === 'document' ||
-    dest === 'script' ||
-    dest === 'style' ||
-    dest === 'worker' ||
-    dest === 'manifest'
-  );
+  // كاش أولًا للأصول الثابتة بس (صور وخطوط). أي حاجة تانية — صفحة، سكريبت، ستايل،
+  // مانيفست، أو fetch() من الكود — بتاخد شبكة أولًا، عشان محدش يعلق على نسخة قديمة.
+  const staticAsset = (dest === 'image' || dest === 'font');
 
-  event.respondWith(freshFirst ? networkFirst(request) : cacheFirst(request));
+  event.respondWith(staticAsset ? cacheFirst(request) : networkFirst(request));
 });
