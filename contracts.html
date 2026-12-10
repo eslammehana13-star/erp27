@@ -62,7 +62,7 @@ td.note input{width:150px;font-size:11.5px;margin-top:3px}
 </div>
 
 <script type="module">
-import { esc, getAll, STORAGE_KEYS, updateCustomer, isTradeDealer, getDealerTarget, DEALER_SLAB_NAMES, localToday } from './erp-data-layer.js?v=r6';
+import { esc, getAll, STORAGE_KEYS, updateCustomer, isTradeDealer, getDealerTarget, DEALER_SLAB_NAMES, localToday } from './erp-data-layer.js?v=r7';
 import { deliveredFamilyMatrix } from './dealer-targets.js?v=r5';
 
 const KEY = 'erp_dealer_contracts'; // مفتاح جديد لوحده — مفيش لمس لأي مفتاح قديم
@@ -77,11 +77,28 @@ function saveContracts(o) {
   catch (e) { alert('تعذّر حفظ العقد — المساحة ممتلئة على الأرجح. اعمل نسخة احتياطية وفرّغ مساحة.'); return false; }
 }
 let contracts = loadContracts();
-const matrix = deliveredFamilyMatrix({ from: '2025-01-01', to: '2027-12-31' });
+
+/** أوسع مدة في سجل العقود — المسلَّم بيتحسب عليها عشان عقد قديم ميطلعش أقل من الحقيقة */
+const MIN_DATE = '2020-01-01', MAX_DATE = '2035-12-31';
+function contractRange() {
+  let from = '2027-01-01', to = '2027-12-31', any = false;
+  Object.values(contracts).forEach((k) => {
+    if (k.from) { from = any ? (k.from < from ? k.from : from) : k.from; any = true; }
+    if (k.to) { to = any ? (k.to > to ? k.to : to) : k.to; any = true; }
+  });
+  if (!any) return { from: '2025-01-01', to: '2027-12-31' };
+  return { from: from < MIN_DATE ? MIN_DATE : from, to: to > MAX_DATE ? MAX_DATE : to };
+}
+let _matrix = null, _matrixKey = '';
+function matrixFor() {
+  const r = contractRange(), key = r.from + '|' + r.to;
+  if (_matrixKey !== key) { _matrix = deliveredFamilyMatrix({ from: r.from, to: r.to }); _matrixKey = key; }
+  return _matrix;
+}
 
 /** المسلَّم في عيلة (بوتاجازات) لتاجر في مدة — نفس مصدر المسلَّم بتاع التارجت */
 function deliveredIn(cid, fam, from, to) {
-  const rec = matrix.get(cid); if (!rec) return 0;
+  const rec = matrixFor().get(cid); if (!rec) return 0;
   let n = 0;
   rec.byMonth.forEach((m, ym) => { if ((!from || ym >= String(from).slice(0, 7)) && (!to || ym <= String(to).slice(0, 7))) n += m.get(fam) || 0; });
   return n;
@@ -127,7 +144,7 @@ function render() {
   const list = dealers();
   const head = `<thead><tr>
     <th>الكود</th><th>التاجر</th><th>الخصم %</th><th>حد الائتمان</th><th>الدفع (يوم)</th>
-    <th>السلابس ${YEAR}</th><th>بوتاجازات متعاقد عليها</th><th>المسلَّم في العقد</th><th>من</th><th>إلى</th></tr></thead>`;
+    <th>السلابس ${YEAR}</th><th>بوتاجازات متعاقد عليها</th><th title="بيتحسب على أوسع مدة في سجل العقود، مش على تاريخ ثابت">المسلَّم في العقد</th><th>من</th><th>إلى</th></tr></thead>`;
   const body = list.map((c) => {
     const k = contracts[c.id] || {};
     const from = k.from || '', to = k.to || '';
@@ -144,8 +161,8 @@ function render() {
       <td>${slabCell(c)}</td>
       <td><input type="number" class="num" data-k="cookers" value="${agreed || ''}" min="0" step="1" placeholder="—"></td>
       <td class="${delCls}">${from || to ? fmt(del) + (pct == null ? '' : ` (${pct}%)`) : '<span class="muted">حدّد المدة</span>'}</td>
-      <td><input type="date" class="date" data-k="from" value="${esc(from)}"></td>
-      <td><input type="date" class="date" data-k="to" value="${esc(to)}"></td>
+      <td><input type="date" class="date" data-k="from" value="${esc(from)}" min="${MIN_DATE}" max="${MAX_DATE}"></td>
+      <td><input type="date" class="date" data-k="to" value="${esc(to)}" min="${MIN_DATE}" max="${MAX_DATE}"></td>
     </tr>`;
   }).join('');
   document.getElementById('ckTbl').innerHTML = head + '<tbody>' + (body || `<tr><td colspan="10" class="muted">مفيش تجار مطابقين للفلتر.</td></tr>`) + '</tbody>';
@@ -156,18 +173,41 @@ function render() {
       inp.addEventListener('change', () => {
         const f = inp.dataset.f, k = inp.dataset.k;
         if (f) {
-          const v = Math.max(0, Number(inp.value) || 0);
-          try { updateCustomer(cid, { [f]: v }); } catch (e) { alert(' ' + e.message); return; }
+          const raw = String(inp.value).trim();
+          const cust = list.find((x) => x.id === cid) || {};
+          const prev = Number(cust[f]) || 0;
+          const n = raw === '' ? NaN : Number(raw);
+          // خانة فاضية مش صفر: مدة الدفع = 0 معناها كل شيك متأخر فورًا، فبنرجّع القيمة القديمة بدل ما نخزّن صفر
+          if (!Number.isFinite(n)) {
+            inp.value = prev;
+            alert('الخانة دي مش بتتحوّل لصفر لوحدها. القيمة رجعت زي ما كانت (' + prev + '). لو عايز صفر اكتبه بنفسك.');
+            return;
+          }
+          const v = Math.max(0, n);
+          try { updateCustomer(cid, { [f]: v }); } catch (e) { alert(' ' + e.message); inp.value = prev; return; }
+          inp.value = v;
         } else if (k) {
           const rec = contracts[cid] || {};
-          rec[k] = k === 'cookers' ? (inp.value === '' ? 0 : Math.max(0, Math.round(Number(inp.value) || 0))) : inp.value;
+          if (k === 'cookers') rec[k] = inp.value === '' ? 0 : Math.max(0, Math.round(Number(inp.value) || 0));
+          else rec[k] = inp.value;
           rec.updatedAt = new Date().toISOString();
           contracts[cid] = rec;
           if (!saveContracts(contracts)) return;
         }
         tr.classList.add('saved');
         setTimeout(() => tr.classList.remove('saved'), 900);
-        if (k) render();
+        if (k) {
+          // إعادة رسم الصفوف بتعمل inputs جديدة: نرجّع الفوكس لنفس الخانة عشان الكتابة تكمّل
+          const key = f ? 'data-f="' + f + '"' : 'data-k="' + k + '"';
+          render();
+          const again = document.querySelector('#ckTbl tr[data-cid="' + cid + '"] input[' + key + ']');
+          if (again) {
+            again.focus();
+            try { again.setSelectionRange(again.value.length, again.value.length); } catch (e) {}
+            const row2 = again.closest('tr');
+            if (row2) { row2.classList.add('saved'); setTimeout(() => row2.classList.remove('saved'), 900); }
+          }
+        }
       });
     });
   });

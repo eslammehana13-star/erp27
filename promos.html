@@ -158,7 +158,7 @@
 </section>
 </div>
 <script type="module">
-import { esc, initStorage, importPromos, deletePromo, downloadBackup, applyPromoPrices, getListPriceInfo, isTradeDealer, getTradeDealers, getPromos } from './erp-data-layer.js?v=r6';
+import { esc, initStorage, importPromos, deletePromo, downloadBackup, applyPromoPrices, getListPriceInfo, isTradeDealer, getTradeDealers, getPromos } from './erp-data-layer.js?v=r7';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { parseSapOrders } from './sap-orders-parse.js?v=r4';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
@@ -409,7 +409,7 @@ refresh();
 import {
   STORAGE_KEYS, getAll, esc, getPromos, getDealerStock, getDeliveredLines,
   getDeliveredReturns, getSelloutEffective, localToday
-} from './erp-data-layer.js?v=r6';
+} from './erp-data-layer.js?v=r7';
 
 const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const f2 = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

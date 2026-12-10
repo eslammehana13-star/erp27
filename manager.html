@@ -272,7 +272,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:22px;b
 </div>
 </div>
 <script type="module">
-import { esc, initStorage, getFactRows, getDealerTargetsOverview, getMonthlyScorecard, getSupplyAnalysis, getSelloutAnalysis, getDealerSellThrough } from './erp-data-layer.js?v=r6';
+import { esc, initStorage, getFactRows, getDealerTargetsOverview, getMonthlyScorecard, getSupplyAnalysis, getSelloutAnalysis, getDealerSellThrough } from './erp-data-layer.js?v=r7';
 import { VAT_PCT } from './erp-constants.js?v=r4';
 initStorage();
 const $=i=>document.getElementById(i),n=v=>Math.round(v||0).toLocaleString('en-US'),pc=(a,b)=>b>0?Math.round(a/b*1000)/10:null,sg=v=>`<span class="${v>=0?'up':'dn'}">${v>=0?'+':''}${n(v)}</span>`;
@@ -330,7 +330,7 @@ function sellout(Y){const from=`${Y}-01-01`,to=today<`${Y}-12-31`&&today>from?to
  ${zero.length?`<b>أصناف بتتباع ورصيدها التقديري صفر أو أقل (فرصة توريد / العدّ قديم)</b>${tb(['التاجر','الصنف','سيل أوت','آخر عدّ','مخزون تقديري'],zero.map(x=>`<tr><td>${esc(x.dealer)}</td><td dir="ltr">${esc(x.sku||x.name)}</td><td>${n(x.sellOut)}</td><td>${n(x.count)}</td><td class="dn">${n(x.est)}</td></tr>`))}`:''}`;}
 $('yr').addEventListener('change',run);$('cy').addEventListener('change',run);$('vat').addEventListener('change',run);run();
 </script><script type="module">
-import { esc, initStorage, getSalesYears, getAnalyticsDateBasis, setAnalyticsDateBasis } from './erp-data-layer.js?v=r6';
+import { esc, initStorage, getSalesYears, getAnalyticsDateBasis, setAnalyticsDateBasis } from './erp-data-layer.js?v=r7';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 import { loadAnalytics, buildAnalyticsReport } from './analytics.js?v=r4';
 initStorage();
@@ -402,7 +402,7 @@ $('btnExport').addEventListener('click', () => {
 initFilters(); fillSub(); run();
 </script>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS } from './erp-data-layer.js?v=r6';
+import { esc, initStorage, getAll, STORAGE_KEYS } from './erp-data-layer.js?v=r7';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 import { renderDealer360 } from './dealer360.js?v=r4';
 import { MONTHS, getDealersOverview360, buildDealer360Sheets } from './dealer360-data.js?v=r4';
@@ -483,7 +483,7 @@ calcOverview(); renderView(); renderOverview();
 import {
   STORAGE_KEYS, getAll, esc, getCustomerAnalysisRows, getFamilyAnalysisRows,
   getAllCustomerBalances, getDealerTargetsOverview, getSalesYears, localToday, getFactRows, getMonthlyScorecard
-} from './erp-data-layer.js?v=r6';
+} from './erp-data-layer.js?v=r7';
 
 const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const pct = (v) => (v === null || v === undefined || !isFinite(v)) ? '—' : `${v > 0 ? '+' : ''}${Math.round(v)}%`;
@@ -668,7 +668,7 @@ requestAnimationFrame(() => {
 import {
   STORAGE_KEYS, getAll, esc, getFactRows, getAllCustomerBalances,
   getDealerTargetsOverview, getFamilyAnalysisRows, localToday
-} from './erp-data-layer.js?v=r6';
+} from './erp-data-layer.js?v=r7';
 import { NET_DIV } from './erp-constants.js?v=r4';
 import { VAT_PCT } from './erp-constants.js?v=r4';
 import { MONTHS } from './erp-constants.js?v=r4';

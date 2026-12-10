@@ -1,7 +1,7 @@
 // خطة 2027: تارجت 5,090 قطعة بالفاميلي والشهور، وتوزيعه على التجار على أساس المسلَّم 2026.
 // المصدر الوحيد للمسلَّم = deliveredFamilyMatrix من dealer-targets.js (Line-level delivered + المرتجعات بالسالب).
 // مفيش أي حساب جديد للبيع هنا، ومفيش لمس لأي مفتاح تخزين قديم — خطة 2027 في مفتاح جديد لوحده.
-import { esc, getAll, STORAGE_KEYS, getModelFamily, getFamilies, isTradeDealer, localToday } from './erp-data-layer.js?v=r6';
+import { esc, getAll, STORAGE_KEYS, getModelFamily, getFamilies, isTradeDealer, localToday } from './erp-data-layer.js?v=r7';
 import { deliveredFamilyMatrix } from './dealer-targets.js?v=r5';
 import { MONTHS } from './erp-constants.js?v=r4';
 
@@ -206,18 +206,23 @@ const growthCell = (r) => {
   const cls = m > 1.6 ? 'warn' : m > 1 ? 'ok' : '';
   return `<span class="${cls}">×${m.toFixed(2)}</span> <span class="muted">(${r.pct >= 0 ? '+' : ''}${Math.round(r.pct)}%)</span>`;
 };
+// الناقص بيُجمع بالموجب بس: زيادة فاميلي مبتغطيش نقص فاميلي تانية
+const shortfallOf = (fams) => sum(fams.map((x) => Math.max(0, x.shortfall)));
+const surplusOf = (fams) => sum(fams.map((x) => Math.max(0, -x.shortfall)));
 function renderKpis() {
   const { ds, fams } = yearAllocation();
   const distributed = sum(fams.map((x) => x.total));
-  const shortfall = sum(fams.map((x) => x.shortfall));
-  const cappedFams = fams.filter((x) => x.capped && x.shortfall > 0);
+  const shortfall = shortfallOf(fams);
+  const surplus = surplusOf(fams);
+  const shortFams = fams.filter((x) => x.shortfall > 0);
   const starters = sum(fams.map((x) => x.starterTotal));
   const ok = marginsOk();
   $('p27Kpis').innerHTML = [
     ['إجمالي التارجت 2027', fmt(sum(FT)) + ' قطعة', 'ok'],
     ['الموزّع على التجار', fmt(distributed) + ' قطعة', shortfall > 0 ? 'warn' : 'ok'],
     ['الناقص عن الخطة', shortfall > 0 ? fmt(shortfall) + ' قطعة' : 'مفيش', shortfall > 0 ? 'bad' : 'ok'],
-    ['فاميلي السقف مش قادر يغطيها', cappedFams.length ? fmt(cappedFams.length) + ' من ' + fmt(N) : 'مفيش', cappedFams.length ? 'bad' : 'ok'],
+    ['فاميلي فيها ناقص', shortFams.length ? fmt(shortFams.length) + ' من ' + fmt(N) : 'مفيش', shortFams.length ? 'bad' : 'ok'],
+    ['زيادة عن الخطة', surplus > 0 ? '+' + fmt(surplus) + ' قطعة' : 'مفيش', surplus > 0 ? 'warn' : 'ok'],
     ['بدايات مكتوبة للتجار الجدد', fmt(starters) + ' قطعة', ''],
     ['التجار الموزّعين', fmt(ds.length), ''],
     ['الإجماليات', ok ? '5,090 ✓ بالعيلة وبالشهر' : 'مختلفة — راجع الخطة', ok ? 'ok' : 'bad'],
@@ -246,15 +251,15 @@ function renderPlan() {
 }
 function renderFamSum() {
   const { fams } = yearAllocation();
-  const capped = fams.filter((x) => x.capped && x.shortfall > 0);
-  const lines = capped.map((x) => `<li><b>${esc(x.fam)}</b>: السقف (${x.capPct}%) بيوصل <b>${fmt(x.total)}</b> من ${fmt(x.target)} — ناقص <b class="bad">${fmt(x.shortfall)}</b> قطعة. عشان توصل للخطة محتاج نمو موحّد <b dir="ltr" style="display:inline-block">×${x.neededMult.toFixed(2)}</b> (${Math.round((x.neededMult - 1) * 100)}%) لكل تجار الفاميلي، وده فوق السقف.</li>`).join('');
+  const capped = fams.filter((x) => x.shortfall > 0);
+  const lines = capped.filter((x) => x.capped && x.neededMult != null).map((x) => `<li><b>${esc(x.fam)}</b>: السقف (${x.capPct}%) بيوصل <b>${fmt(x.total)}</b> من ${fmt(x.target)} — ناقص <b class="bad">${fmt(x.shortfall)}</b> قطعة. عشان توصل للخطة محتاج نمو موحّد <b dir="ltr" style="display:inline-block">×${x.neededMult.toFixed(2)}</b> (${Math.round((x.neededMult - 1) * 100)}%) لكل تجار الفاميلي، وده فوق السقف.</li>`).join('');
   $('p27FamSum').innerHTML = `<table><thead><tr><th>الفاميلي</th><th>تارجت 2027</th><th>مسحوبات 2026</th><th>بدايات</th><th>موزّع</th><th>ناقص</th><th>النمو المطلوب للخطة</th><th>النمو المستخدم</th></tr></thead><tbody>
     ${fams.map((x) => `<tr><td><b>${esc(x.fam)}</b></td><td>${fmt(x.target)}</td><td>${fmt(x.baseTotal)}</td><td>${fmt(x.starterTotal)}</td>
-      <td><b>${fmt(x.total)}</b></td><td class="${x.shortfall > 0 ? 'bad' : 'ok'}">${x.shortfall > 0 ? fmt(x.shortfall) : '—'}</td>
+      <td><b>${fmt(x.total)}</b></td><td class="${x.shortfall > 0 ? 'bad' : x.shortfall < 0 ? 'warn' : 'ok'}">${x.shortfall > 0 ? fmt(x.shortfall) : x.shortfall < 0 ? 'زيادة +' + fmt(-x.shortfall) : '—'}</td>
       <td>${x.neededMult == null ? '<span class="muted">مفيش مبيعات 2026</span>' : '<span dir="ltr" style="display:inline-block">×' + x.neededMult.toFixed(2) + '</span> <span class="muted">(' + Math.round((x.neededMult - 1) * 100) + '%)</span>'}</td>
       <td>${x.rateMult == null ? '<span class="muted">—</span>' : '<span dir="ltr" style="display:inline-block">×' + x.rateMult.toFixed(2) + '</span>'}</td></tr>`).join('')}
-    </tbody><tfoot><tr><th>الإجمالي</th><th>${fmt(sum(fams.map((x) => x.target)))}</th><th></th><th>${fmt(sum(fams.map((x) => x.starterTotal)))}</th><th class="${sum(fams.map((x) => x.shortfall)) > 0 ? 'warn' : 'ok'}">${fmt(sum(fams.map((x) => x.total)))}</th><th class="${sum(fams.map((x) => x.shortfall)) > 0 ? 'bad' : 'ok'}">${fmt(sum(fams.map((x) => x.shortfall)))}</th><th></th><th></th></tr></tfoot></table>
-    ${capped.length ? `<p class="hint bad">السقف مش بيغطي ${fmt(capped.length)} فاميلي — والناقص ظاهر فوق مش متوزّع على حد:</p><ul class="muted" style="margin:4px 18px 0 0;padding:0;font-size:13px;line-height:1.9">${lines}</ul>` : `<p class="hint ok">السقف بيغطي كل الفاميلي — التوزيع موزّع ${fmt(sum(fams.map((x) => x.total)))} من ${fmt(sum(fams.map((x) => x.target)))}.</p>`}`;
+    </tbody><tfoot><tr><th>الإجمالي</th><th>${fmt(sum(fams.map((x) => x.target)))}</th><th></th><th>${fmt(sum(fams.map((x) => x.starterTotal)))}</th><th class="${shortfallOf(fams) > 0 ? 'warn' : 'ok'}">${fmt(sum(fams.map((x) => x.total)))}</th><th class="${shortfallOf(fams) > 0 ? 'bad' : surplusOf(fams) > 0 ? 'warn' : 'ok'}">${shortfallOf(fams) > 0 ? fmt(shortfallOf(fams)) : surplusOf(fams) > 0 ? 'زيادة +' + fmt(surplusOf(fams)) : '—'}</th><th></th><th></th></tr></tfoot></table>
+    ${capped.length ? `<p class="hint bad">${fmt(capped.length)} فاميلي فيها ناقص عن الخطة — والناقص ظاهر فوق مش متوزّع على حد:</p><ul class="muted" style="margin:4px 18px 0 0;padding:0;font-size:13px;line-height:1.9">${lines}</ul>` : `<p class="hint ok">مفيش ناقص — التوزيع موزّع ${fmt(sum(fams.map((x) => x.total)))} من ${fmt(sum(fams.map((x) => x.target)))}.</p>`}`;
 }
 function renderStarters() {
   const showAll = !!($('p27StartAll') && $('p27StartAll').checked);
@@ -272,7 +277,15 @@ function renderStarters() {
   $('p27Starters').querySelectorAll('.p27start').forEach((inp) => {
     inp.addEventListener('change', () => {
       const cid = inp.dataset.cid, fam = inp.dataset.fam;
-      const v = Math.max(0, Math.round(Number(inp.value) || 0));
+      const famIdx = FAM.indexOf(fam);
+      const others = dealers().reduce((s2, c2) => s2 + (c2.id === cid ? 0 : starterOf(c2.id, fam)), 0);
+      const room = Math.max(0, (FT[famIdx] || 0) - others);
+      let v = Math.max(0, Math.round(Number(inp.value) || 0));
+      if (v > room) {
+        v = room;
+        inp.value = v || '';
+        alert(`بداية ${fam} مش ممكن تعدّي تارجت الفاميلي (${fmt(FT[famIdx] || 0)} قطعة) — الباقي المتاح ${fmt(room)}.`);
+      }
       plan.starters = plan.starters || {};
       const rec = { ...(plan.starters[cid] || {}) };
       if (v > 0) rec[fam] = v; else delete rec[fam];
@@ -304,27 +317,88 @@ function renderAlloc() {
     ${rows.map((r) => `<tr><td style="white-space:nowrap">${esc(r.dealer.code || '')} ${esc(r.dealer.name || '')}</td><td>${esc(r.fam)}</td><td>${fmt(r.base)}</td><td><b>${fmt(r.qty)}</b></td>
       <td style="white-space:nowrap">${growthCell(r)}</td>
       <td class="muted" style="white-space:normal">${esc(r.why)}${r.warn ? ' <b class="bad">— أكبر من أي سنة باع فيها في الفاميلي دي، راجعه.</b>' : ''}</td></tr>`).join('')}
-    </tbody><tfoot><tr><th>الإجمالي</th><th style="white-space:normal">${fams.map((x) => `<span class="${x.shortfall > 0 ? 'bad' : 'ok'}">${esc(x.fam)} ${fmt(x.total)}/${fmt(x.target)}</span>`).join(' · ')}</th><th></th><th class="${sum(fams.map((x) => x.shortfall)) > 0 ? 'warn' : 'ok'}">${fmt(sum(fams.map((x) => x.total)))}</th><th></th><th class="muted">${sum(fams.map((x) => x.shortfall)) > 0 ? `الناقص ${fmt(sum(fams.map((x) => x.shortfall)))} قطعة — شوف كارت «السقف والناقص» فوق.` : 'كل فاميلي مساوية لرقم الخطة'}</th></tr></tfoot>`;
+    </tbody><tfoot><tr><th>الإجمالي</th><th style="white-space:normal">${fams.map((x) => `<span class="${x.shortfall > 0 ? 'bad' : x.shortfall < 0 ? 'warn' : 'ok'}">${esc(x.fam)} ${fmt(x.total)}/${fmt(x.target)}</span>`).join(' · ')}</th><th></th><th class="${shortfallOf(fams) > 0 ? 'warn' : 'ok'}">${fmt(sum(fams.map((x) => x.total)))}</th><th></th><th class="muted">${shortfallOf(fams) > 0 ? `الناقص ${fmt(shortfallOf(fams))} قطعة — شوف كارت «السقف والناقص» فوق.` : 'كل فاميلي مساوية لرقم الخطة'}</th></tr></tfoot>`;
 }
 function monthStarted(ym, today) { return String(today || localToday()).slice(0, 7) >= String(ym); }
+
+// شهر واحد = نصيب التاجر من توزيعه السنوي، مش توزيع جديد على مسحوبات سنة كاملة.
+// بنوزّع نصيب كل تاجر على الـ12 شهر بنسبة خطة الشهر، بأعداد صحيحة بتحافظ على:
+//   مجموع شهور التاجر = توزيعه السنوي، ومجموع تجار الشهر = خطة الشهر.
+function distributeMonths(qtys, colsTotal) {
+  const R = qtys.length, C = colsTotal.length;
+  const total = sum(colsTotal);
+  const frac = qtys.map((q) => colsTotal.map((c) => (total > 0 ? (q * c) / total : 0)));
+  const base = frac.map((r) => r.map((v) => Math.max(0, Math.floor(v))));
+  const rd = qtys.map((q, i) => q - sum(base[i]));
+  const cd = colsTotal.map((c, j) => c - sum(base.map((r) => r[j])));
+  const cells = [];
+  frac.forEach((r, i) => r.forEach((v, j) => cells.push([v - Math.floor(v), i, j])));
+  cells.sort((a, b) => b[0] - a[0]);
+  let guard = 0;
+  for (const [, i, j] of cells) { if (rd[i] > 0 && cd[j] > 0) { base[i][j]++; rd[i]--; cd[j]--; } if (guard++ > 100000) break; }
+  // لو صف ناقص وعمود ملّ: ننقل وحدة جوه نفس العمود من صف عنده زيادة
+  guard = 0;
+  while (rd.some((v) => v > 0) && guard++ < 5000) {
+    const iNeed = rd.findIndex((v) => v > 0);
+    let done = false;
+    for (let j = 0; j < C && !done; j++) {
+      const iFrom = rd.findIndex((v, i) => v < 0 && base[i][j] > 0);
+      if (iFrom >= 0) { base[iFrom][j]--; base[iNeed][j]++; rd[iFrom]++; rd[iNeed]--; done = true; }
+    }
+    if (!done) break;
+  }
+  return base;
+}
+let _monthCache = { key: '', byFam: null };
+function monthlyAllocation(mIdx) {
+  const yearly = yearAllocation();
+  const famRows = FAM.map((f, i) => yearly.rows.filter((r) => r.famIdx === i));
+  const key = JSON.stringify(plan.matrix) + '|' + famRows.map((rs) => rs.map((r) => r.qty).join(',')).join(';');
+  if (_monthCache.key !== key) {
+    const byFam = famRows.map((rs, f) => {
+      const qtys = rs.map((r) => r.qty);
+      const famAlloc = sum(qtys);
+      const famPlan = FT[f];
+      let cols = plan.matrix[f].map((v) => (famPlan > 0 ? Math.round((v * famAlloc) / famPlan) : 0));
+      // لازم مجموع الشهور = مجموع نصيب التجار بالظبط
+      let diff = famAlloc - sum(cols);
+      let k = 0;
+      while (diff !== 0 && k < 1000) {
+        const j = diff > 0 ? cols.indexOf(Math.max(...cols)) : cols.indexOf(Math.max(...cols.filter((v) => v > 0)));
+        if (j < 0) break;
+        if (diff > 0) { cols[j]++; diff--; } else if (cols[j] > 0) { cols[j]--; diff++; }
+        k++;
+      }
+      return distributeMonths(qtys, cols);
+    });
+    _monthCache = { key, byFam };
+  }
+  const out = [];
+  _monthCache.byFam.forEach((m, f) => famRows[f].forEach((r, i) => { if (m[i][mIdx] > 0) out.push({ dealer: r.dealer, fam: r.fam, famIdx: f, yearQty: r.qty, plan: m[i][mIdx] }); }));
+  return out;
+}
 function renderActual() {
   const ym = $('p27Month').value || '2027-01';
   const mIdx = Number(ym.slice(5, 7)) - 1;
   const started = monthStarted(ym);
-  const { ds } = yearAllocation();
-  const rows = [];
-  for (let f = 0; f < N; f++) {
-    allocate(f, plan.matrix[f][mIdx], ds).rows.forEach((r) => {
-      const act = started ? actualMonth(r.dealer.id, FAM[f], ym) : null;
-      if (r.qty > 0 || act) rows.push({ dealer: r.dealer, fam: FAM[f], plan: r.qty, act });
+  const rows = monthlyAllocation(mIdx).map((r) => ({ ...r, act: started ? actualMonth(r.dealer.id, r.fam, ym) : null }));
+  if (started) {
+    // تاجر سلّم فعلاً في الشهر ومالوش خطة — لازم يظهر بدل ما يختفي
+    const seen = new Set(rows.map((r) => r.famIdx + '|' + r.dealer.id));
+    dealers().forEach((c) => {
+      for (let f = 0; f < N; f++) {
+        const act = actualMonth(c.id, FAM[f], ym);
+        if (act !== 0 && !seen.has(f + '|' + c.id)) rows.push({ dealer: c, fam: FAM[f], famIdx: f, yearQty: 0, plan: 0, act });
+      }
     });
   }
+  rows.sort((a, b) => (a.famIdx - b.famIdx) || String(a.dealer.code || '').localeCompare(String(b.dealer.code || '')));
   const tp = sum(rows.map((r) => r.plan));
   if (!started) {
     $('p27ActualTbl').innerHTML = `<thead><tr><th>التاجر</th><th>الفاميلي</th><th>خطة الشهر</th></tr></thead><tbody>
       ${rows.map((r) => `<tr><td style="white-space:nowrap">${esc(r.dealer.code || '')} ${esc(r.dealer.name || '')}</td><td>${esc(r.fam)}</td><td><b>${fmt(r.plan)}</b></td></tr>`).join('')}
       </tbody><tfoot><tr><th>الإجمالي</th><th></th><th class="ok">${fmt(tp)}</th></tr></tfoot>`;
-    $('p27ActualNote').innerHTML = `<span class="muted">الشهر ده لسه ما بدأش في 2027 — بنعرض الخطة لوحدها. المقارنة بالمسلَّم الفعلي بتظهر أول ما الشهر يبدأ، ومش بنقارن شهر 2027 بشهر 2026 كأنهم نفس الفترة.</span>`;
+    $('p27ActualNote').innerHTML = `<span class="muted">خطة الشهر دي جزء من التوزيع السنوي فوق (نصيب كل تاجر × خطة الشهر ÷ خطة الفاميلي) — مفيش توزيع تاني بيتحسب هنا. والشهر لسه ما بدأش في 2027، فبنعرض الخطة لوحدها من غير مقارنة، ومش بنقارن شهر 2027 بشهر 2026 كأنهم نفس الفترة.</span>`;
     return;
   }
   const ta = sum(rows.map((r) => r.act));
@@ -332,7 +406,7 @@ function renderActual() {
     ${rows.map((r) => `<tr><td style="white-space:nowrap">${esc(r.dealer.code || '')} ${esc(r.dealer.name || '')}</td><td>${esc(r.fam)}</td><td>${fmt(r.plan)}</td><td><b>${fmt(r.act)}</b></td>
       <td class="${r.act >= r.plan && r.plan > 0 ? 'ok' : r.plan > 0 && r.act === 0 ? 'bad' : ''}">${r.plan > 0 ? Math.round(r.act / r.plan * 100) + '%' : '—'}</td></tr>`).join('')}
     </tbody><tfoot><tr><th>الإجمالي</th><th></th><th>${fmt(tp)}</th><th class="ok">${fmt(ta)}</th><th>${tp ? Math.round(ta / tp * 100) + '%' : '—'}</th></tr></tfoot>`;
-  $('p27ActualNote').innerHTML = `<span class="muted">الفعلي = المسلَّم بالصنف في الشهر ده ناقص المرتجعات، من نفس مصدر التارجت.</span>`;
+  $('p27ActualNote').innerHTML = `<span class="muted">خطة الشهر = نصيب التاجر من التوزيع السنوي (مش توزيع جديد). الفعلي = المسلَّم بالصنف في الشهر ده ناقص المرتجعات، من نفس مصدر التارجت.</span>`;
 }
 function renderAll() { renderKpis(); renderPlan(); renderFamSum(); renderStarters(); renderMapping(); renderAlloc(); renderActual(); }
 
@@ -359,4 +433,4 @@ if ($('p27Reset')) $('p27Reset').addEventListener('click', () => {
   savePlan(); renderAll();
 });
 renderAll();
-window.erpTarget2027 = { plan: () => plan, rebalance, allocate, marginsOk, yearAllocation, base2026, bestYear, actualMonth, monthStarted, total2026, starterOf };
+window.erpTarget2027 = { plan: () => plan, rebalance, allocate, marginsOk, yearAllocation, monthlyAllocation, base2026, bestYear, actualMonth, monthStarted, total2026, starterOf, shortfallOf, surplusOf };
