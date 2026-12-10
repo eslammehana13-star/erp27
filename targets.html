@@ -224,7 +224,7 @@ function detailBlock(k, d) {
   const unit = (x) => k.metricType === 'category_count' ? `${x.qty.toLocaleString('en-US')} قطعة` : `${Math.round(x.value).toLocaleString('en-US')} (${x.qty.toLocaleString('en-US')} قطعة)`;
   return `<details style="margin-bottom:6px;"><summary style="cursor:pointer;">تفاصيل ${esc(k.name)}</summary><div style="display:flex;gap:24px;flex-wrap:wrap;font-size:13px;"><div><b>العملاء (${d.byCustomer.length})</b><ul>${d.byCustomer.slice(0, 15).map((x) => `<li>${esc(x.name)} — ${unit(x)}</li>`).join('') || '<li class="muted">لا يوجد</li>'}</ul></div><div><b>أعلى منتجات</b><ul>${d.byProduct.slice(0, 10).map((x) => `<li>${esc(x.name)} — ${unit(x)}</li>`).join('') || '<li class="muted">لا يوجد</li>'}</ul></div></div></details>`;
 }
-const APPROX = '<i class="ic" data-ic="warn"></i> الشهر ده فيه أصناف مسلَّمة من الأوردرات التاريخية (مفيهاش تاريخ تسليم فعلي)، فبتتحسب بتاريخ الطلب — الأرقام تقريبية.';
+const APPROX = 'الشهر ده فيه أصناف مسلَّمة من الأوردرات التاريخية (مفيهاش تاريخ تسليم فعلي)، فبتتحسب بتاريخ الطلب — الأرقام تقريبية.';
 function gapCell(k) {
   if (k.metricType === 'manual_percent') return '—';
   const g = Math.round(((Number(k.targetValue) || 0) - (Number(k.achieved) || 0)) * 100) / 100;

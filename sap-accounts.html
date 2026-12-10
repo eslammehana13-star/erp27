@@ -136,7 +136,7 @@ const nextDay0 = (d) => new Date(Date.parse(d) + 86400000).toISOString().slice(0
 const erpBalAt = (id, day) => { const st = getCustomerStatementDetailed(id, { to: day }); return st ? Math.round((st.rows.length ? st.closing : st.opening) * 100) / 100 : 0; };
 /* صف الرصيد الافتتاحي (Beg Balance) = افتتاحي بتاريخ -∞ في كل الحسابات */
 const BEGDATE = '0000-01-01';
-const quotaWarn = () => { try { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } return n * 2 > 4 * 1024 * 1024 ? ' <i class="ic" data-ic="warn"></i> مساحة التخزين قربت تتملي (' + (Math.round(n * 2 / 1048576 * 10) / 10) + ' ميجا). اعمل نسخة احتياطية.' : ''; } catch { return ''; } };
+const quotaWarn = () => { try { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } return n * 2 > 4 * 1024 * 1024 ? ' مساحة التخزين قربت تتملي (' + (Math.round(n * 2 / 1048576 * 10) / 10) + ' ميجا). اعمل نسخة احتياطية.' : ''; } catch { return ''; } };
 function putStatements(list) {
   try { saveTable(STORAGE_KEYS.SAP_STATEMENTS, list); return true; }   // من خلال الطبقة: الميتا والكاش بيتحدّثوا
   catch (e) { alert(' تعذّر الحفظ (المساحة ممتلئة؟). اعمل نسخة احتياطية فوراً.'); return false; }

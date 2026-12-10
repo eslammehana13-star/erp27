@@ -4439,7 +4439,9 @@ function importBackup(jsonData) {
   keys.forEach((k) => before.set(k, localStorage.getItem(k)));
   const sameAs = (map) => keys.every((k) => (localStorage.getItem(k) || null) === (map.get(k) || null));
   const restoreBefore = () => {
-    before.forEach((v, k) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* بنتأكد بعدين بالقراءة */ } });
+    // نمسح الأول عشان نفكّ المساحة، وبعد كده نكتب القديم — لو كتبنا فوقه على طول ممكن نقع في نفس مشكلة المساحة
+    keys.forEach((k) => { try { localStorage.removeItem(k); } catch (e) { /* بنتأكد بعدين بالقراءة */ } });
+    before.forEach((v, k) => { if (v === null) return; try { localStorage.setItem(k, v); } catch (e) { /* بنتأكد بعدين بالقراءة */ } });
     _readCache.clear();
     return sameAs(before);
   };

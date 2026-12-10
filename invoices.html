@@ -562,7 +562,7 @@ function renderAtpAge() {
 }
 
 function atpOverText(over) {
-  return '<i class="ic" data-ic="block"></i> تجاوز تخصيص الساب:\n' + over.map(r => `- ${r.sku || r.name}${r.fs90 ? ' <i class="ic" data-ic="fire"></i>FS90' : ''}: مطلوب ${r.need}، المتاح الفعلي ${r.effective}، هيبقى ${r.after}${r.incoming ? ` (الجاي ${r.incoming})` : ''}`).join('\n');
+  return ' تجاوز تخصيص الساب:\n' + over.map(r => `- ${r.sku || r.name}${r.fs90 ? ' FS90' : ''}: مطلوب ${r.need}، المتاح الفعلي ${r.effective}، هيبقى ${r.after}${r.incoming ? ` (الجاي ${r.incoming})` : ''}`).join('\n');
 }
 
 /** نافذة اختيار بدل confirm: تقسيم تلقائي / احفظ برضه / إلغاء */
@@ -597,7 +597,7 @@ function confirmAtp(items, orderId) {
   const over = res.filter(r => r.over);
   if (!over.length) return true;
   let msg = '';
-  if (over.length) msg += '<i class="ic" data-ic="block"></i> تجاوز تخصيص الساب:\n' + over.map(r => `- ${r.sku || r.name}${r.fs90 ? ' <i class="ic" data-ic="fire"></i>FS90' : ''}: مطلوب ${r.need}، المتاح الفعلي ${r.effective}، هيبقى ${r.after}${r.incoming ? ` (الجاي ${r.incoming})` : ''}`).join('\n') + '\n\nالأفضل تنزّل الكمية لحد المتاح، أو تعتبر الزيادة Backorder على الجاي.';
+  if (over.length) msg += ' تجاوز تخصيص الساب:\n' + over.map(r => `- ${r.sku || r.name}${r.fs90 ? ' FS90' : ''}: مطلوب ${r.need}، المتاح الفعلي ${r.effective}، هيبقى ${r.after}${r.incoming ? ` (الجاي ${r.incoming})` : ''}`).join('\n') + '\n\nالأفضل تنزّل الكمية لحد المتاح، أو تعتبر الزيادة Backorder على الجاي.';
   return confirm(msg + '\n\nتحفظ برضه؟');
 }
 
@@ -1259,7 +1259,7 @@ document.getElementById('btnImportOpening').addEventListener('click', () => {
   if (!confirm('تأكيد تثبيت الأرصدة الافتتاحية؟ العملية دي بتستبدل أي رصيد افتتاحي موجود فعلاً لنفس العملاء.')) return;
   const r = importOpeningBalances(box.value);
   refresh();
-  let msg = `تم تثبيت الرصيد الافتتاحي لـ ${r.updated} عميل <i class="ic" data-ic="check"></i>`;
+  let msg = `تم تثبيت الرصيد الافتتاحي لـ ${r.updated} عميل `;
   if (r.notFound.length) msg += `\n<i class="ic" data-ic="warn"></i> ${r.notFound.length} كود مش موجود: ${r.notFound.slice(0, 10).join('، ')}`;
   alert(msg);
   box.value = '';

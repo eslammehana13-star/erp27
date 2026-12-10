@@ -8,7 +8,7 @@ import {
   getCookerCreditOrders, getDealerNotCounted, getStatusMismatchOrders, getDealerTargetProgress, getDealerSellThrough, getWhiteSpaceGroups, DEALER_SLAB_NAMES,
 } from './erp-data-layer.js?v=r2';
  
-import { MONTHS } from './erp-constants.js?v=r2';
+import { MONTHS, VAT_PCT } from './erp-constants.js?v=r2';
 export { MONTHS };
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const yOf = (d) => Number(String(d).slice(0, 4)), mOf = (d) => Number(String(d).slice(5, 7));
@@ -19,7 +19,7 @@ const sumBy = (rows, k) => rows.reduce((s, r) => s + r[k], 0);
 const OPEN_CHECK = ['holding', 'delivered_office', 'deposited_bank'];
  
 /** معلومات إضافية لتاجر في سنة: الحساب والائتمان، الشيكات، المعلّق غير المسلَّم، التارجت بالتفصيل، آخر الفواتير */
-export function getDealer360Extra(customerId, year, { vatRate = 14 } = {}) {
+export function getDealer360Extra(customerId, year, { vatRate = VAT_PCT } = {}) {
   const c = getAll(STORAGE_KEYS.CUSTOMERS).find((x) => x.id === customerId);
   if (!c) return null;
   const div = 1 + (Number(vatRate) || 0) / 100, payType = customerPayType(c), balance = r2(getCustomerBalance(customerId));
@@ -46,7 +46,7 @@ export function getDealer360Extra(customerId, year, { vatRate = 14 } = {}) {
 }
  
 /** نظرة على كل التجار اللي ليهم مبيعات في السنة أو سنة المقارنة: المبيعات، النمو (YTD عادل)، آخر شراء، الرصيد، التارجت */
-export function getDealersOverview360(year, { cmpYear = null, vatRate = 14 } = {}) {
+export function getDealersOverview360(year, { cmpYear = null, vatRate = VAT_PCT } = {}) {
   year = Number(year);
   const cy = cmpYear ? Number(cmpYear) : year - 1, facts = getFactRows({ basis: 'delivery', vatRate }), bal = getAllCustomerBalances();
   let lastM = 0;
@@ -83,7 +83,7 @@ export function getDealersOverview360(year, { cmpYear = null, vatRate = 14 } = {
  * تاجر واحد: الملخص، شهري، الفاميلي، الأصناف، White Space، المسحوبات (اختياري)، مخزونه وسيل أوت.
  * كل التجار: ملخص التجار، كل المسحوبات (اختياري)، وشيت لكل تاجر (ملخص + شهري + فاميلي).
  */
-export function buildDealer360Sheets({ customerIds = null, year, cmpYear = null, monthFrom = 1, monthTo = 12, vatRate = 14, withLines = true } = {}) {
+export function buildDealer360Sheets({ customerIds = null, year, cmpYear = null, monthFrom = 1, monthTo = 12, vatRate = VAT_PCT, withLines = true } = {}) {
   year = Number(year);
   const cy = cmpYear ? Number(cmpYear) : year - 1;
   monthFrom = Math.min(Math.max(Number(monthFrom) || 1, 1), 12);

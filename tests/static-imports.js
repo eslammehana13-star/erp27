@@ -43,6 +43,32 @@ for (const page of pages) {
     }
   });
 }
+// 2ب) متغيرات حرة: اسم بأحرف كبيرة (زي CK_LABELS) بيتستخدم ومش معرّف ولا مستورد ولا خاصية على كائن
+for (const page of pages) {
+  const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
+  const scripts = [...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  scripts.forEach((src, si) => {
+    const declared = new Set();
+    for (const m of src.matchAll(/import\s*\{([^}]+)\}\s*from/g)) m[1].split(',').forEach((p2) => { const n = p2.split(/\s+as\s+/).pop().trim(); if (n) declared.add(n); });
+    for (const m of src.matchAll(/import\s+([A-Za-z_$][\w$]*)\s+from/g)) declared.add(m[1]);
+    for (const m of src.matchAll(/(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/g)) declared.add(m[1]);
+    for (const m of src.matchAll(/(?:const|let|var)\s*\{([^}]+)\}\s*=/g)) m[1].split(',').forEach((p2) => { const n = p2.split(':').pop().trim(); if (n) declared.add(n); });
+    for (const m of src.matchAll(/([A-Za-z_$][\w$]*)\s*(?:=|,|\))\s*=>/g)) declared.add(m[1]);
+    // let a = 1, b = 2;  ← كل المعرّفات في نفس السطر
+    for (const m of src.matchAll(/(?:const|let|var)\s+([^;\n]+)/g)) {
+      for (const d of m[1].matchAll(/([A-Za-z_$][\w$]*)\s*(?:=|,|$)/g)) declared.add(d[1]);
+    }
+    for (const m of src.matchAll(/function\s*[A-Za-z_$]*\s*\(([^)]*)\)/g)) m[1].split(',').forEach((p2) => { const n = p2.split('=')[0].trim(); if (n) declared.add(n); });
+    for (const m of src.matchAll(/\(([^)]*)\)\s*=>/g)) m[1].split(',').forEach((p2) => { const n = p2.split('=')[0].trim(); if (n) declared.add(n); });
+    for (const m of src.matchAll(/([A-Z][A-Z0-9_]{2,})\s*\[/g)) {
+      const name = m[1];
+      if (declared.has(name)) continue;
+      if (new RegExp('[.\\w$]' + name + '\\s*\\[').test(src) && !new RegExp('(^|[^\\w$.])' + name + '\\s*\\[').test(src)) continue;
+      problems.push(`${page} (سكريبت ${si + 1}): بيستخدم ${name} وهو مش معرّف ولا مستورد`);
+    }
+  });
+}
+ok(problems.filter((p2) => /مش معرّف/.test(p2)).length === 0, 'مفيش متغير حر غير معرّف');
 ok(problems.length === 0, 'مفيش اسم مستخدم من غير import');
 if (problems.length) problems.slice(0, 25).forEach((p) => console.log('   -', p));
 

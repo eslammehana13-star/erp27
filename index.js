@@ -45,10 +45,10 @@ export function loadHome(period) {
   const tiles = [];
   const add = (id, label, sev, items) => { if (items.length) tiles.push({ id, label, sev, items }); };
   add('over', 'تعدّي ائتمان', 'bad', getOverCreditLimitCustomers().map((c) => `${c.name} — الرصيد ${f0(c.balance)} (الحد ${f0(c.creditLimit)})`));
-  add('atp', 'تجاوز ATP', 'bad', w.negatives.map((r) => `${r.fs90 ? '<i class="ic" data-ic="fire"></i> ' : ''}${r.sku || r.name} — المتاح الفعلي ${r.effective}`));
+  add('atp', 'تجاوز ATP', 'bad', w.negatives.map((r) => `${r.fs90 ? ' ' : ''}${r.sku || r.name} — المتاح الفعلي ${r.effective}`));
   const ren = getOrdersNeedingRenewal();
   add('renew', 'تجديد حجز', ren.some((o) => o.daysLeft <= 0) ? 'bad' : 'warn', ren.map((o) => `${cName.get(o.customerId) || '?'} — طلبية ${o.orderNumber || 'لسه ماتدخلش'} — ${o.daysLeft <= 0 ? 'فات المعاد' : `باقي ${o.daysLeft} يوم`}`));
-  const DEF = { ready: 'اتوفر <i class="ic" data-ic="check"></i>', partial: 'اتوفر جزء', wait: 'لسه', unknown: 'مفيش ATP' }, def = getDeferredOrders();
+  const DEF = { ready: 'اتوفر ', partial: 'اتوفر جزء', wait: 'لسه', unknown: 'مفيش ATP' }, def = getDeferredOrders();
   add('defer', 'كميات مؤجلة', def.some((d) => d.state === 'ready') ? 'warn' : 'info', def.map((d) => `${d.customerName} — ${DEF[d.state]}`));
   add('behind', 'تجار متأخرين عن Slab 1', 'warn', ov.filter((x) => x.progress.behindSlab1).map(({ customer, progress: p }) => `${customer.name} — المحقق ${f0(p.achieved.total)} من المطلوب ${f0(p.slabs[0].ytdTarget)}`));
   const late = getChecksOverdue(), soon = getChecksDueSoon(7);

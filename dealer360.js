@@ -1,13 +1,13 @@
 import { esc, localDay, getDealer360, getDealerSellThrough } from './erp-data-layer.js?v=r2';
 import { getDealer360Extra } from './dealer360-data.js?v=r2';
-import { MONTHS as MON } from './erp-constants.js?v=r2';
+import { MONTHS as MON, VAT_PCT } from './erp-constants.js?v=r2';
 const n = (v) => Math.round(v || 0).toLocaleString('en-US');
 const g = (c, p) => (p > 0 ? Math.round(((c - p) / p) * 1000) / 10 : null);
 const badge = (v) => (v === null ? '<span class="muted">جديد/—</span>' : `<b style="color:var(${v >= 0 ? '--ok,#1F7A4D' : '--danger'})">${v >= 0 ? '▲' : '▼'} ${Math.abs(v)}%</b>`);
 const kpi = (l, v, s = '') => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div>${s ? `<div class="label">${s}</div>` : ''}</div>`;
 const ST = { unconfirmed: 'Unconfirmed', confirmed: 'Confirmed', release: 'Release', delivered: 'Delivered' };
  
-export function renderDealer360(el, customerId, year, { vat = 14, cmpYear = null } = {}) {
+export function renderDealer360(el, customerId, year, { vat = VAT_PCT, cmpYear = null } = {}) {
   if (!customerId) { el.innerHTML = '<p class="muted">اختار تاجر.</p>'; return; }
   const d = getDealer360(customerId, year, { vatRate: vat, cmpYear }), basis = vat ? `صافي بدون ضريبة (÷${1 + vat / 100})` : 'شامل الضريبة', w = d.whiteSpace, t = d.target, s = d.supply;
   const x = getDealer360Extra(customerId, year, { vatRate: vat });

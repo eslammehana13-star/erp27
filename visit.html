@@ -452,7 +452,7 @@ function renderToday() {
       const fu = dealerSummary(c.id);
       if (fu.overdue) { score += 3; reasons.push('متابعة متأخرة'); }
       else if (fu.dueToday) { score += 1; reasons.push('متابعة النهاردة'); }
-      const goal = overLimit || balance > 0 ? 'تحصيل' : zeroItems > 0 ? '<i class="ic" data-ic="cart"></i> أوردر' : missing > 0 ? '<i class="ic" data-ic="out"></i> تحريك سيل أوت' : '<i class="ic" data-ic="wave"></i> متابعة';
+      const goal = overLimit || balance > 0 ? 'تحصيل' : zeroItems > 0 ? ' أوردر' : missing > 0 ? ' تحريك سيل أوت' : ' متابعة';
       return { c, score, reasons, goal, fuOverdue: fu.overdue };
     })
     .filter((x) => x.score > 0)

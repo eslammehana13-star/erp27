@@ -564,7 +564,7 @@ $('hFile').addEventListener('change', async (e) => {
         <div class="kpi"><div class="label">عميل-شهر</div><div class="value">${fmt(v.counts.dealerMonth)}</div></div>
         <div class="kpi"><div class="label">موديل-شهر</div><div class="value">${fmt(v.counts.modelMonth)}</div></div>
         <div class="kpi"><div class="label">عميل-موديل-شهر</div><div class="value">${fmt(v.counts.dealerModelMonth)}</div></div>
-        <div class="kpi"><div class="label">المدة</div><div class="value" style="font-size:14px">${esc(v.range ? v.range[0] + ' <i class="ic" data-ic="left"></i> ' + v.range[1] : '—')}</div></div>
+        <div class="kpi"><div class="label">المدة</div><div class="value" style="font-size:14px">${esc(v.range ? v.range[0] + ' - ' + v.range[1] : '—')}</div></div>
         <div class="kpi"><div class="label">حجمه في التخزين</div><div class="value" style="font-size:16px">${Math.round(v.bytes / 1024)} كيلو</div></div>
       </div>
       ${v.errors.length ? `<div class="box"><b class="bad"><i class="ic" data-ic="warn"></i> الملف فيه مشاكل:</b><ul>${v.errors.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
@@ -597,7 +597,7 @@ function renderStored() {
   const snap = getSalesHistorySnapshot();
   $('hStored').innerHTML = `
     <div class="kpis">
-      <div class="kpi"><div class="label">المدة</div><div class="value" style="font-size:14px">${esc((h.range || []).join(' <i class="ic" data-ic="left"></i> '))}</div></div>
+      <div class="kpi"><div class="label">المدة</div><div class="value" style="font-size:14px">${esc((h.range || []).join(' - '))}</div></div>
       <div class="kpi"><div class="label">تجار</div><div class="value">${Object.keys(h.dealers || {}).length}</div></div>
       <div class="kpi"><div class="label">شهور</div><div class="value">${(h.months || []).length}</div></div>
       <div class="kpi"><div class="label">حجمه</div><div class="value" style="font-size:16px">${Math.round((JSON.stringify(h).length * 2) / 1024)} كيلو</div></div>
@@ -605,7 +605,7 @@ function renderStored() {
     </div>
     <p class="muted">المصدر: ${esc(h.source || '—')} · استُورد: ${esc(String(h.importedAt || '').slice(0, 16).replace('T', ' '))} · لستة تجار البرنامج: ${td.length ? td.length + ' كود' : 'كل العملاء (مفيش فلتر)'}${h.prevBytes !== undefined ? ` · آخر استيراد: قبل ${Math.round(Number(h.prevBytes) / 1024)} كيلو  بعد ${Math.round((JSON.stringify(h).length * 2) / 1024)} كيلو` : ''}</p>
     ${snap ? `<div class="box"><b>نسخة اللي قبل آخر استيراد محفوظة</b>
-      <div class="muted" style="margin-top:4px">اتحفظت: ${esc(String(snap.at || '').slice(0, 16).replace('T', ' '))} · المدة: ${esc((snap.data.range || []).join(' <i class="ic" data-ic="left"></i> ') || '—')} · حجمها: ${Math.round((Number(snap.bytes) || 0) / 1024)} كيلو</div>
+      <div class="muted" style="margin-top:4px">اتحفظت: ${esc(String(snap.at || '').slice(0, 16).replace('T', ' '))} · المدة: ${esc((snap.data.range || []).join(' - ') || '—')} · حجمها: ${Math.round((Number(snap.bytes) || 0) / 1024)} كيلو</div>
       <div class="row" style="margin-top:8px"><button type="button" id="hRestore"><i class="ic" data-ic="back"></i> رجّع النسخة اللي قبل الاستيراد</button><span class="muted">بيرجّع اللي كان قبل آخر استيراد بالظبط، بنفس الحجم اللي كان.</span></div></div>`
     : '<p class="muted">مفيش نسخة محفوظة من اللي قبل استيراد (لسه محصلش استيراد فوق استيراد).</p>'}`;
   const rb = $('hRestore');

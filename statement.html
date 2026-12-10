@@ -81,7 +81,7 @@
     </div>
 <div class="card" id="sheet"></div>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, customerPayType, productCodeAndDesc, localDay } from './erp-data-layer.js?v=r2';
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, customerPayType, productCodeAndDesc, localDay, checkStatusLabel } from './erp-data-layer.js?v=r2';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r2';
 initStorage();
 const $ = (id) => document.getElementById(id);
@@ -235,7 +235,7 @@ function invoicesSheet(d) {
 function checksSheet(d) {
   const rows = [['رقم الشيك', 'البنك', 'المبلغ', 'تاريخ الاستلام', 'تاريخ التحصيل', 'الوجهة', 'تاريخ التسليم', 'الحالة']];
   let t = 0;
-  d.checks.forEach((c) => { t += c.amount; rows.push([String(c.checkNumber || ''), c.bankName || '', c.amount, localDay(c.receivedDate || c.createdAt || ''), c.dueDate || '', c.deliveryType === 'bank' ? 'إيداع بالبنك' : 'تسليم بالمكتب', c.deliveryDate || '', CK_LABELS[c.status] || c.status]); });
+  d.checks.forEach((c) => { t += c.amount; rows.push([String(c.checkNumber || ''), c.bankName || '', c.amount, localDay(c.receivedDate || c.createdAt || ''), c.dueDate || '', c.deliveryType === 'bank' ? 'إيداع بالبنك' : 'تسليم بالمكتب', c.deliveryDate || '', checkStatusLabel(c.status)]); });
   rows.push(['الإجمالي', '', Math.round(t * 100) / 100, '', '', '', '', '']);
   return { name: 'الشيكات', rows, totalRow: rows.length - 1, moneyCols: [2], widths: [14, 18, 14, 13, 13, 16, 13, 18] };
 }

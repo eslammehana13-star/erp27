@@ -272,7 +272,7 @@ function renderDetail() {
   $('detail').style.display = '';
   const T = d.totals, c = d.customer;
   $('dTitle').textContent = ` ${c.name} (${c.code || '-'})`;
-  $('dSub').textContent = `البروموترز: ${T.promoters.join('، ') || '-'} — الفترة ${$('from').value || '…'}  ${$('to').value || '…'}`;
+  $('dSub').textContent = `البروموترز: ${T.promoters.join('، ') || '-'} — الفترة ${$('from').value || '…'} - ${$('to').value || '…'}`;
   const sellIn = d.items.reduce((s, r) => s + r.sellIn, 0);
   $('dKpis').innerHTML = kpi('قطع سيل أوت', n(T.qty)) + kpi('قيمة تقديرية', n(T.value)) + kpi('عدد العمليات', T.ops) + kpi('أصناف اتباعت', T.items) + kpi('أيام فيها بيع', T.days) + kpi('سيل إن (مسلَّم)', n(sellIn)) + kpi('نسبة البيع للتوريد', sellIn ? Math.round(T.qty / sellIn * 100) + '%' : '-') + (T.voidedOps ? kpi('عمليات ملغاة', `${T.voidedOps} (${T.voidedQty} قطعة)`) : '');
   $('dItems').innerHTML = tb(['الكود', 'الصنف', 'الفاميلي', 'عمليات', 'سيل أوت', 'قيمة تقديرية', 'أول بيع', 'آخر بيع', 'متوسط/أسبوع', 'سيل إن', 'بيع/توريد', 'آخر عدّ', 'تاريخ العدّ', 'مخزون تقديري'],
