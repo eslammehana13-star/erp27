@@ -118,7 +118,7 @@
 import {
   esc, initStorage, getAll, STORAGE_KEYS, recordReceipt, updateCheckDelivery, markCheckCleared, markCheckBounced, updateCheckDetails,
   getChecksOverdue, getChecksDueSoon, localDay,
-  closeCheck, previewCloseCheck, reopenCheck, checkStatusLabel,
+  closeCheck, previewCloseCheck, reopenCheck, revertCheckClearance, checkStatusLabel,
   CHECK_CLOSE_REASONS, CHECK_CLOSE_STATUSES,
 } from './erp-data-layer.js?v=r9';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
@@ -198,7 +198,9 @@ function render() {
     const lt = lateMap.get(c.id), pd = OPEN.includes(c.status) && c.dueDate && c.dueDate < t;
     let act = '';
     if (c.status === 'holding') act = `<button class="secondary" data-ck="office" data-id="${esc(c.id)}">تسليم للمكتب</button><button class="secondary" data-ck="bank" data-id="${esc(c.id)}">إيداع بالبنك</button>`;
-    else if (c.status === 'delivered_office' || c.status === 'deposited_bank') act = `<button data-ck="clear" data-id="${esc(c.id)}">تحصيل</button><button class="danger" data-ck="bounce" data-id="${esc(c.id)}">ارتجاع</button>`;
+    else if (c.status === 'delivered_office') act = `<button class="secondary" data-ck="bank" data-id="${esc(c.id)}">إيداع بالبنك</button><button data-ck="clear" data-id="${esc(c.id)}">تحصيل</button><button class="danger" data-ck="bounce" data-id="${esc(c.id)}">ارتجاع</button>`;
+    else if (c.status === 'deposited_bank') act = `<button data-ck="clear" data-id="${esc(c.id)}">تحصيل</button><button class="danger" data-ck="bounce" data-id="${esc(c.id)}">ارتجاع</button>`;
+    else if (c.status === 'cleared') act = `<button class="secondary" data-ck="unclear" data-id="${esc(c.id)}">تراجع عن التحصيل</button>`;
     if (OPEN.includes(c.status)) act += `<button class="danger" data-ck="close" data-id="${esc(c.id)}">اقفله </button>`;
     else if (CLOSED.includes(c.status)) act = `<button class="secondary" data-ck="reopen" data-id="${esc(c.id)}">تراجع</button>`;
     const why = c.closedReason ? `<div class="muted">السبب: ${esc((CHECK_CLOSE_REASONS[c.closedReason] || {}).label || c.closedReason)} · ${esc(c.closedDate || localDay(c.closedAt) || '')}${c.closedNote ? ' — ' + esc(c.closedNote) : ''} · ${c.receiptVoided ? 'سند القبض اتلغى' : 'سند القبض فضل (الفلوس وصلت)'}</div>` : '';
@@ -248,6 +250,10 @@ $('body').addEventListener('click', (e) => {
   else if (a === 'bank') updateCheckDelivery(id, { status: 'deposited_bank' });
   else if (a === 'clear') { if (!confirm('تأكيد تحصيل الشيك فعلياً من البنك؟')) return; try { markCheckCleared(id); } catch (err) { alert(err.message); return; } }
   else if (a === 'bounce') { if (!confirm('تأكيد ارتجاع الشيك؟ (هترجع قيمته مديونية على العميل)')) return; try { markCheckBounced(id); } catch (err) { alert(err.message); return; } }
+  else if (a === 'unclear') {
+    if (!confirm('ترجع الشيك من «تم التحصيل» للحالة اللي كان عليها؟ (الحركة تتسجل في سجل التدقيق)')) return;
+    try { const c = revertCheckClearance(id, { note: 'تراجع من الشاشة' }); if (c) alert('الشيك رجع لحالة «' + checkStatusLabel(c.status) + '»'); } catch (err) { alert(err.message); return; }
+  }
   render();
 });
 
