@@ -885,10 +885,23 @@ function attachItemsPanelListeners(orderId) {
   if (search) {
     search.addEventListener('input', () => {
       const q = search.value.trim().toLowerCase();
+      let shown = 0;
       body.querySelectorAll('.inv-row[data-product-id]').forEach((r) => {
         const txt = ((r.querySelector('.inv-c-desc') || {}).textContent || '') + ' ' + ((r.querySelector('.inv-sku') || {}).textContent || '');
-        r.style.display = (!q || txt.toLowerCase().includes(q)) ? '' : 'none';
+        const hit = !q || txt.toLowerCase().includes(q);
+        r.style.display = hit ? '' : 'none';
+        if (hit) shown++;
       });
+      // مفيش سطر مطابق: سطر واحد بيقول كده — بدل ما الجدول يبان فاضي كأن الأصناف اختفت
+      const listEl = body.querySelector('.inv-body');
+      if (listEl) {
+        let hint = listEl.querySelector('.inv-no-match');
+        if (q && shown === 0) {
+          if (!hint) { hint = document.createElement('div'); hint.className = 'inv-empty inv-no-match'; listEl.appendChild(hint); }
+          hint.textContent = `مفيش سطر مطابق لـ «${search.value.trim()}» — اضغط «+ إضافة صنف» عشان يتضاف.`;
+        } else if (hint) { hint.remove(); }
+        listEl.querySelectorAll('.inv-empty:not(.inv-no-match)').forEach((e) => { e.style.display = q ? 'none' : ''; }); // مايبانش سطرين فوق بعض
+      }
       syncAddBtn();
     });
     search.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addFromSearch(orderId, search.value); } });

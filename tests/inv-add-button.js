@@ -55,6 +55,30 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(bar.oneLine <= 56, 'الشريط لسه سطر واحد (' + bar.oneLine + 'px)', bar.oneLine);
 
   // كتابة كود جديد = الزرار يفتح، والضغط يضيف صنف جديد
+  // كود مش موجود في الفاتورة: الجدول مايفضاش في وشه — سطر واحد بيقول مفيش مطابق
+  const hint = await p.evaluate(async () => {
+    const s = document.querySelector('.inv-search');
+    s.value = 'SMS4EMI60V';
+    s.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 300));
+    const h = document.querySelector('.inv-no-match');
+    const visibleRows = [...document.querySelectorAll('.inv-row')].filter((r) => r.style.display !== 'none').length;
+    return { text: h ? h.textContent.trim() : '', shown: !!h, visibleRows, cls: h ? h.className : '' };
+  });
+  ok(hint.shown && hint.visibleRows === 0, 'كود مش في الفاتورة: السطور بتختفي (فلتر زي الأول)', hint);
+  ok(/مفيش سطر مطابق/.test(hint.text) && /SMS4EMI60V/.test(hint.text), 'وفيه سطر واحد بيقول مفيش مطابق: ' + hint.text, hint.text);
+  ok(/إضافة صنف/.test(hint.text), 'والسطر بيقول إن «+ إضافة صنف» هي اللي تضيفه', hint.text);
+  ok(/inv-empty/.test(hint.cls), 'بنفس ستايل رسايل البانل التانية', hint.cls);
+
+  const hintGone = await p.evaluate(async () => {
+    const s = document.querySelector('.inv-search');
+    s.value = '';
+    s.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 300));
+    return { hint: !!document.querySelector('.inv-no-match'), rows: [...document.querySelectorAll('.inv-row')].filter((r) => r.style.display !== 'none').length };
+  });
+  ok(!hintGone.hint && hintGone.rows === 1, 'لما الخانة تتفضّى السطر يختفي والسطور ترجع', hintGone);
+
   // ضغط الزرار والخانة فاضية = مفيش إضافة، وبيروح لخانة البحث
   const emptyClick = await p.evaluate(async () => {
     const before = JSON.parse(localStorage.getItem('erp_sales_orders')).find((x) => x.id === 'o1').items.length;
