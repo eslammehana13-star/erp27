@@ -108,7 +108,7 @@
   .ok-t { color: var(--ok); font-weight: 700; }
   .cc-row td { background: #F3ECFD; }
   .cc-badge { background: #E2D4F7; color: #4B2A82; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 10px; margin-inline-start: 4px; white-space: nowrap; }
-.trk{width:140px}.trk .trk-in{display:block;width:140px;min-width:0;box-sizing:border-box;font-size:12px;padding:3px 6px;margin:0 0 3px;height:26px}.trk .countdown{display:inline-block}
+.trk{width:196px;display:grid;grid-template-columns:1fr 1fr;gap:3px;align-items:center}.trk .trk-in{display:block;width:100%;min-width:0;box-sizing:border-box;font-size:12px;padding:3px 6px;margin:0;height:26px}.trk .trk-in[type="date"]{grid-column:1 / -1}.trk .countdown{grid-column:1 / -1;display:inline-block}
 </style>
 <link rel="stylesheet" href="theme.css?v=r3">
 <link rel="stylesheet" href="dash.css?v=r3">
@@ -355,11 +355,12 @@ function productOptionsHtml(products, { selectedId = null, priceFn = (p) => p.ba
 }
 
 
+// الحالة بتتخزن بالقيمة الإنجليزية (unconfirmed/confirmed/release/delivered) وبتتعرض بالعربي.
 const STATUS_META = {
-  unconfirmed: 'Unconfirmed',
-  confirmed: 'Confirmed',
-  release: 'Release',
-  delivered: 'Delivered',
+  unconfirmed: 'غير مؤكد',
+  confirmed: 'مؤكد',
+  release: 'صرف',
+  delivered: 'تم التسليم',
 };
 
 function statusOptionsHtml(current) {
@@ -933,7 +934,7 @@ function renderOrdersTable() {
             <button class="secondary" data-save-num="${o.id}">حفظ</button>
           </div>
         </td>
-        <td style="width:150px;max-width:150px;">${(() => {
+        <td style="width:206px;max-width:206px;">${(() => {
           const late = o.etd && o.status !== 'delivered' && o.etd < new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) ? Math.round((Date.parse(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)) - Date.parse(o.etd)) / 86400000) : 0;
           return `<div class="trk"><input type="text" class="trk-in" placeholder="Finance Release" title="Finance Release" data-trk="financeRelease" data-id="${o.id}" value="${esc(o.financeRelease || '')}"><input type="text" class="trk-in" placeholder="Delivery No" title="Delivery No" data-trk="deliveryNo" data-id="${o.id}" value="${esc(o.deliveryNo || '')}"><input type="date" class="trk-in" title="ETD" data-trk="etd" data-id="${o.id}" value="${esc(o.etd || '')}">${late ? `<span class="countdown expired">متأخر ${late} يوم</span>` : ''}</div>`;
         })()}</td>

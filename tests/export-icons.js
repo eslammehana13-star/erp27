@@ -30,9 +30,9 @@ const SEED = `
   p.on('pageerror', (e) => errs.push(String(e)));
 
   for (const page of ['reports.html', 'manager.html', 'checks.html', 'prices.html', 'analytics.html']) {
-    await p.goto(BASE + '/' + page, { waitUntil: 'networkidle0' });
+    await p.goto(BASE + '/' + page, { waitUntil: 'networkidle2' });
     await p.evaluate(SEED);
-    await p.reload({ waitUntil: 'networkidle0' });
+    await p.reload({ waitUntil: 'networkidle2' });
     const got = await p.evaluate(async () => {
       const blobs = [];
       const names = [];

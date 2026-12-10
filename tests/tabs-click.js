@@ -15,7 +15,7 @@ const PAGES = ['customers.html', 'dealer-stock.html', 'prices.html', 'reports.ht
     const errs = [];
     p.removeAllListeners('pageerror');
     p.on('pageerror', (e) => errs.push(String(e)));
-    await p.goto(BASE + '/' + page, { waitUntil: 'networkidle0' });
+    await p.goto(BASE + '/' + page, { waitUntil: 'networkidle2' });
     const groups = await p.evaluate(() => {
       const out = [];
       const seen = new Set();
@@ -81,7 +81,7 @@ const PAGES = ['customers.html', 'dealer-stock.html', 'prices.html', 'reports.ht
     const errs = [];
     p.removeAllListeners('pageerror');
     p.on('pageerror', (e) => errs.push(String(e)));
-    await p.goto(BASE + '/sellout.html', { waitUntil: 'networkidle0' });
+    await p.goto(BASE + '/sellout.html', { waitUntil: 'networkidle2' });
     const r = await p.evaluate(async () => {
       const a = document.getElementById('tabCust'), b2 = document.getElementById('tabTotal');
       if (!a || !b2) return { skip: true };
@@ -101,12 +101,12 @@ const PAGES = ['customers.html', 'dealer-stock.html', 'prices.html', 'reports.ht
     const errs = [];
     p.removeAllListeners('pageerror');
     p.on('pageerror', (e) => errs.push(String(e)));
-    await p.goto(BASE + '/' + page, { waitUntil: 'networkidle0' });
+    await p.goto(BASE + '/' + page, { waitUntil: 'networkidle2' });
     const r = await p.evaluate(async () => {
       localStorage.setItem('erp_customers', JSON.stringify([{ id: 'c_test', name: 'تاجر اختبار', code: '8200100014' }]));
       return true;
     });
-    await p.reload({ waitUntil: 'networkidle0' });
+    await p.reload({ waitUntil: 'networkidle2' });
     const res = await p.evaluate(() => {
       const rows = [...document.querySelectorAll('tr[data-id]')];
       if (!rows.length) return { noRows: true };
