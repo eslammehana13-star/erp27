@@ -689,7 +689,7 @@ function updateCustomer(id, changes) {
 function getChecksOverdue(now = new Date()) {
   const cMap = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c]));
   return getAll(STORAGE_KEYS.CHECKS).filter((ck) => ['holding', 'delivered_office', 'deposited_bank'].includes(ck.status)).map((ck) => {
-    const c = cMap.get(ck.customerId), days = Number(c && c.checkDays) || 0;
+    const c = cMap.get(ck.customerId), days = clampCheckDays(c && c.checkDays); // مقصوص على القراءة كمان، مش على الحفظ بس
     const base = localDay(ck.actualDeliveryDate || ck.deliveryDate || ck.receivedDate || '');
     if (!days || !base) return null;
     const due = new Date(base); due.setUTCDate(due.getUTCDate() + days);
