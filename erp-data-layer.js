@@ -5167,7 +5167,8 @@ function getDealersFamilyDetail({ customerIds = [], from = '', to = '', family =
       items: f.items.sort((a, b) => b.gross - a.gross),
     })).sort((a, b) => b.gross - a.gross);
     const totals = { qty: r2(rows.reduce((s, x) => s + x.qty, 0)), gross: r2(rows.reduce((s, x) => s + x.gross, 0)), net: r2(rows.reduce((s, x) => s + x.net, 0)) };
-    rows.forEach((x) => { x.share = totals.gross ? x.gross / totals.gross : 0; x.items.forEach((i) => { i.share = totals.gross ? x.gross / totals.gross : 0; }); });
+    // نسبة كل صنف من إجمالي التاجر = قيمته هو، مش قيمة عائلته (كانت بتطلع 100% لكل صنف)
+    rows.forEach((x) => { x.share = totals.gross ? x.gross / totals.gross : 0; x.items.forEach((i) => { i.share = totals.gross ? i.gross / totals.gross : 0; }); });
     const unclassified = rows.filter((x) => x.family === 'غير مصنف').reduce((s, x) => s + x.gross, 0);
     return {
       dealer: customer ? { id: customer.id, code: customer.code || '', name: customer.name || '' } : { id, code: '', name: '' },
