@@ -113,6 +113,26 @@
   </section>
 </div>
 
+<div class="dash-grid" id="dataWarnWrap" style="display:none;">
+  <section class="dash-card col-12" id="dataWarnCard">
+    <button type="button" id="dataWarnBtn" style="display:flex;gap:10px;align-items:center;width:100%;text-align:right;background:none;border:0;cursor:pointer;padding:0;color:inherit;font:inherit;">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#D99100" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 20h18.4z"/><path d="M12 9.5v4.5"/><path d="M12 17.2v.1"/></svg>
+      <span style="flex:1;"><b id="dataWarnLine" style="font-size:15px;"></b><br><span class="muted">اضغط لعرض التفاصيل</span></span>
+      <span class="row-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6 8.5 12l6 6"/></svg></span>
+    </button>
+  </section>
+</div>
+
+<div id="dataWarnModal" style="display:none;position:fixed;inset:0;background:rgba(20,16,40,.45);z-index:80;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;border-radius:16px;max-width:860px;width:100%;max-height:86vh;overflow:auto;padding:18px;box-shadow:0 18px 50px rgba(20,16,40,.25);">
+    <div class="row" style="justify-content:space-between;align-items:center;margin:0 0 12px;">
+      <h2 style="margin:0;">حاجات محتاجة مراجعة</h2>
+      <button type="button" id="dataWarnClose" class="secondary">إغلاق</button>
+    </div>
+    <div id="dataWarnBody"></div>
+  </div>
+</div>
+
 <div class="dash-grid">
   <section class="dash-card col-5" id="divCard">
     <div class="dash-card-head">
@@ -178,7 +198,7 @@
 
 </div>
 <script type="module">
-import { esc, initStorage, downloadBackup } from './erp-data-layer.js?v=r7';
+import { esc, initStorage, downloadBackup } from './erp-data-layer.js?v=r8';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 import { loadHome, buildMonthReport, loadSellout, loadSelloutDealer, buildSelloutReport, loadMyNumbers, saveBaselineSales } from './index.js?v=r4';
 initStorage();
@@ -284,7 +304,7 @@ render();
 
 <script type="module">
 import { getTodayAlerts, getAlertSettings, setAlertSettings, dismissAlert, clearDismissed, ALERT_DEFAULTS } from './alerts.js?v=r4';
-import { esc } from './erp-data-layer.js?v=r7';
+import { esc } from './erp-data-layer.js?v=r8';
 const $a = (id) => document.getElementById(id);
 const fmtA = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 let alTrade = true;
@@ -355,7 +375,7 @@ renderAlerts();
 </script>
 
 <script type="module">
-import { esc, getAgingReport, getActiveOrders, getPromos, localToday } from './erp-data-layer.js?v=r7';
+import { esc, getAgingReport, getActiveOrders, getPromos, localToday } from './erp-data-layer.js?v=r8';
 const fmt = (n) => (Math.round(Number(n) || 0)).toLocaleString('en-US');
 const today = localToday();
 const items = [];
@@ -382,6 +402,39 @@ box.innerHTML = items.slice(0, 3).map((x) => `<a href="${x.href}" style="display
   <span style="font-size:20px;">${x.icon}</span>
   <span style="flex:1;"><b style="font-size:15px;">${esc(x.title)}</b><br><span class="muted">${esc(x.sub)}</span></span>
   <span class="row-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6 8.5 12l6 6"/></svg></span></a>`).join('');
+</script>
+<script type="module">
+// تشخيص للقراءة بس: بيتعرض بس لو فيه حاجة غلط في الداتا المخزّنة (نسبة خصم برّه 0..100 أو فاتورة بإجمالي سالب).
+// مفيش أي تصدير ولا ملف ولا شبكة — القايمة بتتعرض على الشاشة بس، والصف بيفتح المستند اللي بيسمّيه.
+import { findDataWarnings, esc } from './erp-data-layer.js?v=r8';
+(function dataWarn() {
+  const fmtN = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+  const wrap = document.getElementById('dataWarnWrap');
+  const line = document.getElementById('dataWarnLine');
+  const modal = document.getElementById('dataWarnModal');
+  const body = document.getElementById('dataWarnBody');
+  let data = { customers: [], orders: [], count: 0 };
+  try { data = findDataWarnings(); } catch (e) { return; }
+  if (!data.count) return;
+  wrap.style.display = '';
+  line.textContent = `${fmtN(data.customers.length)} عميل نسبة خصمه برّه 0–100% · ${fmtN(data.orders.length)} فاتورة إجماليها بالسالب`;
+  // subHtml: اللي بيتبني هنا آمن ومتهرّب عند مكان النداء (عشان الأرقام تتعرض LTR)
+  const rowHtml = (href, title, subHtml) => `<a href="${href}" style="display:flex;gap:10px;align-items:center;text-decoration:none;color:inherit;border-bottom:1px solid var(--border);padding:9px 0;">
+    <span style="flex:1;"><b style="font-size:15px;">${esc(title)}</b><br><span class="muted">${subHtml}</span></span>
+    <span class="row-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6 8.5 12l6 6"/></svg></span></a>`;
+  const custHtml = data.customers.length
+    ? `<h3 style="margin:14px 0 4px;">عملاء بنسبة خصم برّه النطاق</h3>` + data.customers.map((c) => rowHtml(`customers.html?c=${encodeURIComponent(c.id)}`, `${c.name}${c.code ? ' — ' + c.code : ''}`, `الخصم المخزّن: <span dir="ltr">${esc(String(c.rate))}%</span>`)).join('')
+    : '';
+  const ordHtml = data.orders.length
+    ? `<h3 style="margin:14px 0 4px;">فواتير إجماليها بالسالب</h3>` + data.orders.map((o) => rowHtml(`invoices.html?o=${encodeURIComponent(o.id)}`, `فاتورة ${o.invoiceNo || o.orderNumber || o.id}${o.customerName ? ' — ' + o.customerName : ''}`, `${esc(o.date || '-')} · الإجمالي <span dir="ltr">${esc(fmtN(o.total))}</span>`)).join('')
+    : '';
+  body.innerHTML = custHtml + ordHtml;
+  const open = () => { modal.style.display = 'flex'; };
+  const close = () => { modal.style.display = 'none'; };
+  document.getElementById('dataWarnBtn').addEventListener('click', open);
+  document.getElementById('dataWarnClose').addEventListener('click', close);
+  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+})();
 </script>
 <script type="module" src="dash-index.js?v=r4"></script>
 </body>

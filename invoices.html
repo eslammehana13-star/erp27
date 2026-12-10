@@ -2098,6 +2098,13 @@ document.getElementById('hmDelete').addEventListener('click', () => {
 });
 document.getElementById('histMgrDetails').addEventListener('toggle', (e) => { if (e.target.open) hmInit(); });
 
+// لينك مباشر: ?o=<id> يفتح بنود الفاتورة — بيستخدمه كارت «حاجات محتاجة مراجعة» في الرئيسية
+(function deepLinkOrder() {
+  const id = new URLSearchParams(location.search).get('o');
+  if (!id) return;
+  if (getAll(STORAGE_KEYS.SALES_ORDERS).some((o) => o.id === id)) openItemsModal(id);
+})();
+
 addLineItemRow();
 refresh();
 document.querySelectorAll('[data-vat-default]').forEach((el) => { el.value = VAT_PCT; });

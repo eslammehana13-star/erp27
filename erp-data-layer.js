@@ -1903,6 +1903,39 @@ function voidOrder(orderId) {
  * ورجع منه كذا" بوضوح بدل ما تعدّل الفاتورة نفسها.
  * items: [{ productId, qty }] - السعر بيتاخد من نفس سعر الفاتورة الأصلية.
  */
+/**
+ * تشخيص للقراءة بس (ما بيعدّلش أي حاجة، وما بيصدّرش أي حاجة):
+ *  - عملاء نسبة الخصم المخزّنة عندهم برّه 0..100 (بتعمل فواتير بالسالب)
+ *  - فواتير الإجمالي المخزّن بتاعها سالب
+ * بيرجّع القايمتين عشان الشاشة تعرضهم، ومفيش أي كتابة هنا.
+ */
+function findDataWarnings() {
+  const all = getAll(STORAGE_KEYS.CUSTOMERS);
+  const byId = new Map(all.map((c) => [c.id, c]));
+  const customers = all.map((c) => {
+    const raw = c.discountRate;
+    if (raw === null || raw === undefined || raw === '') return null;
+    const n = Number(raw);
+    if (Number.isFinite(n) && n >= 0 && n <= 100) return null;
+    return { id: c.id, name: String(c.name || ''), code: String(c.code || ''), rate: raw };
+  }).filter(Boolean);
+  const orders = getAll(STORAGE_KEYS.SALES_ORDERS)
+    .filter((o) => o && !o.voided && Number(o.total) < 0)
+    .map((o) => {
+      const cust = byId.get(o.customerId);
+      return {
+        id: o.id,
+        invoiceNo: String(o.invoiceNo || ''),
+        orderNumber: String(o.orderNumber || ''),
+        customerId: String(o.customerId || ''),
+        customerName: cust ? String(cust.name || '') : '',
+        date: String(o.date || ''),
+        total: Number(o.total),
+      };
+    });
+  return { customers, orders, count: customers.length + orders.length };
+}
+
 function recordReturn({ orderId, items, date = new Date().toISOString() }) {
   const order = getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === orderId);
   if (!order) return null;
@@ -5132,7 +5165,7 @@ try { installTabSync(); } catch (e) { /* لو المتصفح مش مدعوم: م
 export {
   STORAGE_KEYS,
   getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPriceInfo, getListPrice, getProductBySku, previewPriceList, applyPriceList, getProductsNotInList,
-  getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers,
+  getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, findDataWarnings,
   getBalanceEntries, getLatestBalanceEntry, addBalanceEntry, openingAmountOf, openingDateOf, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, storageUsage,
   initStorage, localDay, localToday, syncCashSettlement, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
   // عام
