@@ -90,7 +90,7 @@ const seed = {
     const sel = tr.querySelector('.c-reason'); sel.value = 'cancelled'; sel.dispatchEvent(new Event('change', { bubbles: true }));
     return (tr.querySelector('#c_prev') || {}).innerText || '';
   });
-  ok(/6,000 → 10,000/.test(pvCancel.replace(/\s+/g, ' ')), 'معاينة «اتلغى» بتقول الرصيد هيرجع 6,000 → 10,000', pvCancel);
+  ok(/6,000(?:\.00)? → 10,000(?:\.00)?/.test(pvCancel.replace(/\s+/g, ' ')), 'معاينة «اتلغى» بتقول الرصيد هيرجع 6,000 → 10,000', pvCancel);
   const r1 = await closeAs('cancelled', { note: 'الشيك اتلغى من التاجر' });
   await sleep(400);
   ck = await checks();

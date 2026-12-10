@@ -251,7 +251,7 @@ function refreshClosePreview(row) {
   const keep = isDep ? !(keepEl && keepEl.checked) : false;
   const pv = previewCloseCheck(row.dataset.id, { reason, keepReceipt: keep });
   if (!pv) { out.textContent = ''; return; }
-  out.innerHTML = `<b>رصيد العميل: ${fmt(pv.before)} <i class="ic" data-ic="right"></i> ${fmt(pv.after)}</b><br>${pv.keepReceipt ? 'سند القبض بيفضل — الفلوس وصلت' : 'سند القبض هيتلغي والمديونية هترجع'} · الشيك هيخرج من المفتوح والسجل بيفضل.`;
+  out.innerHTML = `<b>رصيد العميل: ${fmt(pv.before)} → ${fmt(pv.after)}</b><br>${pv.keepReceipt ? 'سند القبض بيفضل — الفلوس وصلت' : 'سند القبض هيتلغي والمديونية هترجع'} · الشيك هيخرج من المفتوح والسجل بيفضل.`;
 }
 $('body').addEventListener('change', (e) => {
   if (!closingId) return;
