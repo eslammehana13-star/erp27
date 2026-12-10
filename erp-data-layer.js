@@ -2210,9 +2210,24 @@ function markCheckCleared(checkId) {
   if (!check) return null;
   // الحراس في طبقة البيانات كمان، مش في الشاشة بس: شيك مقفول أو مرتد مايتحصلش تاني
   if (!CHECK_OPEN_STATUSES.includes(check.status)) throw new Error(`الشيك حالته «${check.status}» — التحصيل بيتم للشيكات المفتوحة بس`);
-  updateRecord(STORAGE_KEYS.CHECKS, checkId, { status: 'cleared', clearedDate: new Date().toISOString() });
+  updateRecord(STORAGE_KEYS.CHECKS, checkId, { status: 'cleared', clearedDate: new Date().toISOString(), clearedFrom: check.status });
   logAudit(`check:${checkId}`, 'تحصيل شيك', `شيك ${check.checkNumber || ''} بقيمة ${(Number(check.amount) || 0).toLocaleString('en-US')} — من ${check.status} لـ cleared`);
   return check;
+}
+
+/** تراجع عن تحصيل اتسجل بالغلط: الشيك يرجع للحالة اللي كان عليها، والأثر في السجل */
+function revertCheckClearance(checkId, { note = '' } = {}) {
+  const ck = getAll(STORAGE_KEYS.CHECKS).find((c) => c.id === checkId);
+  if (!ck) throw new Error('الشيك مش موجود');
+  if (ck.status !== 'cleared') throw new Error(`الشيك حالته «${checkStatusLabel(ck.status)}» — التراجع ده للشيكات المتحصّلة بس`);
+  const back = CHECK_OPEN_STATUSES.includes(ck.clearedFrom) ? ck.clearedFrom : 'holding';
+  const when = new Date().toISOString();
+  const upd = updateRecord(STORAGE_KEYS.CHECKS, checkId, { status: back, clearedDate: null, clearedFrom: null, clearedRevertedAt: when });
+  const log = Array.isArray(ck.reopenLog) ? ck.reopenLog.slice() : [];
+  log.push({ date: when, fromReason: 'cleared', note: String(note || '').trim() });
+  updateRecord(STORAGE_KEYS.CHECKS, checkId, { reopenLog: log });
+  logAudit(`check:${checkId}`, 'تراجع عن تحصيل شيك', `شيك ${ck.checkNumber || ''} بقيمة ${(Number(ck.amount) || 0).toLocaleString('en-US')} — رجع من cleared لـ ${back}` + (note ? ` — ${note}` : ''));
+  return upd;
 }
 
 /** الشيك ارتد: يترجع كمديونية على العميل تاني (بإلغاء سند القبض الأصلي) */
@@ -5384,7 +5399,7 @@ export {
   importLedgerAdjustments, importOpeningBalances, getReconciliationReport, getCustomerBalanceAsOf,
   // شيكات
   updateCheckDelivery, markCheckCleared, markCheckBounced, getChecksDueSoon,
-  closeCheck, previewCloseCheck, reopenCheck, getOpenChecks, isCheckOpen, checkStatusLabel,
+  closeCheck, previewCloseCheck, reopenCheck, revertCheckClearance, getOpenChecks, isCheckOpen, checkStatusLabel,
   CHECK_OPEN_STATUSES, CHECK_CLOSE_REASONS, CHECK_CLOSE_STATUSES, CHECK_STATUS_LABELS,
   // أهداف
   // التارجت الشهري (KPIs)
