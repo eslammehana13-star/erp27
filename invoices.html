@@ -105,7 +105,7 @@
   .inv-empty{padding:24px;text-align:center;color:#8B87A3;font-size:13px;}
   .inv-row{height:44px;padding:0 16px;border-bottom:1px solid #E8E3F7;font-size:14px;color:#1F1A3D;position:relative;}
   .inv-row:hover{background:#F1ECFF;}
-  .inv-row.over{background:#FFF5F5;box-shadow:inset 3px 0 0 #A31D1D;}
+  .inv-row.over{background:#FFF5F5;box-shadow:inset -3px 0 0 #A31D1D;}
   .inv-c-code{display:flex;align-items:center;gap:6px;min-width:0;}
   .inv-dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block;}
   .inv-sku{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;font-weight:700;direction:ltr;unicode-bidi:isolate;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
@@ -115,14 +115,14 @@
   .inv-c-qty input:focus,.inv-c-price input:focus{border-color:#6C4DE6;background:#fff;outline:none;}
   .inv-row.over .inv-c-qty input{border:1.5px solid #A31D1D;background:#FFF5F5;}
   .inv-c-avail{display:flex;flex-direction:column;align-items:flex-start;gap:2px;position:relative;}
-  .inv-badge{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:60px;height:24px;border-radius:7px;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;direction:ltr;}
+  .inv-badge{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:60px;height:24px;padding:0 6px;border-radius:7px;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;direction:ltr;}
   .inv-badge.ok{background:#E7F6EC;color:#1B6B3A;}
   .inv-badge.low{background:#FFF3D6;color:#8A5A00;}
   .inv-badge.over{background:#FDE8E8;color:#A31D1D;}
   .inv-badge.over .ic-wrap{margin-inline-end:2px;}
   .inv-badge .ic{width:13px;height:13px;}
-  .inv-badge.none{background:transparent;color:#8B87A3;font-weight:600;font-size:11px;min-width:auto;height:auto;line-height:1.15;direction:rtl;white-space:normal;text-align:right;padding:0;}
-  .inv-inc{font-size:10.5px;color:#6B648C;}
+  .inv-badge.none{background:#F0EEF7;color:#6B648C;font-weight:700;font-size:11px;min-width:60px;height:24px;direction:rtl;white-space:nowrap;padding:0 6px;}
+  .inv-inc{font-size:10.5px;font-weight:700;opacity:.75;margin-inline-start:3px;}
   .inv-c-disc,.inv-c-total{font-variant-numeric:tabular-nums;direction:ltr;text-align:center;color:#1F1A3D;}
   .inv-c-more{display:flex;justify-content:flex-end;}
   .inv-more-btn{width:28px;height:28px;border:none;background:transparent;border-radius:8px;font-size:18px;line-height:1;color:#6B648C;cursor:pointer;}
@@ -490,11 +490,11 @@ function availInfo(av, want) {
 
 function availCellHtml(av, want) {
   const info = availInfo(av, want);
-  if (info.cls === 'none') return `<span class="inv-badge none">${info.label}</span>`;
+  if (info.cls === 'none') return `<span class="inv-badge none">مش في ATP</span>`;
   // اللون لوحده هو اللي بيقول الحالة — مفيش علامة ملزوقة في الرقم (كانت بتتقري ١٢ بدل ٢)
   const mark = info.cls === 'over' ? '<i class="ic" data-ic="warn"></i>' : '';
-  const inc = info.incoming ? `<span class="inv-inc">+${info.incoming} جاي</span>` : '';
-  return `<span class="inv-badge ${info.cls}">${mark}${info.label}</span>${inc}`;
+  const inc = info.incoming ? `<span class="inv-inc">+${info.incoming}</span>` : '';
+  return `<span class="inv-badge ${info.cls}">${mark}${info.label}${inc}</span>`;
 }
 
 const STATUS_DOT = { unconfirmed: '#B9B4CC', confirmed: '#6C4DE6', release: '#D99100', delivered: '#1B8A5A' };
@@ -526,7 +526,7 @@ function buildItemsPanelHtml(order) {
         <div class="inv-c-desc" title="${esc(p.name || '')}">${esc(p.name || '?')}${hasOffer ? ' <span class="offer-badge">عرض</span>' : ''}${p.listDiscontinued ? ' <span class="hint">مسحوب</span>' : ''}</div>
         <div class="inv-c-qty"><input type="number" class="edit-item-qty" value="${it.qty}" min="1" inputmode="numeric"></div>
         <div class="inv-c-avail item-avail">${availCellHtml(atpAv[it.productId], it.qty)}</div>
-        <div class="inv-c-price"><input type="number" class="edit-item-price" value="${it.unitPrice}" min="0" step="0.01"></div>
+        <div class="inv-c-price"><input type="text" inputmode="decimal" class="edit-item-price" value="${(Number(it.unitPrice) || 0).toLocaleString('en-US')}"></div>
         <div class="inv-c-disc">${discPct ? discPct + '%' : '—'}</div>
         <div class="inv-c-total" dir="ltr">${lineTotal.toLocaleString('en-US')}</div>
         <div class="inv-c-more">
@@ -577,7 +577,6 @@ function buildItemsPanelHtml(order) {
       <div class="inv-body" id="itemsBody-${order.id}">${rowsHtml}${order.items.length ? '' : '<div class="inv-empty">مفيش أصناف — ابحث بالكود فوق وأضف.</div>'}</div>
       ${returnsHtml}${auditHtml}
       <div class="inv-sub-actions">
-        <span class="inv-sub-hint">الحجز على الساب وكمية المرتجع بيتحددوا من ⋮ بتاع كل صنف</span>
         <button type="button" class="secondary" data-split-order="${order.id}">احجز على الساب</button>
         <button type="button" class="secondary" data-record-return="${order.id}">تسجيل مرتجع</button>
       </div>
@@ -620,7 +619,7 @@ function refreshItemsAvail(orderId) {
     r.classList.toggle('over', isOver);
     if (isOver) overCount++;
     const qty = Number((r.querySelector('.edit-item-qty') || {}).value) || 0;
-    const price = Number((r.querySelector('.edit-item-price') || {}).value) || 0;
+    const price = Number(String((r.querySelector('.edit-item-price') || {}).value || '').replace(/,/g, '')) || 0;
     const total = qty * price;
     sub += total;
     const tcell = r.querySelector('.inv-c-total');
@@ -660,7 +659,7 @@ function readCurrentItems(orderId) {
   return Array.from(rows).map(row => ({
     productId: row.dataset.productId,
     qty: Number(row.querySelector('.edit-item-qty').value) || 0,
-    unitPrice: Number(row.querySelector('.edit-item-price').value) || 0,
+    unitPrice: Number(String(row.querySelector('.edit-item-price').value || '').replace(/,/g, '')) || 0,
   })).filter(it => it.qty > 0);
 }
 
@@ -835,6 +834,15 @@ function attachItemsPanelListeners(orderId) {
     refresh(); openItemsModal(orderId);
   }));
 
+  body.querySelectorAll('.edit-item-price').forEach((inp) => {
+    inp.addEventListener('focus', () => { inp.value = String(Number(String(inp.value).replace(/,/g, '')) || 0); inp.select && inp.select(); });
+    inp.addEventListener('blur', () => {
+      const n = Number(String(inp.value).replace(/,/g, '')) || 0;
+      inp.value = n.toLocaleString('en-US');
+      refreshItemsAvail(orderId);
+    });
+    inp.addEventListener('input', () => refreshItemsAvail(orderId));
+  });
   const discIn = document.getElementById(`editDisc-${orderId}`);
   if (discIn) discIn.addEventListener('input', () => refreshItemsAvail(orderId));
   body.querySelectorAll('[data-item-status]').forEach(sel => sel.addEventListener('change', (e) => {
