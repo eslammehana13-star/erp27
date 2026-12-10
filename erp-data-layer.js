@@ -2812,6 +2812,16 @@ function getSalesLines({ basis = 'delivery', includeReturns = true, vatRate = VA
       // في أساس التسليم: المرتجع بيتحسب للأصناف اللي اتسلّمت بس. في أساس الأوردر: كل المرتجعات.
       if (basis === 'delivery' && !delivered.has(`${o.id}|${ri.productId}`)) return;
       const p = pMap.get(ri.productId);
+      // سطر المرتجع بياخد نفس علامة العرض من السطر اللي بيرجّعه: من غيره كان
+      // مرتجع سطر عرض بيتخصم من المبيعات ومايتخصمش من البرومو، فيطلع البرومو أعلى من الحقيقة.
+      const srcLine = (() => {
+        const idx = Number(ri.idx);
+        if (Number.isInteger(idx) && idx >= 0 && o.items[idx] && o.items[idx].productId === ri.productId) return o.items[idx];
+        const same = o.items.filter((x) => x.productId === ri.productId);
+        if (!same.length) return null;
+        const del = same.filter((x) => x.status === 'delivered');
+        return (del.length ? del : same)[0];
+      })();
       const v = ri.qty * (ri.unitPrice || 0);
       lines.push({
         orderId: o.id, customerId: o.customerId, repId: o.repId || null,
@@ -2821,7 +2831,7 @@ function getSalesLines({ basis = 'delivery', includeReturns = true, vatRate = VA
         family: p ? getModelFamily(o.code || p.sku, p.category) : 'بدون تصنيف',
         invoiceNo: o.invoiceNo || '', orderNumber: o.orderNumber || '', orderStatus: o.status || '',
         qty: Number(ri.qty) || 0, gross: v, net: v / div, date: localDay(r.date), kind: 'return',
-        itemStatus: 'returned', historical: false, promo: false, deferred: false,
+        itemStatus: 'returned', historical: false, promo: isPromoItem(srcLine), deferred: false,
       });
     }));
   });
