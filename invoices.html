@@ -1067,7 +1067,7 @@ function attachItemsPanelListeners(orderId) {
       .map(row => {
         const it = { productId: row.dataset.productId, qty: Number(row.querySelector('.item-return-qty').value) || 0 };
         const priceEl = row.querySelector('.item-return-price');
-        const raw = priceEl ? String(priceEl.value).replace(/,/g, '').trim() : '';
+        const raw = priceEl ? fixDigits(String(priceEl.value).replace(/,/g, '')).trim() : '';   // أرقام عربية/فارسية تتحوّل زي باقي الصفحة
         if (raw !== '' && isFinite(Number(raw)) && Number(raw) >= 0) it.unitPrice = Number(raw);   // السعر اللي في الشاشة هو اللي يتسجل
         return it;
       })

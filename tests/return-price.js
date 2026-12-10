@@ -64,6 +64,30 @@ const today = new Date().toISOString().slice(0, 10);
   ok(res.C.unitPrice === 225, 'خصم الفاتورة 10% بيفضل شغال على الافتراضي: 250 × 0.9 = 225', res.C);
   ok(res.stored && res.stored.unitPrice === 333 && res.stored.priceSource === 'manual', 'المرتجع المحفوظ فيه السعر المستخدم ومصدره', res.stored);
 
+  // الأرقام العربية في خانة السعر: ٣٣٣ لازم تتسجل 333 (مش الافتراضي 250)
+  const dId = await p.evaluate(async (d) => {
+    const m = await import('/erp-data-layer.js');
+    const o = m.recordSale({ customerId: 'c1', items: [{ productId: 'p1', qty: 3, unitPrice: 100 }], date: d });
+    m.updateOrderItemStatus(o.id, 0, 'delivered', d);
+    return o.id;
+  }, today);
+  await p.goto(BASE + '/invoices.html', { waitUntil: 'domcontentloaded' }); await sleep(1600);
+  await p.evaluate((id) => { const btn = document.querySelector(`[data-toggle="${id}"]`); if (btn) btn.click(); }, dId);
+  await sleep(600);
+  await p.evaluate(() => {
+    const row = document.querySelector('#itemsBody-' + document.querySelector('.inv-row[data-product-id]').closest('[id^="itemsBody-"]').id.replace('itemsBody-', '') + ' .inv-row[data-product-id]') || document.querySelector('.inv-row[data-product-id]');
+    const q = row.querySelector('.item-return-qty'); q.value = '1';
+    const pr = row.querySelector('.item-return-price'); pr.value = '٣٣٣';
+    document.querySelector('[data-record-return]').click();
+  });
+  await sleep(900);
+  const arabic = await p.evaluate(async (id) => {
+    const m = await import('/erp-data-layer.js');
+    const r = m.getAll(m.STORAGE_KEYS.RETURNS).filter((x) => x.orderId === id).pop();
+    return r ? { unitPrice: r.items[0].unitPrice, totalValue: r.totalValue } : null;
+  }, dId);
+  ok(arabic && arabic.unitPrice === 333 && arabic.totalValue === 333, 'السعر بالأرقام العربية (٣٣٣) بيتسجل 333', arabic);
+
   await b.close();
   console.log(fail ? `\nFAILURES: ${fail}` : '\nALL PASS');
   process.exit(fail ? 1 : 0);
