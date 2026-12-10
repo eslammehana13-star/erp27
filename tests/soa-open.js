@@ -40,7 +40,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     seedPlug(200, '2025-12-31', '2026-01-03T09:00:00.000Z');
     out.afterPlug = readAll();
 
-    // 2) نفس التسوية لو كانت اتعملت قبل صف الرصيد: الصف شايلها، ما تتعدّدش → 1500
+    // 2) لو الاتنين اتكتبوا في نفس الملّي ثانية بالظبط: بتتحسب (مش بتتجاهل)
+    seedPlug(200, '2025-12-31', '2026-01-02T09:00:00.000Z');
+    out.sameMs = readAll();
+
+    // 3) نفس التسوية لو كانت اتعملت قبل صف الرصيد: الصف شايلها، ما تتعدّدش → 1500
     seedPlug(200, '2025-12-31', '2026-01-01T09:00:00.000Z');
     out.plugBeforeRow = readAll();
 
@@ -73,6 +77,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   ok(run.afterPlug.balance === 1700, 'تسوية +200 بعد صف الرصيد بتتحسب: الرصيد 1700 مش 1500', run.afterPlug);
   ok(run.afterPlug.statement === 1700 && run.afterPlug.asOf === 1700 && run.afterPlug.aging === 1700, 'والكشف والتقادم والرصيد في تاريخ كلهم 1700', run.afterPlug);
+  ok(run.sameMs.balance === 1700, 'ولو التسوية وصف الرصيد اتكتبوا في نفس الملّي ثانية بتتحسب برضه: 1700', run.sameMs);
   ok(run.plugBeforeRow.balance === 1500, 'ولو التسوية اتعملت قبل صف الرصيد ما بتتعدّدش: 1500', run.plugBeforeRow);
   ok(run.preview1.openDiff === 200 && run.preview1.adjust === 200, 'المعاينة بتشوف فرق 200 وتقترح تسوية 200', run.preview1);
   ok(run.apply1.openingAdjusted === 1 && run.afterApply1.balance === 1700, 'التطبيق وصّل الرصيد 1700', { apply: run.apply1, after: run.afterApply1 });
