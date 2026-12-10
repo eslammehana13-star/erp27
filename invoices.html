@@ -485,7 +485,7 @@ import {
   updateOrderNumber, getRenewalDaysLeft, getOrdersNeedingRenewal,
   updateOrderItems, voidOrder, recordReturn, getOrderReturns, getOrderAuditLog,
   getActiveOrders, startNewMonth,
-  updateRecord, deleteRecord, downloadBackup, importHistoricalOrders, isProductHidden, productPath, DIVISIONS, setOrderItemDeliveredAt,
+  updateRecord, deleteRecord, downloadBackup, importHistoricalOrders, isProductHidden, productPath, DIVISIONS, setOrderItemDeliveredAt, isRealDay,
   importLedgerAdjustments, importOpeningBalances, getReconciliationReport,
   previewSapSync, applySapSync, buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
   splitOrder, splitUnconfirmedItems, isItemSplittable, splitBlockedReason, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
@@ -1003,17 +1003,17 @@ function attachItemsPanelListeners(orderId) {
     if (e.target.value === 'delivered') {
       const d = prompt('تاريخ تسليم الصنف (YYYY-MM-DD)؟', new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10));
       if (d === null) { refresh(); openItemsModal(orderId); return; }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(d.trim())) { alert('اكتب التاريخ بالشكل ده: 2026-11-24'); refresh(); openItemsModal(orderId); return; }
+      if (!isRealDay(d.trim())) { alert('اكتب تاريخ موجود في التقويم بالشكل ده: 2026-11-24'); refresh(); openItemsModal(orderId); return; }
       when = d.trim();
     }
-    updateOrderItemStatus(sel.dataset.itemStatus, Number(sel.dataset.itemIdx), e.target.value, when);
+    try { updateOrderItemStatus(sel.dataset.itemStatus, Number(sel.dataset.itemIdx), e.target.value, when); } catch (err) { alert(' ' + (err.message || err)); refresh(); openItemsModal(orderId); return; }
     refresh();
     openItemsModal(orderId);
   }));
   body.querySelectorAll('.edit-item-qty').forEach(inp => inp.addEventListener('input', () => refreshItemsAvail(orderId)));
   body.querySelectorAll('.item-delivered-at').forEach(inp => inp.addEventListener('change', () => {
     if (!inp.value) return;
-    setOrderItemDeliveredAt(orderId, Number(inp.dataset.idx), inp.value);
+    try { setOrderItemDeliveredAt(orderId, Number(inp.dataset.idx), inp.value); } catch (err) { alert(' ' + (err.message || err)); refresh(); openItemsModal(orderId); return; }
     refresh();
     openItemsModal(orderId);
   }));

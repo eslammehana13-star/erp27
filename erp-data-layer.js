@@ -69,6 +69,16 @@ function nextInvoiceNo() {
  * وISO بـ Z أو offset (زي new Date().toISOString()) بيتحوّل لتوقيت الجهاز. ده الأساس الموحّد لكل مقارنات الشهور والأيام،
  * عشان تسليم بعد 12 بالليل ما يتحسبش في شهر في صفحة وشهر تاني في صفحة تانية.
  */
+/** تاريخ يوم حقيقي (مش بس الشكل): 2026-02-31 شكله صح ومش موجود في التقويم */
+function isRealDay(d) {
+  const s = typeof d === 'string' ? d.trim() : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, dd] = s.split('-').map(Number);
+  if (m < 1 || m > 12 || dd < 1 || dd > 31) return false;
+  const x = new Date(Date.UTC(y, m - 1, dd));
+  return x.getUTCFullYear() === y && x.getUTCMonth() === m - 1 && x.getUTCDate() === dd;
+}
+
 function localDay(d) {
   if (d === null || d === undefined || d === '') return '';
   if (typeof d === 'string') {
@@ -480,7 +490,8 @@ function deliveredSaleOf(o) {
   if (!dels.length) return { value: 0, day: '' };
   // مصدر واحد للرقم: مجموع السطور المسلَّمة زي getSalesLines، مش الإجمالي المتخزّن — عشان الرصيد والمبيعات ما يختلفوش
   const value = Math.round(dels.reduce((t, it) => t + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor, 0) * 100) / 100;
-  const day = dels.map((it) => localDay(it.deliveredAt || o.deliveredAt || o.date)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().pop() || localDay(o.date);
+  const rawDays = dels.map((it) => it.deliveredAt || o.deliveredAt || o.date).filter((d) => isRealDay(String(d || '').trim())); // تاريخ مستحيل قديم ما يتحسبش كتاريخ تسليم
+  const day = (rawDays.length ? rawDays.map((d) => localDay(d)).sort().pop() : '') || localDay(o.date);
   return { value, day };
 }
 
@@ -1740,7 +1751,12 @@ const ORDER_STATUSES = ['unconfirmed', 'confirmed', 'release', 'delivered'];
 /** تغيير حالة الطلبية ككل - براحتك في أي وقت */
 /** بيختم الصنف بتاريخ التسليم لما يبقى Delivered (التارجت بيتحسب بتاريخ التسليم الفعلي) */
 function applyDeliveryStamp(it, status, deliveredAt) {
-  if (status === 'delivered') return { ...it, status, deliveredAt: deliveredAt || it.deliveredAt || new Date().toISOString() };
+  if (status === 'delivered') {
+    // تاريخ مستحيل (2026-02-31) أو شكل غلط ما يتخزّنش: بيوقف الحفظ برسالة واضحة بدل ما يدخل في الأرصدة
+    const given = deliveredAt === null || deliveredAt === undefined || deliveredAt === '' ? null : String(deliveredAt).trim();
+    if (given && !isRealDay(given)) throw new Error(`تاريخ التسليم غير صحيح: ${given} — اكتب تاريخ موجود في التقويم بالشكل 2026-11-24`);
+    return { ...it, status, deliveredAt: given || it.deliveredAt || new Date().toISOString() };
+  }
   const { deliveredAt: _dropped, ...rest } = it;
   return { ...rest, status };
 }
@@ -1792,6 +1808,7 @@ function getDealerNotCounted(customerId) {
 function setOrderItemDeliveredAt(orderId, itemIndex, dateStr) {
   const order = getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === orderId);
   if (!order || !dateStr) return null;
+  if (!isRealDay(String(dateStr).trim())) throw new Error(`تاريخ التسليم غير صحيح: ${dateStr} — اكتب تاريخ موجود في التقويم بالشكل 2026-11-24`);
   const items = order.items.map((it, idx) => (idx === itemIndex && it.status === 'delivered' ? { ...it, deliveredAt: dateStr } : it));
   const r = updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, { items });
   if (r) syncCashSettlement(orderId);
@@ -2829,7 +2846,8 @@ function getSalesLines({ basis = 'delivery', includeReturns = true, vatRate = VA
       if (basis === 'delivery' && !isDel) return;
       const p = pMap.get(it.productId);
       const l = line(o, it, p, c);
-      l.date = localDay(basis === 'delivery' ? (it.deliveredAt || o.deliveredAt || o.date) : o.date);
+      const rawDay = basis === 'delivery' ? (it.deliveredAt || o.deliveredAt || o.date) : o.date;
+      l.date = localDay(isRealDay(String(rawDay || '').trim()) ? rawDay : o.date); // تاريخ تسليم مستحيل قديم بيرجع لتاريخ الطلبية
       l.historical = !!o.historicalImport && (!it.deliveredAt || !!it.deliveredProxy);
       l.promo = isPromoItem(it);
       lines.push(l);
@@ -3161,7 +3179,6 @@ function getCustomerFamilyMatrix({ year, periodType = 'ytd', months = [], quarte
   const range = periodRangeOnly(year, periodType, { months, quarters, halves }, allLines);
   const curLines = filterLines(allLines, { from: range.from, to: range.to });
   const prevLines = filterLines(allLines, { from: range.prevFrom, to: range.prevTo });
-  const families = getFamilies();
   const customers = getAll(STORAGE_KEYS.CUSTOMERS);
 
   function buildMap(lines) {
@@ -3176,6 +3193,12 @@ function getCustomerFamilyMatrix({ year, periodType = 'ytd', months = [], quarte
     return map;
   }
   const curMap = buildMap(curLines), prevMap = buildMap(prevLines);
+  // عائلات الفترة نفسها داخلة مع عائلات المنتجات الحالية: صنف اتشال من المنتجات بعد ما اتباع
+  // كانت عائلته بتختفي من المصفوفة وقيمته ما تتجمعش، فالإجمالي يطلع أقل من التحليل.
+  const famSet = new Set(getFamilies());
+  const addFams = (map) => map.forEach((fm) => fm.forEach((v, fam) => famSet.add(fam)));
+  addFams(curMap); addFams(prevMap);
+  const families = [...famSet].sort((a, b) => a.localeCompare(b, 'ar'));
 
   const rows = [...curMap.keys()].map((cid) => {
     const customer = customers.find((c) => c.id === cid);
@@ -3513,7 +3536,7 @@ const ACHIEVED_VIEW = [
 ];
 function getAchievedOnlyKpis(period, { vatRate = VAT_PCT } = {}) {
   return ACHIEVED_VIEW.map((t) => {
-    const kpi = { id: null, period, name: t.name, metricType: t.metricType, category: null, categories: t.categories || [], weight: 0, targetValue: 0, deductionPercent: 0, minFamilies: 4, manualPercent: null, vatRate: ['category_value', 'promo_value', 'nonpromo_value'].includes(t.metricType) ? (Number(vatRate) || 0) : 0 };
+    const kpi = { id: null, period, name: t.name, metricType: t.metricType, category: null, categories: t.categories || [], weight: 0, targetValue: 0, deductionPercent: 0, minFamilies: 4, manualPercent: null, vatRate: ['category_value', 'promo_value', 'nonpromo_value', 'active_dealers', 'white_space_dealers'].includes(t.metricType) ? (Number(vatRate) || 0) : 0 }; // حتى كارت عدد التجار: تفاصيله بنفس أساس باقي الشاشة (صافي) مش بقيمة قبل الضريبة
     return { ...kpi, unit: t.unit, achieved: Math.round(computeKpiAchieved(kpi) * 100) / 100 };
   });
 }
@@ -5393,7 +5416,7 @@ export {
   getCheckAuditLog,
   getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, getReturnDefaultPrice, findDataWarnings,
   getBalanceEntries, getLatestBalanceEntry, addBalanceEntry, openingAmountOf, openingDateOf, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, storageUsage,
-  initStorage, localDay, localToday, syncCashSettlement, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
+  initStorage, localDay, localToday, isRealDay, syncCashSettlement, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
   // عام
   getAll, addRecord, updateRecord, deleteRecord,
   // عملاء

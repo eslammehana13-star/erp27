@@ -56,6 +56,59 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(dts.max && y(dts.max) >= y(dts.now) + 14, 'أقصى تاريخ مسموح بعيد 15 سنة من النهاردة مش 2035 مثبّتة', dts);
   ok(dts.min && y(dts.min) <= y(dts.now) - 5, 'وأقل تاريخ برضه محسوب من النهاردة', dts);
 
+  // عائلات المصفوفة: صنف اتشال من المنتجات بعد ما اتباع لازم عائلته تفضل في المصفوفة والإجمالي يطابق التحليل
+  const fam = await p.evaluate(async () => {
+    const m = await import('/erp-data-layer.js?v=r9');
+    localStorage.setItem('erp_customers', JSON.stringify([{ id: 'c9', name: 'تاجر تالت', code: 'T09', payType: 'credit', openingBalance: 0, createdAt: '2025-01-01T00:00:00Z' }]));
+    localStorage.setItem('erp_products', JSON.stringify([{ id: 'p9', sku: 'M9', name: 'موديل ٩', basePrice: 100, category: 'قسم قديم' }]));
+    const o = m.recordSale({ customerId: 'c9', items: [{ productId: 'p9', qty: 4, unitPrice: 250 }], date: '2026-05-04' });
+    m.updateOrderItemStatus(o.id, 0, 'delivered', '2026-05-04');
+    const sum = (mx) => Math.round(mx.rows.reduce((s, r) => s + r.totalValue, 0) * 100) / 100;
+    const b = { matrix: sum(m.getCustomerFamilyMatrix({ year: 2026, periodType: 'custom', months: [5] })), totals: m.getDealerTotals({ from: '2026-05-01', to: '2026-05-31' }).totals.net };
+    localStorage.setItem('erp_products', JSON.stringify([])); // الصنف اتشال بعد البيع
+    const a = { matrix: sum(m.getCustomerFamilyMatrix({ year: 2026, periodType: 'custom', months: [5] })), totals: m.getDealerTotals({ from: '2026-05-01', to: '2026-05-31' }).totals.net };
+    return { beforeMatrix: b.matrix, beforeTotals: b.totals, afterMatrix: a.matrix, afterTotals: a.totals };
+  });
+  ok(fam.afterMatrix > 0 && Math.abs(fam.afterMatrix - fam.afterTotals) < 0.02, 'إجمالي المصفوفة = صافي التحليل حتى لو الصنف اتشال من المنتجات', fam);
+  ok(Math.abs(fam.beforeMatrix - fam.beforeTotals) < 0.02, 'ووضعها الطبيعي: المصفوفة = التحليل', fam);
+
+  // تاريخ تسليم مستحيل (31 فبراير) ما يتخزّنش، وتاريخ قديم مستحيل ما يتحسبش كتاريخ تسليم
+  const dts2 = await p.evaluate(async () => {
+    const m = await import('/erp-data-layer.js?v=r9');
+    const K = m.STORAGE_KEYS;
+    localStorage.setItem('erp_customers', JSON.stringify([{ id: 'c8', name: 'تاجر رابع', code: 'T08', payType: 'credit', openingBalance: 0, createdAt: '2025-01-01T00:00:00Z' }]));
+    localStorage.setItem('erp_products', JSON.stringify([{ id: 'p8', sku: 'M8', name: 'موديل ٨', basePrice: 100, category: 'عام' }]));
+    const o = m.recordSale({ customerId: 'c8', items: [{ productId: 'p8', qty: 2, unitPrice: 100 }], date: '2026-04-10' });
+    let err = '';
+    try { m.updateOrderItemStatus(o.id, 0, 'delivered', '2026-02-31'); } catch (e) { err = e.message; }
+    const it0 = m.getAll(K.SALES_ORDERS).find((x) => x.id === o.id).items[0];
+    m.updateOrderItemStatus(o.id, 0, 'delivered', '2026-04-10');
+    const ords = m.getAll(K.SALES_ORDERS); const oo = ords.find((x) => x.id === o.id);
+    oo.items[0].deliveredAt = '2026-02-31'; localStorage.setItem(K.SALES_ORDERS, JSON.stringify(ords)); // تاريخ مستحيل قديم
+    const line = m.getDeliveredLines().find((l) => l.orderId === o.id);
+    let err2 = '';
+    try { m.setOrderItemDeliveredAt(o.id, 0, '2026-13-01'); } catch (e) { err2 = e.message; }
+    return { err, storedStatus: it0.status, storedAt: it0.deliveredAt || null, lineDate: line && line.date, err2 };
+  });
+  ok(/غير صحيح/.test(dts2.err) && dts2.storedStatus !== 'delivered' && !dts2.storedAt, 'تاريخ مستحيل (31 فبراير) بيترفض ومفيش حاجة اتخزنت', dts2);
+  ok(dts2.lineDate === '2026-04-10', 'وتاريخ تسليم قديم مستحيل ما يتحسبش كتاريخ تسليم — بيرجع لتاريخ الطلبية', dts2);
+  ok(/غير صحيح/.test(dts2.err2), 'وتعديل التاريخ بيطلّع رسالة واضحة', dts2);
+
+  // كارت عدد التجار في «المحقق بس»: تفاصيله بنفس أساس الكروت (صافي) مش قبل الضريبة
+  const basis = await p.evaluate(async () => {
+    const m = await import('/erp-data-layer.js?v=r9');
+    localStorage.setItem('erp_customers', JSON.stringify([{ id: 'c1', name: 'تاجر أول', code: 'T01', payType: 'credit', openingBalance: 0, createdAt: '2025-01-01T00:00:00Z' }]));
+    localStorage.setItem('erp_products', JSON.stringify([{ id: 'p1', sku: 'P1', name: 'صنف عرض', basePrice: 100, category: 'عام' }]));
+    localStorage.setItem('erp_settings', JSON.stringify({ tradeDealers: ['T01'] }));
+    const o = m.recordSale({ customerId: 'c1', items: [{ productId: 'p1', qty: 8, unitPrice: 70 }], date: '2026-06-03' });
+    m.updateOrderItemStatus(o.id, 0, 'delivered', '2026-06-03');
+    const dealers = m.getAchievedOnlyKpis('2026-06').find((k) => k.name === 'Dealers');
+    const promo = m.getAchievedOnlyKpis('2026-06').find((k) => k.name === 'Promo');
+    const det = m.getKpiDetailsFor(dealers);
+    return { dealersCard: dealers.achieved, promoCard: promo.achieved, detailRows: det.byCustomer.map((r) => r.value) };
+  });
+  ok(Math.abs(basis.detailRows[0] - basis.promoCard) < 0.02 && Math.abs(basis.promoCard - 491.23) < 0.02, 'تفاصيل كارت عدد التجار بنفس أساس كارت البرومو (491.23 مش 560)', basis);
+
   ok(errs.length === 0, 'مافيش أخطاء في الصفحة', errs);
   console.log(`\n${fail === 0 ? 'ALL PASS' : 'FAILURES'} — ${pass} passed, ${fail} failed`);
   await b.close();
