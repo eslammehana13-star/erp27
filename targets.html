@@ -273,11 +273,13 @@ function gaugeSvg(pct, actual, max) {
   const p = Math.max(0, Math.min(pct, 100)), L = Math.PI * 80;
   return `<svg viewBox="0 0 200 128" xmlns="http://www.w3.org/2000/svg" style="width:100%;"><path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#E4E7EA" stroke-width="22"/><path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#1B8A5A" stroke-width="22" stroke-dasharray="${(p / 100) * L} ${L}"/><text x="100" y="58" text-anchor="middle" font-size="19" font-weight="700" fill="#1B1F23">${Math.round(pct * 10) / 10}%</text><text x="100" y="92" text-anchor="middle" font-size="24" fill="#5F6A73">${esc(actual)}</text><text x="20" y="120" text-anchor="middle" font-size="11" fill="#5F6A73">0</text><text x="180" y="120" text-anchor="middle" font-size="11" fill="#5F6A73">${esc(max)}</text></svg>`;
 }
+// كارت Total Value مالهوش صف في إعداد الشهر، فبنبني له نفس الشكل عشان تفاصيله تبقى موجودة في الحالتين
+const totalValueKpi = (period) => ({ name: 'Total Value (المحقق)', metricType: 'total_value', period, vatRate: VAT, category: null, categories: [] });
 function detailBlock(k, d) {
-  if (!d) return '';
-  if (d.kind === 'whitespace') return `<details style="margin-bottom:6px;"><summary style="cursor:pointer;">تفاصيل ${esc(k.name)} (${d.rows.length} تاجر)</summary><ul style="font-size:13px;">${d.rows.map((r) => `<li>${esc(r.name)} — ${r.familyCount} فاميلي: ${r.families.map(esc).join('، ')}</li>`).join('') || '<li class="muted">لا يوجد</li>'}</ul></details>`;
+  if (!d) return `<div class="muted" style="font-size:13px;margin-bottom:6px;">${esc(k.name)}: رقم يدوي — مفيش حركات تتفصّل.</div>`;
+  if (d.kind === 'whitespace') return `<details open style="margin-bottom:6px;"><summary style="cursor:pointer;">تفاصيل ${esc(k.name)} (${d.rows.length} تاجر)</summary><ul style="font-size:13px;">${d.rows.map((r) => `<li>${esc(r.name)} — ${r.familyCount} فاميلي: ${r.families.map(esc).join('، ')}</li>`).join('') || '<li class="muted">لا يوجد</li>'}</ul></details>`;
   const unit = (x) => k.metricType === 'category_count' ? `${x.qty.toLocaleString('en-US')} قطعة` : `${Math.round(x.value).toLocaleString('en-US')} (${x.qty.toLocaleString('en-US')} قطعة)`;
-  return `<details style="margin-bottom:6px;"><summary style="cursor:pointer;">تفاصيل ${esc(k.name)}</summary><div style="display:flex;gap:24px;flex-wrap:wrap;font-size:13px;"><div><b>العملاء (${d.byCustomer.length})</b><ul>${d.byCustomer.slice(0, 15).map((x) => `<li>${esc(x.name)} — ${unit(x)}</li>`).join('') || '<li class="muted">لا يوجد</li>'}</ul></div><div><b>أعلى منتجات</b><ul>${d.byProduct.slice(0, 10).map((x) => `<li>${esc(x.name)} — ${unit(x)}</li>`).join('') || '<li class="muted">لا يوجد</li>'}</ul></div></div></details>`;
+  return `<details open style="margin-bottom:6px;"><summary style="cursor:pointer;">تفاصيل ${esc(k.name)}</summary><div style="display:flex;gap:24px;flex-wrap:wrap;font-size:13px;"><div><b>العملاء (${d.byCustomer.length})</b><ul>${d.byCustomer.slice(0, 15).map((x) => `<li>${esc(x.name)} — ${unit(x)}</li>`).join('') || '<li class="muted">لا يوجد</li>'}</ul></div><div><b>أعلى منتجات</b><ul>${d.byProduct.slice(0, 10).map((x) => `<li>${esc(x.name)} — ${unit(x)}</li>`).join('') || '<li class="muted">لا يوجد</li>'}</ul></div></div></details>`;
 }
 const APPROX = 'الشهر ده فيه أصناف مسلَّمة من الأوردرات التاريخية (مفيهاش تاريخ تسليم فعلي)، فبتتحسب بتاريخ الطلب — الأرقام تقريبية.';
 function gapCell(k) {
@@ -292,7 +294,7 @@ function renderAchievedOnly(period) {
   box.style.display = '';
   box.innerHTML = `<div class="kpis">${rows.map((k) => `<div class="kpi"><div class="label">${esc(k.name)} (المحقق)</div><div class="value">${fmtKpi(k, k.achieved)}</div></div>`).join('')}<div class="kpi"><div class="label">Total Value (المحقق)</div><div class="value">${fmtNum(getPeriodTotalValue(period, VAT))}</div></div></div>
     <div class="muted">القيم صافي بعد الضريبة (${VAT}%). OverDue يدوي فمش ظاهر هنا.</div>${isPeriodApproximate(period) ? `<div class="muted" style="margin-top:6px;color:var(--danger);">${APPROX}</div>` : ''}
-    <div style="margin-top:10px;">${rows.map((k) => detailBlock(k, getKpiDetailsFor(k))).join('')}</div>`;
+    <div style="margin-top:10px;">${rows.map((k) => detailBlock(k, getKpiDetailsFor(k))).join('')}${detailBlock(totalValueKpi(period), getKpiDetailsFor(totalValueKpi(period)))}</div>`;
 }
 function renderDashboard() {
   const period = dashPeriod(); $('dash_period').value = period; $('dash_cap').checked = getTargetCap();
@@ -306,7 +308,7 @@ function renderDashboard() {
     : `من مجموع أوزان ${sc.totalWeight}% (يعني ${sc.overallScoreNormalized}% من الأوزان المسجّلة)`;
   $('scoreBody').innerHTML = kpis.map((k) => `<tr><td>${esc(k.name)}</td><td>${k.weight}%</td><td>${fmtKpi(k, k.achieved)}</td><td>${k.metricType === 'manual_percent' ? '—' : fmtKpi(k, k.targetValue)}</td><td>${gapCell(k)}</td><td>${k.percentage}%</td><td><b>${k.weightedScore}%</b></td></tr>`).join('') + `<tr><td colspan="6"><b>الإجمالي</b></td><td><b>${sc.scoreLabel}</b></td></tr>`;
   $('weightNote').textContent = (Math.abs(sc.totalWeight - 100) > 0.01 ? ` ${weightText(sc.totalWeight)}. ` : '') + (isPeriodApproximate(period) ? APPROX : '');
-  $('dashDetails').innerHTML = kpis.map((k) => detailBlock(k, getKpiDetails(k.id))).join('');
+  $('dashDetails').innerHTML = kpis.map((k) => detailBlock(k, getKpiDetails(k.id))).join('') + detailBlock(totalValueKpi(period), getKpiDetailsFor(totalValueKpi(period)));
 }
 function shiftPeriod(delta) { const [y, m] = dashPeriod().split('-').map(Number), d = new Date(y, m - 1 + delta, 1); $('dash_period').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; loadMonth(); }
 $('dash_period').addEventListener('change', loadMonth);
