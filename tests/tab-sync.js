@@ -107,6 +107,61 @@ const today = new Date().toISOString().slice(0, 10);
   const invReloads = +(await F.evaluate(() => sessionStorage.getItem('__invReloads') || '0'));
   ok(invReloads >= 1, 'صفحة الفواتير (فيها خانات بقيم افتراضية) بتحدّث لوحدها', { reloads: invReloads, defaults });
 
+  // ── 3) سطر بيتضاف بالكود (استيراد أصناف) = شغل مش محفوظ: تاب تاني مايضحّيهوش
+  const G = await b.newPage(); const H = await b.newPage();
+  for (const p of [G, H]) { await p.setViewport({ width: 1500, height: 1000 }); p.on('dialog', async (d) => { await d.accept(); }); }
+  await H.evaluateOnNewDocument(() => { try { sessionStorage.setItem('__impReloads', String((+sessionStorage.getItem('__impReloads') || 0) + 1)); } catch (e) { /* لا شيء */ } });
+  const rowList = (p) => p.evaluate(() => [...document.querySelectorAll('#lineItems .line-item')]
+    .map((r) => [...r.querySelectorAll('input,select')].map((i) => String(i.value)).join('/'))
+    .filter((s) => s.replace(/[\/|]/g, '') !== ''));
+  await G.goto(BASE + '/invoices.html', { waitUntil: 'domcontentloaded' }); await sleep(2200);
+  await H.goto(BASE + '/invoices.html', { waitUntil: 'domcontentloaded' }); await sleep(2200);
+  await H.evaluate(() => sessionStorage.setItem('__impReloads', '0'));
+  await H.evaluate(() => {
+    document.getElementById('bulkPaste').value = 'P1 3\nP1 4';
+    document.getElementById('btnBulkImport').click();
+  });
+  await sleep(500);
+  const rowsAfterImport = await rowList(H);
+  await G.evaluate(async (d) => {
+    const m = await import('/erp-data-layer.js');
+    const o = m.recordSale({ customerId: 'c1', items: [{ productId: 'p1', qty: 7, unitPrice: 100 }], date: d });
+    m.updateOrderItemStatus(o.id, 0, 'delivered', d);
+  }, today);
+  await sleep(4200);
+  const rowsNow = await rowList(H);
+  const impReloads = +(await H.evaluate(() => sessionStorage.getItem('__impReloads') || '0'));
+  ok(impReloads === 0 && rowsAfterImport.length >= 2 && JSON.stringify(rowsNow) === JSON.stringify(rowsAfterImport),
+    'صنفين اتضافوا بالكود مايتضحّوش لما تاب تاني يكتب', { reloads: impReloads, before: rowsAfterImport, after: rowsNow });
+
+  // ── 4) خانة البحث (#s_customerSearch): بتحجب التحديث وهي متحددة، وأول ما تسيبها التحديث بيوصل
+  const I = await b.newPage(); const J = await b.newPage();
+  for (const p of [I, J]) { await p.setViewport({ width: 1500, height: 1000 }); p.on('dialog', async (d) => { await d.accept(); }); }
+  await J.evaluateOnNewDocument(() => { try { sessionStorage.setItem('__srchReloads', String((+sessionStorage.getItem('__srchReloads') || 0) + 1)); } catch (e) { /* لا شيء */ } });
+  await I.goto(BASE + '/invoices.html', { waitUntil: 'domcontentloaded' }); await sleep(2200);
+  await J.goto(BASE + '/invoices.html', { waitUntil: 'domcontentloaded' }); await sleep(2200);
+  await J.evaluate(() => sessionStorage.setItem('__srchReloads', '0'));
+  const sBox = await J.$('#s_customerSearch');
+  if (sBox) { await sBox.click(); await sBox.type('T01'); }
+  await I.evaluate(async (d) => {
+    const m = await import('/erp-data-layer.js');
+    const o = m.recordSale({ customerId: 'c1', items: [{ productId: 'p1', qty: 9, unitPrice: 100 }], date: d });
+    m.updateOrderItemStatus(o.id, 0, 'delivered', d);
+  }, today);
+  await sleep(3600);
+  const srchWhileTyping = +(await J.evaluate(() => sessionStorage.getItem('__srchReloads') || '0'));
+  ok(srchWhileTyping === 0, 'وانت بتكتب في خانة البحث: مفيش ريلود', srchWhileTyping);
+  await J.evaluate(() => { const el = document.getElementById('s_customerSearch'); if (el) el.blur(); });
+  await sleep(300);
+  await I.evaluate(async (d) => {
+    const m = await import('/erp-data-layer.js');
+    const o = m.recordSale({ customerId: 'c1', items: [{ productId: 'p1', qty: 11, unitPrice: 100 }], date: d });
+    m.updateOrderItemStatus(o.id, 0, 'delivered', d);
+  }, today);
+  await sleep(3800);
+  const srchAfterBlur = +(await J.evaluate(() => sessionStorage.getItem('__srchReloads') || '0'));
+  ok(srchAfterBlur >= 1, 'بعد ما تسيب خانة البحث: الصفحة بتحدّث نفسها', srchAfterBlur);
+
   await b.close();
   console.log(fail ? `\nFAILURES: ${fail}` : '\nALL PASS');
   process.exit(fail ? 1 : 0);

@@ -5048,16 +5048,41 @@ export function installTabSync() {
   // «المستخدم بيكتب» بنقيسه من اللي هو عمله بنفسه (input/change)، مش من الفرق عن قيمة افتراضية،
   // عشان الصفحات اللي بتحط قيم في الخانات لوحدها (زي الفاتورة) ما تتحسبش كتابة منه.
   const base = new WeakMap(), touched = new WeakSet();
+  let interacted = false, rowBase = null;
   const val = (el) => (el.type === 'checkbox' || el.type === 'radio') ? (el.checked ? '1' : '') : String(el.value == null ? '' : el.value);
+  // سطور بنود الفاتورة (#lineItems): السطور اللي بتتضاف بالكود (استيراد أصناف من إكسل/شيت، أو تكرار أوردر)
+  // مالهاش حدث كتابة من المستخدم، فبنقارن محتوى السطور بلقطة وقت التحميل:
+  // أي سطر زيادة أو سطر اتغيّر = شغل لسه ما اتحفظش، والصفحة ما تتلمسش.
+  const rowSig = () => {
+    const box = document.getElementById('lineItems');
+    if (!box) return '';
+    const rows = box.querySelectorAll('.line-item');
+    let out = '';
+    for (let i = 0; i < rows.length; i++) {
+      const f = rows[i].querySelectorAll('input,select');
+      for (let j = 0; j < f.length; j++) out += val(f[j]) + '|';
+      out += '#';
+    }
+    return out;
+  };
   const snap = () => {
     document.querySelectorAll('input,select,textarea').forEach((el) => { if (!base.has(el)) base.set(el, val(el)); });
+    if (!interacted || rowBase === null) rowBase = rowSig();   // اللقطة بتتجمّد أول ما المستخدم يعمل أي حاجة
   };
-  const mark = (e) => { const el = e && e.target; if (el && el.tagName && /^(input|select|textarea)$/i.test(el.tagName)) touched.add(el); };
+  const mark = (e) => {
+    interacted = true;
+    const el = e && e.target;
+    if (el && el.tagName && /^(input|select|textarea)$/i.test(el.tagName)) touched.add(el);
+  };
   const dirty = () => {
+    if (rowBase !== null && rowSig() !== rowBase) return true;   // سطور اتضافت أو اتغيّرت بالكود
     const els = document.querySelectorAll('input,select,textarea');
     for (let i = 0; i < els.length; i++) {
       const el = els[i];
       if (!touched.has(el)) continue;
+      // خانة بحث/فلتر مش بيانات: بتحجب التحديث وهي متحددة (المستخدم بيكتب فيها) وبس،
+      // عشان صفحة الفواتير ما تفضلش «مش نضيفة» للأبد بسبب كلمة بحث قديمة.
+      if (el.type === 'search' && document.activeElement !== el) continue;
       const v = val(el);
       if (base.has(el)) { if (v !== base.get(el)) return true; }
       else if (v !== '') return true;
@@ -5070,6 +5095,7 @@ export function installTabSync() {
   setTimeout(snap, 1500);
   document.addEventListener('input', mark, true);
   document.addEventListener('change', mark, true);
+  document.addEventListener('click', mark, true);   // أي كليك بيجمّد اللقطة قبل ما الكود يضيف سطور
   const go = () => {
     const now = Date.now();
     let st = readLoop();
