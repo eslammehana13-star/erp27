@@ -2154,10 +2154,21 @@ function recordReceipt({ customerId, amount, method = 'cash', date = new Date().
 
 /** تحديث حالة تسليم الشيك (وصل للمكتب / اتودع في البنك) */
 function updateCheckDelivery(checkId, { status, deliveryDate }) {
-  return updateRecord(STORAGE_KEYS.CHECKS, checkId, { status, actualDeliveryDate: new Date().toISOString(), ...(deliveryDate ? { deliveryDate } : {}) });
+  const ck = getAll(STORAGE_KEYS.CHECKS).find((c) => c.id === checkId);
+  if (!ck) return null;
+  const r = updateRecord(STORAGE_KEYS.CHECKS, checkId, { status, actualDeliveryDate: new Date().toISOString(), ...(deliveryDate ? { deliveryDate } : {}) });
+  if (r && status && status !== ck.status) logAudit(`check:${checkId}`, 'حركة شيك', `شيك ${ck.checkNumber || ''} — من ${ck.status} لـ ${status}`);
+  return r;
 }
 
 /** تصحيح بيانات شيك (الرقم، البنك، المبلغ، تواريخ الاستحقاق والتسليم). تعديل المبلغ بيعدّل سند القبض المرتبط بيه */
+/** صفوف سجل التدقيق الخاصة بشيك معيّن (الأحدث أولاً) — عشان أثر أي تغيير في الفلوس يفضل موجود */
+function getCheckAuditLog(checkId) {
+  return getAll(STORAGE_KEYS.AUDIT_LOG)
+    .filter((a) => a.orderId === `check:${checkId}`)
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+}
+
 function updateCheckDetails(checkId, changes) {
   const ck = getAll(STORAGE_KEYS.CHECKS).find((c) => c.id === checkId);
   if (!ck) return null;
@@ -2174,14 +2185,26 @@ function updateCheckDetails(checkId, changes) {
     patch.amount = Math.round(a * 100) / 100;
     if (ck.receiptId) updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { amount: patch.amount });
   }
-  return updateRecord(STORAGE_KEYS.CHECKS, checkId, patch);
+  const r = updateRecord(STORAGE_KEYS.CHECKS, checkId, patch);
+  // أي تعديل على شيك بيتسجل في سجل التدقيق: المبلغ والتاريخ والحالة — عشان يبان مين غيّر إيه وامتى
+  if (r && Object.keys(patch).length) {
+    const what = Object.keys(patch).map((k) => `${CHECK_FIELD_NAMES[k] || k}: ${String(ck[k] === undefined ? '—' : ck[k])} ← ${String(patch[k] === undefined ? '—' : patch[k])}`).join(' · ');
+    logAudit(`check:${checkId}`, 'تعديل شيك', `شيك ${ck.checkNumber || ''} — ${what}`);
+  }
+  return r;
 }
+
+/** أسماء الحقول اللي بتتسجل في سجل تعديل الشيك */
+const CHECK_FIELD_NAMES = { checkNumber: 'رقم الشيك', bankName: 'البنك', dueDate: 'تاريخ الاستحقاق', deliveryDate: 'موعد التسليم', deliveryType: 'طريقة التسليم', amount: 'المبلغ' };
 
 /** تحصيل الشيك فعلياً من البنك */
 function markCheckCleared(checkId) {
   const check = getAll(STORAGE_KEYS.CHECKS).find((c) => c.id === checkId);
   if (!check) return null;
+  // الحراس في طبقة البيانات كمان، مش في الشاشة بس: شيك مقفول أو مرتد مايتحصلش تاني
+  if (!CHECK_OPEN_STATUSES.includes(check.status)) throw new Error(`الشيك حالته «${check.status}» — التحصيل بيتم للشيكات المفتوحة بس`);
   updateRecord(STORAGE_KEYS.CHECKS, checkId, { status: 'cleared', clearedDate: new Date().toISOString() });
+  logAudit(`check:${checkId}`, 'تحصيل شيك', `شيك ${check.checkNumber || ''} بقيمة ${(Number(check.amount) || 0).toLocaleString('en-US')} — من ${check.status} لـ cleared`);
   return check;
 }
 
@@ -2189,10 +2212,13 @@ function markCheckCleared(checkId) {
 function markCheckBounced(checkId) {
   const check = getAll(STORAGE_KEYS.CHECKS).find((c) => c.id === checkId);
   if (!check) return null;
+  // شيك متحصّل مايتحولش لمرتد من غير ما حد يعرف: ده بيلغي سند القبض ويرجّع المديونية
+  if (!CHECK_OPEN_STATUSES.includes(check.status)) throw new Error(`الشيك حالته «${check.status}» — الارتداد بيتسجل للشيكات المفتوحة بس (لو لازم تتراجع، ارجع الشيك للأساس الأول)`);
   updateRecord(STORAGE_KEYS.CHECKS, checkId, { status: 'bounced', bouncedDate: new Date().toISOString() });
   if (check.receiptId) {
     updateRecord(STORAGE_KEYS.RECEIPTS, check.receiptId, { voided: true });
   }
+  logAudit(`check:${checkId}`, 'شيك مرتد', `شيك ${check.checkNumber || ''} بقيمة ${(Number(check.amount) || 0).toLocaleString('en-US')} — سند القبض اتلغى والمديونية رجعت`);
   return check;
 }
 
@@ -5312,6 +5338,7 @@ try { installTabSync(); } catch (e) { /* لو المتصفح مش مدعوم: م
 export {
   STORAGE_KEYS,
   getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPriceInfo, getListPrice, getProductBySku, previewPriceList, applyPriceList, getProductsNotInList,
+  getCheckAuditLog,
   getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, getReturnDefaultPrice, findDataWarnings,
   getBalanceEntries, getLatestBalanceEntry, addBalanceEntry, openingAmountOf, openingDateOf, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, storageUsage,
   initStorage, localDay, localToday, syncCashSettlement, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
