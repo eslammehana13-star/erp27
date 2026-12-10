@@ -83,7 +83,10 @@ function saveContracts(o) {
 let contracts = loadContracts();
 
 /** أوسع مدة في سجل العقود — المسلَّم بيتحسب عليها عشان عقد قديم ميطلعش أقل من الحقيقة */
-const MIN_DATE = '2020-01-01', MAX_DATE = '2035-12-31';
+// الحدود بتتحسب من النهاردة بدل سنة مثبّتة، عشان ما ترفضش تاريخ حقيقي بعد كام سنة (سنة مثبّتة بتخنق بصمت)
+const todayISO = () => new Date().toISOString().slice(0, 10);
+const MIN_DATE = (() => { const d = new Date(); d.setFullYear(d.getFullYear() - 15); return d.toISOString().slice(0, 10); })();
+const MAX_DATE = (() => { const d = new Date(); d.setFullYear(d.getFullYear() + 15); return d.toISOString().slice(0, 10); })();
 function contractRange() {
   let from = null, to = null;
   Object.values(contracts).forEach((k) => {
