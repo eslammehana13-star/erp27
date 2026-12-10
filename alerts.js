@@ -124,7 +124,7 @@ export function getTodayAlerts({ tradeOnly = true, settings = null } = {}) {
     if (bal <= 0) return; // رصيد صفر أو دائن: مفيش حاجة قرب الحد
     const pct = (bal / lim) * 100;
     if (pct < st.creditRatio) return;
-    const basis = 'الرصيد شامل أوردرات لسه ما اتأكدتش';
+    const basis = 'الرصيد بيسجّل اللي اتسلّم بس، مش الأوردرات اللي لسه ما اتسلّمتش';
     creditAll.push({
       key: `credit:${c.id}`, fp: `${Math.round(bal * 100)}|${lim}|${st.creditRatio}`,
       customerId: c.id, name: c.name, balance: bal, limit: lim, pct: Math.round(pct), over: bal > lim, headroom: Math.round((lim - bal) * 100) / 100,
