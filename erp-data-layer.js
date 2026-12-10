@@ -5245,6 +5245,8 @@ export function resetTabSyncBaseline() {
 export function installTabSync() {
   if (_tabSyncOn || typeof window === 'undefined' || !window.addEventListener) return false;
   _tabSyncOn = true;
+  // عدّاد للتشخيص بس: لو الملف اتحمّل مرتين في الصفحة، بيتحسب مرتين (الاختبار بيمسك ده)
+  try { window.__tabSyncInstalls = (window.__tabSyncInstalls || 0) + 1; } catch (e) { /* مش مهم */ }
   const LOOP_KEY = '__tsync';
   const loadedAt = Date.now();
   let pending = false, timer = 0;

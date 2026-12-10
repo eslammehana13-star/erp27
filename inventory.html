@@ -204,7 +204,7 @@ import {
   DIVISIONS, productDivision, productSubPath, isClassified, setProductClassification, getCategoryTree, applyAutoClassification,
   archiveOrDeleteCatalog, clearHistoricalImports, clearAllManualOffers, productCodeAndDesc, downloadBackup, getSetting, setSetting,
   resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpBatch,
-} from './erp-data-layer.js?v=r7';
+} from './erp-data-layer.js?v=r9';
 import { VAT_PCT } from './erp-constants.js?v=r4';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 
@@ -540,7 +540,7 @@ $('btnWipeHist').addEventListener('click', () => {
 refresh();
 </script>
 <script type="module">
-import { esc, initStorage, getSupplyAnalysis } from './erp-data-layer.js?v=r7';
+import { esc, initStorage, getSupplyAnalysis } from './erp-data-layer.js?v=r9';
 import { NET_DIV } from './erp-constants.js?v=r4';
 import { VAT_PCT } from './erp-constants.js?v=r4';
 initStorage();

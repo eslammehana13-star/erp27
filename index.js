@@ -3,7 +3,7 @@ import {
   getDealerTargetsOverview, getDealerTargetProgress, getOverCreditLimitCustomers, getAtpWatchlist, getAtpAgeDays,
   getOrdersNeedingRenewal, getDeferredOrders, getChecksDueSoon, getChecksOverdue, getCookerCreditOrders,
   getDaysSinceLastBackup, getSelloutAnalysis, getSelloutDetail, getSetting, setSetting,
-} from './erp-data-layer.js?v=r2';
+} from './erp-data-layer.js?v=r9';
 
 import { VAT_PCT as VAT } from './erp-constants.js?v=r2'; // مبيعات الشهر صافي ÷1.14 (قسم 2 في erp27.md)
 const f0 = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');

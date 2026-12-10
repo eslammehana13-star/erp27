@@ -3,7 +3,7 @@
    نفس أساس أرقام الصفحة: getFactRows بتاريخ التسليم وصافي ÷ الضريبة.
    عرض بس — مفيش أي حساب جديد.
    ========================================================= */
-import { getFactRows } from './erp-data-layer.js?v=r3';
+import { getFactRows } from './erp-data-layer.js?v=r9';
 import { VAT_PCT as VAT } from './erp-constants.js?v=r3';
 import { lineChart, watch } from './dash-charts.js?v=r1';
 

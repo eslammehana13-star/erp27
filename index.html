@@ -198,7 +198,7 @@
 
 </div>
 <script type="module">
-import { esc, initStorage, downloadBackup } from './erp-data-layer.js?v=r8';
+import { esc, initStorage, downloadBackup } from './erp-data-layer.js?v=r9';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 import { loadHome, buildMonthReport, loadSellout, loadSelloutDealer, buildSelloutReport, loadMyNumbers, saveBaselineSales } from './index.js?v=r4';
 initStorage();
@@ -304,7 +304,7 @@ render();
 
 <script type="module">
 import { getTodayAlerts, getAlertSettings, setAlertSettings, dismissAlert, clearDismissed, ALERT_DEFAULTS } from './alerts.js?v=r4';
-import { esc } from './erp-data-layer.js?v=r8';
+import { esc } from './erp-data-layer.js?v=r9';
 const $a = (id) => document.getElementById(id);
 const fmtA = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 let alTrade = true;
@@ -375,7 +375,7 @@ renderAlerts();
 </script>
 
 <script type="module">
-import { esc, getAgingReport, getActiveOrders, getPromos, localToday } from './erp-data-layer.js?v=r8';
+import { esc, getAgingReport, getActiveOrders, getPromos, localToday } from './erp-data-layer.js?v=r9';
 const fmt = (n) => (Math.round(Number(n) || 0)).toLocaleString('en-US');
 const today = localToday();
 const items = [];
@@ -406,7 +406,7 @@ box.innerHTML = items.slice(0, 3).map((x) => `<a href="${x.href}" style="display
 <script type="module">
 // تشخيص للقراءة بس: بيتعرض بس لو فيه حاجة غلط في الداتا المخزّنة (نسبة خصم برّه 0..100 أو فاتورة بإجمالي سالب).
 // مفيش أي تصدير ولا ملف ولا شبكة — القايمة بتتعرض على الشاشة بس، والصف بيفتح المستند اللي بيسمّيه.
-import { findDataWarnings, esc } from './erp-data-layer.js?v=r8';
+import { findDataWarnings, esc } from './erp-data-layer.js?v=r9';
 (function dataWarn() {
   const fmtN = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
   const wrap = document.getElementById('dataWarnWrap');

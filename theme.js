@@ -352,7 +352,7 @@ if (location.protocol === 'file:') {
       } catch (e) {}
     });
 
-    const load = () => import('./erp-data-layer.js?v=r2');
+    const load = () => import('./erp-data-layer.js?v=r9');
 
     document.getElementById('navBackup').addEventListener(
       'click',

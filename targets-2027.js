@@ -1,7 +1,7 @@
 // خطة 2027: تارجت 5,090 قطعة بالفاميلي والشهور، وتوزيعه على التجار على أساس المسلَّم 2026.
 // المصدر الوحيد للمسلَّم = deliveredFamilyMatrix من dealer-targets.js (Line-level delivered + المرتجعات بالسالب).
 // مفيش أي حساب جديد للبيع هنا، ومفيش لمس لأي مفتاح تخزين قديم — خطة 2027 في مفتاح جديد لوحده.
-import { esc, getAll, STORAGE_KEYS, getModelFamily, getFamilies, isTradeDealer, localToday } from './erp-data-layer.js?v=r7';
+import { esc, getAll, STORAGE_KEYS, getModelFamily, getFamilies, isTradeDealer, localToday } from './erp-data-layer.js?v=r9';
 import { deliveredFamilyMatrix } from './dealer-targets.js?v=r5';
 import { MONTHS } from './erp-constants.js?v=r4';
 
