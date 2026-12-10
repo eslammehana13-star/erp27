@@ -12,6 +12,7 @@ import { FAMILY_MAP } from './family-map.js?v=r2';
 export const LS_KEY = 'erp_sap_sellout'; // نفس STORAGE_KEYS.SAP_SELLOUT — متسجل في النسخة الاحتياطية
 export const UNMAPPED = 'غير مصنف';
 import { MONTHS } from './erp-constants.js?v=r2';
+import { parseSapMonth } from './sap-dates.js?v=r1';
 import { saveStoredObject } from './erp-data-layer.js?v=r2';
 
 const norm = (h) => String(h == null ? '' : h).trim().toLowerCase().replace(/\s+/g, ' ');
@@ -48,20 +49,8 @@ function findHeaderRow(rows) {
   return -1;
 }
 
-const monthOf = (v) => {
-  const s = String(v == null ? '' : v).trim();
-  const m = /^(\d{4})-(\d{2})/.exec(s);
-  if (m) { const mo = Number(m[2]); return mo >= 1 && mo <= 12 ? m[1] + '-' + m[2] : ''; }
-  const d = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/.exec(s);
-  if (d) {
-    const a = Number(d[1]), b = Number(d[2]);
-    // لو أول رقم أكبر من 12 يبقى الترتيب يوم/شهر، وإلا بنفترض يوم/شهر برضه (نفس السلوك القديم)
-    const mo = a > 12 ? b : a;
-    if (mo < 1 || mo > 12) return '';
-    return d[3] + '-' + String(mo).padStart(2, '0');
-  }
-  return '';
-};
+/** الشهر من تاريخ أو من 'YYYY-MM' — من القارئ الموحّد */
+const monthOf = (v) => parseSapMonth(v);
 const monthName = (ym) => { const [y, m] = ym.split('-'); return MONTHS[Number(m) - 1] + ' ' + y; };
 
 /** بصمة خريطة العائلات: لو اتغيرت بعد الرفع، العائلات بتتحسب من جديد من الصفوف المحفوظة */

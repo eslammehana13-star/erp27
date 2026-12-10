@@ -19,6 +19,7 @@ import { VAT_PCT, NET_DIV, r2, normCode, MONTHS } from './erp-constants.js?v=r2'
 
 
 import { FAMILY_MAP } from './family-map.js?v=r2';
+import { parseSapDay, sapSheetMonthFirst } from './sap-dates.js?v=r1';
 import { normFamily } from './price-list.js?v=r2';
 
 const STORAGE_KEYS = {
@@ -840,18 +841,7 @@ function soaLabelDate(label) {
 
 /** تاريخ نصي من الساب بصيغ مختلفة: 2026-03-01 / 28.02.2024 / 26/10/2023 (يوم/شهر) / 5/15/2023 (شهر/يوم). لو الصيغة ملتبسة (الاتنين ≤ 12) بنستخدم عُرف الشيت (conv) */
 function soaParseDate(v, conv) {
-  const t = String(v ?? '').trim();
-  if (!t) return '';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
-  const ymd = (y, m, d) => { y = Number(y); m = Number(m); d = Number(d); return m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : ''; };
-  let m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(t);
-  if (m) return ymd(m[3], m[2], m[1]);
-  m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t);
-  if (!m) return '';
-  const a = Number(m[1]), b = Number(m[2]);
-  if (a > 12) return ymd(m[3], b, a);
-  if (b > 12) return ymd(m[3], a, b);
-  return conv === 'mdy' ? ymd(m[3], a, b) : ymd(m[3], b, a);
+  return parseSapDay(v, { monthFirst: conv === 'mdy' });
 }
 
 /** بيحوّل شيتات الـxlsx (من readXlsx) لحركات منظّمة: بيقرا الأعمدة بالاسم (صيغ كتير مختلفة)، وبيتعرف على صفوف الرصيد الختامي والصفوف اليدوية */
@@ -913,7 +903,24 @@ const SOA_CATS = [
   ['local_other', 'مرتجعات وتسويات عندك مش في الساب'],
 ];
 
-function previewSoaSync(parsed, { from = '2026-01-01', tol = 1 } = {}) {
+/** أول يوم في سنة أول حركة في الكشف — البداية الافتراضية للمقارنة بدل تاريخ مثبّت */
+function soaDefaultFrom(parsed) {
+  let first = '';
+  ((parsed && parsed.sheets) || []).forEach((sh) => (sh.rows || []).forEach((x) => {
+    if (!x || !x.date) return;
+    if (x.kind === 'opening' || /^(begin|opening)/i.test(String(x.type || ''))) return; // صف الرصيد الافتتاحي مش حركة
+    if (!first || x.date < first) first = x.date;
+  }));
+  if (!first) {
+    let asOf = '';
+    ((parsed && parsed.sheets) || []).forEach((sh) => { if (sh.asOf && sh.asOf > asOf) asOf = sh.asOf; });
+    first = asOf;
+  }
+  return first ? `${first.slice(0, 4)}-01-01` : '';
+}
+
+function previewSoaSync(parsed, { from = '', tol = 1 } = {}) {
+  from = from || soaDefaultFrom(parsed);
   const customers = getAll(STORAGE_KEYS.CUSTOMERS), byCode = new Map(customers.filter((c) => c.code).map((c) => [normCode(c.code), c]));
   const oMap = new Map(getAll(STORAGE_KEYS.SALES_ORDERS).map((o) => [o.id, o]));
   const ST = { unconfirmed: 'Unconfirmed', confirmed: 'Confirmed', release: 'Release', delivered: 'Delivered' };
@@ -3448,15 +3455,7 @@ function isPeriodApproximate(period) {
 // المطابقة برقم Sales Document = رقم الطلبية (orderNumber). مفيش حاجة بتتغيّر في previewSapSync، التغيير كله في applySapSync.
 // ------------------------------------------------------------
 function normSapDate(s, mdy = false) {
-  const t = String(s || '').trim(), p2 = (x) => String(x).padStart(2, '0');
-  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (m) return `${m[1]}-${p2(m[2])}-${p2(m[3])}`;
-  m = t.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})/);
-  if (!m) return '';
-  let a = Number(m[1]), b = Number(m[2]), day, month;
-  if (mdy) { month = a; day = b; if (a > 12) { day = a; month = b; } } // تقرير الساب الأصلي: شهر/يوم/سنة
-  else { day = a; month = b; if (b > 12 && a <= 12) { month = a; day = b; } } // الصيغة المختصرة: يوم/شهر/سنة
-  return `${m[3]}-${p2(month)}-${p2(day)}`;
+  return parseSapDay(s, { monthFirst: mdy });
 }
 const sapFmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
 const STATE_TXT = { delivered: 'مسلَّم', partial: 'تسليم جزئي', pending: 'مش مسلَّم' };
@@ -3496,7 +3495,7 @@ function previewSapSync(text, { vatRate = VAT_PCT, priceTolerancePct = 1, compar
   } : null;
   const body = CI ? rowsIn.slice(1) : rowsIn;
   // لو التواريخ بصيغة 12/31/2026 نعرف الترتيب من الأرقام اللي أكبر من 12
-  const dateHint = (() => { let aBig = 0, bBig = 0; for (const r of body.slice(0, 300)) { const t = String((CI ? r[CI.date] : r[0]) || '').trim(); const m = t.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})/); if (!m) continue; if (Number(m[1]) > 12) aBig++; if (Number(m[2]) > 12) bBig++; } return bBig > aBig; })();
+  const dateHint = sapSheetMonthFirst(body.map((r) => (CI ? r[CI.date] : r[0])));
   const docs = new Map();
   body.forEach((r) => {
     let dateStr, doc, custCode, custName, material, desc, qty, net, status, rej;
@@ -4598,6 +4597,12 @@ function downloadBackup() {
   return true;
 }
 
+/** النسخة الاحتياطية اتسجلت دلوقتي؟ حرس قبل أي تطبيق بيغيّر أرقام */
+function backupIsFresh(withinMs = 15000) {
+  const t = Date.parse(localStorage.getItem('erp_last_backup_at') || '');
+  return !!t && Date.now() - t <= (Number(withinMs) || 15000);
+}
+
 /** كام يوم فات من آخر نسخة احتياطية (null لو لسه معملتش نسخة خالص) */
 function getDaysSinceLastBackup() {
   const last = localStorage.getItem('erp_last_backup_at');
@@ -5358,5 +5363,6 @@ export {
   importSellout, pullSellout, getSelloutEffective, getSelloutAnalysis, getDealerSellThrough, getSelloutDetail,
   getPromos, importPromos, deletePromo, getPromoPerformance,
   // نسخ احتياطي
-  exportAllData, downloadBackup, importBackup, saveStoredObject, saveTable, getDaysSinceLastBackup,
+  exportAllData, downloadBackup, importBackup, saveStoredObject, saveTable, getDaysSinceLastBackup, backupIsFresh,
+  soaDefaultFrom,
 };

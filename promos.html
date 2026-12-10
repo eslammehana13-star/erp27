@@ -163,6 +163,7 @@ import { readXlsx } from './xlsx-reader.js?v=r4';
 import { parseSapOrders } from './sap-orders-parse.js?v=r4';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 import { loadPromoList, loadPromoPerformance, previewMonthPromoPrices } from './promos.js?v=r4';
+import { parseSapDay } from './sap-dates.js?v=r1';
 initStorage();
 
 const $ = (id) => document.getElementById(id);
@@ -239,14 +240,7 @@ $('btnPrev').addEventListener('click', runPreview);
 
 // ---------- تقرير البرومو ----------
 let PROMO_SAP = null, PROMO_REPORT = null, PROMO_SHOW_ALL = false;
-const isoDay = (v) => {
-  const s = String(v == null ? '' : v).trim();
-  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-  m = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/.exec(s);
-  if (m) { const a = +m[1], b = +m[2]; const mo = a > 12 ? b : a, d = a > 12 ? a : b; return `${m[3]}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
-  return '';
-};
+const isoDay = (v) => parseSapDay(v);
 const monthEnd = (ym) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m, 0); return `${y}-${String(m).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 $('prFile').addEventListener('change', async (e) => {
