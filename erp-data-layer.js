@@ -5035,23 +5035,32 @@ let _tabSyncOn = false;
 export function installTabSync() {
   if (_tabSyncOn || typeof window === 'undefined' || !window.addEventListener) return false;
   _tabSyncOn = true;
+  const LOOP_KEY = '__tsync';
   const loadedAt = Date.now();
-  let pending = false, timer = 0, lastReload = 0, reloads = 0;
-  // بنقارن بقيمة الخانة وقت التحميل (بعد أي تعبئة تلقائية) مش بقيمة HTML الأصلية،
-  // عشان الصفحات اللي بتحط قيم في الخانات لوحدها ما تتحسبش «المستخدم بيكتب».
-  const base = new WeakMap();
-  const snap = () => {
-    document.querySelectorAll('input,select,textarea').forEach((el) => {
-      if (!base.has(el)) base.set(el, String(el.value == null ? '' : el.value));
-    });
+  let pending = false, timer = 0;
+  // عدّاد الريلود محفوظ في sessionStorage (لكل تاب لوحده) عشان يفضل شغال بعد الريلود نفسه،
+  // ويرجع من الأول بعد دقيقة هدوء.
+  const readLoop = () => {
+    try { const raw = sessionStorage.getItem(LOOP_KEY); const o = raw ? JSON.parse(raw) : null; if (o && typeof o.t === 'number') return { t: o.t, n: o.n | 0 }; } catch (e) { /* متصفح منع التخزين */ }
+    return { t: 0, n: 0 };
   };
+  const writeLoop = (o) => { try { sessionStorage.setItem(LOOP_KEY, JSON.stringify(o)); } catch (e) { /* عادي */ } };
+  // «المستخدم بيكتب» بنقيسه من اللي هو عمله بنفسه (input/change)، مش من الفرق عن قيمة افتراضية،
+  // عشان الصفحات اللي بتحط قيم في الخانات لوحدها (زي الفاتورة) ما تتحسبش كتابة منه.
+  const base = new WeakMap(), touched = new WeakSet();
+  const val = (el) => (el.type === 'checkbox' || el.type === 'radio') ? (el.checked ? '1' : '') : String(el.value == null ? '' : el.value);
+  const snap = () => {
+    document.querySelectorAll('input,select,textarea').forEach((el) => { if (!base.has(el)) base.set(el, val(el)); });
+  };
+  const mark = (e) => { const el = e && e.target; if (el && el.tagName && /^(input|select|textarea)$/i.test(el.tagName)) touched.add(el); };
   const dirty = () => {
     const els = document.querySelectorAll('input,select,textarea');
     for (let i = 0; i < els.length; i++) {
       const el = els[i];
-      const v = String(el.value == null ? '' : el.value);
+      if (!touched.has(el)) continue;
+      const v = val(el);
       if (base.has(el)) { if (v !== base.get(el)) return true; }
-      else if (v !== '') return true;   // خانة جديدة اتكتب فيها المستخدم
+      else if (v !== '') return true;
     }
     return false;
   };
@@ -5059,11 +5068,15 @@ export function installTabSync() {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(snap, 50));
   else setTimeout(snap, 50);
   setTimeout(snap, 1500);
+  document.addEventListener('input', mark, true);
+  document.addEventListener('change', mark, true);
   const go = () => {
     const now = Date.now();
-    if (now - lastReload < 4000 || reloads >= 5) return;   // حماية من أي حلقة تحديث
+    let st = readLoop();
+    if (now - st.t > 60000) st = { t: 0, n: 0 };          // هدوء دقيقة → العداد يرجع من الأول
+    if (now - st.t < 4000 || st.n >= 5) { writeLoop(st); return; }   // مش أسرع من 4 ثواني ولا أكتر من 5 ريلودات
     if (dirty()) { pending = true; return; }               // فيه خانة المستخدم كتب فيها ولسه ما حفظش: ما نلمسهاش
-    lastReload = now; reloads++;
+    writeLoop({ t: now, n: st.n + 1 });
     window.location.reload();
   };
   window.addEventListener('storage', (e) => {

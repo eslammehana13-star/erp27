@@ -71,6 +71,42 @@ const today = new Date().toISOString().slice(0, 10);
   const finalB = await bal(B);
   ok(!!finalB && finalB.startsWith('1,500.00'), 'بعد ما ساب الخانة: الرقم اتحدّث لـ1,500', finalB);
 
+  // ── 1) حماية الحلقة: 10 تغييرات ورا بعض كل 700ms → مش أكتر من 5 ريلودات ومش أسرع من 4 ثواني
+  const C = await b.newPage(); const D = await b.newPage();
+  for (const p of [C, D]) { await p.setViewport({ width: 1500, height: 1000 }); p.on('dialog', async (d) => { await d.accept(); }); }
+  await D.evaluateOnNewDocument(() => { try { const a = JSON.parse(sessionStorage.getItem('__rts') || '[]'); a.push(Date.now()); sessionStorage.setItem('__rts', JSON.stringify(a)); } catch (e) { /* لا شيء */ } });
+  await C.goto(BASE + '/customers.html', { waitUntil: 'domcontentloaded' }); await sleep(900);
+  await D.goto(BASE + '/customers.html', { waitUntil: 'domcontentloaded' }); await sleep(1500);
+  await D.evaluate(() => sessionStorage.setItem('__rts', '[]'));
+  for (let i = 1; i <= 10; i++) {
+    await C.evaluate((n) => localStorage.setItem('erp_tsync_probe', String(n)), i);
+    await sleep(700);
+  }
+  await sleep(4500);
+  const rts = await D.evaluate(() => JSON.parse(sessionStorage.getItem('__rts') || '[]'));
+  const gaps = rts.slice(1).map((x, i) => x - rts[i]);
+  const minGap = gaps.length ? Math.min(...gaps) : null;
+  ok(rts.length >= 1 && rts.length <= 5 && (minGap === null || minGap >= 3900), 'حماية الحلقة: مش أكتر من 5 ريلودات ومش أسرع من 4 ثواني', { reloads: rts.length, minGap });
+
+  // ── 2) صفحة الفواتير: خانات ليها قيم افتراضية (كمية 1، خصم 0، أيام 30، ضريبة 14) ما تمنعش التحديث
+  const E = await b.newPage(); const F = await b.newPage();
+  for (const p of [E, F]) { await p.setViewport({ width: 1500, height: 1000 }); p.on('dialog', async (d) => { await d.accept(); }); }
+  await F.evaluateOnNewDocument(() => { try { sessionStorage.setItem('__invReloads', String((+sessionStorage.getItem('__invReloads') || 0) + 1)); } catch (e) { /* لا شيء */ } });
+  await E.goto(BASE + '/invoices.html', { waitUntil: 'domcontentloaded' }); await sleep(2200);
+  await F.goto(BASE + '/invoices.html', { waitUntil: 'domcontentloaded' }); await sleep(2200);
+  const defaults = await F.evaluate(() => [...document.querySelectorAll('input,select,textarea')]
+    .filter((el) => el.type !== 'hidden' && String(el.value) !== '')
+    .map((el) => [el.id || el.name || el.className.slice(0, 10), el.value]).slice(0, 6));
+  await F.evaluate(() => sessionStorage.setItem('__invReloads', '0'));
+  await E.evaluate(async (d) => {
+    const m = await import('/erp-data-layer.js');
+    const o = m.recordSale({ customerId: 'c1', items: [{ productId: 'p1', qty: 2, unitPrice: 100 }], date: d });
+    m.updateOrderItemStatus(o.id, 0, 'delivered', d);
+  }, today);
+  await sleep(4000);
+  const invReloads = +(await F.evaluate(() => sessionStorage.getItem('__invReloads') || '0'));
+  ok(invReloads >= 1, 'صفحة الفواتير (فيها خانات بقيم افتراضية) بتحدّث لوحدها', { reloads: invReloads, defaults });
+
   await b.close();
   console.log(fail ? `\nFAILURES: ${fail}` : '\nALL PASS');
   process.exit(fail ? 1 : 0);
