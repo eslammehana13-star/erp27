@@ -111,7 +111,7 @@
   .inv-c-code{display:flex;align-items:center;gap:6px;min-width:0;}
   .inv-dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block;}
   .inv-sku{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;font-weight:700;direction:ltr;unicode-bidi:isolate;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .inv-c-desc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .inv-c-desc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext;text-align:start;}
   .inv-c-desc .offer-badge{margin-inline-start:6px;}
   .inv-c-qty,.inv-c-price{display:flex;justify-content:center;}
   .inv-c-qty input,.inv-c-price input{width:72px;height:32px;border:1px solid transparent;border-radius:8px;background:#F6F3FF;font-size:15px;font-variant-numeric:tabular-nums;text-align:center;font-family:inherit;direction:ltr;}
@@ -125,7 +125,7 @@
   .inv-badge.over .ic-wrap{margin-inline-end:2px;}
   .inv-badge .ic{width:13px;height:13px;}
   .inv-badge.none{background:#F0EEF7;color:#6B648C;font-weight:700;font-size:11px;min-width:60px;height:24px;direction:rtl;white-space:nowrap;padding:0 6px;}
-  .inv-inc{font-size:10.5px;font-weight:700;opacity:.75;margin-inline-start:3px;}
+  .inv-inc{font-size:10px;font-weight:800;opacity:1;margin-inline-start:4px;letter-spacing:.2px;}
   .inv-c-disc,.inv-c-total{font-variant-numeric:tabular-nums;direction:ltr;text-align:center;color:#1F1A3D;}
   .inv-c-more{display:flex;justify-content:flex-end;}
   .inv-more-btn{width:28px;height:28px;border:none;background:transparent;border-radius:8px;font-size:18px;line-height:1;color:#6B648C;cursor:pointer;}
@@ -504,6 +504,20 @@ function availCellHtml(av, want) {
   return `<span class="inv-badge ${info.cls}">${mark}${info.label}${inc}</span>`;
 }
 
+/** الوصف للعرض: بيشيل كود الصنف من أول الاسم أو آخره (الكود ليه عمود لوحده). الاسم المتخزن مابيتغيّرش. */
+function descWithoutSku(name, sku) {
+  const t = String(name || '').trim();
+  const s = String(sku || '').trim();
+  if (!t || !s) return t;
+  const q = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const out = t
+    .replace(new RegExp('^\\s*' + q + '\\s*[—–\\-]\\s*', 'i'), '')
+    .replace(new RegExp('^\\s*' + q + '\\s+', 'i'), '')
+    .replace(new RegExp('\\s*[—–\\-]\\s*' + q + '\\s*$', 'i'), '')
+    .trim();
+  return out || t;
+}
+
 const STATUS_DOT = { unconfirmed: '#B9B4CC', confirmed: '#6C4DE6', release: '#D99100', delivered: '#1B8A5A' };
 
 /** الكمية المقترحة للحجز على الساب: المتاح لو أقل من المطلوب، وإلا المطلوب كله */
@@ -529,9 +543,9 @@ function buildItemsPanelHtml(order) {
     const discPct = listP > 0 && listP > it.unitPrice ? Math.round((1 - it.unitPrice / listP) * 100) : 0;
     return `
       <div class="inv-row" data-product-id="${it.productId}" data-idx="${idx}">
-        <div class="inv-c-sel">${status === 'unconfirmed' ? `<input type="checkbox" class="inv-pick" data-pick="${it.productId}" aria-label="تحديد ${esc(p.sku || '')}">` : ''}</div>
+        <div class="inv-c-sel">${(status === 'delivered' || status === 'release') ? '' : `<input type="checkbox" class="inv-pick" data-pick="${it.productId}" aria-label="تحديد ${esc(p.sku || '')}">`}</div>
         <div class="inv-c-code"><span class="inv-dot" style="background:${STATUS_DOT[status] || STATUS_DOT.unconfirmed}" title="حالة الصنف: ${esc(STATUS_META[status] || status)}"></span><span class="inv-sku" dir="ltr">${esc(p.sku || '')}</span></div>
-        <div class="inv-c-desc" title="${esc(p.name || '')}">${esc(p.name || '?')}${hasOffer ? ' <span class="offer-badge">عرض</span>' : ''}${p.listDiscontinued ? ' <span class="hint">مسحوب</span>' : ''}</div>
+        <div class="inv-c-desc" title="${esc(descWithoutSku(p.name, p.sku) || p.name || '')}">${esc(descWithoutSku(p.name, p.sku) || '?')}${hasOffer ? ' <span class="offer-badge">عرض</span>' : ''}${p.listDiscontinued ? ' <span class="hint">مسحوب</span>' : ''}</div>
         <div class="inv-c-qty"><input type="number" class="edit-item-qty" value="${it.qty}" min="1" inputmode="numeric"></div>
         <div class="inv-c-avail item-avail">${availCellHtml(atpAv[it.productId], it.qty)}</div>
         <div class="inv-c-price"><input type="text" inputmode="decimal" class="edit-item-price" value="${(Number(it.unitPrice) || 0).toLocaleString('en-US')}"></div>

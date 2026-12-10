@@ -3864,8 +3864,8 @@ function splitUnconfirmedItems(orderId, productIds) {
   if (!ids.size) throw new Error('مفيش أصناف محددة');
   const move = order.items.filter((it) => ids.has(it.productId));
   if (!move.length) throw new Error('الأصناف المحددة مش في الطلبية');
-  const bad = move.filter((it) => (it.status || 'unconfirmed') !== 'unconfirmed');
-  if (bad.length) throw new Error('فيه أصناف متأكدة على الساب ضمن المحدد — الفصل للأصناف غير المؤكدة بس');
+  const bad = move.filter((it) => it.status === 'delivered' || it.status === 'release');
+  if (bad.length) throw new Error('فيه أصناف اتصرفت أو اتسلّمت ضمن المحدد — دي مش هينفع تتنقل لفاتورة تانية');
   const keep = order.items.filter((it) => !ids.has(it.productId));
   if (!keep.length) throw new Error('مينفعش تفصل كل أصناف الطلبية — لازم يفضل صنف واحد على الأقل');
   const retQ = new Map();

@@ -30,7 +30,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         { productId: 'p2', qty: 1, unitPrice: 45499, status: 'unconfirmed' },
         { productId: 'p3', qty: 3, unitPrice: 41999, status: 'unconfirmed' },
         { productId: 'p4', qty: 2, unitPrice: 9499, status: 'confirmed' },
-        { productId: 'p5', qty: 4, unitPrice: 8499, status: 'confirmed' },
+        { productId: 'p5', qty: 4, unitPrice: 8499, status: 'delivered' },
       ] }]));
     localStorage.setItem('erp_settings', JSON.stringify({ atpLatestBatch: { id: now, date: now, count: 5 } }));
   });
@@ -40,7 +40,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(1200);
 
   const picks = await p.evaluate(() => document.querySelectorAll('.inv-pick').length);
-  ok(picks === 3, 'التحديد بيتاح للأصناف غير المؤكدة بس (3 من 5)', picks);
+  ok(picks === 4, 'التحديد بيتاح لكل صنف لسه متصرفش ولا اتسلّم (4 من 5 — المستلَّم بس من غير مربع)', picks);
 
   // الإجمالي المتوقع قبل الفصل = مجموع (كمية × سعر) ناقص خصم 10% — الطلبية المزروعة total بتاعها صفر
   const before = await p.evaluate(() => {
