@@ -81,8 +81,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(600);
   const toastText = await p.evaluate(() => [...document.querySelectorAll('.toast')].map((t) => t.textContent.replace(/\s+/g, ' ')).join(' || '));
   ok(/بتاريخ الرصيد الافتتاحي/.test(toastText) && /400/.test(toastText), 'التحذير ظهر على الشاشة في توست فعلاً', toastText);
+  const kind = await p.evaluate(() => { const t = [...document.querySelectorAll('.toast')].pop(); return t ? t.className : ''; });
+  ok(/\bwarn\b/.test(kind), 'والتوست خد لون التحذير مش لون النجاح (فيه سطر تحذير جوّاه)', kind);
   const shot = process.env.SHOT_TOAST || '';
   if (shot) { const el = await p.$('.toast'); if (el) await el.screenshot({ path: shot }); }
+
+  // باقي التوستات زي ما هي: نجاح من غير تحذير = أخضر، ورسالة عادية = info
+  const kinds = await p.evaluate(async () => {
+    const grab = async (msg) => { window.alert(msg); await new Promise((r) => setTimeout(r, 120)); const t = [...document.querySelectorAll('.toast')].pop(); return t ? t.className : ''; };
+    const ok1 = await grab('تم حفظ الفاتورة');
+    const info1 = await grab('النسخة الاحتياطية نزلت في مجلد التنزيلات');
+    const warn1 = await grab('تم استيراد 3 حركة <i class="ic" data-ic="warn"></i> 1 حركة تاريخها غلط');
+    return { ok1, info1, warn1 };
+  });
+  ok(/\bok\b/.test(kinds.ok1) && /\binfo\b/.test(kinds.info1) && /\bwarn\b/.test(kinds.warn1), 'النجاح العادي أخضر، والرسالة العادية info، واللي فيها تحذير warn', kinds);
 
   ok(errs.length === 0, 'مافيش أخطاء في الصفحة', errs);
   await b.close();
