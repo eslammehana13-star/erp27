@@ -8,7 +8,7 @@ let fails = 0;
 const ok = (cond, label, extra) => { if (!cond) fails++; console.log((cond ? 'PASS ' : 'FAIL ') + label + (extra !== undefined ? ' :: ' + JSON.stringify(extra) : '')); };
 
 const today = '2026-12-06';
-const plus = (days) => { const d = new Date(Date.UTC(2026, 11, 6)); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+const plus = (days) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10); }; // نسبي للنهاردة: التواريخ المثبّتة كانت بتفشل بعد يوم 06/12
 
 const seed = {
   erp_customers: [
@@ -20,11 +20,11 @@ const seed = {
     { id: 'cF', name: 'بره التجارة', code: 'X99', creditLimit: 100000, payType: 'credit', openingBalance: 0, createdAt: '2025-01-01T00:00:00Z' },
   ],
   erp_sales_orders: [
-    { id: 'oA', customerId: 'cA', total: 95000, date: '2026-08-01', items: [{ productId: 'p1', qty: 5, unitPrice: 1000, status: 'delivered', deliveredAt: '2026-08-01' }] },
-    { id: 'oB', customerId: 'cB', total: 60000, date: '2026-11-25', items: [{ productId: 'p1', qty: 5, unitPrice: 1000, status: 'delivered', deliveredAt: '2026-11-25' }] },
-    { id: 'oC', customerId: 'cC', total: 20000, date: '2026-11-20', items: [{ productId: 'p1', qty: 5, unitPrice: 1000, status: 'delivered', deliveredAt: '2026-11-20' }] },
-    { id: 'oD', customerId: 'cD', total: 70000, date: '2026-11-01', items: [{ productId: 'p1', qty: 5, unitPrice: 1000, status: 'delivered', deliveredAt: '2026-11-01' }] },
-    { id: 'oF', customerId: 'cF', total: 95000, date: '2026-08-10', items: [{ productId: 'p1', qty: 5, unitPrice: 1000, status: 'delivered', deliveredAt: '2026-08-10' }] },
+    { id: 'oA', customerId: 'cA', total: 95000, date: '2026-08-01', items: [{ productId: 'p1', qty: 5, unitPrice: 19000, status: 'delivered', deliveredAt: '2026-08-01' }] },
+    { id: 'oB', customerId: 'cB', total: 60000, date: '2026-11-25', items: [{ productId: 'p1', qty: 5, unitPrice: 12000, status: 'delivered', deliveredAt: '2026-11-25' }] },
+    { id: 'oC', customerId: 'cC', total: 20000, date: '2026-11-20', items: [{ productId: 'p1', qty: 5, unitPrice: 4000, status: 'delivered', deliveredAt: '2026-11-20' }] },
+    { id: 'oD', customerId: 'cD', total: 70000, date: '2026-11-01', items: [{ productId: 'p1', qty: 5, unitPrice: 14000, status: 'delivered', deliveredAt: '2026-11-01' }] },
+    { id: 'oF', customerId: 'cF', total: 95000, date: '2026-08-10', items: [{ productId: 'p1', qty: 5, unitPrice: 19000, status: 'delivered', deliveredAt: '2026-08-10' }] },
   ],
   erp_checks: [
     { id: 'k1', customerId: 'cA', receiptId: 'r1', amount: 25000, checkNumber: '111', dueDate: plus(3), status: 'holding' },
