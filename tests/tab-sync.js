@@ -162,6 +162,32 @@ const today = new Date().toISOString().slice(0, 10);
   const srchAfterBlur = +(await J.evaluate(() => sessionStorage.getItem('__srchReloads') || '0'));
   ok(srchAfterBlur >= 1, 'بعد ما تسيب خانة البحث: الصفحة بتحدّث نفسها', srchAfterBlur);
 
+  // ── 5) بعد حفظ فاتورة (الصفحة بتفضّي البنود): المزامنة لازم تفضل شغالة
+  const K = await b.newPage(); const L = await b.newPage();
+  for (const p of [K, L]) { await p.setViewport({ width: 1500, height: 1000 }); p.on('dialog', async (d) => { await d.accept(); }); }
+  await L.evaluateOnNewDocument(() => { try { sessionStorage.setItem('__savReloads', String((+sessionStorage.getItem('__savReloads') || 0) + 1)); } catch (e) { /* لا شيء */ } });
+  await K.goto(BASE + '/invoices.html', { waitUntil: 'domcontentloaded' }); await sleep(2200);
+  await L.goto(BASE + '/invoices.html', { waitUntil: 'domcontentloaded' }); await sleep(2200);
+  await L.evaluate(() => sessionStorage.setItem('__savReloads', '0'));
+  await L.evaluate(() => {
+    const sel = document.getElementById('s_customer');
+    sel.value = 'c1'; sel.dispatchEvent(new Event('change', { bubbles: true }));
+    document.getElementById('bulkPaste').value = 'P1 3';
+    document.getElementById('btnBulkImport').click();
+  });
+  await sleep(400);
+  await L.evaluate(() => { const btn = document.querySelector('button[type="submit"]'); if (btn) btn.click(); });
+  await sleep(1200);
+  const rowsAfterSave = await L.evaluate(() => document.querySelectorAll('#lineItems .line-item').length);
+  await K.evaluate(async (d) => {
+    const m = await import('/erp-data-layer.js');
+    const o = m.recordSale({ customerId: 'c1', items: [{ productId: 'p1', qty: 13, unitPrice: 100 }], date: d });
+    m.updateOrderItemStatus(o.id, 0, 'delivered', d);
+  }, today);
+  await sleep(4000);
+  const savReloads = +(await L.evaluate(() => sessionStorage.getItem('__savReloads') || '0'));
+  ok(rowsAfterSave === 0 && savReloads >= 1, 'بعد الحفظ (والبنود اتفضّت) المزامنة لسه شغالة', { rowsAfterSave, reloads: savReloads });
+
   await b.close();
   console.log(fail ? `\nFAILURES: ${fail}` : '\nALL PASS');
   process.exit(fail ? 1 : 0);

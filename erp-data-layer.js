@@ -5066,7 +5066,9 @@ export function installTabSync() {
     return out;
   };
   const snap = () => {
-    document.querySelectorAll('input,select,textarea').forEach((el) => { if (!base.has(el)) base.set(el, val(el)); });
+    // اللقطة بتتحدّث للخانات اللي المستخدم لسه ما لمسهاش (عشان اللي الصفحة بتعبّيه لوحدها، زي قايمة العملاء)
+    // وبتتجمّد أول ما يلمسها، فكتابته هي اللي بتحجب التحديث.
+    document.querySelectorAll('input,select,textarea').forEach((el) => { if (!touched.has(el)) base.set(el, val(el)); });
     if (!interacted || rowBase === null) rowBase = rowSig();   // اللقطة بتتجمّد أول ما المستخدم يعمل أي حاجة
   };
   const mark = (e) => {
@@ -5075,7 +5077,9 @@ export function installTabSync() {
     if (el && el.tagName && /^(input|select|textarea)$/i.test(el.tagName)) touched.add(el);
   };
   const dirty = () => {
-    if (rowBase !== null && rowSig() !== rowBase) return true;   // سطور اتضافت أو اتغيّرت بالكود
+    // سطور اتضافت أو اتغيّرت بالكود — بشرط يكون فيه سطور أصلاً:
+    // بعد الحفظ الصفحة بتفضّي البنود، وفورم فاضي مفيش فيه حاجة تتضيّع.
+    if (rowBase !== null && document.querySelectorAll('#lineItems .line-item').length && rowSig() !== rowBase) return true;
     const els = document.querySelectorAll('input,select,textarea');
     for (let i = 0; i < els.length; i++) {
       const el = els[i];
