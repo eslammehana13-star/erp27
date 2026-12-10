@@ -630,7 +630,8 @@ function buildItemsPanelHtml(order) {
             </label>
             <label class="inv-menu-f" title="سعر القطعة في المرتجع — افتراضي من القايمة الحالية أو آخر سعر بيع، وتقدر تعدّله قبل التسجيل">سعر المرتجع
               <input type="text" inputmode="decimal" class="item-return-price" value="${retPrice.toLocaleString('en-US')}" data-price-source="${retDef.source}">
-            </label>` : `<div class="inv-menu-f hint" title="المرتجع بيتسجل على السطر بعد تسليمه، لأن المبيعات ما بتتحسبش غير بعد التسليم">المرتجع متاح بعد تسليم السطر</div>`}
+            </label>
+            <div class="inv-menu-f hint item-sold-price">سعر البيع في السطر: ${(Number(it.unitPrice) || 0).toLocaleString('en-US')}</div>` : `<div class="inv-menu-f hint" title="المرتجع بيتسجل على السطر بعد تسليمه، لأن المبيعات ما بتتحسبش غير بعد التسليم">المرتجع متاح بعد تسليم السطر</div>`}
             <label class="inv-menu-f" title="الكمية اللي هتفضل محجوزة على الساب. الباقي بيتأجل">محجوز على الساب
               <input type="number" class="split-keep" data-qty="${it.qty}" value="${keepDefault(it, atpAv)}" min="0" max="${it.qty}">
             </label>
