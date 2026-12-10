@@ -507,7 +507,17 @@ function computeBalances(ids, cutoff) {
     if (creditOk) a.receipts += r.amount; // نزل ولسه ما ارتدّش (قبل تاريخ الارتداد)
     else if (debitOk) a.receipts -= r.amount; // كان داخل في الرصيد الافتتاحي وارتد بعده
   });
-  validReturns().forEach((r) => { const c = cMap.get(r.customerId); if (!c || !afterOpen(c, r.date) || !inCut(r.date)) return; acc.get(c.id).returns += r.totalValue; });
+  // نفس شرط getSalesLines بالظبط: المرتجع بيتحسب للصنف اللي اتسلّم فعلاً في نفس الفاتورة بس،
+  // عشان الرصيد ما يخصمش مرتجع على مبيعات عمرها ما دخلت الرصيد.
+  const deliveredIn = new Map();
+  orders.forEach((o) => deliveredIn.set(o.id, new Set(o.items.filter((it) => it.status === 'delivered').map((it) => it.productId))));
+  validReturns().forEach((r) => {
+    const c = cMap.get(r.customerId); if (!c || !afterOpen(c, r.date) || !inCut(r.date)) return;
+    const dels = deliveredIn.get(r.orderId);
+    if (!dels || !dels.size) return;
+    const value = r.items.filter((ri) => dels.has(ri.productId)).reduce((s, ri) => s + (Number(ri.qty) || 0) * (Number(ri.unitPrice) || 0), 0);
+    if (value) acc.get(c.id).returns += value;
+  });
   getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).forEach((x) => { const c = cMap.get(x.customerId); if (!c || !afterOpen(c, x.date, x) || !inCut(x.date)) return; acc.get(c.id).adj += x.amount; });
   const out = new Map();
   customers.forEach((c) => { const a = acc.get(c.id); out.set(c.id, openingAmountOf(c) + a.sales - a.receipts - a.returns + a.adj); });
@@ -1857,8 +1867,25 @@ function updateOrderItems(orderId, newItems, { discountRate: requestedRate } = {
 
   // حافظ على حالة كل صنف وسعر اللستة الأصلي لو نفس المنتج لسه موجود
   const products = getAll(STORAGE_KEYS.PRODUCTS);
-  const itemsWithStatus = newItems.map((it) => {
-    const prev = order.items.find((p) => p.productId === it.productId);
+  // هوية السطر: رقم السطر اللي جاي من الشاشة (idx)، وبعده نفس المنتج بنفس السعر، وبعده نفس المنتج.
+  // نفس المنتج ممكن يبقى على أكتر من سطر بسعرين مختلفين، فالمطابقة بالمنتج لوحده كانت بتخلي
+  // السطر التاني ياخد حالة وتاريخ تسليم السطر الأول (رصيد ومبيعات من العدم).
+  const claimed = new Set();
+  const takePrev = (it) => {
+    const idx = Number(it && it.idx);
+    if (Number.isInteger(idx) && idx >= 0 && idx < order.items.length && !claimed.has(idx) && order.items[idx].productId === it.productId) {
+      claimed.add(idx);
+      return order.items[idx];
+    }
+    let j = order.items.findIndex((p, k) => !claimed.has(k) && p.productId === it.productId && Number(p.unitPrice) === Number(it.unitPrice));
+    if (j === -1) j = order.items.findIndex((p, k) => !claimed.has(k) && p.productId === it.productId);
+    if (j === -1) return null;
+    claimed.add(j);
+    return order.items[j];
+  };
+  const itemsWithStatus = newItems.map((raw) => {
+    const prev = takePrev(raw);
+    const { idx: _lineIdx, ...it } = raw;   // رقم السطر للشاشة بس، مش جزء من البيانات المحفوظة
     const product = products.find((p) => p.id === it.productId);
     const status = prev?.status || 'confirmed'; // الصنف الجديد Confirmed تلقائياً
     return {
@@ -2001,28 +2028,50 @@ function recordReturn({ orderId, items, date = new Date().toISOString() }) {
 
   const factor = 1 - (order.discountRate || 0) / 100; // المرتجع بنفس صافي الفاتورة بعد الخصم
   const prevReturns = getAll(STORAGE_KEYS.RETURNS).filter((r) => r.orderId === orderId);
-  // الكمية المطلوبة بتتجمّع بنفس الصنف قبل المقارنة: نفس الصنف ممكن يكون على أكتر من سطر
-  // في الفاتورة (بسعرين)، فلازم يتقارن مجموع اللي بيرجع مرة واحدة بالمتاح، مش كل سطر لوحده.
-  const asked = new Map();
-  items.forEach((it) => {
-    const id = it.productId;
-    asked.set(id, (asked.get(id) || 0) + (Number(it.qty) || 0));
-  });
-  // سعر القطعة في المرتجع: اللي المستخدم كتبه في الشاشة هو النهائي زي ما هو،
-  // ولو ما كتبش: سعر القايمة الحالي (أو آخر سعر بيع) × معامل خصم الفاتورة — نفس معامل اليوم.
-  const typedPrice = (productId) => {
-    const typed = items
-      .filter((it) => it.productId === productId && it.unitPrice !== undefined && it.unitPrice !== null && it.unitPrice !== '')
-      .map((it) => Number(it.unitPrice))
-      .filter((n) => isFinite(n) && n >= 0);
-    return typed.length ? typed[typed.length - 1] : null;
+  const pName = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p.sku || p.name]));
+  // السطر المقصود: الشاشة بتبعت رقم السطر (idx). المرتجع على سطر لسه مش متسلّم مرفوض،
+  // لأن المبيعات نفسها مش محسوبة عليه — كان بيعمل رصيد بالسالب ومخزون بالسالب.
+  const lineOf = (it) => {
+    const idx = Number(it && it.idx);
+    if (Number.isInteger(idx) && idx >= 0 && idx < order.items.length && order.items[idx].productId === it.productId) return order.items[idx];
+    return null;
   };
-  const itemsWithPrice = [...asked.entries()].map(([productId, qty]) => {
-    const sold = order.items.filter((oi) => oi.productId === productId).reduce((s, oi) => s + oi.qty, 0);
-    const done = prevReturns.flatMap((r) => r.items).filter((ri) => ri.productId === productId).reduce((s, ri) => s + ri.qty, 0);
+  (items || []).forEach((it) => {
+    const line = lineOf(it);
+    const name = pName.get(it && it.productId) || 'الصنف';
+    if (line) {
+      if (line.status !== 'delivered') throw new Error(`مينفعش مرتجع على ${name} قبل ما السطر يتسلّم — سجّل التسليم الأول`);
+      return;
+    }
+    if (!order.items.some((oi) => oi.productId === it.productId && oi.status === 'delivered')) {
+      throw new Error(`مينفعش مرتجع على ${name} قبل ما يتسلّم — سجّل التسليم الأول`);
+    }
+  });
+  // التجميع بنفس الصنف وبنفس السعر: نفس الصنف ممكن يكون على سطرين بسعرين، فلو اتجمّع بالصنف
+  // لوحده كان سعر آخر سطر هو اللي بيتطبّق على الكمية كلها.
+  const asked = new Map(); // productId|سعر -> { productId, qty, unitPrice }
+  items.forEach((it) => {
+    const raw = it.unitPrice === undefined || it.unitPrice === null || it.unitPrice === '' ? null : Number(it.unitPrice);
+    const price = raw !== null && isFinite(raw) && raw >= 0 ? raw : null;
+    const key = `${it.productId}|${price === null ? '' : price}`;
+    const cur = asked.get(key);
+    if (cur) cur.qty += Number(it.qty) || 0;
+    else asked.set(key, { productId: it.productId, qty: Number(it.qty) || 0, unitPrice: price });
+  });
+  // المقارنة بالمتاح لسه بالصنف ككل: المتاح = مجموع الكميات المسلَّمة − اللي رجع قبل كده.
+  const soldBy = new Map(), doneBy = new Map();
+  order.items.forEach((oi) => { if (oi.status === 'delivered') soldBy.set(oi.productId, (soldBy.get(oi.productId) || 0) + oi.qty); });
+  prevReturns.forEach((r) => r.items.forEach((ri) => doneBy.set(ri.productId, (doneBy.get(ri.productId) || 0) + ri.qty)));
+  const askedBy = new Map();
+  asked.forEach((v) => askedBy.set(v.productId, (askedBy.get(v.productId) || 0) + v.qty));
+  askedBy.forEach((qty, productId) => {
+    const sold = soldBy.get(productId) || 0, done = doneBy.get(productId) || 0;
     if (qty > sold - done) throw new Error(`الكمية المرتجعة (${qty}) أكبر من المتاح للإرجاع (${sold - done})`);
-    const manual = typedPrice(productId);
-    if (manual !== null) return { productId, qty, unitPrice: manual, priceSource: 'manual' };
+  });
+  const itemsWithPrice = [...asked.values()].map(({ productId, qty, unitPrice }) => {
+    // سعر القطعة في المرتجع: اللي المستخدم كتبه في الشاشة هو النهائي زي ما هو،
+    // ولو ما كتبش: سعر القايمة الحالي (أو آخر سعر بيع) × معامل خصم الفاتورة — نفس معامل اليوم.
+    if (unitPrice !== null) return { productId, qty, unitPrice, priceSource: 'manual' };
     const def = getReturnDefaultPrice({ orderId, productId });
     return { productId, qty, unitPrice: Math.round(def.price * factor * 100) / 100, priceSource: def.source };
   });

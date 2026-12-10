@@ -625,18 +625,18 @@ function buildItemsPanelHtml(order) {
             <label class="inv-menu-f">تاريخ التسليم
               <input type="date" class="item-delivered-at" data-idx="${idx}" value="${it.deliveredAt ? localDay(it.deliveredAt) : ''}">
             </label>
-            <label class="inv-menu-f">كمية مرتجع
+            ${status === 'delivered' ? `<label class="inv-menu-f">كمية مرتجع
               <input type="number" class="item-return-qty" value="0" min="0" max="${it.qty}">
             </label>
             <label class="inv-menu-f" title="سعر القطعة في المرتجع — افتراضي من القايمة الحالية أو آخر سعر بيع، وتقدر تعدّله قبل التسجيل">سعر المرتجع
               <input type="text" inputmode="decimal" class="item-return-price" value="${retPrice.toLocaleString('en-US')}" data-price-source="${retDef.source}">
-            </label>
+            </label>` : `<div class="inv-menu-f hint" title="المرتجع بيتسجل على السطر بعد تسليمه، لأن المبيعات ما بتتحسبش غير بعد التسليم">المرتجع متاح بعد تسليم السطر</div>`}
             <label class="inv-menu-f" title="الكمية اللي هتفضل محجوزة على الساب. الباقي بيتأجل">محجوز على الساب
               <input type="number" class="split-keep" data-qty="${it.qty}" value="${keepDefault(it, atpAv)}" min="0" max="${it.qty}">
             </label>
             <div class="inv-menu-actions">
-              <button type="button" class="secondary" data-dup-item="${it.productId}">تكرار</button>
-              <button type="button" class="danger" data-remove-item="${order.id}" data-remove-product="${it.productId}">حذف</button>
+              <button type="button" class="secondary" data-dup-item="${it.productId}" data-dup-idx="${idx}">تكرار</button>
+              <button type="button" class="danger" data-remove-item="${order.id}" data-remove-product="${it.productId}" data-remove-idx="${idx}">حذف</button>
             </div>
           </div>
         </div>
@@ -781,6 +781,9 @@ function refreshItemsAvail(orderId) {
 function readCurrentItems(orderId) {
   const rows = document.querySelectorAll(`#itemsBody-${orderId} .inv-row[data-product-id], #itemsBody-${orderId} tr[data-product-id]`);
   return Array.from(rows).map(row => ({
+    // رقم السطر (idx) بيمشي مع الصنف عشان السطر يفضل هو هو لما نرجع نحفظ —
+    // نفس الصنف ممكن يكون على سطرين بسعرين، والمطابقة بالمنتج لوحده كانت بتخلط بينهم.
+    idx: row.dataset.idx === undefined || row.dataset.idx === '' ? undefined : Number(row.dataset.idx),
     productId: row.dataset.productId,
     qty: Number(row.querySelector('.edit-item-qty').value) || 0,
     unitPrice: Number(String(row.querySelector('.edit-item-price').value || '').replace(/,/g, '')) || 0,
@@ -974,7 +977,8 @@ function attachItemsPanelListeners(orderId) {
   body.querySelectorAll('[data-inv-paste]').forEach((btn) => btn.addEventListener('click', () => pasteSheetIntoOrder(orderId)));
   body.querySelectorAll('[data-dup-item]').forEach((btn) => btn.addEventListener('click', () => {
     const items = readCurrentItems(orderId);
-    const src = items.find((x) => x.productId === btn.dataset.dupItem);
+    const wantIdx = Number(btn.dataset.dupIdx);
+    const src = Number.isInteger(wantIdx) ? items.find((x) => x.idx === wantIdx) : items.find((x) => x.productId === btn.dataset.dupItem);
     if (!src) return;
     src.qty = Number(src.qty) + Number(src.qty || 0);
     const dv = document.getElementById(`editDisc-${orderId}`).value;
@@ -1030,7 +1034,7 @@ function attachItemsPanelListeners(orderId) {
     const productId = document.getElementById(`addItemSel-${orderId}`).value;
     const qty = Number(document.getElementById(`addItemQty-${orderId}`).value) || 1;
     const unitPrice = Number(document.getElementById(`addItemPrice-${orderId}`).value) || 0;
-    const existing = items.find(it => it.productId === productId);
+    const existing = items.find(it => it.productId === productId && Number(it.unitPrice) === Number(unitPrice));
     if (existing) { existing.qty += qty; } else { items.push({ productId, qty, unitPrice }); }
     if (!confirmAtp(items, orderId)) return;
     const dv = document.getElementById(`editDisc-${orderId}`).value;
@@ -1039,7 +1043,10 @@ function attachItemsPanelListeners(orderId) {
     openItemsModal(orderId);
   }));
   body.querySelectorAll('[data-remove-item]').forEach(btn => btn.addEventListener('click', () => {
-    const items = readCurrentItems(orderId).filter(it => it.productId !== btn.dataset.removeProduct);
+    const rmIdx = Number(btn.dataset.removeIdx);
+    const items = Number.isInteger(rmIdx)
+      ? readCurrentItems(orderId).filter(it => !(it.idx === rmIdx && it.productId === btn.dataset.removeProduct))
+      : readCurrentItems(orderId).filter(it => it.productId !== btn.dataset.removeProduct);
     if (items.length === 0) { alert('لازم يفضل صنف واحد على الأقل — استخدم "إلغاء الطلبية" لو عايز تلغيها بالكامل'); return; }
     const dv = document.getElementById(`editDisc-${orderId}`).value;
     try { updateOrderItems(orderId, items, { discountRate: dv === '' ? null : Number(dv) }); } catch (err) { alert(' ' + err.message); return; }
@@ -1065,7 +1072,9 @@ function attachItemsPanelListeners(orderId) {
     const rows = document.querySelectorAll(`#itemsBody-${orderId} .inv-row[data-product-id], #itemsBody-${orderId} tr[data-product-id]`);
     const items = Array.from(rows)
       .map(row => {
-        const it = { productId: row.dataset.productId, qty: Number(row.querySelector('.item-return-qty').value) || 0 };
+        const rq = row.querySelector('.item-return-qty');
+        if (!rq) return { productId: row.dataset.productId, qty: 0 };   // سطر مش متسلّم: مفيش خانة مرتجع أصلاً
+        const it = { productId: row.dataset.productId, qty: Number(rq.value) || 0, idx: Number(row.dataset.idx) };
         const priceEl = row.querySelector('.item-return-price');
         const raw = priceEl ? fixDigits(String(priceEl.value).replace(/,/g, '')).trim() : '';   // أرقام عربية/فارسية تتحوّل زي باقي الصفحة
         if (raw !== '' && isFinite(Number(raw)) && Number(raw) >= 0) it.unitPrice = Number(raw);   // السعر اللي في الشاشة هو اللي يتسجل
