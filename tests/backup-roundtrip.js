@@ -98,7 +98,8 @@ const METRICS = async (p, base) => {
   await p.click('#btnDownload');
   let file = null;
   for (let i = 0; i < 40; i++) {
-    const f = fs.readdirSync(DL).filter((x) => /^erp-backup.*\.json$/.test(x) && x.indexOf('preupdate') >= 0);
+    // الاسم الحالي: erp-backup-YYYY-MM-DD.json (مفيش «preupdate» في أي اسم بيتولّد دلوقتي)
+    const f = fs.readdirSync(DL).filter((x) => /^erp-backup(-\d{4}-\d{2}-\d{2})?\.json$/.test(x));
     if (f.length) { file = DL + '/' + f[0]; break; }
     await sleep(250);
   }
