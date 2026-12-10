@@ -27,6 +27,7 @@
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
 </style>
 <link rel="stylesheet" href="theme.css?v=r3">
+<link rel="stylesheet" href="dash.css?v=r3">
 
 <script src="theme.js?v=r3"></script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -38,17 +39,63 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
-<body>
+<body class="dash">
 <nav></nav>
+<div class="dash-shell">
 
-<div class="card" id="todayCard">
-  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s6-5.5 6-10a6 6 0 1 0-12 0c0 4.5 6 10 6 10z"/><circle cx="12" cy="10" r="2.2"/></svg> النهاردة — ٣ حاجات بس</h2>
-  <div id="todayList" class="muted">بيتحسب…</div>
+<header class="dash-top">
+  <div>
+    <h1>نظرة عامة</h1>
+    <p class="dash-sub">أرقام الشهر، المطلوب النهاردة، وأهم التنبيهات — كلها من بياناتك المحفوظة على الجهاز</p>
+  </div>
+  <div class="dash-top-tools">
+    <label class="dash-field"><span>الشهر</span><input type="month" id="f_month"></label>
+    <button type="button" id="btnReport"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> تقرير الشهر</button>
+    <div class="dash-user"><span class="av">إ</span><div><b>إسلام مهنا</b><small>مدير مبيعات · الغربية</small></div></div>
+  </div>
+</header>
+
+<section class="dash-hero" id="myNumbersCard">
+  <div class="dash-hero-head">
+    <div>
+      <span class="dash-eyebrow">أرقامي</span>
+      <h2>ملخص الشهر المختار</h2>
+    </div>
+    <button type="button" id="btnBaseline" class="dash-ghost-btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> إدخال مبيعات شهر قديم</button>
+  </div>
+  <div class="kpis" id="myNumTiles"></div>
+  <div id="baselineBox" style="display:none;">
+    <div class="row">
+      <span class="muted">الشهر</span><input type="month" id="bl_month">
+      <span class="muted">مبيعات الشهر (صافي)</span><input type="number" id="bl_value" min="0" step="0.01" style="max-width:180px;">
+      <button type="button" id="btnBlSave"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11l3.5 3.5V19.5H5z"/><path d="M8 4.5v5h7v-5"/><path d="M8 19.5v-5h8v5"/></svg> حفظ</button>
+    </div>
+    <p class="muted" style="margin:0;">بيتستخدم للمقارنة بس لما مفيش تاريخ في البرنامج للشهر ده.</p>
+  </div>
+</section>
+
+<div class="dash-grid">
+  <section class="dash-card col-4" id="todayCard">
+    <div class="dash-card-head"><h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s6-5.5 6-10a6 6 0 1 0-12 0c0 4.5 6 10 6 10z"/><circle cx="12" cy="10" r="2.2"/></svg> النهاردة — ٣ حاجات بس</h2></div>
+    <div id="todayList" class="muted">بيتحسب…</div>
+  </section>
+  <section class="dash-card col-8" id="trendCard">
+    <div class="dash-card-head">
+      <div>
+        <h2>مبيعات آخر ٦ شهور</h2>
+        <p class="dash-note">صافي بعد خصم التاجر ÷ قيمة الضريبة، نفس رقم كارت «أرقامي»</p>
+      </div>
+      <span class="dash-legend"><i class="dot-purple"></i> مبيعات الشهر (صافي)</span>
+    </div>
+    <div class="dash-chart-stats" id="trendStats"></div>
+    <div class="dash-chart-wrap"><canvas id="trendChart" data-h="196"></canvas></div>
+  </section>
 </div>
 
-<div class="card" id="alertsCard">
-  <div class="row" style="justify-content:space-between;margin:0 0 8px;">
-    <h2 style="margin:0;">⏰ تنبيهات محتاجة تصرّف</h2>
+<div class="dash-grid">
+  <section class="dash-card col-12" id="alertsCard">
+<div class="row" style="justify-content:space-between;margin:0 0 8px;">
+    <h2 style="margin:0;"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 9.5a5.5 5.5 0 0 1 11 0c0 4 1.5 5.5 1.5 5.5H5s1.5-1.5 1.5-5.5z"/><path d="M10.2 18.5a2 2 0 0 0 3.6 0"/></svg> تنبيهات محتاجة تصرّف</h2>
     <label class="muted" style="display:flex;gap:6px;align-items:center;font-weight:700;cursor:pointer;"><input type="checkbox" id="al_trade" checked> التجارة بس</label>
   </div>
   <div class="row" style="margin:0 0 6px;align-items:flex-end;">
@@ -63,47 +110,48 @@
   <div id="al_preview" class="muted" style="margin:0 0 8px;"></div>
   <div id="al_summary"></div>
   <div id="al_body"></div>
+  </section>
 </div>
 
-<div class="card">
-  <div class="row" style="margin:0;justify-content:space-between;">
-    <h1 style="margin:0;border:none;">أهلاً، إسلام مهنا <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 12V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M14 12V7.5a1.5 1.5 0 0 1 3 0V15a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5v-3.5"/></svg></h1>
-    <div class="row" style="margin:0;">
-      <span class="muted">الشهر</span><input type="month" id="f_month">
-      <button type="button" id="btnReport"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> تقرير الشهر</button>
+<div class="dash-grid">
+  <section class="dash-card col-5" id="divCard">
+    <div class="dash-card-head">
+      <div>
+        <h2>توزيع المبيعات حسب الفئة</h2>
+        <p class="dash-note">صافي ÷ قيمة الضريبة، المسلَّم في الشهر المختار</p>
+      </div>
     </div>
-  </div>
-</div>
-
-<div class="card" id="myNumbersCard">
-  <div class="row" style="justify-content:space-between;margin:0 0 8px;">
-    <h2 style="margin:0;"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V13M9 20V9M14 20V15M19 20V6"/><path d="M3 20h18"/></svg> أرقامي</h2>
-    <button type="button" id="btnBaseline"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> إدخال مبيعات شهر قديم</button>
-  </div>
-  <div class="kpis" id="myNumTiles" style="margin-bottom:0;"></div>
-  <div id="baselineBox" style="display:none;margin-top:10px;">
-    <div class="row">
-      <span class="muted">الشهر</span><input type="month" id="bl_month">
-      <span class="muted">مبيعات الشهر (صافي)</span><input type="number" id="bl_value" min="0" step="0.01" style="max-width:180px;">
-      <button type="button" id="btnBlSave"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11l3.5 3.5V19.5H5z"/><path d="M8 4.5v5h7v-5"/><path d="M8 19.5v-5h8v5"/></svg> حفظ</button>
+    <table><tbody id="divBody"></tbody></table>
+  </section>
+  <section class="dash-card col-7" id="topCard">
+    <div class="dash-card-head">
+      <div>
+        <h2>أكبر 5 تجار</h2>
+        <p class="dash-note">مبيعات الشهر والـ Slab الشغال عليه</p>
+      </div>
     </div>
-    <p class="muted" style="margin:0;">بيتستخدم للمقارنة بس لما مفيش تاريخ في البرنامج للشهر ده.</p>
-  </div>
+    <table><thead><tr><th>التاجر</th><th>مبيعات الشهر</th><th>الـ Slab الشغال عليه</th><th>النسبة</th></tr></thead><tbody id="topBody"></tbody></table>
+  </section>
 </div>
 
-<details class="card" id="allTodayCard">
-  <summary style="cursor:pointer;font-weight:700;font-size:16px;"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5H6v15.5h12V5h-2.5"/><path d="M8.5 4.5h7V7h-7z"/><path d="M9 11.5h6M9 15h6"/></svg> كل المطلوب النهارده (بالتفصيل)</summary>
-  <div class="today-tiles" id="tiles"></div>
-  <div class="today-panel" id="tilePanel"></div>
-</details>
+<div class="dash-grid">
+  <section class="dash-card col-12" id="atpCard">
+    <div class="dash-card-head">
+      <div>
+        <h2>أصناف ATP الحرجة</h2>
+        <p class="dash-note">المتاح الفعلي بعد الحجوزات، مقابل الساب والجاي</p>
+      </div>
+      <a href="inventory.html" class="dash-link">صفحة المخزون</a>
+    </div>
 
-<div class="two">
-  <div class="card"><h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z"/><path d="M4 7.5 12 11.5l8-4"/><path d="M12 11.5v9"/></svg> توزيع المبيعات حسب الفئة</h2><p class="muted">صافي ÷ قيمة الضريبة، المسلَّم في الشهر المختار.</p><table><tbody id="divBody"></tbody></table></div>
-  <div class="card"><h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0z"/><path d="M8 5.5H5.5V7a3 3 0 0 0 3 3"/><path d="M16 5.5h2.5V7a3 3 0 0 1-3 3"/><path d="M12 12v4"/><path d="M8.5 20h7"/><path d="M10 16.5h4l.5 3.5h-5z"/></svg> أكبر 5 تجار</h2><table><thead><tr><th>التاجر</th><th>مبيعات الشهر</th><th>الـ Slab الشغال عليه</th><th>النسبة</th></tr></thead><tbody id="topBody"></tbody></table></div>
+  <div id="atpAge"></div>
+  <table><thead><tr><th>الصنف</th><th>المتاح الفعلي</th><th>الساب</th><th>الجاي</th><th>الحالة</th></tr></thead><tbody id="atpBody"></tbody></table>
+  </section>
 </div>
 
-<div class="card" id="soCard">
-  <div class="row" style="justify-content:space-between;margin-bottom:4px;">
+<div class="dash-grid">
+  <section class="dash-card col-12" id="soCard">
+<div class="row" style="justify-content:space-between;margin-bottom:4px;">
     <h2 style="margin:0;"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M8 8l4-4 4 4"/><path d="M4 15v5h16v-5"/></svg> سيل أوت: كل تاجر باع كام، وكل صنف كام</h2>
     <a href="sellout.html" class="muted" style="font-weight:700;">فتح صفحة سيل أوت الكاملة (يومي وعمليات) <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6"/><path d="M9 6h9v9"/></svg></a>
   </div>
@@ -117,14 +165,18 @@
   <div class="kpis" id="so_kpis"></div>
   <table><thead><tr><th>التاجر</th><th>البروموتر</th><th>قطع سيل أوت</th><th>قيمة تقديرية</th><th>سيل إن (مسلَّم)</th></tr></thead><tbody id="so_body"></tbody></table>
   <div id="so_detail" style="margin-top:12px;"></div>
+  </section>
 </div>
 
-<div class="card">
-  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17a5 5 0 0 1 10 0"/><path d="M4.5 17h15v2.5h-15z"/><path d="M12 5v2.5"/><path d="M5.5 8 7 9.5M18.5 8 17 9.5"/></svg> أصناف ATP الحرجة</h2>
-  <div id="atpAge"></div>
-  <table><thead><tr><th>الصنف</th><th>المتاح الفعلي</th><th>الساب</th><th>الجاي</th><th>الحالة</th></tr></thead><tbody id="atpBody"></tbody></table>
+<div class="dash-grid">
+  <details class="dash-card col-12" id="allTodayCard">
+  <summary style="cursor:pointer;font-weight:700;font-size:16px;"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5H6v15.5h12V5h-2.5"/><path d="M8.5 4.5h7V7h-7z"/><path d="M9 11.5h6M9 15h6"/></svg> كل المطلوب النهارده (بالتفصيل)</summary>
+  <div class="today-tiles" id="tiles"></div>
+  <div class="today-panel" id="tilePanel"></div>
+</details>
 </div>
 
+</div>
 <script type="module">
 import { esc, initStorage, downloadBackup } from './erp-data-layer.js?v=r2';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r2';
@@ -329,7 +381,8 @@ box.className = '';
 box.innerHTML = items.slice(0, 3).map((x) => `<a href="${x.href}" style="display:flex;gap:10px;align-items:center;text-decoration:none;color:inherit;border-bottom:1px solid var(--border);padding:9px 0;">
   <span style="font-size:20px;">${x.icon}</span>
   <span style="flex:1;"><b style="font-size:15px;">${esc(x.title)}</b><br><span class="muted">${esc(x.sub)}</span></span>
-  <span class="muted">›</span></a>`).join('');
+  <span class="row-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6 8.5 12l6 6"/></svg></span></a>`).join('');
 </script>
+<script type="module" src="dash-index.js?v=r3"></script>
 </body>
 </html>

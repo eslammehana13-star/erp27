@@ -546,3 +546,21 @@ body>nav>.nav-install{
 body>nav>.nav-install:hover{background:rgba(226,0,21,.1);transform:none}
 body>nav>.nav-install:disabled{opacity:.6}
 body>nav>.nav-install .nav-icon svg{width:17px;height:17px;display:block}
+
+/* اختيار العملاء في كشف الحساب: شبكة أوسع بدل سطور مضغوطة */
+.pick{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+  gap:8px 14px;
+  padding:12px 14px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:var(--surface-alt);
+  max-height:280px;
+  overflow:auto;
+  font-size:13.5px;
+  line-height:1.6;
+}
+.pick label{display:flex;align-items:center;gap:7px;padding:5px 6px;border-radius:8px;cursor:pointer;margin:0}
+.pick label:hover{background:rgba(0,0,0,.035)}
+.pick input{accent-color:var(--accent);margin:0;flex:0 0 auto}

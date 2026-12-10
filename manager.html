@@ -33,6 +33,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:22px;b
 @media print{#presentSection .grid{grid-template-columns:repeat(4,1fr)}#presentSection .half{grid-template-columns:1fr 1fr}}
 </style>
 <link rel="stylesheet" href="theme.css?v=r3">
+<link rel="stylesheet" href="dash.css?v=r3">
 <script src="theme.js?v=r3"></script><link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#E20015">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -41,14 +42,42 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:22px;b
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-</head><body>
+</head><body class="dash">
 <nav></nav>
+<div class="dash-shell">
+<header class="dash-top">
+  <div>
+    <h1>لوحة المدير</h1>
+    <p class="dash-sub">المسلَّم بتاريخ التسليم، صافي بعد خصم التاجر ÷<span id="vt" data-net-div></span> · المقارنة YTD عادلة (نفس المدى في السنة اللي فاتت) · الأوردرات التاريخية بتاريخ الطلب فأرقام السنة اللي فاتت تقريبية</p>
+  </div>
+  <div class="dash-top-tools">
+    <div class="dash-user"><span class="av">إ</span><div><b>إسلام مهنا</b><small>مدير مبيعات · الغربية</small></div></div>
+  </div>
+</header>
 <div data-tabbed>
 <section data-tab="الملخص التنفيذي">
 
-<h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18l5-5 3.5 3 7-8"/><path d="M15 8h4.5v4.5"/></svg> لوحة المدير</h1>
-<p class="muted">المسلَّم بتاريخ التسليم، صافي بعد خصم التاجر ÷<span id="vt" data-net-div></span>. المقارنة YTD عادلة (نفس المدى في السنة اللي فاتت). الأوردرات التاريخية بتاريخ الطلب فأرقام السنة اللي فاتت تقريبية.</p>
-<div class="card"><div class="row"><select id="yr"></select><span class="muted">قارن بـ</span><select id="cy"></select><span class="muted">ضريبة %</span><input type="number" id="vat" value="14" data-vat-default min="0" readonly title="ثابتة 14% (قاعدة الأرقام في erp27)" style="width:70px"></div></div>
+<div class="dash-card" id="mgrFilters">
+  <div class="row" style="margin:0;gap:10px;align-items:center;">
+    <label class="dash-field"><span>السنة</span><select id="yr"></select></label>
+    <label class="dash-field"><span>قارن بـ</span><select id="cy"></select></label>
+    <label class="dash-field"><span>ضريبة %</span><input type="number" id="vat" value="14" data-vat-default min="0" readonly title="ثابتة 14% (قاعدة الأرقام في erp27)" style="width:58px"></label>
+  </div>
+</div>
+
+<div class="dash-grid">
+  <section class="dash-card col-12" id="mgrTrendCard">
+    <div class="dash-card-head">
+      <div>
+        <h2>اتجاه المبيعات الشهرية</h2>
+        <p class="dash-note">صافي بعد خصم التاجر ÷ قيمة الضريبة، بتاريخ التسليم — نفس أساس أرقام الصفحة</p>
+      </div>
+      <span class="dash-legend"><i class="dot-purple"></i> مبيعات الشهر (صافي)</span>
+    </div>
+    <div class="dash-chart-wrap"><canvas id="mgrTrend" data-h="190"></canvas></div>
+  </section>
+</div>
+
 <div class="card" id="s1"></div><div class="card" id="s2"></div><div class="card" id="s3"></div><div class="card" id="s4"></div><div class="card" id="s5"></div><div class="card" id="s6"></div>
 
 </section>
@@ -241,6 +270,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:22px;b
 
 </section>
 </div>
+</div>
 <script type="module">
 import { esc, initStorage, getFactRows, getDealerTargetsOverview, getMonthlyScorecard, getSupplyAnalysis, getSelloutAnalysis, getDealerSellThrough } from './erp-data-layer.js?v=r2';
 import { VAT_PCT } from './erp-constants.js?v=r2';
@@ -275,7 +305,7 @@ function rfm(){const t0=new Date(today).getTime(),dAgo=d=>(t0-new Date(d).getTim
  const tf=tert(rows.map(r=>r.f)),tm=tert(rows.map(r=>r.m));rows.forEach(r=>{r.R=r.rec<=30?3:r.rec<=60?2:1;r.F=tf(r.f);r.M=tm(r.m);r.drop=r.p90>0&&r.r90<r.p90*.75;
   r.seg=r.R===1&&r.M>=2?' في خطر':r.R===1?' نايم':r.R===3&&r.M===3?' نجم':r.drop?' بيقل':r.F===1?' قليل التكرار':' مستقر';});
  const o={'<i class="ic" data-ic="warn"></i> في خطر':0,'<i class="ic" data-ic="trenddown"></i> بيقل':1,'<i class="ic" data-ic="sleep"></i> نايم':2,'<i class="ic" data-ic="refresh"></i> قليل التكرار':3,'<i class="ic" data-ic="check"></i> مستقر':4,'<i class="ic" data-ic="star"></i> نجم':5};rows.sort((a,b)=>o[a.seg]-o[b.seg]||b.m-a.m);
- const cnt=k=>rows.filter(r=>r.seg===k).length;
+ const cnt=k=>rows.filter(r=>r.seg===String(k).replace(/<[^>]*>/g,'')).length;
  $('s3').innerHTML=`<h2>3) <i class="ic" data-ic="steth"></i> صحة التاجر (RFM — آخر 12 شهر)</h2><div class="kpis">${['<i class="ic" data-ic="star"></i> نجم','<i class="ic" data-ic="check"></i> مستقر','<i class="ic" data-ic="refresh"></i> قليل التكرار','<i class="ic" data-ic="trenddown"></i> بيقل','<i class="ic" data-ic="warn"></i> في خطر','<i class="ic" data-ic="sleep"></i> نايم'].map(k=>kp(k,cnt(k))).join('')}</div>
  <p class="muted">في خطر = مشترّاش من +60 يوم وحجمه كبير/متوسط · بيقل = آخر 90 يوم أقل من اللي قبلها بـ25%+ · الدرجات بالنسبة لباقي التجار.</p>
  ${tb(['التاجر','الحالة','آخر شراء (يوم)','عدد الفواتير','مبيعات 12 شهر','آخر 90 يوم','90 قبلها'],rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.seg}</td><td class="${r.rec>60?'dn':''}">${r.rec}</td><td>${r.f}</td><td>${n(r.m)}</td><td>${n(r.r90)}</td><td>${n(r.p90)}</td></tr>`))}`;}
@@ -740,4 +770,5 @@ document.getElementById('btnFull').addEventListener('click', () => {
 document.querySelectorAll('[data-vat-default]').forEach((el) => { el.value = VAT_PCT; });
 document.querySelectorAll('[data-net-div]').forEach((el) => { el.textContent = String(NET_DIV); });
 </script>
+<script type="module" src="dash-manager.js?v=r3"></script>
 </body></html>
