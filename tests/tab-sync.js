@@ -4,6 +4,18 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8801';
 let pass = 0, fail = 0;
 const ok = (c, m, extra) => { if (c) { pass++; console.log('  ok  ', m); } else { fail++; console.log('  FAIL', m, extra === undefined ? '' : JSON.stringify(extra)); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// قراءة آمنة: الصفحة ممكن تعمل ريلود في نفس اللحظة اللي بنقرأ فيها (المزامنة شغالة)،
+// فبنعيد المحاولة بدل ما الاختبار يقع بـ«Execution context was destroyed».
+const safeEval = async (p, fn, arg) => {
+  for (let i = 0; i < 8; i++) {
+    try { return await p.evaluate(fn, arg); }
+    catch (e) {
+      if (!/Execution context was destroyed|Cannot find context|Target closed|detached|Session closed/i.test(String(e))) throw e;
+      await sleep(500);
+    }
+  }
+  throw new Error('الصفحة فضلت بتعمل ريلود ومقدرناش نقرأ');
+};
 const today = new Date().toISOString().slice(0, 10);
 
 (async () => {
@@ -178,14 +190,14 @@ const today = new Date().toISOString().slice(0, 10);
   await sleep(400);
   await L.evaluate(() => { const btn = document.querySelector('button[type="submit"]'); if (btn) btn.click(); });
   await sleep(1200);
-  const rowsAfterSave = await L.evaluate(() => document.querySelectorAll('#lineItems .line-item').length);
+  const rowsAfterSave = await safeEval(L, () => document.querySelectorAll('#lineItems .line-item').length);
   await K.evaluate(async (d) => {
     const m = await import('/erp-data-layer.js');
     const o = m.recordSale({ customerId: 'c1', items: [{ productId: 'p1', qty: 13, unitPrice: 100 }], date: d });
     m.updateOrderItemStatus(o.id, 0, 'delivered', d);
   }, today);
   await sleep(4000);
-  const savReloads = +(await L.evaluate(() => sessionStorage.getItem('__savReloads') || '0'));
+  const savReloads = +(await safeEval(L, () => sessionStorage.getItem('__savReloads') || '0'));
   ok(rowsAfterSave === 0 && savReloads >= 1, 'بعد الحفظ (والبنود اتفضّت) المزامنة لسه شغالة', { rowsAfterSave, reloads: savReloads });
 
   await b.close();

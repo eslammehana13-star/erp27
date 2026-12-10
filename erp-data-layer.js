@@ -332,7 +332,7 @@ function migrateDeliveredOrders() {
 // ------------------------------------------------------------
 
 function addCustomer({ name, category = 'عام', openingBalance = 0, creditLimit = 0, phone = '', discountRate = 0, code = '', openingBalanceDate = null, payType = 'credit', checkDays = 0 }) {
-  return addRecord(STORAGE_KEYS.CUSTOMERS, { name, code, category, openingBalance, creditLimit, phone, discountRate, openingBalanceDate, payType: payType === 'cash' ? 'cash' : 'credit', checkDays: Number(checkDays) || 0, changeLog: [] });
+  return addRecord(STORAGE_KEYS.CUSTOMERS, { name, code, category, openingBalance, creditLimit, phone, discountRate: clampRate(discountRate), openingBalanceDate, payType: payType === 'cash' ? 'cash' : 'credit', checkDays: clampCheckDays(checkDays), changeLog: [] });
 }
 
 /**
@@ -640,17 +640,38 @@ function getAgingReport() {
 function customerPayType(c) { return c && c.payType === 'cash' ? 'cash' : 'credit'; }
 
 /** تعديل بيانات عميل، وأي تغيير في (النوع، الرصيد الافتتاحي وتاريخه، الحد، الخصم، أيام الشيك) بيتسجل في changeLog */
+/**
+ * نسبة الخصم المسموحة 0..100. أي رقم برّه النطاق بيتقص لآخره (سالب = 0، فوق 100 = 100)،
+ * وأي حاجة مش رقم = 0. الحماية هنا في طبقة البيانات عشان أي طريق (شاشة، استيراد، نداء مباشر)
+ * ما يقدرش يخزّن نسبة بتعمل فاتورة بالسالب.
+ */
+function clampRate(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(100, Math.max(0, n));
+}
+
+/** أيام مهلة الشيك: 0..365 — تحت الصفر ولا رقم كبير بيخلّي الشيك ما يتأخرش أبداً */
+function clampCheckDays(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(365, Math.max(0, Math.round(n)));
+}
+
 function updateCustomer(id, changes) {
   const c = getAll(STORAGE_KEYS.CUSTOMERS).find((x) => x.id === id);
   if (!c) return null;
   const log = Array.isArray(c.changeLog) ? c.changeLog.slice() : [];
   const now = new Date().toISOString();
+  const patch = { ...changes };
+  if ('discountRate' in patch) patch.discountRate = clampRate(patch.discountRate);
+  if ('checkDays' in patch) patch.checkDays = clampCheckDays(patch.checkDays);
   ['payType', 'openingBalance', 'openingBalanceDate', 'creditLimit', 'discountRate', 'checkDays'].forEach((k) => {
-    if (!(k in changes)) return;
-    const from = k === 'payType' ? customerPayType(c) : c[k], to = changes[k];
+    if (!(k in patch)) return;
+    const from = k === 'payType' ? customerPayType(c) : c[k], to = patch[k];
     if (String(from ?? '') !== String(to ?? '')) log.push({ date: now, field: k, from: from ?? null, to: to ?? null });
   });
-  return updateRecord(STORAGE_KEYS.CUSTOMERS, id, { ...changes, changeLog: log });
+  return updateRecord(STORAGE_KEYS.CUSTOMERS, id, { ...patch, changeLog: log });
 }
 
 /** شيكات لسه ما اتحصلتش وعدّى عليها عدد أيام العميل (checkDays) من تاريخ تسليمها */
@@ -1343,7 +1364,8 @@ function resolveDiscountRate(customerId, requested) {
     return Math.min(100, Math.max(0, Number(requested)));
   }
   const customer = getAll(STORAGE_KEYS.CUSTOMERS).find((c) => c.id === customerId);
-  return customer?.discountRate || 0;
+  // خط دفاع تاني: لو العميل متخزّن بنسبة قديمة برّه النطاق، الفاتورة ما تتأثرش بيها
+  return clampRate(customer?.discountRate || 0);
 }
 
 /**
@@ -1904,6 +1926,36 @@ function voidOrder(orderId) {
  * items: [{ productId, qty }] - السعر بيتاخد من نفس سعر الفاتورة الأصلية.
  */
 /**
+ * السعر الافتراضي لأي مرتجع، ومصدره:
+ *   1) سعر القايمة الحالي للصنف (آخر سعر معروف في تاريخ أسعار القايمة)
+ *   2) مفيش سعر قايمة ← آخر سعر اتباع بيه الصنف لنفس العميل (أحدث طلبية فيها الصنف، وآخر سطر ليه فيها)
+ *   3) مفيش ← آخر سطر للصنف في الفاتورة دي
+ * بيرجّع السعر قبل خصم الفاتورة، والشاشة بتضربه في نفس معامل الخصم اللي recordReturn بيستخدمه.
+ */
+function getReturnDefaultPrice({ orderId, productId }) {
+  const order = getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === orderId) || null;
+  const product = getAll(STORAGE_KEYS.PRODUCTS).find((p) => p.id === productId) || null;
+  const model = product ? String(product.sku || '').trim() : '';
+  if (model) {
+    const listPrice = getListPrice(model);
+    if (Number(listPrice) > 0) return { price: Number(listPrice), source: 'list', model };
+  }
+  const customerId = order ? order.customerId : '';
+  const lastLinePrice = (o) => {
+    const lines = (o.items || []).filter((it) => it.productId === productId && Number(it.unitPrice) > 0);
+    return lines.length ? Number(lines[lines.length - 1].unitPrice) : 0;
+  };
+  const sales = getAll(STORAGE_KEYS.SALES_ORDERS)
+    .filter((o) => o && !o.voided && o.customerId === customerId && (o.items || []).some((it) => it.productId === productId))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  for (let i = 0; i < sales.length; i++) {
+    const p = lastLinePrice(sales[i]);
+    if (p > 0) return { price: p, source: 'lastSold', orderId: sales[i].id, model };
+  }
+  return { price: 0, source: 'none', model };
+}
+
+/**
  * تشخيص للقراءة بس (ما بيعدّلش أي حاجة، وما بيصدّرش أي حاجة):
  *  - عملاء نسبة الخصم المخزّنة عندهم برّه 0..100 (بتعمل فواتير بالسالب)
  *  - فواتير الإجمالي المخزّن بتاعها سالب
@@ -1940,6 +1992,13 @@ function recordReturn({ orderId, items, date = new Date().toISOString() }) {
   const order = getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === orderId);
   if (!order) return null;
 
+  // كل كمية لازم تكون رقم صحيح وأكبر من صفر — قبل التجميع وقبل أي كتابة،
+  // عشان مايتسجلش مرتجع فاضي ولا حركة مخزون بصفر ولا مرتجع بالسالب.
+  (items || []).forEach((it) => {
+    const q = Number(it && it.qty);
+    if (!Number.isFinite(q) || q <= 0) throw new Error(`كمية المرتجع لازم تكون رقم أكبر من صفر (جالك: ${it && it.qty})`);
+  });
+
   const factor = 1 - (order.discountRate || 0) / 100; // المرتجع بنفس صافي الفاتورة بعد الخصم
   const prevReturns = getAll(STORAGE_KEYS.RETURNS).filter((r) => r.orderId === orderId);
   // الكمية المطلوبة بتتجمّع بنفس الصنف قبل المقارنة: نفس الصنف ممكن يكون على أكتر من سطر
@@ -1949,12 +2008,23 @@ function recordReturn({ orderId, items, date = new Date().toISOString() }) {
     const id = it.productId;
     asked.set(id, (asked.get(id) || 0) + (Number(it.qty) || 0));
   });
+  // سعر القطعة في المرتجع: اللي المستخدم كتبه في الشاشة هو النهائي زي ما هو،
+  // ولو ما كتبش: سعر القايمة الحالي (أو آخر سعر بيع) × معامل خصم الفاتورة — نفس معامل اليوم.
+  const typedPrice = (productId) => {
+    const typed = items
+      .filter((it) => it.productId === productId && it.unitPrice !== undefined && it.unitPrice !== null && it.unitPrice !== '')
+      .map((it) => Number(it.unitPrice))
+      .filter((n) => isFinite(n) && n >= 0);
+    return typed.length ? typed[typed.length - 1] : null;
+  };
   const itemsWithPrice = [...asked.entries()].map(([productId, qty]) => {
     const sold = order.items.filter((oi) => oi.productId === productId).reduce((s, oi) => s + oi.qty, 0);
     const done = prevReturns.flatMap((r) => r.items).filter((ri) => ri.productId === productId).reduce((s, ri) => s + ri.qty, 0);
     if (qty > sold - done) throw new Error(`الكمية المرتجعة (${qty}) أكبر من المتاح للإرجاع (${sold - done})`);
-    const orig = order.items.find((oi) => oi.productId === productId);
-    return { productId, qty, unitPrice: (orig ? orig.unitPrice : 0) * factor };
+    const manual = typedPrice(productId);
+    if (manual !== null) return { productId, qty, unitPrice: manual, priceSource: 'manual' };
+    const def = getReturnDefaultPrice({ orderId, productId });
+    return { productId, qty, unitPrice: Math.round(def.price * factor * 100) / 100, priceSource: def.source };
   });
   const totalValue = itemsWithPrice.reduce((sum, i) => sum + i.qty * i.unitPrice, 0);
 
@@ -5165,7 +5235,7 @@ try { installTabSync(); } catch (e) { /* لو المتصفح مش مدعوم: م
 export {
   STORAGE_KEYS,
   getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPriceInfo, getListPrice, getProductBySku, previewPriceList, applyPriceList, getProductsNotInList,
-  getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, findDataWarnings,
+  getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, getReturnDefaultPrice, findDataWarnings,
   getBalanceEntries, getLatestBalanceEntry, addBalanceEntry, openingAmountOf, openingDateOf, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, storageUsage,
   initStorage, localDay, localToday, syncCashSettlement, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
   // عام
