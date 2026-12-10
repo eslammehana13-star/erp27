@@ -1417,6 +1417,7 @@ document.getElementById('saleForm').addEventListener('submit', async (e) => {
     } catch (err) { alert(err.message); }
   }
   document.getElementById('lineItems').innerHTML = '';
+  addLineItemRow();   // بعد الحفظ: سطر فاضي جاهز بدل ما الجدول يفضل فاضي ويضطر يضغط «إضافة صنف» كل مرة
   document.getElementById('s_customerSearch').value = '';
   renderCustomerSelects();
   document.getElementById('s_customer').selectedIndex = 0;

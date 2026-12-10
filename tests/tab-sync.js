@@ -198,7 +198,8 @@ const today = new Date().toISOString().slice(0, 10);
   }, today);
   await sleep(4000);
   const savReloads = +(await safeEval(L, () => sessionStorage.getItem('__savReloads') || '0'));
-  ok(rowsAfterSave === 0 && savReloads >= 1, 'بعد الحفظ (والبنود اتفضّت) المزامنة لسه شغالة', { rowsAfterSave, reloads: savReloads });
+  // بعد الحفظ: البنود بتتفضّى ويفضل سطر واحد فاضي جاهز، والمزامنة لازم تكون اشتغلت
+  ok(rowsAfterSave === 1 && savReloads >= 1, 'بعد الحفظ (والبنود اتفضّت ويفضل سطر فاضي) المزامنة لسه شغالة', { rowsAfterSave, reloads: savReloads });
 
   await b.close();
   console.log(fail ? `\nFAILURES: ${fail}` : '\nALL PASS');
