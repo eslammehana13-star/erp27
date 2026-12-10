@@ -197,7 +197,7 @@ document.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click',
   else { $('st_from').value = ''; $('st_to').value = ''; }
 }));
 const period = () => ({ from: $('st_from').value, to: $('st_to').value });
-const mdLabel = (n) => (n > 0 ? 'مدين' : n < 0 ? 'دائن' : '');
+const mdLabel = (n) => (n > 0 ? 'مدين' : n < 0 ? 'دائن — سلفة للتاجر' : '');
 
 function showPreview() {
   if (selectedIds.size !== 1) { alert('اختار عميل واحد للمعاينة'); return; }
@@ -205,7 +205,7 @@ function showPreview() {
   if (!d) return;
   $('stPrevCard').style.display = '';
   $('stPrevTitle').textContent = `كشف حساب: ${d.customer.name} (${d.customer.code || '-'})`;
-  $('stPrevSum').textContent = `رصيد أول المدة ${fmt(d.opening)} — مدين ${fmt(d.totals.debit)} — دائن ${fmt(d.totals.credit)} — رصيد آخر المدة ${fmt(d.closing)} ${mdLabel(d.closing)}`;
+  $('stPrevSum').textContent = `رصيد أول المدة ${fmt(d.opening)} — مدين ${fmt(d.totals.debit)} — دائن ${fmt(d.totals.credit)} — رصيد آخر المدة ${fmt(d.closing)} ${mdLabel(d.closing)}` + (d.closing < -0.004 ? ` — يعني ${fmt(-d.closing)} عند التاجر (سلفة/رصيد داين له)` : '');
   $('stPrevBody').innerHTML = d.rows.map((r) => `<tr><td>${esc(r.date)}</td><td>${esc(r.type)}</td><td dir="ltr">${esc(r.doc)}</td><td>${r.debit ? fmt(r.debit) : '-'}</td><td>${r.credit ? fmt(r.credit) : '-'}</td><td class="${r.balance > 0 ? 'debt' : r.balance < 0 ? 'credit' : ''}">${fmt(r.balance)}</td><td>${esc(r.source)}</td><td style="white-space:normal;min-width:220px;">${esc(r.note)}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">لا توجد حركات في المدة دي</td></tr>';
 }
 $('stPreview').addEventListener('click', showPreview);

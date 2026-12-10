@@ -65,6 +65,34 @@ const seed = async (p) => p.evaluate(async () => {
   const none = await p.evaluate(() => ({ card: !!document.getElementById('ckRangeCard'), cell: document.querySelector('tr[data-cid="c4"] td.contract b').textContent.trim() }));
   ok(!none.card && /^13\b/.test(none.cell), 'عقد بيغطي الشهر كله: نفس الرقم القديم ومفيش إشعار', none);
 
+  // حفظ العقود من الشاشة نفسها، وبعدين تحميل جديد: الإشعار لازم يظهر على تحميل جديد مش على تعديل في نفس الجلسة
+  await seed(p);
+  await p.goto(BASE + '/contracts.html', { waitUntil: 'domcontentloaded' }); await sleep(900);
+  await p.evaluate(() => {
+    const set = (cid, key, val) => {
+      const inp = document.querySelector(`tr[data-cid="${cid}"] input[data-k="${key}"]`);
+      if (!inp) return;
+      inp.value = val;
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    set('c4', 'cookers', '10'); set('c4', 'from', '2026-03-15'); set('c4', 'to', '2026-03-20');
+    set('c3', 'from', '2026-01-01'); set('c3', 'to', '2026-12-31');
+    document.getElementById('ckSaveAll').click();
+  });
+  await sleep(500);
+  const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('erp_dealer_contracts') || '{}'));
+  ok(saved && saved.c4 && saved.c4.from === '2026-03-15' && saved.c4.to === '2026-03-20', 'العقود اتحفظت من الشاشة', saved);
+
+  await p.reload({ waitUntil: 'domcontentloaded' }); await sleep(1000);
+  const fresh = await p.evaluate(() => {
+    const card = document.getElementById('ckRangeCard');
+    const tr = card ? card.querySelector('tbody tr') : null;
+    return card ? { rows: card.querySelectorAll('tbody tr').length, text: tr ? [...tr.children].map((c) => c.textContent.trim()).join(' | ') : '' } : null;
+  });
+  ok(fresh && fresh.rows === 1 && /13 \(130%\)/.test(fresh.text) && /3 \(30%\)/.test(fresh.text), 'بعد تحميل جديد (عقود محفوظة) الإشعار بيظهر بنفس الأرقام', fresh);
+  const shot2 = process.env.SHOT_FRESH || '';
+  if (shot2 && fresh) { const card = await p.$('#ckRangeCard'); await card.screenshot({ path: shot2 }); }
+
   ok(errs.length === 0, 'مافيش أخطاء في الصفحة', errs);
   await b.close();
   console.log((fail ? 'FAILURES — ' : 'ALL PASS — ') + pass + ' passed, ' + fail + ' failed');

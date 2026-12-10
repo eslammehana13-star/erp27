@@ -1607,7 +1607,7 @@ function importLedgerAdjustments(text) {
   const existing = getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS);
   const existingKeys = new Set(existing.map((a) => `${a.customerId}|${a.date}|${a.docType}|${a.amount}|${a.docNumber || ''}`));
 
-  const res = { imported: 0, skippedDuplicate: 0, skippedCustomerNotFound: [], skippedBadDate: [] };
+  const res = { imported: 0, skippedDuplicate: 0, skippedCustomerNotFound: [], skippedBadDate: [], onOpeningDate: { count: 0, total: 0, codes: [] } };
   parseRows(text).forEach(([code, date, docType, amount, note, docNumber]) => {
     if (!code || code.trim().toLowerCase() === 'كود العميل') return;
     code = code.trim();
@@ -1623,6 +1623,13 @@ function importLedgerAdjustments(text) {
     existingKeys.add(key);
     addRecord(STORAGE_KEYS.LEDGER_ADJUSTMENTS, { customerId: customer.id, date: day, docType: docType || 'حركة', amount: amt, note: note || '', docNumber: docNumber || '', historicalImport: true });
     res.imported++;
+    // حركة بتاريخ الرصيد الافتتاحي نفسه: القاعدة الحالية بتشيلها من الرصيد (الرصيد الافتتاحي شايلها).
+    // بنقولها في رسالة الاستيراد بالعدد والإجمالي، عشان لو تاريخها غلط يظبطه بدل ما يضيع الرقم في صمت.
+    if (openDay(customer) === day) {
+      res.onOpeningDate.count++;
+      res.onOpeningDate.total = Math.round((res.onOpeningDate.total + amt) * 100) / 100;
+      if (!res.onOpeningDate.codes.includes(code)) res.onOpeningDate.codes.push(code);
+    }
   });
   return res;
 }

@@ -1899,6 +1899,7 @@ document.getElementById('btnImportLedger').addEventListener('click', () => {
   if (r.skippedDuplicate) msg += `\nتم تخطي ${r.skippedDuplicate} حركة مكررة`;
   if (r.skippedCustomerNotFound.length) msg += `\n<i class="ic" data-ic="warn"></i> ${r.skippedCustomerNotFound.length} حركة اتخطّت لعدم وجود كود العميل: ${r.skippedCustomerNotFound.slice(0, 10).join('، ')}`;
   if (r.skippedBadDate && r.skippedBadDate.length) msg += `\n<i class="ic" data-ic="warn"></i> ${r.skippedBadDate.length} حركة اتخطّت لأن تاريخها غير مفهوم: ${r.skippedBadDate.slice(0, 10).join('، ')}`;
+  if (r.onOpeningDate && r.onOpeningDate.count) msg += `\n<i class="ic" data-ic="warn"></i> ${r.onOpeningDate.count} حركة بتاريخ الرصيد الافتتاحي نفسه (إجماليها ${r.onOpeningDate.total.toLocaleString('en-US')}) — الرصيد الافتتاحي شايلها فمش بتتحسب تاني: ${r.onOpeningDate.codes.slice(0, 10).join('، ')}. لو المفروض تتحسب، عدّل تاريخها.`;
   alert(msg);
   box.value = '';
 });
