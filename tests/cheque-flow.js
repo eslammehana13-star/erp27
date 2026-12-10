@@ -157,6 +157,32 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(/للشيكات المتحصّلة بس/.test(money.c.err), 'ج) والتراجع عن التحصيل بيرفض شيك مقفول بسبب', money.c.err);
   ok(eq(money.c.afterRefused, money.c.afterCover), 'ج) والرفض ما حرّكش أي رقم', { after: money.c.afterRefused, cover: money.c.afterCover });
 
+  // ---------- د) شيك اتحصّل: لازم يوصله من الشاشة زي ما بتفتح، من غير ما يدوّر في فلتر الحالة ----------
+  await seed([ck('k9', 'cleared', { clearedDate: '2026-12-05', clearedFrom: 'deposited_bank' }), ck('k8', 'deposited_bank')]);
+  await p.goto(BASE + '/checks.html', { waitUntil: 'domcontentloaded' }); await sleep(1400);
+  await hook();
+  const d0 = await p.evaluate(() => {
+    const chip = document.getElementById('btnCleared');
+    const rows = [...document.querySelectorAll('tbody tr')].map((r) => r.textContent);
+    return { hasChip: !!chip, label: chip ? chip.textContent.replace(/\s+/g, ' ').trim() : '', disabled: chip ? chip.disabled : null,
+      filter: document.getElementById('f_status').value, visibleCleared: rows.some((r) => r.includes('CH-k9')), unclearBtn: !!document.querySelector('[data-ck="unclear"]') };
+  });
+  ok(d0.hasChip && d0.label === 'متحصّل (1)' && d0.disabled === false, 'زرار «متحصّل (1)» جنب فلتر الحالة على الشاشة زي ما بتفتح', d0);
+  ok(d0.filter === 'open' && !d0.visibleCleared && !d0.unclearBtn, 'والشيك المتحصّل مش ظاهر في «المفتوحة» (المشكلة اللي اتقاست)', d0);
+
+  await p.evaluate(() => document.getElementById('btnCleared').click()); await sleep(500);
+  const d1 = await p.evaluate(() => ({ filter: document.getElementById('f_status').value, rows: [...document.querySelectorAll('tbody tr')].map((r) => r.textContent), unclear: !!document.querySelector('[data-ck="unclear"]'), on: document.getElementById('btnCleared').classList.contains('on') }));
+  ok(d1.filter === 'cleared' && d1.unclear && d1.rows.some((r) => r.includes('CH-k9')), 'نقرة واحدة على الزرار: القائمة بقت المتحصّل وفيه زرار «تراجع عن التحصيل»', d1);
+
+  await p.evaluate(() => document.querySelector('[data-ck="unclear"]').click()); await sleep(700);
+  const d2 = await p.evaluate(() => {
+    const st = JSON.parse(localStorage.getItem('erp_checks') || '[]').find((c) => c.id === 'k9');
+    return { status: st && st.status, alerts: window.__alerts.slice(-1), chip: document.getElementById('clearedN').textContent, disabled: document.getElementById('btnCleared').disabled };
+  });
+  ok(d2.status === 'deposited_bank', 'نقرة تانية على «تراجع عن التحصيل»: الشيك رجع «تم الإيداع بالبنك»', d2);
+  ok(d2.chip === '0' && d2.disabled === true, 'والزرار بقى متحصّل (0) ومقفول', d2);
+  ok(d2.alerts.length === 1 && /الشيك رجع/.test(d2.alerts[0]), 'وبيقول له إن الشيك رجع لحالته', d2.alerts);
+
   ok(errs.length === 0, 'مافيش أخطاء في الصفحة', errs);
   console.log(`\n${fail === 0 ? 'ALL PASS' : 'FAILURES'} — ${pass} passed, ${fail} failed`);
   await b.close();
