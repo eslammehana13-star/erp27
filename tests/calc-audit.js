@@ -23,8 +23,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     ]));
     localStorage.setItem('erp_products', JSON.stringify([{ id: 'p1', sku: 'M1', name: 'موديل', basePrice: 100, category: 'عام' }]));
     // تاريخ مبيعات في شهر مالوش أوردرات ولا مرتجعات (2026-01)
-    localStorage.setItem('erp_sales_history', JSON.stringify({ dealerMonth: {}, dealerModelMonth: { 'T01|M1|2026-01': [7, 700] } }));
-    localStorage.setItem('erp_settings', JSON.stringify({ tradeDealers: ['T01', 'T02'] }));
+    // تاريخ المبيعات بيتخزن جوّه الإعدادات نفسها (getSetting بيقرا من erp_settings)
+    localStorage.setItem('erp_settings', JSON.stringify({ tradeDealers: ['T01', 'T02'], erp_sales_history: { dealerMonth: {}, dealerModelMonth: { 'T01|M1|2026-01': [7, 700] } } }));
   }, old);
   await p.reload({ waitUntil: 'domcontentloaded' }); await sleep(800);
   const out = await p.evaluate(async () => {
@@ -42,6 +42,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   });
   ok(out.c1 && out.c1.allowedDays === 365, 'مدة التحصيل 500 بتتقص على 365 على الشاشة', out.c1);
   ok(!out.c2, 'ومدة سالبة (-7) بتتقص على صفر فمفيش تأخير', out.c2);
+  ok(out.jan && out.jan.qty === 7 && out.jan.gross === 700, 'شهر من الملف التاريخي بس (2026-01) داخل في الإجماليات', out.jan);
+  ok(out.totals && out.totals.qty === 7, 'وإجمالي القطع 7 مش صفر', out.totals);
+
+  // حدود التاريخ في صفحة العقود: بتتحسب من النهاردة مش سنة مثبّتة
+  await p.goto(BASE + '/contracts.html', { waitUntil: 'domcontentloaded' }); await sleep(1200);
+  const dts = await p.evaluate(() => {
+    const el = document.querySelector('input[type="date"][data-k="to"]') || document.querySelector('input[type="date"]');
+    return { min: el && el.getAttribute('min'), max: el && el.getAttribute('max'), now: new Date().toISOString().slice(0, 10) };
+  });
+  const y = (s) => Number(String(s || '').slice(0, 4));
+  ok(dts.max && y(dts.max) >= y(dts.now) + 14, 'أقصى تاريخ مسموح بعيد 15 سنة من النهاردة مش 2035 مثبّتة', dts);
+  ok(dts.min && y(dts.min) <= y(dts.now) - 5, 'وأقل تاريخ برضه محسوب من النهاردة', dts);
+
   ok(errs.length === 0, 'مافيش أخطاء في الصفحة', errs);
   console.log(`\n${fail === 0 ? 'ALL PASS' : 'FAILURES'} — ${pass} passed, ${fail} failed`);
   await b.close();

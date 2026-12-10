@@ -5185,7 +5185,10 @@ function _salesByMonth({ from = '', to = '', customerIds = [], family = '', prod
     const b = retByMonth.get(ym) || []; b.push(r); retByMonth.set(ym, b);
   });
 
-  const months = [...new Set([...monthsBetween(from, to), ...orderByMonth.keys(), ...retByMonth.keys()])].sort();
+  // شهور الملف التاريخي كانت ناقصة من القايمة، فالشهر اللي فيه تاريخ بس (من غير أوردرات ولا مرتجعات) كان بيختفي
+  const inRangeYm = (ym) => (!from || ym >= String(from).slice(0, 7)) && (!to || ym <= String(to).slice(0, 7));
+  const histMonths = [...histByMonth.keys()].filter(inRangeYm);
+  const months = [...new Set([...monthsBetween(from, to), ...orderByMonth.keys(), ...retByMonth.keys(), ...histMonths])].sort();
   const perDealer = new Map();
   const get = (cust) => {
     let r = perDealer.get(cust.id);
