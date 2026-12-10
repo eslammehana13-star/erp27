@@ -1909,12 +1909,19 @@ function recordReturn({ orderId, items, date = new Date().toISOString() }) {
 
   const factor = 1 - (order.discountRate || 0) / 100; // المرتجع بنفس صافي الفاتورة بعد الخصم
   const prevReturns = getAll(STORAGE_KEYS.RETURNS).filter((r) => r.orderId === orderId);
-  const itemsWithPrice = items.map((it) => {
-    const sold = order.items.filter((oi) => oi.productId === it.productId).reduce((s, oi) => s + oi.qty, 0);
-    const done = prevReturns.flatMap((r) => r.items).filter((ri) => ri.productId === it.productId).reduce((s, ri) => s + ri.qty, 0);
-    if (it.qty > sold - done) throw new Error(`الكمية المرتجعة (${it.qty}) أكبر من المتاح للإرجاع (${sold - done})`);
-    const orig = order.items.find((oi) => oi.productId === it.productId);
-    return { productId: it.productId, qty: it.qty, unitPrice: (orig ? orig.unitPrice : 0) * factor };
+  // الكمية المطلوبة بتتجمّع بنفس الصنف قبل المقارنة: نفس الصنف ممكن يكون على أكتر من سطر
+  // في الفاتورة (بسعرين)، فلازم يتقارن مجموع اللي بيرجع مرة واحدة بالمتاح، مش كل سطر لوحده.
+  const asked = new Map();
+  items.forEach((it) => {
+    const id = it.productId;
+    asked.set(id, (asked.get(id) || 0) + (Number(it.qty) || 0));
+  });
+  const itemsWithPrice = [...asked.entries()].map(([productId, qty]) => {
+    const sold = order.items.filter((oi) => oi.productId === productId).reduce((s, oi) => s + oi.qty, 0);
+    const done = prevReturns.flatMap((r) => r.items).filter((ri) => ri.productId === productId).reduce((s, ri) => s + ri.qty, 0);
+    if (qty > sold - done) throw new Error(`الكمية المرتجعة (${qty}) أكبر من المتاح للإرجاع (${sold - done})`);
+    const orig = order.items.find((oi) => oi.productId === productId);
+    return { productId, qty, unitPrice: (orig ? orig.unitPrice : 0) * factor };
   });
   const totalValue = itemsWithPrice.reduce((sum, i) => sum + i.qty * i.unitPrice, 0);
 
