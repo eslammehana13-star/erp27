@@ -1877,7 +1877,11 @@ function updateOrderItems(orderId, newItems, { discountRate: requestedRate } = {
       claimed.add(idx);
       return order.items[idx];
     }
-    let j = order.items.findIndex((p, k) => !claimed.has(k) && p.productId === it.productId && Number(p.unitPrice) === Number(it.unitPrice));
+    // من غير رقم سطر: السعر والكمية مع بعض بيفرّقوا السطرين قبل أي مطابقة أوسع،
+    // فاللصق بترتيب مختلف ماينقلش حالة التسليم من سطر لسطر.
+    let j = order.items.findIndex((p, k) => !claimed.has(k) && p.productId === it.productId && Number(p.unitPrice) === Number(it.unitPrice) && Number(p.qty) === Number(it.qty));
+    if (j === -1) j = order.items.findIndex((p, k) => !claimed.has(k) && p.productId === it.productId && Number(p.unitPrice) === Number(it.unitPrice));
+    if (j === -1) j = order.items.findIndex((p, k) => !claimed.has(k) && p.productId === it.productId && Number(p.qty) === Number(it.qty));
     if (j === -1) j = order.items.findIndex((p, k) => !claimed.has(k) && p.productId === it.productId);
     if (j === -1) return null;
     claimed.add(j);
@@ -2049,11 +2053,14 @@ function recordReturn({ orderId, items, date = new Date().toISOString() }) {
   });
   // التجميع بنفس الصنف وبنفس السعر: نفس الصنف ممكن يكون على سطرين بسعرين، فلو اتجمّع بالصنف
   // لوحده كان سعر آخر سطر هو اللي بيتطبّق على الكمية كلها.
-  const asked = new Map(); // productId|سعر -> { productId, qty, unitPrice }
+  // المفتاح هو السطر نفسه (idx) لما يكون جاي من الشاشة، والسعر بس لما مفيش رقم سطر:
+  // سطرين بسعر واحد مايتدمجوش في سطر واحد، عشان كل سطر ياخد سعره هو.
+  const asked = new Map(); // مفتاح السطر -> { productId, qty, unitPrice }
   items.forEach((it) => {
     const raw = it.unitPrice === undefined || it.unitPrice === null || it.unitPrice === '' ? null : Number(it.unitPrice);
     const price = raw !== null && isFinite(raw) && raw >= 0 ? raw : null;
-    const key = `${it.productId}|${price === null ? '' : price}`;
+    const idx = Number(it && it.idx);
+    const key = Number.isInteger(idx) && idx >= 0 ? `${it.productId}|i${idx}` : `${it.productId}|p${price === null ? '' : price}`;
     const cur = asked.get(key);
     if (cur) cur.qty += Number(it.qty) || 0;
     else asked.set(key, { productId: it.productId, qty: Number(it.qty) || 0, unitPrice: price });
