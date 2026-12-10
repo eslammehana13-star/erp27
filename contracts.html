@@ -69,7 +69,7 @@ td.note input{width:100px;font-size:11.5px;margin-top:3px}
 
 <script type="module">
 import { esc, getAll, STORAGE_KEYS, updateCustomer, isTradeDealer, getDealerTarget, DEALER_SLAB_NAMES, localToday, getSetting, setSetting } from './erp-data-layer.js?v=r9';
-import { deliveredFamilyInRange } from './dealer-targets.js?v=r5';
+import { deliveredFamilyMatrix, deliveredFamilyInRange } from './dealer-targets.js?v=r5';
 
 const KEY = 'erp_dealer_contracts'; // مفتاح جديد لوحده — مفيش لمس لأي مفتاح قديم
 const COOKER_FAM = 'بوتاجازات';
@@ -84,9 +84,9 @@ function saveContracts(o) {
 }
 let contracts = loadContracts();
 
-/** أوسع مدة في سجل العقود — المسلَّم بيتحسب عليها عشان عقد قديم ميطلعش أقل من الحقيقة */
+/** حدود تاريخ العقود (١٥ سنة قبل وبعد النهاردة) — للتحقق من تاريخ العقد بس.
+ *  المسلَّم مش بيتحسب على أوسع مدة في السجل: بيتحسب في مدة العقد نفسها بالأيام. */
 // الحدود بتتحسب من النهاردة بدل سنة مثبّتة، عشان ما ترفضش تاريخ حقيقي بعد كام سنة (سنة مثبّتة بتخنق بصمت)
-const todayISO = () => new Date().toISOString().slice(0, 10);
 const MIN_DATE = (() => { const d = new Date(); d.setFullYear(d.getFullYear() - 15); return d.toISOString().slice(0, 10); })();
 const MAX_DATE = (() => { const d = new Date(); d.setFullYear(d.getFullYear() + 15); return d.toISOString().slice(0, 10); })();
 /** المسلَّم في عيلة (بوتاجازات) لتاجر في مدة العقد نفسها — نفس مصدر المسلَّم بتاع التارجت، بس بالأيام
@@ -95,14 +95,34 @@ function deliveredIn(cid, fam, from, to) {
   return deliveredFamilyInRange(cid, fam, from, to);
 }
 
-/** نهاية الشهر ليوم معيّن 'YYYY-MM-DD' — للقراءة القديمة اللي كانت بتحسب الشهر كله */
-function monthEndOf(d) {
-  const [y, m] = String(d).slice(0, 7).split('-').map(Number);
-  const last = new Date(y, m, 0).getDate();
-  return `${y}-${String(m).padStart(2, '0')}-${String(last).padStart(2, '0')}`;
+/** مدة سجل العقود كلها (أقدم بداية لأحدث نهاية) — دي اللي كانت بتحدد مصفوفة المسلَّم القديمة */
+function legacyContractRange() {
+  let from = null, to = null;
+  Object.values(contracts).forEach((k) => {
+    if (k.from) from = from === null ? k.from : (k.from < from ? k.from : from);
+    if (k.to) to = to === null ? k.to : (k.to > to ? k.to : to);
+  });
+  if (from === null) from = MIN_DATE;
+  if (to === null) to = '2027-12-31';
+  return { from: from < MIN_DATE ? MIN_DATE : from, to: to > MAX_DATE ? MAX_DATE : to };
 }
 
-/** الرقم القديم (بالشهر كله) مقابل الرقم الجديد (بمدى العقد بالأيام) لكل عقد اتغيّر.
+/** الرقم اللي كان ظاهر على الشاشة قبل التحديث — بنفس صيغة الكود القديمة بالحرف:
+ *  مصفوفة مسلَّم واحدة على أوسع مدة في السجل (فأي تسليم برّه المدة دي كان مقصوص من الشهر)،
+ *  وبعدها بنجمع شهور العقد من المصفوفة دي. لو حسبناه بمدى العقد نفسه الرقم بيطلع غلط
+ *  (إشعار بيفضل يقول «قبل ٩ بعد ٣» لرقم كان على الشاشة ٣ أصلاً). */
+let _legacyMatrix = null, _legacyKey = '';
+function legacyDeliveredIn(cid, fam, from, to) {
+  const r = legacyContractRange(), key = r.from + '|' + r.to;
+  if (_legacyKey !== key) { _legacyMatrix = deliveredFamilyMatrix({ from: r.from, to: r.to }); _legacyKey = key; }
+  const rec = _legacyMatrix.get(cid);
+  if (!rec) return 0;
+  let n = 0;
+  rec.byMonth.forEach((m, ym) => { if ((!from || ym >= String(from).slice(0, 7)) && (!to || ym <= String(to).slice(0, 7))) n += m.get(fam) || 0; });
+  return n;
+}
+
+/** الرقم القديم (زي ما كان على الشاشة بالشهر المقصوص على السجل) مقابل الرقم الجديد (بمدى العقد بالأيام).
  *  كله بيتحسب جوّه المتصفح — مفيش أي رفع لأي بيانات. */
 function rangeChanges() {
   const out = [];
@@ -111,7 +131,7 @@ function rangeChanges() {
     if (!k.from && !k.to) return;
     const c = getAll(STORAGE_KEYS.CUSTOMERS).find((x) => x.id === cid);
     if (!c) return;
-    const before = deliveredFamilyInRange(cid, COOKER_FAM, k.from ? String(k.from).slice(0, 7) + '-01' : '', k.to ? monthEndOf(k.to) : '');
+    const before = legacyDeliveredIn(cid, COOKER_FAM, k.from || '', k.to || '');
     const after = deliveredFamilyInRange(cid, COOKER_FAM, k.from || '', k.to || '');
     if (before === after) return;
     const agreed = Number(k.cookers) || 0;
@@ -186,7 +206,7 @@ function render() {
   const list = dealers();
   const head = `<thead><tr>
     <th>الكود</th><th>التاجر</th><th>الخصم %</th><th>حد الائتمان</th><th>الدفع (يوم)</th>
-    <th>السلابس ${YEAR}</th><th title="المتعاقد عليه، والمسلَّم محسوب على أوسع مدة في سجل العقود، ومدة العقد">العقد: متعاقد / مسلَّم / المدة</th></tr></thead>`;
+    <th>السلابس ${YEAR}</th><th title="المتعاقد عليه، والمسلَّم في مدة العقد نفسها (بالأيام)، ومدة العقد">العقد: متعاقد / مسلَّم / المدة</th></tr></thead>`;
   const body = list.map((c) => {
     const k = contracts[c.id] || {};
     const from = k.from || '', to = k.to || '';

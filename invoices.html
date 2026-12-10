@@ -1128,36 +1128,6 @@ function renderAtpAge() {
     : `<p class="muted">آخر تحديث ATP: ${d === 0 ? 'النهارده' : 'من ' + d + ' يوم'}</p>`;
 }
 
-function atpOverText(over) {
-  return ' تجاوز تخصيص الساب:\n' + over.map(r => `- ${r.sku || r.name}${r.fs90 ? ' FS90' : ''}: مطلوب ${r.need}، المتاح الفعلي ${r.effective}، هيبقى ${r.after}${r.incoming ? ` (الجاي ${r.incoming})` : ''}`).join('\n');
-}
-
-/** نافذة اختيار بدل confirm: تقسيم تلقائي / احفظ برضه / إلغاء */
-function askAtpChoice(msg) {
-  return new Promise(resolve => {
-    const ov = document.createElement('div');
-    ov.className = 'modal-overlay open';
-    ov.innerHTML = `<div class="modal-box" style="max-width:520px;"><div style="white-space:pre-line; font-size:14px; margin-bottom:12px;">${esc(msg)}</div>
-      <div class="muted" style="margin-bottom:10px;">"قسّم تلقائي": المتاح الفعلي بس يتحفظ في الطلبية، والزيادة تتنقل لطلبية مؤجَّلة تحجزها لما تتوفر.</div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;"><button data-c="split"><i class="ic" data-ic="scissors"></i> قسّم تلقائي</button><button class="secondary" data-c="save">احفظ برضه</button><button class="secondary" data-c="cancel">إلغاء</button></div></div>`;
-    ov.addEventListener('click', e => { const c = e.target.closest('[data-c]'); if (!c) return; ov.remove(); resolve(c.dataset.c); });
-    document.body.appendChild(ov);
-  });
-}
-
-/** الكمية اللي تتأجل لكل صنف متجاوز: الطلب ناقص المتاح (المتاح السالب = صفر) */
-function buildDeferMap(items, over) {
-  const allowed = new Map(over.map(r => [r.productId, Math.max(r.effective, 0)]));
-  const defer = {};
-  items.forEach(it => {
-    if (!allowed.has(it.productId)) return;
-    const a = allowed.get(it.productId), keep = Math.min(it.qty, a);
-    allowed.set(it.productId, a - keep);
-    if (it.qty - keep > 0) defer[it.productId] = (defer[it.productId] || 0) + (it.qty - keep);
-  });
-  return defer;
-}
-
 /** تحذير تجاوز تخصيص الساب عند الحفظ (فاتورة جديدة أو تعديل). بيرجع true لو تكمل */
 function confirmAtp(items, orderId) {
   const res = checkSaleAgainstAtp(items, { orderId });

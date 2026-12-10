@@ -250,7 +250,7 @@
 </div>
 <script type="module">
 import {
-  esc, initStorage, getMonthlyScorecard, getKpiDetails, getKpiDetailsFor, getAchievedOnlyKpis, isPeriodApproximate, getPeriodTotalValue,
+  esc, initStorage, getMonthlyScorecard, getKpiDetailsFor, getAchievedOnlyKpis, isPeriodApproximate, getPeriodTotalValue,
   KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis,
   getWhiteSpaceGroups, setWhiteSpaceGroups, setSetting, getTargetCap, setTargetCap,
 } from './erp-data-layer.js?v=r9';
@@ -308,7 +308,7 @@ function renderDashboard() {
     : `من مجموع أوزان ${sc.totalWeight}% (يعني ${sc.overallScoreNormalized}% من الأوزان المسجّلة)`;
   $('scoreBody').innerHTML = kpis.map((k) => `<tr><td>${esc(k.name)}</td><td>${k.weight}%</td><td>${fmtKpi(k, k.achieved)}</td><td>${k.metricType === 'manual_percent' ? '—' : fmtKpi(k, k.targetValue)}</td><td>${gapCell(k)}</td><td>${k.percentage}%</td><td><b>${k.weightedScore}%</b></td></tr>`).join('') + `<tr><td colspan="6"><b>الإجمالي</b></td><td><b>${sc.scoreLabel}</b></td></tr>`;
   $('weightNote').textContent = (Math.abs(sc.totalWeight - 100) > 0.01 ? ` ${weightText(sc.totalWeight)}. ` : '') + (isPeriodApproximate(period) ? APPROX : '');
-  $('dashDetails').innerHTML = kpis.map((k) => detailBlock(k, getKpiDetails(k.id))).join('') + detailBlock(totalValueKpi(period), getKpiDetailsFor(totalValueKpi(period)));
+  $('dashDetails').innerHTML = kpis.map((k) => detailBlock(k, getKpiDetailsFor(k))).join('') + detailBlock(totalValueKpi(period), getKpiDetailsFor(totalValueKpi(period)));
 }
 function shiftPeriod(delta) { const [y, m] = dashPeriod().split('-').map(Number), d = new Date(y, m - 1 + delta, 1); $('dash_period').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; loadMonth(); }
 $('dash_period').addEventListener('change', loadMonth);

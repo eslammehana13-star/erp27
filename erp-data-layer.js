@@ -414,9 +414,10 @@ function getBalanceOverview() {
   getAll(STORAGE_KEYS.SALES_ORDERS).forEach((o) => {
     const c = cMap.get(o.customerId);
     if (!c || o.voided) return;
-    const { value, day } = deliveredSaleOf(o);
-    if (!(value > 0.004) || !afterOpen(c, day)) return;
-    sales.set(c.id, (sales.get(c.id) || 0) + value);
+    deliveredPartsOf(o).forEach((p) => {
+      if (!afterOpen(c, p.day)) return;
+      sales.set(c.id, (sales.get(c.id) || 0) + p.value);
+    });
   });
   const bal = getAllCustomerBalances();
   const latest = balanceEntriesAll().latest;
@@ -477,22 +478,37 @@ function importBalanceEntries(rows, { source = 'import' } = {}) {
  * - أوردر مفيهوش أصناف: بيتحسب بإجماليه لو حالته delivered أو مفيش حالة، وغير كده صفر.
  */
 function deliveredSaleOf(o) {
+  const parts = deliveredPartsOf(o);
+  if (!parts.length) return { value: 0, day: '' };
+  const value = Math.round(parts.reduce((t, p) => t + p.value, 0) * 100) / 100;
+  return { value, day: parts[parts.length - 1].day };
+}
+
+/**
+ * نفس حساب deliveredSaleOf بس مقسوم على أيام التسليم: كل سطر مسلَّم بتاريخ تسليمه هو.
+ * فاتورة سطورها اتسلّمت في شهرين بترجع جزئين بتاريخين، ومجموعهم = رقم getSalesLines.
+ * أوردر من غير أي حالة تسليم (بيانات قديمة) بيرجع جزء واحد بإجماليه على تاريخ الأوردر.
+ * الأرقام هنا غير مقرّبة — التقريب عند العرض، عشان المجاميع تفضل زي ما هي.
+ */
+function deliveredPartsOf(o) {
   const items = Array.isArray(o.items) ? o.items.filter((it) => it && typeof it === 'object') : [];
   const factor = 1 - (Number(o.discountRate) || 0) / 100;
   const info = items.some((it) => it.status);
   if (!info) {
     const total = items.length
-      ? Math.round(items.reduce((t, it) => t + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor, 0) * 100) / 100
+      ? items.reduce((t, it) => t + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor, 0)
       : (o.status && o.status !== 'delivered' ? 0 : (Number(o.total) || 0));
-    return { value: total, day: localDay(o.date) };
+    return total > 0.004 ? [{ value: total, day: localDay(o.date) }] : [];
   }
-  const dels = items.filter((it) => it.status === 'delivered');
-  if (!dels.length) return { value: 0, day: '' };
-  // مصدر واحد للرقم: مجموع السطور المسلَّمة زي getSalesLines، مش الإجمالي المتخزّن — عشان الرصيد والمبيعات ما يختلفوش
-  const value = Math.round(dels.reduce((t, it) => t + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor, 0) * 100) / 100;
-  const rawDays = dels.map((it) => it.deliveredAt || o.deliveredAt || o.date).filter((d) => isRealDay(String(d || '').trim())); // تاريخ مستحيل قديم ما يتحسبش كتاريخ تسليم
-  const day = (rawDays.length ? rawDays.map((d) => localDay(d)).sort().pop() : '') || localDay(o.date);
-  return { value, day };
+  const byDay = new Map();
+  items.filter((it) => it.status === 'delivered').forEach((it) => {
+    const value = (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor;
+    if (!(value > 0.004)) return;
+    const raw = it.deliveredAt || o.deliveredAt || o.date; // تاريخ مستحيل قديم ما يتحسبش كتاريخ تسليم
+    const day = localDay(isRealDay(String(raw || '').trim()) ? raw : o.date);
+    byDay.set(day, (byDay.get(day) || 0) + value);
+  });
+  return [...byDay.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([day, value]) => ({ value, day }));
 }
 
 function computeBalances(ids, cutoff) {
@@ -502,12 +518,14 @@ function computeBalances(ids, cutoff) {
   const acc = new Map(customers.map((c) => [c.id, { sales: 0, receipts: 0, returns: 0, adj: 0 }]));
   const inCut = (d) => !cutoff || new Date(d) <= cutoff;
   const orders = getAll(STORAGE_KEYS.SALES_ORDERS), oDate = new Map(orders.map((o) => [o.id, o.date]));
+  // تاريخ المبيعات = تاريخ تسليم كل سطر، مش تاريخ آخر تسليم في الفاتورة — نفس قاعدة getSalesLines،
+  // عشان الفاتورة اللي سطورها اتسلّمت في شهرين تتحسب في الشهرين على التحليل والكشف والرصيد بنفس الشكل.
   orders.forEach((o) => {
     const c = cMap.get(o.customerId); if (!c || o.voided) return;
-    const { value, day } = deliveredSaleOf(o);
-    if (!(value > 0.004)) return;
-    if (!afterOpen(c, day) || !inCut(day)) return;
-    acc.get(c.id).sales += value;
+    deliveredPartsOf(o).forEach((p) => {
+      if (!afterOpen(c, p.day) || !inCut(p.day)) return;
+      acc.get(c.id).sales += p.value;
+    });
   });
   const ckBy = new Map(getAll(STORAGE_KEYS.CHECKS).filter((k) => k.receiptId).map((k) => [k.receiptId, k]));
   getAll(STORAGE_KEYS.RECEIPTS).forEach((r) => {
@@ -595,10 +613,13 @@ function getCustomerAging(customerId) {
   const ob = openingAmountOf(customer);
   if (ob > 0) debits.push({ date: openingDateOf(customer), amount: ob, remaining: ob, label: 'رصيد افتتاحي' });
   const orders = getAll(STORAGE_KEYS.SALES_ORDERS), oDate = new Map(orders.map((o) => [o.id, o.date]));
-  orders.filter((o) => o.customerId === customerId && !o.voided)
-    .map((o) => ({ o, ...deliveredSaleOf(o) }))
-    .filter((x) => x.value > 0.004 && afterOpen(customer, x.day))
-    .forEach((x) => debits.push({ date: x.day, amount: x.value, remaining: x.value, label: 'فاتورة بيع', ref: x.o.id }));
+  orders.filter((o) => o.customerId === customerId && !o.voided).forEach((o) => {
+    deliveredPartsOf(o).forEach((p) => {
+      if (!afterOpen(customer, p.day)) return;
+      const amount = Math.round(p.value * 100) / 100;
+      debits.push({ date: p.day, amount, remaining: amount, label: 'فاتورة بيع', ref: o.id });
+    });
+  });
   // تسويات الحساب (إشعارات دائن/مدين، ضريبة خصم، تسوية الساب...): الموجب دين بيتعمّر من تاريخه، والسالب تخفيض بيتسدد منه الأقدم الأول
   getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).filter((a) => a.customerId === customerId && afterOpen(customer, a.date, a)).forEach((a) => {
     const amt = Number(a.amount) || 0;
@@ -722,12 +743,10 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
   const METHOD = { cash: 'نقدي', bank_transfer: 'تحويل بنكي', check: 'شيك', visa: 'فيزا / بطاقة' };
   const CK = CHECK_STATUS_LABELS;
   const checks = getAll(STORAGE_KEYS.CHECKS).filter((c) => c.customerId === customerId);
-  const orders = getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => o.customerId === customerId && !o.voided)
-    .map((o) => ({ o, ...deliveredSaleOf(o) }))
-    .filter((x) => x.value > 0.004 && afterOpen(customer, x.dv || x.day));
+  const orders = getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => o.customerId === customerId && !o.voided);
   const oMap = new Map(getAll(STORAGE_KEYS.SALES_ORDERS).map((o) => [o.id, o]));
   const mv = [];
-  orders.forEach(({ o, value, day: dv }) => {
+  orders.forEach((o) => {
     const bits = [];
     if (o.orderNumber) bits.push(`طلبية الساب ${o.orderNumber}`);
     if (o.discountRate > 0) bits.push(`خصم ${o.discountRate}% (الإجمالي قبل الخصم ${fm(o.subtotal)})`);
@@ -735,7 +754,9 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
     if (o.deferred) bits.push('طلبية مؤجَّلة');
     if (o.historicalImport) bits.push('مستورد من الساب');
     if (o.cookerCredit) bits.push(`ائتمان بوتاجاز ${o.creditDays} يوم من تاريخ التسليم${o.creditSettled ? ' — مسدد' : ''}`);
-    mv.push({ date: dv, pr: 0, kind: 'invoice', orderId: o.id, type: o.cookerCredit ? 'ائتمان بوتاجاز' : 'فاتورة بيع', doc: String(o.invoiceNo || ''), orderNo: String(o.orderNumber || ''), debit: value, credit: 0, note: bits.join(' — '), source: o.historicalImport ? 'ساب' : 'برنامج' });
+    deliveredPartsOf(o).filter((p) => afterOpen(customer, p.day)).forEach((p) => {
+      mv.push({ date: p.day, pr: 0, kind: 'invoice', orderId: o.id, type: o.cookerCredit ? 'ائتمان بوتاجاز' : 'فاتورة بيع', doc: String(o.invoiceNo || ''), orderNo: String(o.orderNumber || ''), debit: Math.round(p.value * 100) / 100, credit: 0, note: bits.join(' — '), source: o.historicalImport ? 'ساب' : 'برنامج' });
+    });
   });
   validReturns().filter((r) => r.customerId === customerId && afterOpen(customer, r.date)).forEach((r) => {
     const o = oMap.get(r.orderId);
@@ -936,7 +957,6 @@ function previewSoaSync(parsed, { from = '', tol = 1 } = {}) {
   const customers = getAll(STORAGE_KEYS.CUSTOMERS), byCode = new Map(customers.filter((c) => c.code).map((c) => [normCode(c.code), c]));
   const oMap = new Map(getAll(STORAGE_KEYS.SALES_ORDERS).map((o) => [o.id, o]));
   const ST = { unconfirmed: 'Unconfirmed', confirmed: 'Confirmed', release: 'Release', delivered: 'Delivered' };
-  const r2x = (n) => Math.round((Number(n) || 0) * 100) / 100;
   const prevDay = (d) => new Date(new Date(d).getTime() - 86400000).toISOString().slice(0, 10);
   const near = (a, b, days) => Math.abs(new Date(a) - new Date(b)) <= days * 86400000;
   let asOf = '';
@@ -957,7 +977,7 @@ function previewSoaSync(parsed, { from = '', tol = 1 } = {}) {
     if (sh.error) { res.errors.push(`${sh.sheet}: ${sh.error}`); return; }
     const code = sh.account ? normCode(sh.account) : (sh.summary ? normCode(sh.summary.code) : '');
     const c = code ? byCode.get(code) : null;
-    const sapClosing = r2x(sh.summary ? sh.summary.balance : (sh.ending !== null ? sh.ending : sh.sum));
+    const sapClosing = r2(sh.summary ? sh.summary.balance : (sh.ending !== null ? sh.ending : sh.sum));
     if (!c) { res.unmatched.push({ sheet: sh.sheet, account: sh.account || (sh.summary && sh.summary.code) || '', name: sh.name, balance: sapClosing }); return; }
     res.matchedIds.add(c.id); res.counts.matched++;
     // رصيد العميل الافتتاحي شايل كل حاجة لحد تاريخه، فالمقارنة بتبدأ من اليوم اللي بعده لو كان بعد تاريخ المقارنة العام
@@ -965,7 +985,7 @@ function previewSoaSync(parsed, { from = '', tol = 1 } = {}) {
     const inRange = sh.rows.filter((x) => (!x.date || x.date >= fromC) && x.kind !== 'opening'); // الصف من غير تاريخ واضح بيدخل المقارنة للمراجعة
     const occ = new Map();
     // رصيد الساب قبل بداية المقارنة = صف الرصيد الافتتاحي (أيّاً كان تاريخه) + أي حركات قبل التاريخ
-    const sapAtFrom = r2x(sh.rows.filter((x) => x.kind === 'opening' || (x.date && x.date < fromC)).reduce((t, x) => t + x.amount, 0));
+    const sapAtFrom = r2(sh.rows.filter((x) => x.kind === 'opening' || (x.date && x.date < fromC)).reduce((t, x) => t + x.amount, 0));
     const progAtFrom = getCustomerStatementDetailed(c.id, { to: prevDay(fromC) }).closing;
     const progClosing = getCustomerStatementDetailed(c.id, { to: asOf || undefined }).closing;
     const allProg = getCustomerStatementDetailed(c.id, { from: fromC }).rows;
@@ -992,11 +1012,11 @@ function previewSoaSync(parsed, { from = '', tol = 1 } = {}) {
       moves.push({ id: `m${++seq}`, status: 'add', sap: x, add: { kind: 'add_movement', customerId: c.id, date: d, docType: x.type, amount: x.amount, note: `من كشف الساب${x.text ? ': ' + x.text : ''}${x.manual ? ' (سطر يدوي في الكشف)' : ''}${x.date ? '' : ' — تاريخها مش واضح في الكشف، اتسجلت بتاريخ آخر الملف'}`, docNumber: x.docNo || `MAN-${x.type}-${x.amount}-${x.date || 'nodate'}-${n0}` } });
     });
     otherRows.filter((q) => !q.used).forEach((q) => moves.push({ id: `m${++seq}`, status: 'local_only', prog: q }));
-    const openDiff = r2x(sapAtFrom - progAtFrom), closeDiff = r2x(sapClosing - progClosing);
+    const openDiff = r2(sapAtFrom - progAtFrom), closeDiff = r2(sapClosing - progClosing);
 
     // ---- تفسير الفرق: كل بند بأثره على (رصيد الساب − رصيدك)، والباقي "غير مفسَّر" ----
     const items = [];
-    const add = (cat, label, effect, detail, date, doc) => { if (Math.abs(effect) > 0.004) items.push({ cat, label, effect: r2x(effect), detail: detail || '', date: date || '', doc: doc || '' }); };
+    const add = (cat, label, effect, detail, date, doc) => { if (Math.abs(effect) > 0.004) items.push({ cat, label, effect: r2(effect), detail: detail || '', date: date || '', doc: doc || '' }); };
     add('opening', `الرصيد قبل ${fromC}: الساب ${sapAtFrom.toLocaleString('en-US')} وعندك ${progAtFrom.toLocaleString('en-US')}`, openDiff, 'فرق من قبل بداية المقارنة (يتسوّى بزر التسوية)', fromC, '');
     invoices.forEach((i) => {
       if (i.status === 'sap_only') add('sap_invoice', `فاتورة ${i.sap.ref || i.sap.docNo || '-'} في الساب بس`, i.sap.amount, 'ممكن أوردر اتفوتر على الساب ومتسجلش عندك', i.sap.date, i.sap.ref || i.sap.docNo);
@@ -1016,11 +1036,11 @@ function previewSoaSync(parsed, { from = '', tol = 1 } = {}) {
         add('amount_diff', `${m.sap.type} ${m.sap.docNo || ''}: فرق قيمة بسيط`, diff, 'متطابقة بالرقم/التاريخ بس القيمة مختلفة', m.sap.date, m.sap.docNo);
       }
     });
-    const explained = items.reduce((t, x) => t + x.effect, 0), unexplained = r2x(closeDiff - explained);
-    const byCat = SOA_CATS.map(([k, l]) => { const list = items.filter((x) => x.cat === k); return { cat: k, label: l, count: list.length, total: r2x(list.reduce((t, x) => t + x.effect, 0)) }; }).filter((x) => x.count);
+    const explained = items.reduce((t, x) => t + x.effect, 0), unexplained = r2(closeDiff - explained);
+    const byCat = SOA_CATS.map(([k, l]) => { const list = items.filter((x) => x.cat === k); return { cat: k, label: l, count: list.length, total: r2(list.reduce((t, x) => t + x.effect, 0)) }; }).filter((x) => x.count);
     byCat.forEach((b) => { const t = catTot.get(b.cat); t.total += b.total; t.count += b.count; });
     res.unexplainedTotal += unexplained;
-    const explain = { items, byCat, unexplained, unexplainedBad: Math.abs(unexplained) > tol, afterAsOf: afterAsOf.map((q) => ({ date: q.date, type: q.type, doc: q.doc, amount: r2x(q.debit - q.credit) })) };
+    const explain = { items, byCat, unexplained, unexplainedBad: Math.abs(unexplained) > tol, afterAsOf: afterAsOf.map((q) => ({ date: q.date, type: q.type, doc: q.doc, amount: r2(q.debit - q.credit) })) };
 
     const hasDiff = Math.abs(openDiff) > tol || Math.abs(closeDiff) > tol || invoices.some((i) => i.status === 'amount_diff' || i.status === 'guess') || moves.some((m) => m.status === 'add') || items.some((x) => Math.abs(x.effect) > tol);
     if (hasDiff) res.counts.withDiff++; else res.counts.ok++;
@@ -1033,8 +1053,8 @@ function previewSoaSync(parsed, { from = '', tol = 1 } = {}) {
   });
   res.notInFile = customers.length - res.matchedIds.size;
   res.customers.sort((a, b) => Number(b.hasDiff) - Number(a.hasDiff) || Math.abs(b.closeDiff) - Math.abs(a.closeDiff));
-  res.explainTotals = [...catTot.values()].filter((x) => x.count).map((x) => ({ ...x, total: r2x(x.total) }));
-  res.unexplainedTotal = r2x(res.unexplainedTotal);
+  res.explainTotals = [...catTot.values()].filter((x) => x.count).map((x) => ({ ...x, total: r2(x.total) }));
+  res.unexplainedTotal = r2(res.unexplainedTotal);
   return res;
 }
 
@@ -2363,6 +2383,26 @@ function closeCheck(checkId, { reason, keepReceipt = null, date = null, note = '
   return { check: upd, before, after, keepReceipt: keep, label: r.label };
 }
 
+/** الحالة اللي كان عليها الشيك قبل الإغلاق. الإغلاقات الجديدة بتسجّلها في closedFrom،
+ *  والشيكات اللي اتقفلت قبل كده مالهاش closedFrom — فبنستخرجها من آخر حركة في سجل تدقيق الشيك نفسه
+ *  (التراجع بيكتب «رجع <الحالة>»)، وإلا نرجع «في الحيازة» زي الأول. */
+function previousCheckStatus(ck) {
+  if (CHECK_OPEN_STATUSES.includes(ck.closedFrom)) return ck.closedFrom;
+  const labelToKey = (txt) => Object.keys(CHECK_STATUS_LABELS).find((k) => CHECK_STATUS_LABELS[k] === txt) || '';
+  const log = getAll(STORAGE_KEYS.AUDIT_LOG).filter((a) => a.orderId === ck.id)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  for (let i = log.length - 1; i >= 0; i--) {
+    if (log[i].action !== 'تراجع عن إغلاق شيك') continue;
+    // نص التراجع: «... رجع مفتوح (كان: <المقفول>، رجع <الحالة>)» — بناخد آخر «رجع» لأنه هو الحالة اللي رجع عليها
+    const hits = [...String(log[i].details || '').matchAll(/رجع\s+([^،)»]+)/g)].map((m) => m[1].trim()).reverse();
+    for (const hit of hits) {
+      const key = labelToKey(hit);
+      if (CHECK_OPEN_STATUSES.includes(key)) return key;
+    }
+  }
+  return 'holding';
+}
+
 /** تراجع عن إغلاق اتسجل بالغلط: الشيك يرجع مفتوح وسند القبض يرجع زي ما كان */
 function reopenCheck(checkId, { note = '' } = {}) {
   const ck = getAll(STORAGE_KEYS.CHECKS).find((c) => c.id === checkId);
@@ -2386,7 +2426,7 @@ function reopenCheck(checkId, { note = '' } = {}) {
   } else if (ck.receiptKept) {
     receiptNote = ' — سند قبض الشيك كان فضل مسجّل وقت الإغلاق ومالوش تغيير';
   }
-  const backTo = CHECK_OPEN_STATUSES.includes(ck.closedFrom) ? ck.closedFrom : 'holding';
+  const backTo = previousCheckStatus(ck);
   const log = Array.isArray(ck.reopenLog) ? ck.reopenLog.slice() : [];
   log.push({ date: when, fromReason: ck.status, note: String(note || '').trim() });
   const upd = updateRecord(STORAGE_KEYS.CHECKS, checkId, {
@@ -2932,10 +2972,6 @@ function _deliveredReturns() {
   }));
 }
 
-/** تفاصيل رقم كل KPI: مين العملاء والمنتجات اللي كوّنوه (للمراجعة ومقارنة الأرقام) */
-function getKpiDetails(kpiId) {
-  return getKpiDetailsFor(getAll(STORAGE_KEYS.KPIS).find((k) => k.id === kpiId));
-}
 function getKpiDetailsFor(kpi) {
   if (!kpi || kpi.metricType === 'manual_percent') return null;
   if (kpi.metricType === 'white_space_dealers') return { kind: 'whitespace', rows: getWhiteSpaceDetail(kpi) };
@@ -3512,7 +3548,12 @@ const KPI_TYPES = [
   { key: 'white_space_dealers', label: 'White Space (تجار اشتروا من N فاميلي)', min: true, unit: 'تاجر' },
   { key: 'manual_percent', label: 'نسبة يدوية (زي OverDue)', manual: true, unit: '%' },
 ];
-const KPI_VALUE_TYPES = ['category_value', 'promo_value', 'nonpromo_value', 'total_value'];
+// أنواع الكروت اللي قيمتها بتتقسم على الضريبة — جدول واحد بيستخدمه الحفظ والمحقق-بس
+const KPI_VALUE_TYPES = ['category_value', 'promo_value', 'nonpromo_value', 'total_value', 'active_dealers', 'white_space_dealers'];
+/** إعدادات أي كارت KPI الافتراضية من نوعه — مصدر واحد للحفظ والمحقق-بس */
+function kpiDefaults(metricType) {
+  return { deductionPercent: 0, vatRate: KPI_VALUE_TYPES.includes(metricType) ? 14 : 0 };
+}
 const KPI_DEFAULT_TEMPLATE = [
   { name: 'Dealers', metricType: 'active_dealers', categories: [], weight: 10, targetValue: 0 },
   { name: 'FS90', metricType: 'category_count', categories: ['بوتاجازات'], weight: 20, targetValue: 0 },
@@ -3553,8 +3594,8 @@ function saveMonthKpis(period, list) {
     const cats = (k.categories || []).filter(Boolean);
     addRecord(STORAGE_KEYS.KPIS, {
       period, name: String(k.name || '').trim() || `KPI ${i + 1}`, metricType: k.metricType, category: cats[0] || null, categories: cats,
-      weight: Number(k.weight) || 0, targetValue: k.metricType === 'manual_percent' ? 100 : Number(k.targetValue) || 0, deductionPercent: 0, onlyDelivered: false,
-      minFamilies: Math.max(Math.floor(Number(k.minFamilies)) || 4, 1), vatRate: KPI_VALUE_TYPES.includes(k.metricType) ? 14 : 0,
+      weight: Number(k.weight) || 0, targetValue: k.metricType === 'manual_percent' ? 100 : Number(k.targetValue) || 0, onlyDelivered: false,
+      ...kpiDefaults(k.metricType), minFamilies: Math.max(Math.floor(Number(k.minFamilies)) || 4, 1),
       manualPercent: k.metricType === 'manual_percent' ? (k.manualPercent === '' || k.manualPercent === undefined || k.manualPercent === null ? 100 : Number(k.manualPercent)) : null, order: i,
     });
   });
@@ -3573,7 +3614,7 @@ const ACHIEVED_VIEW = [
 ];
 function getAchievedOnlyKpis(period, { vatRate = VAT_PCT } = {}) {
   return ACHIEVED_VIEW.map((t) => {
-    const kpi = { id: null, period, name: t.name, metricType: t.metricType, category: null, categories: t.categories || [], weight: 0, targetValue: 0, deductionPercent: 0, minFamilies: 4, manualPercent: null, vatRate: ['category_value', 'promo_value', 'nonpromo_value', 'active_dealers', 'white_space_dealers'].includes(t.metricType) ? (Number(vatRate) || 0) : 0 }; // حتى كارت عدد التجار: تفاصيله بنفس أساس باقي الشاشة (صافي) مش بقيمة قبل الضريبة
+    const kpi = { id: null, period, name: t.name, metricType: t.metricType, category: null, categories: t.categories || [], weight: 0, targetValue: 0, manualPercent: null, ...kpiDefaults(t.metricType) };
     return { ...kpi, unit: t.unit, achieved: Math.round(computeKpiAchieved(kpi) * 100) / 100 };
   });
 }
@@ -5447,25 +5488,72 @@ export function installTabSync() {
 }
 try { installTabSync(); } catch (e) { /* لو المتصفح مش مدعوم: مفيش مزامنة، والباقي شغال */ }
 
+// ------------------------------------------------------------
+// تطبيع تواريخ قديمة اتخزّنت خام — مرة واحدة على الجهاز
+// ------------------------------------------------------------
+/** الحقول اللي ممكن تكون اتخزّنت بتاريخ خام (زي «15/03/2026») في كل مخزن */
+const RAW_DATE_FIELDS = [
+  [STORAGE_KEYS.LEDGER_ADJUSTMENTS, ['date']],
+  [STORAGE_KEYS.RECEIPTS, ['date']],
+  [STORAGE_KEYS.SALES_ORDERS, ['date']],
+  [STORAGE_KEYS.RETURNS, ['date']],
+  [STORAGE_KEYS.CHECKS, ['dueDate', 'deliveryDate', 'receivedDate', 'closedDate', 'bouncedDate']],
+  [STORAGE_KEYS.BALANCE_ENTRIES, ['date']],
+  [STORAGE_KEYS.CUSTOMERS, ['openingBalanceDate']],
+];
+
+/**
+ * تطبيع تواريخ قديمة اتخزّنت خام: الاستيراد القديم كان بيحفظ التاريخ زي ما هو، فالحركة نفسها
+ * لو اترفعت تاني ما تتقريش كتكرار والرصيد يتحرك مرتين. كل تاريخ بيتطبع بالقارئ الوحيد (parseSapDay)،
+ * وأي تاريخ مش مقروء بيتسيب زي ما هو — مفيش تخمين. اللي متخزّن ISO أصلاً مابيتلمسش.
+ * بتشتغل مرة واحدة على الجهاز، جوّه المتصفح، والنتيجة بتتعرض على الشاشة.
+ */
+function normaliseStoredDatesOnce() {
+  if (getSetting('storedDatesNormalisedV1')) return { changed: 0, unreadable: 0, skipped: true };
+  const res = { changed: 0, unreadable: 0, skipped: false };
+  RAW_DATE_FIELDS.forEach(([key, fields]) => {
+    const rows = getAll(key);
+    let touched = false;
+    rows.forEach((row) => {
+      fields.forEach((f) => {
+        const v = row[f];
+        if (v === null || v === undefined || v === '') return;
+        const str = String(v).trim();
+        if (/^\d{4}-\d{1,2}-\d{1,2}/.test(str)) return; // ISO جاهز (أو ISO بوقت): كل القارّين فاهمينه
+        const day = parseSapDay(str);
+        if (!day) { res.unreadable++; return; }
+        if (day !== str) { row[f] = day; res.changed++; touched = true; }
+      });
+    });
+    if (touched) saveAll(key, rows);
+  });
+  setSetting('storedDatesNormalisedV1', true);
+  setSetting('storedDatesNormalisedReport', { changed: res.changed, unreadable: res.unreadable, at: new Date().toISOString() });
+  if (res.changed) logAudit('', 'تطبيع تواريخ قديمة', `${res.changed} تاريخ اتطبّع${res.unreadable ? `، و${res.unreadable} تاريخ مش مقروء اتساب زي ما هو` : ''}`);
+  try { window.dispatchEvent(new CustomEvent('erp:dates-normalised', { detail: res })); } catch (e) { /* مش متصفح */ }
+  return res;
+}
+normaliseStoredDatesOnce();
+
 export {
   STORAGE_KEYS,
-  getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPriceInfo, getListPrice, getProductBySku, previewPriceList, applyPriceList, getProductsNotInList,
+  getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPriceInfo, getListPrice, previewPriceList, applyPriceList, getProductsNotInList,
   getCheckAuditLog,
   getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, getReturnDefaultPrice, findDataWarnings,
-  getBalanceEntries, getLatestBalanceEntry, addBalanceEntry, openingAmountOf, openingDateOf, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, storageUsage,
-  initStorage, localDay, localToday, isRealDay, syncCashSettlement, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
+  addBalanceEntry, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, storageUsage,
+  initStorage, localDay, localToday, isRealDay, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
   // عام
   getAll, addRecord, updateRecord, deleteRecord,
   // عملاء
-  addCustomer, getCustomerBalance, getAllCustomerBalances, getCustomerStatement, getCustomerCashCreditMix,
+  addCustomer, getCustomerBalance, getAllCustomerBalances, getCustomerStatement,
   getOverCreditLimitCustomers, getCustomerAging, getAgingReport, customerPayType, updateCustomer, getChecksOverdue, getCustomerStatementDetailed, createCookerCreditOrder, settleCookerCredit, getCookerCreditOrders, parseSoaWorkbook, previewSoaSync, applySoaSync,
-  getTopCustomers, getTopProducts,
+
   // مندوبين
   importCustomers, importProducts,
   // منتجات ومخزون
-  addProduct, getProductStock, getStockMap, addInventoryTransaction, isProductUsed,
-  setProductOffer, clearProductOffer, clearAllManualOffers, getEffectivePrice,
-  addStockStatusUpdate, importStockStatus, getLatestStockStatus, importDealerStock, getDealerStock, getDealersStockOverview,
+  addProduct, isProductUsed,
+  clearAllManualOffers, getEffectivePrice,
+  importStockStatus, getDealerStock,
   // عمليات مركّبة
   recordSale, recordReceipt,
   // حالات الطلبية والأصناف
@@ -5479,31 +5567,31 @@ export {
   importLedgerAdjustments, importOpeningBalances, getReconciliationReport, getCustomerBalanceAsOf,
   // شيكات
   updateCheckDelivery, markCheckCleared, markCheckBounced, getChecksDueSoon,
-  closeCheck, previewCloseCheck, reopenCheck, revertCheckClearance, getOpenChecks, isCheckOpen, checkStatusLabel,
-  CHECK_OPEN_STATUSES, CHECK_CLOSE_REASONS, CHECK_CLOSE_STATUSES, CHECK_STATUS_LABELS,
+  closeCheck, previewCloseCheck, reopenCheck, revertCheckClearance, checkStatusLabel,
+  CHECK_CLOSE_REASONS, CHECK_CLOSE_STATUSES,
   // أهداف
   // التارجت الشهري (KPIs)
   addKpi, getKpiProgress, getMonthlyScorecard, productFamily,
   getFamilies, isProductHidden, getActiveProducts, syncCatalogToList,
-  getSetting, setSetting, getWhiteSpaceGroups, setWhiteSpaceGroups, getTargetCap, setTargetCap, getSalesLines, getDeliveredLines, getDeliveredReturns, getKpiDetails, getPeriodTotalValue, setOrderItemDeliveredAt,
-  DIVISIONS, productDivision, productPath, productSubPath, isClassified, setProductClassification, importClassification, getCategoryTree, applyAutoClassification, archiveOrDeleteCatalog,
+  getSetting, setSetting, getWhiteSpaceGroups, setWhiteSpaceGroups, getTargetCap, setTargetCap, getSalesLines, getDeliveredLines, getDeliveredReturns, getPeriodTotalValue, setOrderItemDeliveredAt,
+  DIVISIONS, productDivision, productPath, productSubPath, isClassified, setProductClassification, getCategoryTree, applyAutoClassification, archiveOrDeleteCatalog,
   getSalesYears, getSalesOverview, getSalesTimeBreakdown, clearHistoricalImports,
-  getCustomerAnalysisRows, getFamilyAnalysisRows, getProductAnalysisRows, getCustomerFamilyMatrix, getDetailedSalesLines,
+  getCustomerAnalysisRows, getFamilyAnalysisRows, getProductAnalysisRows, getCustomerFamilyMatrix,
   // تارجت التجار + أساس تاريخ التحليل
   getStatusMismatchOrders, getDealerNotCounted,
-  DEALER_SLAB_NAMES, distributeEvenly, distributeCount, getDealerTarget, saveDealerTarget, setDealerFocus, deleteDealerTarget, getDealerAchieved, getDealerTargetProgress, getDealerTargetsOverview,
-  getAnalyticsDateBasis, setAnalyticsDateBasis, setAnalyticsRange, productCodeAndDesc,
+  DEALER_SLAB_NAMES, distributeEvenly, distributeCount, getDealerTarget, saveDealerTarget, setDealerFocus, deleteDealerTarget, getDealerTargetProgress, getDealerTargetsOverview,
+  getAnalyticsDateBasis, setAnalyticsDateBasis, productCodeAndDesc,
   // المحقق لشهر قديم + مزامنة الساب
   zeroCustomerBalances, undoCustomerZero, getCustomerZeroInfo,
-  resetDealerStock, undoDealerStockReset, getDealerStockResetInfo, getDealerStockClearedAt,
+  resetDealerStock, undoDealerStockReset, getDealerStockResetInfo,
   getVisitNotes, addVisitNote,
-  getAchievedOnlyKpis, KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis, isPeriodApproximate, getKpiDetailsFor, previewSapSync, applySapSync, migrateSapOrderDiscounts,
+  normaliseStoredDatesOnce, getAchievedOnlyKpis, KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis, isPeriodApproximate, getKpiDetailsFor, previewSapSync, applySapSync,
   buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
-  resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpClearedAt, getAtpWatchlist, getAtpBatch, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows, atpRemainingMismatch,
-  splitOrder, splitUnconfirmedItems, isItemSplittable, hasSapOrderNumber, splitBlockedReason, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
+  resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpWatchlist, getAtpBatch, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows, atpRemainingMismatch,
+  splitOrder, splitUnconfirmedItems, isItemSplittable, splitBlockedReason, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   previewPromoPrices, applyPromoPrices,
   getFactRows, getSupplyAnalysis, getDealer360, getRangeReport,
-  getFamilyMap, getModelFamily, getDealerFamilyDetail, getDealersFamilyDetail, getDealerTotals,
+  getModelFamily, getDealerFamilyDetail, getDealersFamilyDetail, getDealerTotals,
   importSellout, pullSellout, getSelloutEffective, getSelloutAnalysis, getDealerSellThrough, getSelloutDetail,
   getPromos, importPromos, deletePromo, getPromoPerformance,
   // نسخ احتياطي

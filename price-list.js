@@ -27,7 +27,6 @@ function priceParts(v) {
   const n = Number(nums[0].replace(/,/g, ''));
   return { n: Number.isFinite(n) && n > 0 ? n : null, multi: false };
 }
-function toPrice(v) { return priceParts(v).n; }
 
 /** الكود شكله كود صنف (حروف وأرقام، من غير مسافات) — مايتعاملش أبدًا كعنوان قسم */
 function looksLikeCode(s) {
@@ -139,7 +138,7 @@ export function parseWorkbook(sheets, { fileName = '' } = {}) {
         origin: String(cell('origin') || '').trim(),
         barcode: isBlank(barcode) ? '' : String(barcode).replace(/\.0+$/, ''),
         promo: isBlank(cell('promotion')) ? '' : String(cell('promotion')).trim(),
-        type: discontinued ? type : type,
+        type,
         pxx, section, sheet: sh.name, file: fileName, discontinued,
       });
     });

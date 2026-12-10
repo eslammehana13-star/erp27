@@ -141,7 +141,6 @@ function score(a, b) {
   return i / Math.min(A.size, B.size) * (i / Math.max(A.size, B.size) * 0.5 + 0.5);
 }
 let parsed = null, rowsUI = [];
-const nextDay0 = (d) => new Date(Date.parse(d) + 86400000).toISOString().slice(0, 10);
 /* رصيد البرنامج في آخر يوم (بالتاريخ المحلي، من كشف الحساب نفسه) */
 const erpBalAt = (id, day) => { const st = getCustomerStatementDetailed(id, { to: day }); return st ? Math.round((st.rows.length ? st.closing : st.opening) * 100) / 100 : 0; };
 /* صف الرصيد الافتتاحي (Beg Balance) = افتتاحي بتاريخ -∞ في كل الحسابات */
@@ -251,7 +250,6 @@ function sapDate(r, s) {
   if (m) { const y = m[2].length === 2 ? 2000 + Number(m[2]) : Number(m[2]); return eomOf(y, MON.indexOf(m[1].toLowerCase())); }
   return s.asOf;
 }
-const nextDay = (d) => new Date(Date.parse(d) + 86400000).toISOString().slice(0, 10);
 const TL = { I: 'فاتورة', C: 'تحصيل', B: 'رصيد افتتاحي' };
 function analyse(s) {
   const from = s.asOf.slice(0, 8) + '01';

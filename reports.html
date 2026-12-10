@@ -629,14 +629,6 @@ function renderStored() {
   });
 }
 
-function dealerRows(h) {
-  return Object.entries(h.dealers || {}).map(([code, name]) => {
-    const dm = h.dealerMonth || {};
-    const months = Object.keys(dm);
-    return { code, name };
-  });
-}
-
 /** الشهر الجزئي: آخر شهر في المدة لسه مكمّلش — بنعزله عن المقارنة */
 function partialMonthOf(h) {
   const last = (h && h.range && h.range[1]) || '';

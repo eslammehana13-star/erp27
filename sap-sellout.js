@@ -11,14 +11,13 @@ import { FAMILY_MAP } from './family-map.js?v=r2';
 
 export const LS_KEY = 'erp_sap_sellout'; // نفس STORAGE_KEYS.SAP_SELLOUT — متسجل في النسخة الاحتياطية
 export const UNMAPPED = 'غير مصنف';
-import { MONTHS } from './erp-constants.js?v=r2';
+import { MONTHS, r2 } from './erp-constants.js?v=r2';
 import { saveStoredObject } from './erp-data-layer.js?v=r9';
 import { parseSapMonth } from './sap-dates.js?v=r1';
 
 const norm = (h) => String(h == null ? '' : h).trim().toLowerCase().replace(/\s+/g, ' ');
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const cleanName = (v) => String(v == null ? '' : v).replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
-const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
 /* أعمدة الملف: بالاسم مش بالترتيب، عشان لو الساب غيّر ترتيب الأعمدة مايتكسرش */
 const COLS = {

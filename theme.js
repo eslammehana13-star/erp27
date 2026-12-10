@@ -74,6 +74,13 @@ if (location.protocol === 'file:') {
 
   window.toast = toast;
 
+  // تطبيع التواريخ القديمة اللي اتخزّنت خام (مرة واحدة على الجهاز): العدد بيتعرض على الشاشة
+  window.addEventListener('erp:dates-normalised', (e) => {
+    const d = (e && e.detail) || {};
+    if (!d.changed) return;
+    toast(`تم تطبيع ${d.changed} تاريخ قديم كان متخزّن خام${d.unreadable ? ` ⚠ ${d.unreadable} تاريخ مش مقروء اتساب زي ما هو` : ''}`, 'ok');
+  });
+
   // رسائل الفشل المهمة (حفظ/نسخ) بتفضل نافذة حقيقية عشان متفوتش
   window.alert = function (m) {
     const s = String(m == null ? '' : m);

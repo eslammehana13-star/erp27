@@ -21,7 +21,7 @@ export const SLOW_DEFAULTS = { days: 90, staleDays: 30 };
 const dayMs = 86400000;
 const clamp = (v, def, min, max) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : def; };
 // كود التاجر: نفس تطبيع باقي البرنامج (بدون أصفار بادئة، حروف صغيرة). أكواد الموديلات بتتطابق بنفسها بالظبط.
-import { normDealer } from './erp-constants.js?v=r2';
+import { normDealer, r2 } from './erp-constants.js?v=r2';
 
 const dayNum = (d) => { const s = localDay(d); if (!s) return NaN; const [y, m, dd] = s.split('-').map(Number); return Date.UTC(y, (m || 1) - 1, dd || 1); };
 const daysBetween = (from, to) => Math.round((dayNum(to) - dayNum(from)) / dayMs);
@@ -180,7 +180,6 @@ export function getSlowModels(opts = {}) {
 
   const freshRows = dealers.reduce((s, d) => s.concat(d.items.filter((i) => !i.oldCount)), []);
   const oldRows = dealers.reduce((s, d) => s.concat(d.items.filter((i) => i.oldCount)), []).concat(noSaleRows.filter((r) => r.oldCount));
-  const round2 = (n) => Math.round(n * 100) / 100;
 
   if (!prods.length) missing.push('مفيش أصناف في الكتالوج لسه.');
   if (!custs.length) missing.push('مفيش تجار مسجلين.');
@@ -194,11 +193,11 @@ export function getSlowModels(opts = {}) {
     today, settings: { days: win, staleDays, tradeOnly }, dealers, noSale: noSaleRows, models, modelsNoSale, missing, uncounted, noPrice, unknownOps, hidden: { dealers: hiddenDealers },
     totals: {
       dealers: dealers.length, models: models.length,
-      qty: freshRows.reduce((s, i) => s + i.qty, 0), value: round2(freshRows.reduce((s, i) => s + i.value, 0)),
+      qty: freshRows.reduce((s, i) => s + i.qty, 0), value: r2(freshRows.reduce((s, i) => s + i.value, 0)),
     },
     oldTotals: {
-      rows: oldRows.length, qty: oldRows.reduce((s, i) => s + i.qty, 0), value: round2(oldRows.reduce((s, i) => s + i.value, 0)),
+      rows: oldRows.length, qty: oldRows.reduce((s, i) => s + i.qty, 0), value: r2(oldRows.reduce((s, i) => s + i.value, 0)),
     },
-    noSaleTotals: { rows: noSaleRows.length, qty: noSaleRows.reduce((s, i) => s + i.qty, 0), value: round2(noSaleRows.reduce((s, i) => s + i.value, 0)) },
+    noSaleTotals: { rows: noSaleRows.length, qty: noSaleRows.reduce((s, i) => s + i.qty, 0), value: r2(noSaleRows.reduce((s, i) => s + i.value, 0)) },
   };
 }

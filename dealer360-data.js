@@ -8,9 +8,8 @@ import {
   getCookerCreditOrders, getDealerNotCounted, getStatusMismatchOrders, getDealerTargetProgress, getDealerSellThrough, getWhiteSpaceGroups, DEALER_SLAB_NAMES,
 } from './erp-data-layer.js?v=r9';
  
-import { MONTHS, VAT_PCT } from './erp-constants.js?v=r2';
+import { MONTHS, VAT_PCT, r2 } from './erp-constants.js?v=r2';
 export { MONTHS };
-const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const yOf = (d) => Number(String(d).slice(0, 4)), mOf = (d) => Number(String(d).slice(5, 7));
 const hasCat = (cat, k) => String(cat || '').split('|').map((x) => x.trim()).includes(String(k || '').trim());
 const growth = (c, p) => (p > 0 ? Math.round(((c - p) / p) * 1000) / 10 : null);
