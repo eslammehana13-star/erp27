@@ -35,6 +35,8 @@ const today = () => new Date().toISOString().slice(0, 10);
   const prog = await call('getKpiProgress', kpi.id);
   ok(lines.length === 1 && Number.isFinite(Number(lines[0].value)), 'سطر من غير سعر: قيمة السطر رقم مش NaN', lines.map((l) => l.value));
   ok(prog && Number.isFinite(Number(prog.percentage)), 'سطر من غير سعر: نسبة التارجت رقم مش فاضية', { pct: prog && prog.percentage });
+  const sl = await call('getSalesLines', { basis: 'delivery' });
+  ok(sl.length === 1 && Number.isFinite(sl[0].gross) && Number.isFinite(sl[0].net), 'سطر من غير سعر: gross/net في محرك المبيعات رقم مش NaN', sl.map((l) => [String(l.gross), String(l.net)]));
 
   // 2) إجمالي متخزّن قديم: الرصيد = مجموع السطور
   await seed({

@@ -5059,7 +5059,7 @@ export {
   // التارجت الشهري (KPIs)
   addKpi, getKpiProgress, getMonthlyScorecard, productFamily,
   getFamilies, isProductHidden, getActiveProducts, syncCatalogToList,
-  getSetting, setSetting, getWhiteSpaceGroups, setWhiteSpaceGroups, getTargetCap, setTargetCap, getDeliveredLines, getDeliveredReturns, getKpiDetails, getPeriodTotalValue, setOrderItemDeliveredAt,
+  getSetting, setSetting, getWhiteSpaceGroups, setWhiteSpaceGroups, getTargetCap, setTargetCap, getSalesLines, getDeliveredLines, getDeliveredReturns, getKpiDetails, getPeriodTotalValue, setOrderItemDeliveredAt,
   DIVISIONS, productDivision, productPath, productSubPath, isClassified, setProductClassification, importClassification, getCategoryTree, applyAutoClassification, archiveOrDeleteCatalog,
   getSalesYears, getSalesOverview, getSalesTimeBreakdown, clearHistoricalImports,
   getCustomerAnalysisRows, getFamilyAnalysisRows, getProductAnalysisRows, getCustomerFamilyMatrix, getDetailedSalesLines,
