@@ -5,7 +5,7 @@ body{font-family:'Dubai','Segoe UI',Tahoma,Arial,sans-serif;background:var(--bg)
 .card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px;border:1px solid var(--border);overflow-x:auto}.kpis{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}.kpi{background:#F4F5F6;border-radius:10px;padding:10px 14px;flex:1;min-width:130px}.kpi .label{font-size:12px;color:var(--muted)}.kpi .value{font-size:19px;font-weight:700;color:var(--primary-dark)}
 table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap}th{color:var(--muted);font-size:12px;border-bottom:2px solid var(--border)}tr.t td{font-weight:700;background:#F4F5F6}
 select,input{padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit}.muted{color:var(--muted);font-size:12.5px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.up{color:var(--ok);font-weight:700}.dn{color:var(--danger);font-weight:700}.wn{color:var(--warn);font-weight:700}
-nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid #D99100}nav a{text-decoration:none;background:#fff;color:var(--primary-dark);padding:7px 14px;border-radius:20px;font-size:13px;font-weight:600;border:1px solid var(--border)}nav a.active{background:var(--primary);color:#fff}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:22px;border-bottom:2px solid #D99100}nav a{text-decoration:none;background:#fff;color:var(--primary-dark);padding:7px 14px;border-radius:20px;font-size:13px;font-weight:600;border:1px solid var(--border)}nav a.active{background:var(--primary);color:#fff}
 /* ===== عرض سريع: توزيع بعرض الصفحة (الكروت اتولدت من صفحة قديمة وكانت بدون ستايل) ===== */
 #presentSection{padding:0}
 #presentSection .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:4px 0 14px}
@@ -33,14 +33,13 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:12px;b
 @media print{#presentSection .grid{grid-template-columns:repeat(4,1fr)}#presentSection .half{grid-template-columns:1fr 1fr}}
 </style>
 <link rel="stylesheet" href="theme.css?v=r2">
-<script src="theme.js?v=r2">document.querySelectorAll('[data-vat-default]').forEach((el) => { el.value = VAT_PCT; });
-</script></head><body>
+<script src="theme.js?v=r2"></script></head><body>
 <nav></nav>
 <div data-tabbed>
 <section data-tab="الملخص التنفيذي">
 
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18l5-5 3.5 3 7-8"/><path d="M15 8h4.5v4.5"/></svg> لوحة المدير</h1>
-<p class="muted">المسلَّم بتاريخ التسليم، صافي بعد خصم التاجر ÷<span id="vt">1.14</span>. المقارنة YTD عادلة (نفس المدى في السنة اللي فاتت). الأوردرات التاريخية بتاريخ الطلب فأرقام السنة اللي فاتت تقريبية.</p>
+<p class="muted">المسلَّم بتاريخ التسليم، صافي بعد خصم التاجر ÷<span id="vt" data-net-div></span>. المقارنة YTD عادلة (نفس المدى في السنة اللي فاتت). الأوردرات التاريخية بتاريخ الطلب فأرقام السنة اللي فاتت تقريبية.</p>
 <div class="card"><div class="row"><select id="yr"></select><span class="muted">قارن بـ</span><select id="cy"></select><span class="muted">ضريبة %</span><input type="number" id="vat" value="14" data-vat-default min="0" readonly title="ثابتة 14% (قاعدة الأرقام في erp27)" style="width:70px"></div></div>
 <div class="card" id="s1"></div><div class="card" id="s2"></div><div class="card" id="s3"></div><div class="card" id="s4"></div><div class="card" id="s5"></div><div class="card" id="s6"></div>
 
@@ -50,7 +49,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:12px;b
 
 
 
-<p class="muted">مبيعات <b>صافي ÷1.14</b> بعد خصم التاجر والمرتجعات. المقارنة بنفس الفترة بالظبط في السنة اللي فاتت (YTD عادل).</p>
+<p class="muted">مبيعات <b>صافي ÷ قيمة الضريبة</b> بعد خصم التاجر والمرتجعات. المقارنة بنفس الفترة بالظبط في السنة اللي فاتت (YTD عادل).</p>
 
 <div class="card">
   <div class="row" style="margin:0;">
@@ -91,7 +90,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:12px;b
 
  
 
-<p class="muted">كل حاجة عن التاجر في مكان واحد: المبيعات والمقارنة، الفاميلي والأصناف، White Space، الحساب والائتمان والشيكات، التارجت، المخزون والإمداد وسيل أوت. المبيعات صافي بعد خصم التاجر ÷<span id="vt_m">1.14</span> بتاريخ التسليم، والرصيد والفواتير شامل الضريبة.</p>
+<p class="muted">كل حاجة عن التاجر في مكان واحد: المبيعات والمقارنة، الفاميلي والأصناف، White Space، الحساب والائتمان والشيكات، التارجت، المخزون والإمداد وسيل أوت. المبيعات صافي بعد خصم التاجر ÷<span id="vt_m" data-net-div></span> بتاريخ التسليم، والرصيد والفواتير شامل الضريبة.</p>
  
 <div class="card">
   <div class="row" style="margin:0;">
@@ -149,7 +148,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:12px;b
 
 
 
-<p class="hint">التحليل بيقرا اللي مسجّل عندك ويرتّبه: المدن، العائلات، والتجار اللي محتاجين تدخّل. الأرقام بالصافي (المسلَّم ÷ 1.14 ضريبة).</p>
+<p class="hint">التحليل بيقرا اللي مسجّل عندك ويرتّبه: المدن، العائلات، والتجار اللي محتاجين تدخّل. الأرقام بالصافي (المسلَّم ÷ قيمة الضريبة).</p>
 
 <div class="card">
   <div class="row">
@@ -633,6 +632,8 @@ import {
   STORAGE_KEYS, getAll, esc, getFactRows, getAllCustomerBalances,
   getDealerTargetsOverview, getFamilyAnalysisRows, localToday
 } from './erp-data-layer.js?v=r2';
+import { NET_DIV } from './erp-constants.js?v=r2';
+import { VAT_PCT } from './erp-constants.js?v=r2';
 import { MONTHS } from './erp-constants.js?v=r2';
 
 const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
@@ -700,7 +701,7 @@ const targetNote = (name) => {
 const shortNote = (n, all) => (n < 5 ? `<div class="foot">بيعرض ${fmt(n)} من ${fmt(all)} — دي كل اللي باعوا السنة دي.</div>` : '');
 document.getElementById('topDealers').innerHTML = topDealers.length ? topDealers.map(([name, v]) => `
   <div class="li"><div class="n">${esc(name)}${targetNote(name)}</div><div class="v">${fmt(v)}</div>
-  <div class="track"><i style="width:${Math.max(4, Math.round((v / dealerMax) * 100))}%"></i></div></div>`).join('') + shortNote(topDealers.length, dealerCount) : '<div class="foot">مفيش مبيعات مسجّلة السنة دي — سجّل فواتير أو حمّل تاريخ المبيعات من صفحة التقارير.</div>';
+  <div class="track"><i style="width:${Math.max(4, Math.round((v / dealerMax) * 100))}%"></i></div></div>`).join('') + shortNote(topDealers.length, dealerCount) : '<div class="foot">مفيش مبيعات مسجّلة السنة دي — سجّل فواتير أو حمّل تاريخ المبيعات من صفحة «التقارير».</div>';
 
 document.getElementById('topFams').innerHTML = topFams.length ? topFams.map((f) => `
   <div class="li"><div class="n">${esc(f.family || 'بدون تصنيف')}</div><div class="v">${fmt(f.curValue)}</div>
@@ -711,21 +712,25 @@ document.getElementById('targets').innerHTML = targets.length ? `
   <div class="li"><div class="n">وصلوا شريحة واحدة على الأقل</div><div class="v">${fmt(reached)}</div></div>
   <div class="li"><div class="n">إجمالي المحقّق</div><div class="v">${fmt(totalAchieved)}</div></div>
   <div class="li"><div class="n">فاضل للشريحة الجاية</div><div class="v">${fmt(totalRemaining)}</div></div>`
-  : '<div class="foot">مفيش تارجتات محفوظة للسنة دي — حدّدها من تاب «التارجت».</div>';
+  : '<div class="foot">مفيش تارجتات محفوظة للسنة دي — حدّدها من صفحة «نسبة التحقيق».</div>';
 
 const stopped = [...byDealer.entries()].length;
+// «—» معناها مش معروف (مفيش بيانات كفاية)، مش صفر
+const dash = (n, known) => (known ? fmt(n) : '—');
 const watch = [
-  ['تجار عليهم فلوس', fmt(debtors)],
-  ['عائلات نازلة عن السنة اللي فاتت', fmt(fams.filter((f) => f.valueGrowth !== null && f.valueGrowth < 0).length)],
-  ['تجار لسه ما وصلوش الشريحة الأولى', fmt(targets.filter((p) => p.reachedCount === 0 && p.hasTargets).length)]
+  ['تجار عليهم فلوس', customers.length ? fmt(debtors) : '—'],
+  ['عائلات نازلة عن السنة اللي فاتت', fams.some((f) => f.valueGrowth !== null) ? fmt(fams.filter((f) => f.valueGrowth !== null && f.valueGrowth < 0).length) : '—'],
+  ['تجار لسه ما وصلوش الشريحة الأولى', targets.length ? fmt(targets.filter((p) => p.reachedCount === 0 && p.hasTargets).length) : '—']
 ];
 document.getElementById('watch').innerHTML = watch.map(([n, v]) => `<div class="li"><div class="n">${esc(n)}</div><div class="v">${esc(v)}</div></div>`).join('');
 
-document.getElementById('foot').innerHTML = `كل الأرقام صافي (المسلَّم ÷ 1.14 ضريبة) · اتحدّثت <span dir="ltr">${today}</span> · ${fmt(stopped)} تاجر اتحرك السنة دي`;
+document.getElementById('foot').innerHTML = `كل الأرقام صافي (المسلَّم ÷ قيمة الضريبة) · اتحدّثت <span dir="ltr">${today}</span> · ${fmt(stopped)} تاجر اتحرك السنة دي`;
 document.getElementById('btnPrint_m').addEventListener('click', () => window.print());
 document.getElementById('btnFull').addEventListener('click', () => {
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
   else document.exitFullscreen?.();
 });
+document.querySelectorAll('[data-vat-default]').forEach((el) => { el.value = VAT_PCT; });
+document.querySelectorAll('[data-net-div]').forEach((el) => { el.textContent = String(NET_DIV); });
 </script>
 </body></html>

@@ -53,8 +53,7 @@
 </style>
 <link rel="stylesheet" href="theme.css?v=r2">
 
-<script src="theme.js?v=r2">document.querySelectorAll('[data-vat-default]').forEach((el) => { el.value = VAT_PCT; });
-</script>
+<script src="theme.js?v=r2"></script>
 </head>
 <body>
 <nav></nav>
@@ -179,7 +178,7 @@
 <section data-tab="الإمداد" id="supplySection">
 
 
-<p class="muted">إيه اللي طلبه التجار ومتسلّمش (مؤجَّل / مفتوح / Backorder على الساب) ونسب التلبية. القيم صافي ÷<span id="vt">1.14</span> بعد خصم التاجر، بتاريخ الطلب.</p>
+<p class="muted">إيه اللي طلبه التجار ومتسلّمش (مؤجَّل / مفتوح / Backorder على الساب) ونسب التلبية. القيم صافي ÷<span id="vt" data-net-div></span> بعد خصم التاجر، بتاريخ الطلب.</p>
 <div class="card"><div class="row"><span class="muted">من</span><input type="date" id="from"><span class="muted">إلى</span><input type="date" id="to"><span class="muted">ضريبة %</span><input type="number" id="vat" value="14" data-vat-default min="0" readonly title="ثابتة 14% (قاعدة الأرقام في erp27)" style="width:70px"><button id="csv" type="button"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="M6.5 11.5 12 17l5.5-5.5"/><path d="M4 20h16"/></svg> تصدير التجار (CSV)</button></div></div>
 <div class="kpis" id="kpis"></div><div id="age"></div>
 <div class="card"><h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V13M9 20V9M14 20V15M19 20V6"/><path d="M3 20h18"/></svg> توزيع المطلوب</h2><table id="dist"></table></div>
@@ -282,7 +281,7 @@ function renderOver() {
     box.innerHTML = age + (w.watch.length ? `<table class="cards"><thead><tr><th>الصنف</th><th>المتاح الفعلي</th><th>الساب</th><th>الجاي</th></tr></thead><tbody>${w.watch.map((r) => `<tr><td data-label="الصنف">${tag(r)}</td><td data-label="المتاح" class="warn">${r.effective}</td><td data-label="الساب">${r.remaining}</td><td data-label="الجاي">${r.incoming || 0}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">مفيش أصناف قريبة من النفاد (المتاح 2 أو أقل).</p>');
   } else {
     const y = new Date().getFullYear(), sup = getSupplyAnalysis({ from: `${y}-01-01`, to: `${y}-12-31` });
-    box.innerHTML = `<p class="muted">أصناف عليها طلبات <b>مؤجَّلة أو مفتوحة (غير مسلَّمة)</b> في ${y}، صافي ÷1.14.</p>` + (sup.products.length ? `<table class="cards"><thead><tr><th>الصنف</th><th>الكمية المعلّقة</th><th>القيمة (صافي)</th><th>عدد التجار</th></tr></thead><tbody>${sup.products.map((x) => `<tr><td data-label="الصنف"><span class="code">${x.fs90 ? '<i class="ic" data-ic="fire"></i> ' : ''}${esc(x.sku || x.name)}</span></td><td data-label="الكمية">${x.qty}</td><td data-label="القيمة">${fmt(x.net)}</td><td data-label="التجار">${x.dealers}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">مفيش طلبات معلّقة.</p>');
+    box.innerHTML = `<p class="muted">أصناف عليها طلبات <b>مؤجَّلة أو مفتوحة (غير مسلَّمة)</b> في ${y}، صافي ÷ قيمة الضريبة.</p>` + (sup.products.length ? `<table class="cards"><thead><tr><th>الصنف</th><th>الكمية المعلّقة</th><th>القيمة (صافي)</th><th>عدد التجار</th></tr></thead><tbody>${sup.products.map((x) => `<tr><td data-label="الصنف"><span class="code">${x.fs90 ? '<i class="ic" data-ic="fire"></i> ' : ''}${esc(x.sku || x.name)}</span></td><td data-label="الكمية">${x.qty}</td><td data-label="القيمة">${fmt(x.net)}</td><td data-label="التجار">${x.dealers}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">مفيش طلبات معلّقة.</p>');
   }
 }
 
@@ -533,6 +532,8 @@ refresh();
 </script>
 <script type="module">
 import { esc, initStorage, getSupplyAnalysis } from './erp-data-layer.js?v=r2';
+import { NET_DIV } from './erp-constants.js?v=r2';
+import { VAT_PCT } from './erp-constants.js?v=r2';
 initStorage();
 const $=i=>document.getElementById(i),n=v=>Math.round(v||0).toLocaleString('en-US'),p=v=>v===null?'-':v+'%',y=new Date().getFullYear();
 $('from').value=`${y}-01-01`;let last=null;
@@ -548,6 +549,8 @@ $('prods').innerHTML=`<thead><tr><th>الصنف</th><th>الكمية المعل�
 ['from','to','vat'].forEach(i=>$(i).addEventListener('change',run));
 $('csv').onclick=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`,rows=[['التاجر','المطلوب','اتسلّم','التلبية %','مؤجَّل','مفتوح','Slab','الباقي صافي','المعلق صافي'],...last.byDealer.map(d=>[d.name,Math.round(d.requested),Math.round(d.delivered),d.fillRate,Math.round(d.deferred),Math.round(d.open),d.targetSlab||'',d.targetRemaining??'',Math.round(d.netPending)])],a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv;charset=utf-8;'}));a.download='تقرير-الإمداد.csv';a.click();};
 run();
+document.querySelectorAll('[data-vat-default]').forEach((el) => { el.value = VAT_PCT; });
+document.querySelectorAll('[data-net-div]').forEach((el) => { el.textContent = String(NET_DIV); });
 </script>
 </body>
 </html>

@@ -112,8 +112,7 @@
 </style>
 <link rel="stylesheet" href="theme.css?v=r2">
 
-<script src="theme.js?v=r2">document.querySelectorAll('[data-vat-default]').forEach((el) => { el.value = VAT_PCT; });
-</script>
+<script src="theme.js?v=r2"></script>
 </head>
 <body>
 <nav></nav>
@@ -1502,6 +1501,7 @@ document.getElementById('histMgrDetails').addEventListener('toggle', (e) => { if
 
 addLineItemRow();
 refresh();
+document.querySelectorAll('[data-vat-default]').forEach((el) => { el.value = VAT_PCT; });
 </script>
 </body>
 </html>

@@ -65,7 +65,7 @@
 <!-- ============ اللوحة ============ -->
 <div class="panel on" id="t_dash">
   <div class="card">
-    <p class="muted">المحقق من المسلَّم فعلياً (Delivered) وبتاريخ التسليم، والقيم صافي بعد الضريبة (÷1.14).</p>
+    <p class="muted">المحقق من المسلَّم فعلياً (Delivered) وبتاريخ التسليم، والقيم صافي بعد الضريبة (÷ قيمة الضريبة).</p>
     <div id="dashEmpty" class="muted" style="display:none;padding:8px 0;">الشهر ده مفيهوش KPIs محفوظة، فالأرقام تحت هي <b>المحقق بس</b> (من غير هدف ولا نسبة). لو عايز نسبة، ابنِ KPIs الشهر من تبويب "إعداد الشهر".</div>
     <div id="dashAchieved" style="display:none;"></div>
     <div id="dashBody">
@@ -117,7 +117,7 @@
 
 
 
-<p class="muted">3 Slabs قيمة موزعة على شهور السنة + بوتاجاز بالعدد (سنوي وأرباع). المحقق من المسلَّم فعلياً بتاريخ التسليم ناقص المرتجعات، <b>صافي بعد خصم التاجر ÷1.14</b> تلقائي، وأرقام الـSlabs صافية زي ما هي.</p>
+<p class="muted">3 Slabs قيمة موزعة على شهور السنة + بوتاجاز بالعدد (سنوي وأرباع). المحقق من المسلَّم فعلياً بتاريخ التسليم ناقص المرتجعات، <b>صافي بعد خصم التاجر ÷ قيمة الضريبة</b> تلقائي، وأرقام الـSlabs صافية زي ما هي.</p>
 
 <div class="card"><div class="row" style="margin:0;"><span class="muted">السنة</span><select id="f_year"></select>
   <span class="muted">التاجر</span><select id="f_customer" style="min-width:230px;"></select></div></div>
@@ -138,7 +138,7 @@
       <tbody id="overviewBody"></tbody>
     </table>
     <p class="muted" id="overviewEmpty" style="display:none">لسه مفيش تارجت مسجّل للسنة دي. اختار تاجر وسجّل أرقامه من تبويب "إدخال التارجت".</p>
-    <p class="hint">المعلّق = أصناف مفتوحة أو مؤجَّلة (مش مسلَّمة) صافي ÷1.14. "يسد الفجوة" = لو اتسلّم هيوصّل التاجر للـ Slab الشغال عليه.</p>
+    <p class="hint">المعلّق = أصناف مفتوحة أو مؤجَّلة (مش مسلَّمة) صافي ÷ قيمة الضريبة. "يسد الفجوة" = لو اتسلّم هيوصّل التاجر للـ Slab الشغال عليه.</p>
   </div>
 </div>
 
@@ -437,7 +437,7 @@ function renderProgress() {
   const cookQ = c.quarters.map((q) => `<tr class="${q.q === c.currentQuarter ? 'sel' : ''}"><td>Q${q.q}${q.q === c.currentQuarter ? ' (الحالي)' : ''}</td><td>${fmt(q.target)}</td><td>${fmt(q.achieved)}</td><td class="${q.target > 0 ? (q.remaining > 0 ? 'warn' : 'good') : ''}">${q.target > 0 ? fmt(q.remaining) : '-'}</td></tr>`).join('');
   box.innerHTML = `${head}
     <div class="big">
-      <div class="bigcard"><div class="t">إجمالي المحقق (من يناير، صافي ÷1.14)</div><div class="v">${fmt(p.achieved.total)}</div><div class="s">وصل لـ: <b>${p.reachedCount ? DEALER_SLAB_NAMES[p.reachedCount - 1] : 'لسه تحت Slab 1'}</b> — متوسط شهري فعلي ${fmt(p.runRate)}</div></div>
+      <div class="bigcard"><div class="t">إجمالي المحقق (من يناير، صافي ÷ قيمة الضريبة)</div><div class="v">${fmt(p.achieved.total)}</div><div class="s">وصل لـ: <b>${p.reachedCount ? DEALER_SLAB_NAMES[p.reachedCount - 1] : 'لسه تحت Slab 1'}</b> — متوسط شهري فعلي ${fmt(p.runRate)}</div></div>
       <div class="bigcard cook"><div class="t"> إجمالي البوتاجاز (قطع)</div><div class="v">${fmt(c.achieved)} <span class="muted" style="font-size:16px;">من ${fmt(c.annual)}</span></div><div class="bar cook"><span style="width:${Math.min(c.pct || 0, 100)}%"></span></div><div class="s">الباقي ${fmt(c.remaining)}${c.requiredPerQuarter !== null && c.annual > 0 ? ` — مطلوب كل ربع ${fmt(c.requiredPerQuarter)} (باقي ${c.quartersLeft})` : ''}</div></div>
     </div>
     ${statusInfoHtml(state.customerId)}<div class="note">${nextTxt}</div>

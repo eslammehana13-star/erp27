@@ -4327,9 +4327,15 @@ function downloadBackup() {
   const a = document.createElement('a');
   a.href = url;
   a.download = `erp-backup-${localToday()}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
+  a.rel = 'noopener';
+  a.style.display = 'none';
+  // لازم يبقى في الصفحة، والرابط يفضل حي: إلغاء الـURL فورًا بعد الكليك بيلغي التنزيل في متصفحات كتير
+  document.body.appendChild(a);
+  try { a.click(); } finally {
+    setTimeout(() => { try { a.remove(); URL.revokeObjectURL(url); } catch (e) { /* تجاهل */ } }, 60000);
+  }
   localStorage.setItem('erp_last_backup_at', new Date().toISOString());
+  return true;
 }
 
 /** كام يوم فات من آخر نسخة احتياطية (null لو لسه معملتش نسخة خالص) */
@@ -4355,45 +4361,99 @@ function saveStoredObject(key, obj) {
   return true;
 }
 
-function importBackup(jsonData) {
-  if (!jsonData || typeof jsonData !== 'object' || Array.isArray(jsonData)) throw new Error('invalid backup');
-  const keys = backupKeys();
-  const incoming = keys.filter((k) => Object.prototype.hasOwnProperty.call(jsonData, k));
-  if (!incoming.length) throw new Error('invalid backup');
+/**
+ * الملف اللي بييجي من الاستعادة ممكن يكون بأكتر من شكل:
+ *  - نسخة البرنامج الحالية: { _format: 2, erp_*: قيمة جاهزة }
+ *  - نسخة قديمة من البرنامج: { erp_*: قيمة, exportedAt }
+ *  - نسخة «ما قبل التحديث» اللي صفحة الاستعادة القديمة بتنزّلها: { takenAt, stamp, data: { erp_*: نص JSON } }
+ * كلهم بيتحوّلوا لخريطة واحدة مفاتيحها erp_* وقيمها جاهزة.
+ */
+function normalizeBackup(jsonData) {
+  if (!jsonData || typeof jsonData !== 'object' || Array.isArray(jsonData)) return null;
+  let src = jsonData;
+  if (src.data && typeof src.data === 'object' && !Array.isArray(src.data)) src = src.data;
+  const out = {};
+  Object.keys(src).forEach((k) => {
+    if (k.indexOf('erp_') !== 0) return;
+    let v = src[k];
+    if (typeof v === 'string') {
+      try { v = JSON.parse(v); } catch (e) { /* نص مش JSON: نسيبه زي ما هو */ }
+    }
+    out[k] = v;
+  });
+  return out;
+}
 
-  // 1) تحقق كامل قبل أي كتابة: كل قيمة لازم تتحوّل لـJSON، والإعدادات لازم تبقى كائن مش مصفوفة
+/** اسم مقروء لمفتاح، لرسائل الاستعادة */
+const BACKUP_LABELS = {
+  erp_customers: 'العملاء', erp_products: 'الأصناف', erp_sales_orders: 'الفواتير', erp_sales_returns: 'المرتجعات',
+  erp_receipts: 'التحصيلات', erp_checks: 'الشيكات', erp_dealer_stock: 'مخزون التجار', erp_stock_status_log: 'ملفات ATP',
+  erp_sap_statements: 'كشوف الساب', erp_followups: 'سجل المتابعة', erp_visit_notes: 'ملاحظات الزيارات',
+  erp_dealer_targets: 'تارجتات التجار', erp_sellout: 'سيل أوت', erp_sap_sellout: 'سيل أوت الساب',
+  erp_balance_entries: 'أرصدة البداية', erp_ledger_adjustments: 'تسويات الحساب', erp_monthly_kpis: 'مؤشرات الشهر',
+  erp_inventory_transactions: 'حركات المخزون', erp_audit_log: 'سجل التدقيق', erp_settings: 'الإعدادات', erp_meta: 'بيانات النسخة',
+};
+const labelOfKey = (k) => BACKUP_LABELS[k] || k;
+/** الجداول اللي من غيرها الملف مش نسخة كاملة، ومينفعش نستعيده */
+const CORE_BACKUP_KEYS = [STORAGE_KEYS.CUSTOMERS, STORAGE_KEYS.PRODUCTS, STORAGE_KEYS.SALES_ORDERS];
+
+function importBackup(jsonData) {
+  const src = normalizeBackup(jsonData);
+  if (!src) throw new Error('الملف مش نسخة احتياطية صالحة');
+  const marked = !!(jsonData && (Number(jsonData._format) >= 2 || jsonData.exportedAt || jsonData.takenAt || (jsonData.data && jsonData.stamp)));
+  if (!marked) throw new Error('الملف مش نسخة احتياطية من البرنامج — نزّل النسخة من صفحة «النسخة الاحتياطية»');
+  const keys = backupKeys();
+  const incoming = keys.filter((k) => Object.prototype.hasOwnProperty.call(src, k));
+  if (!incoming.length) throw new Error('الملف مفيهوش أي بيانات معروفة');
+  const missingCore = CORE_BACKUP_KEYS.filter((k) => !incoming.includes(k));
+  if (missingCore.length) throw new Error('النسخة ناقصة: ' + missingCore.map(labelOfKey).join('، '));
+
+  // 1) تحقق كامل قبل أي كتابة: مفيش null، الجداول مصفوفات، والكائنات كائنات
   const plan = [];
   for (const k of incoming) {
-    const v = jsonData[k];
-    if (k === STORAGE_KEYS.SETTINGS && (v === null || typeof v !== 'object' || Array.isArray(v))) {
-      throw new Error('نسخة غير صالحة: الإعدادات مش كائن');
-    }
-    if (v !== null && typeof v === 'object' && !Array.isArray(v) && !OBJECT_KEYS.has(k)) {
-      throw new Error(`نسخة غير صالحة: ${k} المفروض جدول مش كائن`);
+    const v = src[k];
+    if (v === null || v === undefined) throw new Error('نسخة غير صالحة: ' + labelOfKey(k) + ' فاضي (null)');
+    if (OBJECT_KEYS.has(k)) {
+      if (typeof v !== 'object' || Array.isArray(v)) throw new Error('نسخة غير صالحة: ' + labelOfKey(k) + ' المفروض كائن مش جدول');
+    } else if (!Array.isArray(v)) {
+      throw new Error('نسخة غير صالحة: ' + labelOfKey(k) + ' المفروض جدول مش ' + (typeof v === 'object' ? 'كائن' : typeof v));
     }
     let str;
-    try { str = JSON.stringify(v); } catch (e) { throw new Error(`نسخة غير صالحة: ${k}`); }
-    if (str === undefined) throw new Error(`نسخة غير صالحة: ${k}`);
+    try { str = JSON.stringify(v); } catch (e) { throw new Error('نسخة غير صالحة: ' + labelOfKey(k)); }
+    if (typeof str !== 'string') throw new Error('نسخة غير صالحة: ' + labelOfKey(k));
     plan.push([k, str]);
   }
 
-  if (typeof confirm === 'function' && !confirm(' الاستعادة هتستبدل بيانات البرنامج كلها باللي في الملف (أي حاجة مش في الملف هتتشال). هنعمل نسخة احتياطية من وضعك الحالي أول، احتياطاً. متأكد إنك عايز تكمل؟')) return false;
-  downloadBackup(); // نسخة أمان من الوضع الحالي قبل الاستبدال
+  // اللي هيتشال: جداول فيها بيانات دلوقتي ومش موجودة في الملف
+  const willClear = keys.filter((k) => !incoming.includes(k) && (localStorage.getItem(k) || '[]') !== '[]');
+  if (typeof confirm === 'function') {
+    if (!confirm('الاستعادة هتستبدل بيانات البرنامج كلها باللي في الملف (أي حاجة مش في الملف هتتشال). هنعمل نسخة احتياطية من وضعك الحالي أول، احتياطاً. متأكد إنك عايز تكمل؟')) return false;
+    if (willClear.length && !confirm('الملف مش فيه: ' + willClear.map(labelOfKey).join('، ') + '. البيانات دي هتتشال من البرنامج. تكمل؟')) return false;
+  }
 
-  // 2) كتابة ذرّية: نحفظ القديم، ونكتب، ولو أي كتابة فشلت (مساحة) نرجّع كل حاجة زي ما كانت
+  // 2) نسخة أمان إجبارية قبل أي كتابة — لو مش نزلت، الاستعادة بتتلغي
+  try { downloadBackup(); } catch (e) { throw new Error('تعذّر تنزيل نسخة الأمان — الاستعادة اتلغت والبيانات زي ما هي'); }
+
+  // 3) كتابة متحقَّق منها: نحفظ القديم، ونكتب، ولو أي كتابة فشلت نرجّع ونتأكد إن الرجوع نجح
   const before = new Map();
   keys.forEach((k) => before.set(k, localStorage.getItem(k)));
-  const rollback = () => {
-    before.forEach((v, k) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* تجاهل */ } });
+  const sameAs = (map) => keys.every((k) => (localStorage.getItem(k) || null) === (map.get(k) || null));
+  const restoreBefore = () => {
+    before.forEach((v, k) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* بنتأكد بعدين بالقراءة */ } });
     _readCache.clear();
+    return sameAs(before);
   };
   try {
-    plan.forEach(([k, str]) => localStorage.setItem(k, str));
+    plan.forEach(([k, str]) => {
+      localStorage.setItem(k, str);
+      if (localStorage.getItem(k) !== str) throw new Error('كتابة فشلت: ' + k);
+    });
     // استبدال مش دمج: أي جدول مش موجود في الملف بيتشال عشان ما يحصلش خلط نسختين
     keys.filter((k) => !incoming.includes(k)).forEach((k) => localStorage.removeItem(k));
     _readCache.clear();
   } catch (e) {
-    rollback();
+    const rolledBack = restoreBefore();
+    if (!rolledBack) throw new Error('الاستعادة فشلت، والرجوع ما كملش — البيانات ممكن تكون ناقصة. استخدم نسخة الأمان اللي اتنزلت على جهازك');
     throw new Error('الاستعادة فشلت (المساحة مش كافية؟) — البيانات رجعت زي ما كانت');
   }
   try { migrateDeliveredOrders(); migrateCashLegacy(); } catch (e) { console.error('migrate after restore', e); }

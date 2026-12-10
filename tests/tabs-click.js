@@ -19,11 +19,11 @@ const PAGES = ['customers.html', 'dealer-stock.html', 'prices.html', 'reports.ht
     const groups = await p.evaluate(() => {
       const out = [];
       const seen = new Set();
-      document.querySelectorAll('[data-tab],[data-htab]').forEach((btn) => {
-        const bar = btn.closest('#tabs, #tabs_m, #sm_tabs, #hTabs, .page-tabs');
+      document.querySelectorAll('[data-tab],[data-htab],[data-ov]').forEach((btn) => {
+        const bar = btn.closest('#tabs, #tabs_m, #sm_tabs, #hTabs, #ovTabs, .page-tabs');
         if (!bar || seen.has(bar)) return;
         seen.add(bar);
-        const attr = btn.hasAttribute('data-htab') ? 'data-htab' : 'data-tab';
+        const attr = btn.hasAttribute('data-htab') ? 'data-htab' : (btn.hasAttribute('data-ov') ? 'data-ov' : 'data-tab');
         out.push({ barId: bar.id || 'page-tabs', attr, ids: [...bar.querySelectorAll('[' + attr + ']')].map((x) => x.getAttribute(attr)) });
       });
       // تابات theme.js: أزرار .page-tab بتبدّل أقسام section[data-tab] جوه [data-tabbed]
@@ -74,6 +74,26 @@ const PAGES = ['customers.html', 'dealer-stock.html', 'prices.html', 'reports.ht
       }
     }
     ok(bad === 0 && errs.length === 0, `${page}: ${groups.reduce((n, g) => n + g.ids.length, 0)} تاب اتضغطوا صح${errs.length ? ' | أخطاء: ' + errs.join('; ') : ''}`);
+  }
+
+  // سيل أوت: tabCust / tabTotal بيبدّلوا العرضين
+  {
+    const errs = [];
+    p.removeAllListeners('pageerror');
+    p.on('pageerror', (e) => errs.push(String(e)));
+    await p.goto(BASE + '/sellout.html', { waitUntil: 'networkidle0' });
+    const r = await p.evaluate(async () => {
+      const a = document.getElementById('tabCust'), b2 = document.getElementById('tabTotal');
+      if (!a || !b2) return { skip: true };
+      const vis = (id) => { const el = document.getElementById(id); return el ? !el.classList.contains('hide') : null; };
+      a.click(); await new Promise((x) => setTimeout(x, 120));
+      const first = { cust: vis('viewCust'), total: vis('viewTotal'), onA: a.classList.contains('on'), onB: b2.classList.contains('on') };
+      b2.click(); await new Promise((x) => setTimeout(x, 120));
+      const second = { cust: vis('viewCust'), total: vis('viewTotal'), onA: a.classList.contains('on'), onB: b2.classList.contains('on') };
+      return { first, second };
+    });
+    ok(!r.skip && r.first.cust && !r.first.total && r.first.onA && !r.first.onB && !r.second.cust && r.second.total && !r.second.onA && r.second.onB && errs.length === 0,
+      `sellout.html: زرارين العرض بيبدّلوا صح${errs.length ? ' | أخطاء: ' + errs.join('; ') : ''}`);
   }
 
   // الضغط على تاجر في «كل التجار» في لوحة المدير والتارجت

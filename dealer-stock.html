@@ -56,7 +56,7 @@
 
  
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5V20h16V9.5"/><path d="M3 9.5 5 4.5h14l2 5"/><path d="M3 9.5h18"/><path d="M9 20v-5h6v5"/></svg> مخزون التجار</h1>
-<p class="muted">الكمية الموجودة فعلاً عند كل تاجر من كل صنف، بتتسجل بالعدّ وقت الزيارة. المخزون التقديري = آخر عدّ + المسلَّم للتاجر بعده − سيل أوت البروموتر بعده. القيمة تقديرية بسعر اللست الحالي ÷<span id="vt">1.14</span> (صافي).</p>
+<p class="muted">الكمية الموجودة فعلاً عند كل تاجر من كل صنف، بتتسجل بالعدّ وقت الزيارة. المخزون التقديري = آخر عدّ + المسلَّم للتاجر بعده − سيل أوت البروموتر بعده. القيمة تقديرية بسعر اللست الحالي ÷<span id="vt" data-net-div></span> (صافي).</p>
  
 <div class="kpis" id="strip"></div>
  
@@ -425,6 +425,7 @@ refresh();
 </script>
 <script type="module">
 import { esc } from './erp-data-layer.js?v=r2';
+import { NET_DIV } from './erp-constants.js?v=r2';
 import { getSlowModels, getSlowSettings, setSlowSettings } from './slow-models.js?v=r2';
 
 const $ = (id) => document.getElementById(id);
@@ -526,6 +527,7 @@ $('sm_tabs').addEventListener('click', (e) => {
 });
 
 render();
+document.querySelectorAll('[data-net-div]').forEach((el) => { el.textContent = String(NET_DIV); });
 </script>
 </body>
 </html>

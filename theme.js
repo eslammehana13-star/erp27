@@ -278,7 +278,7 @@ if (location.protocol === 'file:') {
         '<span class="nav-tool-text">نسخة احتياطية</span>' +
       '</button>' +
 
-      '<button type="button" class="nav-tool" id="navRestore" title="استعادة نسخة احتياطية">' +
+      '<button type="button" class="nav-tool" id="navRestore" title="الاستعادة من صفحة النسخة الاحتياطية">' +
         '<span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V8"/><path d="M8 12l4-4 4 4"/><path d="M4 5h16"/></svg></span>' +
         '<span class="nav-tool-text">استعادة</span>' +
       '</button>' +
@@ -291,9 +291,7 @@ if (location.protocol === 'file:') {
       '<button type="button" class="nav-tool theme-toggle" id="navThemeToggle" title="تبديل الوضع الفاتح والداكن">' +
         '<span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor" stroke="none"/></svg></span>' +
         '<span class="nav-tool-text">الوضع الداكن</span>' +
-      '</button>' +
-
-      '<input type="file" id="navRestoreFile" accept=".json" style="display:none">';
+      '</button>';
 
     nav.appendChild(tools);
 
@@ -404,37 +402,9 @@ if (location.protocol === 'file:') {
       }
     })();
 
-    const fileInput = document.getElementById('navRestoreFile');
-
-    document.getElementById('navRestore').addEventListener(
-      'click',
-      () => fileInput.click()
-    );
-
-    fileInput.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-
-      if (!file) return;
-
-      const reader = new FileReader();
-
-      reader.onload = async () => {
-        try {
-          const mod = await load();
-
-          if (mod.importBackup(JSON.parse(reader.result))) {
-            toast('تم استعادة النسخة الاحتياطية بنجاح ');
-
-            setTimeout(() => location.reload(), 900);
-          }
-        } catch (err) {
-          toast(' ملف غير صالح');
-        }
-
-        fileInput.value = '';
-      };
-
-      reader.readAsText(file);
+    // الاستعادة من مكان واحد بس: صفحة backup.html (فيها التحذير، والنسخة الأمان بتتنزّل جوه ضغطة المستخدم)
+    document.getElementById('navRestore').addEventListener('click', () => {
+      location.href = 'backup.html';
     });
   });
 })();
@@ -805,7 +775,7 @@ window.erpSwitchTab = function (btn, attr) {
   attr = attr || 'data-tab';
   const bar = btn.closest('#tabs, #tabs_m, #sm_tabs, #hTabs, #ovTabs, .page-tabs') || btn.parentElement;
   const val = btn.getAttribute(attr);
-  bar.querySelectorAll('.fbtn, .page-tab').forEach((x) => x.classList.toggle('on', x === btn));
+  bar.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === btn)); // كل أزرار المجموعة، مش بس .fbtn
   const ids = new Set([...bar.querySelectorAll('[' + attr + ']')].map((x) => x.getAttribute(attr)));
   document.querySelectorAll('.panel').forEach((p) => { if (ids.has(p.id)) p.classList.toggle('on', p.id === val); });
   return val;

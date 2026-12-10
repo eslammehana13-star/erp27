@@ -61,8 +61,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 
 <link rel="stylesheet" href="theme.css?v=r2">
 
-<script src="theme.js?v=r2">document.querySelectorAll('[data-vat-default]').forEach((el) => { el.value = VAT_PCT; });
-</script>
+<script src="theme.js?v=r2"></script>
 </head>
 
 <body>
@@ -72,7 +71,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 
 
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M8 8l4-4 4 4"/><path d="M4 15v5h16v-5"/></svg> سيل أوت البروموترز</h1>
-<p class="muted">مبيعات البروموترز للمستهلك من شيت البروموتر، بتاريخ تسجيل البروموتر، ومقارنتها بسيل إن (المسلَّم للتاجر بتاريخ التسليم). القيمة تقديرية بسعر اللست الحالي ÷<span id="vt">1.14</span>.</p>
+<p class="muted">مبيعات البروموترز للمستهلك من شيت البروموتر، بتاريخ تسجيل البروموتر، ومقارنتها بسيل إن (المسلَّم للتاجر بتاريخ التسليم). القيمة تقديرية بسعر اللست الحالي ÷<span id="vt" data-net-div></span>.</p>
 
 <details class="card">
 <summary style="cursor:pointer;font-weight:700"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3"/><path d="M17.5 4v3.5H14"/><path d="M6.5 20v-3.5H10"/></svg> السحب التلقائي من الشيت (الإعداد)</summary>
@@ -463,6 +462,7 @@ window.addEventListener('sellout-pulled', () => { drawCfg(); run(); }); drawCfg(
 
 <script type="module">
 import { readXlsx } from './xlsx-reader.js?v=r2';
+import { VAT_PCT, NET_DIV } from './erp-constants.js?v=r2';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r2';
 import {
   parseSellout, saveSellout, loadSellout, clearSellout,
@@ -631,6 +631,8 @@ $('q').oninput = () => renderCustList();
 M = loadSellout();
 setTab('cust');
 render();
+document.querySelectorAll('[data-vat-default]').forEach((el) => { el.value = VAT_PCT; });
+document.querySelectorAll('[data-net-div]').forEach((el) => { el.textContent = String(NET_DIV); });
 </script>
 </body>
 </html>
