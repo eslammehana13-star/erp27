@@ -1607,17 +1607,21 @@ function importLedgerAdjustments(text) {
   const existing = getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS);
   const existingKeys = new Set(existing.map((a) => `${a.customerId}|${a.date}|${a.docType}|${a.amount}|${a.docNumber || ''}`));
 
-  const res = { imported: 0, skippedDuplicate: 0, skippedCustomerNotFound: [] };
+  const res = { imported: 0, skippedDuplicate: 0, skippedCustomerNotFound: [], skippedBadDate: [] };
   parseRows(text).forEach(([code, date, docType, amount, note, docNumber]) => {
     if (!code || code.trim().toLowerCase() === 'كود العميل') return;
     code = code.trim();
     const customer = customerByCode.get(code);
     if (!customer) { res.skippedCustomerNotFound.push(`${code} (${date})`); return; }
+    // التاريخ بيمر من القارئ الوحيد (parseSapDay) قبل ما يتخزّن: «15/03/2026» و«15.03.2026» وISO كلهم لنفس اليوم.
+    // قبل كده كان بيتخزّن خام، وكل القارّين بيطبّعوا بـlocalDay، فالحركة كانت تتحسب مستوردة وتختفي من الرصيد.
+    const day = parseSapDay(date);
+    if (!day) { res.skippedBadDate.push(`${code} (${date})`); return; }
     const amt = toNum(amount);
-    const key = `${customer.id}|${date}|${docType}|${amt}|${docNumber || ''}`;
+    const key = `${customer.id}|${day}|${docType}|${amt}|${docNumber || ''}`;
     if (existingKeys.has(key)) { res.skippedDuplicate++; return; }
     existingKeys.add(key);
-    addRecord(STORAGE_KEYS.LEDGER_ADJUSTMENTS, { customerId: customer.id, date, docType: docType || 'حركة', amount: amt, note: note || '', docNumber: docNumber || '', historicalImport: true });
+    addRecord(STORAGE_KEYS.LEDGER_ADJUSTMENTS, { customerId: customer.id, date: day, docType: docType || 'حركة', amount: amt, note: note || '', docNumber: docNumber || '', historicalImport: true });
     res.imported++;
   });
   return res;
@@ -1709,16 +1713,18 @@ function undoCustomerZero() {
 function importOpeningBalances(text) {
   const customers = getAll(STORAGE_KEYS.CUSTOMERS);
   const customerByCode = new Map(customers.filter((c) => c.code).map((c) => [String(c.code).trim(), c]));
-  const res = { updated: 0, notFound: [] };
+  const res = { updated: 0, notFound: [], badDate: [] };
   parseRows(text).forEach(([code, balance, asOf]) => {
     if (!code || code.trim().toLowerCase() === 'كود العميل') return;
     code = code.trim();
     const customer = customerByCode.get(code);
     if (!customer) { res.notFound.push(code); return; }
-    updateRecord(STORAGE_KEYS.CUSTOMERS, customer.id, { openingBalance: toNum(balance), openingBalanceDate: asOf || null });
+    // نفس قاعدة التاريخ: القارئ الوحيد. لو التاريخ مش مفهوم بنقول ونحفظ الرصيد من غير تاريخ بدل ما نخترع تاريخ.
+    const d0 = asOf ? parseSapDay(asOf) : '';
+    if (asOf && !d0) res.badDate.push(`${code} (${asOf})`);
+    updateRecord(STORAGE_KEYS.CUSTOMERS, customer.id, { openingBalance: toNum(balance), openingBalanceDate: d0 || null });
     // نفس الرقم بيتسجل كرصيد بداية متاريخ، عشان يبقى هو نقطة البداية اللي البرنامج بيحسب منها
-    const d0 = asOf ? localDay(asOf) : '';
-    if (/^\d{4}-\d{2}-\d{2}$/.test(d0)) addRecord(STORAGE_KEYS.BALANCE_ENTRIES, { customerId: customer.id, amount: toNum(balance), date: d0, source: 'import', note: 'تثبيت أرصدة افتتاحية' });
+    if (d0) addRecord(STORAGE_KEYS.BALANCE_ENTRIES, { customerId: customer.id, amount: toNum(balance), date: d0, source: 'import', note: 'تثبيت أرصدة افتتاحية' });
     res.updated++;
   });
   return res;
@@ -2324,6 +2330,7 @@ function closeCheck(checkId, { reason, keepReceipt = null, date = null, note = '
     status: reason, closedReason: reason, closedAt: when,
     closedDate: date || localToday(), closedNote: String(note || '').trim(),
     receiptVoided: !keep, receiptKept: keep,
+    closedFrom: ck.status, // الحالة اللي كان عليها قبل الإغلاق — التراجع بيرجّعه عليها
   };
   if (ck.receiptId && !keep) {
     updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { voided: true, voidedReason: reason, voidedDate: when, voidedNote: patch.closedNote });
@@ -2355,18 +2362,34 @@ function reopenCheck(checkId, { note = '' } = {}) {
   if (!ck) throw new Error('الشيك مش موجود');
   if (!CHECK_CLOSE_STATUSES.includes(ck.status)) throw new Error('الشيك ده مش مقفول بسبب — التراجع للإغلاقات بالسبب بس');
   const when = new Date().toISOString();
-  if (ck.receiptId && ck.receiptVoided) {
+  // السند اللي الإغلاق نفسه عمله (شيك من غير سند اتغطّى بإيداع): مالوش مالك تاني، فبيتشال مع التراجع —
+  // وإلا الشيك يرجع مفتوح وسند التحويل يفضل مسجّل، فالمديونية تفضل مشطوبة وشيك حي مالوش دين.
+  const ownReceipt = ck.receiptId ? getAll(STORAGE_KEYS.RECEIPTS).find((r) => r.id === ck.receiptId && r.fromCheckClose === checkId) : null;
+  let receiptNote = '';
+  let clearReceiptId = false;
+  if (ownReceipt) {
+    saveAll(STORAGE_KEYS.RECEIPTS, getAll(STORAGE_KEYS.RECEIPTS).filter((r) => r.id !== ownReceipt.id));
+    clearReceiptId = true;
+    receiptNote = ` — سند التحويل اللي الإغلاق عمله اتشال (${Number(ownReceipt.amount) || 0})`;
+  } else if (ck.receiptId && ck.receiptVoided) {
     updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { voided: false, voidedReason: null, voidedDate: null, voidedNote: null });
+    // سند قبض الشيك بيرجع مسجّل، وسند التغطية (كاش/إيداع) اللي قفل الشيك بيفضل زي ما هو —
+    // ده اللي بيخلي الرصيد سالب (رصيد ليه عند التاجر) وده صح، مش خطأ
+    receiptNote = ' — سند قبض الشيك رجع مسجّل، وأي سند تغطية (كاش/إيداع) على نفس الفاتورة فضل زي ما هو';
+  } else if (ck.receiptKept) {
+    receiptNote = ' — سند قبض الشيك كان فضل مسجّل وقت الإغلاق ومالوش تغيير';
   }
+  const backTo = CHECK_OPEN_STATUSES.includes(ck.closedFrom) ? ck.closedFrom : 'holding';
   const log = Array.isArray(ck.reopenLog) ? ck.reopenLog.slice() : [];
   log.push({ date: when, fromReason: ck.status, note: String(note || '').trim() });
   const upd = updateRecord(STORAGE_KEYS.CHECKS, checkId, {
-    status: 'holding', closedReason: null, closedAt: null, closedDate: null, closedNote: null,
+    status: backTo, closedReason: null, closedAt: null, closedDate: null, closedNote: null, closedFrom: null,
     receiptVoided: false, receiptKept: false, reopenLog: log,
+    ...(clearReceiptId ? { receiptId: null } : {}),
   });
   addRecord(STORAGE_KEYS.AUDIT_LOG, {
     orderId: checkId, action: 'تراجع عن إغلاق شيك', date: when,
-    details: `شيك ${ck.checkNumber || '-'} رجع مفتوح (كان: ${checkStatusLabel(ck.status)})` + (note ? ` — ${note}` : ''),
+    details: `شيك ${ck.checkNumber || '-'} رجع مفتوح (كان: ${checkStatusLabel(ck.status)}، رجع ${checkStatusLabel(backTo)})` + (note ? ` — ${note}` : '') + receiptNote,
   });
   return upd;
 }
@@ -3039,6 +3062,13 @@ function getSalesOverview({ year, periodType = 'ytd', months = [], quarters = []
 
   const cur = aggregateLines(curLines);
   const prev = aggregateLines(prevLines);
+  // الإجمالي المعروض = مجموع صفوف التجار المعروضة بالقرش. قبل كده كان تقريب مجموع خام، فالصفوف كانت
+  // تجمع 714.92 والإجمالي يقول 714.91 — فرق قرش بيخلّي التقرير مش موثوق.
+  const sumRows = (rows, k) => Math.round(rows.reduce((s, r) => s + (Number(r[k]) || 0), 0) * 100) / 100;
+  const curCustRows = aggregateBy(curLines, (l) => l.customerId, 'customer');
+  const prevCustRows = aggregateBy(prevLines, (l) => l.customerId, 'customer');
+  cur.value = sumRows(curCustRows, 'value');
+  prev.value = sumRows(prevCustRows, 'value');
 
   const avgPerCustomer = cur.customers > 0 ? Math.round((cur.value / cur.customers) * 100) / 100 : 0;
 

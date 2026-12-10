@@ -1885,6 +1885,7 @@ document.getElementById('btnImportOpening').addEventListener('click', () => {
   refresh();
   let msg = `تم تثبيت الرصيد الافتتاحي لـ ${r.updated} عميل `;
   if (r.notFound.length) msg += `\n<i class="ic" data-ic="warn"></i> ${r.notFound.length} كود مش موجود: ${r.notFound.slice(0, 10).join('، ')}`;
+  if (r.badDate && r.badDate.length) msg += `\n<i class="ic" data-ic="warn"></i> ${r.badDate.length} تاريخ غير مفهوم (الرصيد اتحفظ من غير تاريخ بداية): ${r.badDate.slice(0, 10).join('، ')}`;
   alert(msg);
   box.value = '';
 });
@@ -1897,6 +1898,7 @@ document.getElementById('btnImportLedger').addEventListener('click', () => {
   let msg = `تم استيراد ${r.imported} حركة <i class="ic" data-ic="check"></i>`;
   if (r.skippedDuplicate) msg += `\nتم تخطي ${r.skippedDuplicate} حركة مكررة`;
   if (r.skippedCustomerNotFound.length) msg += `\n<i class="ic" data-ic="warn"></i> ${r.skippedCustomerNotFound.length} حركة اتخطّت لعدم وجود كود العميل: ${r.skippedCustomerNotFound.slice(0, 10).join('، ')}`;
+  if (r.skippedBadDate && r.skippedBadDate.length) msg += `\n<i class="ic" data-ic="warn"></i> ${r.skippedBadDate.length} حركة اتخطّت لأن تاريخها غير مفهوم: ${r.skippedBadDate.slice(0, 10).join('، ')}`;
   alert(msg);
   box.value = '';
 });
