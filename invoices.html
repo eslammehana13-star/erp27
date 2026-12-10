@@ -490,7 +490,7 @@ import {
   previewSapSync, applySapSync, buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
   splitOrder, splitUnconfirmedItems, isItemSplittable, splitBlockedReason, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   localDay, customerPayType, getCustomerBalance, createCookerCreditOrder, settleCookerCredit, getCookerCreditOrders,
-  getReturnDefaultPrice,
+  getReturnDefaultPrice, resetTabSyncBaseline,
 } from './erp-data-layer.js?v=r8';
 import { VAT_PCT, NET_DIV } from './erp-constants.js?v=r4';
 import { buildXlsx } from './xlsx-writer.js?v=r4';
@@ -1427,6 +1427,7 @@ document.getElementById('saleForm').addEventListener('submit', async (e) => {
   }
   document.getElementById('lineItems').innerHTML = '';
   addLineItemRow();   // بعد الحفظ: سطر فاضي جاهز بدل ما الجدول يفضل فاضي ويضطر يضغط «إضافة صنف» كل مرة
+  resetTabSyncBaseline();   // لقطة مزامنة جديدة: التاب يفضل بيتحدّث مهما كانت قايمة الأصناف اتغيّرت وهو مفتوح
   document.getElementById('s_customerSearch').value = '';
   renderCustomerSelects();
   document.getElementById('s_customer').selectedIndex = 0;
