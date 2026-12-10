@@ -47,6 +47,18 @@ export function deliveredFamilyMatrix({ from = '', to = '' } = {}) {
   return out;
 }
 
+/** المسلَّم في عيلة لتاجر في مدة بالأيام — نفس مصدر deliveredFamilyMatrix (سطور التسليم ناقص المرتجعات)،
+ *  لكن بحدود العقد نفسها بالأيام مش بالشهر كله. قبل كده عقد 15–20 مارس كان بيحسب كل مسلَّمات مارس. */
+export function deliveredFamilyInRange(customerId, fam, from, to) {
+  const ctx = ctxBuild();
+  const famOf = (pid) => { const p = ctx.pMap.get(pid); return p ? getModelFamily(p.sku, p.category) : 'غير مصنف'; };
+  const inR = (d) => (!from || d >= from) && (!to || d <= to);
+  let n = 0;
+  ctx.lines.forEach((l) => { if (l.customerId === customerId && famOf(l.productId) === fam && inR(l.date)) n += l.qty; });
+  ctx.rets.forEach((l) => { if (l.customerId === customerId && famOf(l.productId) === fam && inR(l.date)) n -= l.qty; });
+  return n;
+}
+
 /** مسحوبات تاجر في المدة: Delivered بتاريخ التسليم + المرتجعات بالسالب، القيمة صافي ÷1.14 */
 function withdrawals(customerId, from, to, ctx) {
   const rows = [];
