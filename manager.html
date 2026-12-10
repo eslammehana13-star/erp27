@@ -339,6 +339,8 @@ const $ = (id) => document.getElementById(id);
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 import { MONTHS } from './erp-constants.js?v=r4';
 const gh = (g) => (g.pct === null ? `<span class="muted">${esc(g.label)}</span>` : `<span class="${g.pct >= 0 ? 'up' : 'dn'}">${g.pct >= 0 ? '▲' : '▼'} ${esc(g.label)}</span>`);
+// growthOf بيرجّع كائن {pct, label} مش رقم — أي مقارنة أو حساب لازم يقرأ .pct
+const gPct = (g) => (g && g.pct !== undefined && g.pct !== null && isFinite(g.pct) ? Number(g.pct) : null);
 const kpi = (l, v, sub) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="sub">${sub || ''}</div></div>`;
 let D = null;
 
@@ -493,6 +495,8 @@ import {
 
 const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const pct = (v) => (v === null || v === undefined || !isFinite(v)) ? '—' : `${v > 0 ? '+' : ''}${Math.round(v)}%`;
+// growthOf بيرجّع كائن {pct, label} — أي مقارنة أو حساب بيقرأ .pct من هنا
+const gPct = (g) => (g && g.pct !== undefined && g.pct !== null && isFinite(g.pct) ? Number(g.pct) : null);
 
 // المدينة من حقل صريح في سجل العميل — مفيش تخمين من الاسم.
 // القايمة الرسمية (٦ مدن) جايه من cities.js، وأي مدينة مكتوبة بحرّها بتفضل زي ما هي.
@@ -543,9 +547,9 @@ function build() {
   const fams = getFamilyAnalysisRows({ year }).map((f) => ({
     ...f, share: totCur > 0 ? (f.curValue / totCur) * 100 : 0
   }));
-  const weakFams = fams.filter((f) => (f.valueGrowth !== null && f.valueGrowth < 0) || (f.share > 0 && f.share < 4));
+  const weakFams = fams.filter((f) => { const g = gPct(f.valueGrowth); return (g !== null && g < 0) || (f.share > 0 && f.share < 4); });
   const famsSorted = [...fams].sort((a, b) => {
-    const ga = a.valueGrowth === null ? -999 : a.valueGrowth, gb = b.valueGrowth === null ? -999 : b.valueGrowth;
+    const ga = gPct(a.valueGrowth) === null ? -999 : gPct(a.valueGrowth), gb = gPct(b.valueGrowth) === null ? -999 : gPct(b.valueGrowth);
     return ga - gb || b.curValue - a.curValue;
   });
 
@@ -558,7 +562,7 @@ function build() {
     let score = 0;
     if (debt > 0) { reasons.push({ cls: 'debt', txt: `عليه ${fmt(debt)}` }); score += 2 + Math.min(debt / 50000, 3); }
     if (r.curValue === 0 && r.prevValue > 0) { reasons.push({ cls: 'none', txt: 'وقف عن الشراء' }); score += 4; }
-    else if (r.valueGrowth !== null && r.valueGrowth < -20) { reasons.push({ cls: 'down', txt: `نازل ${pct(r.valueGrowth)}` }); score += 2.5 + Math.min(Math.abs(r.valueGrowth) / 40, 2); }
+    else if (gPct(r.valueGrowth) !== null && gPct(r.valueGrowth) < -20) { const gv = gPct(r.valueGrowth); reasons.push({ cls: 'down', txt: `نازل ${pct(gv)}` }); score += 2.5 + Math.min(Math.abs(gv) / 40, 2); }
     if (pctYtd !== null && pctYtd < 60) { reasons.push({ cls: 'target', txt: `تارجت ${Math.round(pctYtd)}%` }); score += 2; }
     return { ...r, debt, pctYtd, reasons, score, city: cityOf(cMap.get(r.customerId)) };
   }).filter((d) => d.reasons.length).sort((a, b) => b.score - a.score);
@@ -619,11 +623,11 @@ function render(d) {
   else {
     const top = d.famsSorted.slice(0, 12);
     fw.innerHTML = `<table><thead><tr><th>العائلة</th><th>مبيعات السنة</th><th>السنة اللي فاتت</th><th>النمو</th><th>نصيبها</th><th>تجار</th><th>أصناف</th></tr></thead><tbody>${
-      top.map((f) => `<tr class="${(f.valueGrowth !== null && f.valueGrowth < 0) ? 'weak' : ''}">
+      top.map((f) => `<tr class="${(gPct(f.valueGrowth) !== null && gPct(f.valueGrowth) < 0) ? 'weak' : ''}">
         <td class="name">${esc(f.family || 'بدون تصنيف')}</td>
         <td>${fmt(f.curValue)}</td>
         <td class="muted">${fmt(f.prevValue)}</td>
-        <td class="${f.valueGrowth === null ? 'muted' : (f.valueGrowth < 0 ? 'bad' : 'ok')}">${pct(f.valueGrowth)}</td>
+        <td class="${gPct(f.valueGrowth) === null ? 'muted' : (gPct(f.valueGrowth) < 0 ? 'bad' : 'ok')}">${pct(gPct(f.valueGrowth))}</td>
         <td>${Math.round(f.share)}%<div class="bar"><i style="width:${Math.min(100, Math.round(f.share))}%"></i></div></td>
         <td>${fmt(f.customerCount)}</td>
         <td>${fmt(f.productCount)}</td>
@@ -641,7 +645,7 @@ function render(d) {
         <td class="name">${esc(x.name)}${x.code ? ` <span class="muted">(${esc(x.code)})</span>` : ''}</td>
         <td class="muted">${esc(x.city)}</td>
         <td>${fmt(x.curValue)}</td>
-        <td class="${x.valueGrowth === null ? 'muted' : (x.valueGrowth < 0 ? 'bad' : 'ok')}">${pct(x.valueGrowth)}</td>
+        <td class="${gPct(x.valueGrowth) === null ? 'muted' : (gPct(x.valueGrowth) < 0 ? 'bad' : 'ok')}">${pct(gPct(x.valueGrowth))}</td>
         <td class="${x.debt > 0 ? 'bad' : 'muted'}">${fmt(x.debt)}</td>
         <td>${x.reasons.map((r) => `<span class="badge ${r.cls}">${esc(r.txt)}</span>`).join('')}</td>
       </tr>`).join('')
@@ -681,6 +685,8 @@ import { MONTHS } from './erp-constants.js?v=r4';
 
 const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const pct = (v) => (v === null || !isFinite(v)) ? '—' : `${v > 0 ? '+' : ''}${Math.round(v)}%`;
+// growthOf بيرجّع كائن {pct, label} — أي مقارنة أو حساب بيقرأ .pct من هنا
+const gPct = (g) => (g && g.pct !== undefined && g.pct !== null && isFinite(g.pct) ? Number(g.pct) : null);
 const today = localToday();
 const year = Number(today.slice(0, 4));
 const month = today.slice(0, 7);
@@ -762,7 +768,7 @@ const stopped = [...byDealer.entries()].length;
 const dash = (n, known) => (known ? fmt(n) : '—');
 const watch = [
   ['تجار عليهم فلوس', customers.length ? fmt(debtors) : '—'],
-  ['عائلات نازلة عن السنة اللي فاتت', fams.some((f) => f.valueGrowth !== null) ? fmt(fams.filter((f) => f.valueGrowth !== null && f.valueGrowth < 0).length) : '—'],
+  ['عائلات نازلة عن السنة اللي فاتت', fams.some((f) => gPct(f.valueGrowth) !== null) ? fmt(fams.filter((f) => gPct(f.valueGrowth) !== null && gPct(f.valueGrowth) < 0).length) : '—'],
   ['تجار لسه ما وصلوش الشريحة الأولى', targets.length ? fmt(targets.filter((p) => p.reachedCount === 0 && p.hasTargets).length) : '—']
 ];
 document.getElementById('watch').innerHTML = watch.map(([n, v]) => `<div class="li"><div class="n">${esc(n)}</div><div class="v">${esc(v)}</div></div>`).join('');
