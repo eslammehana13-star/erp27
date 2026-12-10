@@ -5025,6 +5025,60 @@ function getDealerFamilyDetail({ customerId = '', from = '', to = '', vatRate = 
   return getDealersFamilyDetail({ customerIds: [customerId], from, to, vatRate })[0] || empty;
 }
 
+
+/* ============================================================
+   مزامنة التابات: تاب تاني غيّر الداتا → الصفحة دي بتحدّث نفسها.
+   - مش بنعيد الرسم لو المستخدم واقف في خانة بيكتب فيها أو فيه خانة فيها كتابة لسه ما اتحفظتش.
+   - مفيش أي رسالة أو تنبيه: الصفحة بتتحدّث في مكانها.
+   ============================================================ */
+let _tabSyncOn = false;
+export function installTabSync() {
+  if (_tabSyncOn || typeof window === 'undefined' || !window.addEventListener) return false;
+  _tabSyncOn = true;
+  const loadedAt = Date.now();
+  let pending = false, timer = 0, lastReload = 0, reloads = 0;
+  // بنقارن بقيمة الخانة وقت التحميل (بعد أي تعبئة تلقائية) مش بقيمة HTML الأصلية،
+  // عشان الصفحات اللي بتحط قيم في الخانات لوحدها ما تتحسبش «المستخدم بيكتب».
+  const base = new WeakMap();
+  const snap = () => {
+    document.querySelectorAll('input,select,textarea').forEach((el) => {
+      if (!base.has(el)) base.set(el, String(el.value == null ? '' : el.value));
+    });
+  };
+  const dirty = () => {
+    const els = document.querySelectorAll('input,select,textarea');
+    for (let i = 0; i < els.length; i++) {
+      const el = els[i];
+      const v = String(el.value == null ? '' : el.value);
+      if (base.has(el)) { if (v !== base.get(el)) return true; }
+      else if (v !== '') return true;   // خانة جديدة اتكتب فيها المستخدم
+    }
+    return false;
+  };
+  snap();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(snap, 50));
+  else setTimeout(snap, 50);
+  setTimeout(snap, 1500);
+  const go = () => {
+    const now = Date.now();
+    if (now - lastReload < 4000 || reloads >= 5) return;   // حماية من أي حلقة تحديث
+    if (dirty()) { pending = true; return; }               // فيه خانة المستخدم كتب فيها ولسه ما حفظش: ما نلمسهاش
+    lastReload = now; reloads++;
+    window.location.reload();
+  };
+  window.addEventListener('storage', (e) => {
+    if (e && e.key && String(e.key).indexOf('erp_') !== 0) return;   // مفتاح مش بتاع البرنامج
+    if (Date.now() - loadedAt < 700) return;                         // ترحيلات أول تحميل مش تغيير من تاب تاني
+    clearTimeout(timer); timer = setTimeout(go, 500);                // تجميع كذا مفتاح في تحديث واحد
+  });
+  document.addEventListener('focusout', () => {
+    if (!pending) return;
+    setTimeout(() => { pending = false; go(); }, 600);
+  });
+  return true;
+}
+try { installTabSync(); } catch (e) { /* لو المتصفح مش مدعوم: مفيش مزامنة، والباقي شغال */ }
+
 export {
   STORAGE_KEYS,
   getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPriceInfo, getListPrice, getProductBySku, previewPriceList, applyPriceList, getProductsNotInList,

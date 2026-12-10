@@ -1,0 +1,77 @@
+// تابين مفتوحين: تاب A بيسجّل فاتورة، وتاب B المفروض يحدّث أرقامه لوحده — ومن غير ما يلمس خانة بيكتب فيها المستخدم.
+const pp = require('/tmp/pp/node_modules/puppeteer-core');
+const BASE = process.env.BASE || 'http://127.0.0.1:8801';
+let pass = 0, fail = 0;
+const ok = (c, m, extra) => { if (c) { pass++; console.log('  ok  ', m); } else { fail++; console.log('  FAIL', m, extra === undefined ? '' : JSON.stringify(extra)); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const today = new Date().toISOString().slice(0, 10);
+
+(async () => {
+  const b = await pp.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
+  const A = await b.newPage(); const B = await b.newPage();
+  for (const p of [A, B]) { await p.setViewport({ width: 1500, height: 1000 }); p.on('dialog', async (d) => { await d.accept(); }); }
+  const bal = async (p) => {
+    for (let i = 0; i < 8; i++) {
+      const v = await p.evaluate(() => {
+        const tr = document.querySelector('#custBody tr');
+        if (!tr) return null;
+        const t = [...tr.children].map((td) => td.innerText.replace(/\s+/g, ' ').trim()).find((x) => /\d[\d,]*\.\d{2}\s*المتاح/.test(x));
+        return t || null;
+      }).catch(() => null);
+      if (v) return v;
+      await sleep(400);
+    }
+    return null;
+  };
+  await A.goto(BASE + '/index.html', { waitUntil: 'domcontentloaded' }); await sleep(500);
+  await A.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('erp_customers', JSON.stringify([{ id: 'c1', name: 'تاجر', code: 'T01', creditLimit: 500000, payType: 'credit', openingBalance: 0, createdAt: '2025-01-01T00:00:00Z' }]));
+    localStorage.setItem('erp_products', JSON.stringify([{ id: 'p1', sku: 'P1', name: 'صنف', basePrice: 100, category: 'عام' }]));
+    localStorage.setItem('erp_settings', JSON.stringify({ tradeDealers: ['T01'] }));
+  });
+  await A.goto(BASE + '/customers.html', { waitUntil: 'domcontentloaded' }); await sleep(1200);
+  await B.goto(BASE + '/customers.html', { waitUntil: 'domcontentloaded' }); await sleep(1200);
+  const before = await bal(B);
+  ok(!!before && before.startsWith('0.00'), 'قبل أي تعديل: التابة التانية بتقول 0.00', before);
+
+  // تاب A يسجّل فاتورة مسلَّمة 1,000
+  await A.evaluate(async (d) => {
+    const m = await import('/erp-data-layer.js');
+    const o = m.recordSale({ customerId: 'c1', items: [{ productId: 'p1', qty: 10, unitPrice: 100 }], date: d });
+    m.updateOrderItemStatus(o.id, 0, 'delivered', d);
+  }, today);
+  await sleep(3500);
+  const afterB = await bal(B);
+  ok(!!afterB && afterB.startsWith('1,000.00'), 'تاب B حدّث نفسه لوحده من غير ريلود يدوي', afterB);
+
+  // تاب B فيه خانة بيكتب فيها المستخدم: مايتعملش ريلود
+  await B.evaluate(() => { window.__tabMarker = 'alive'; });
+  const input = await B.$('#custSearch');
+  if (input) { await input.click(); await input.type('تاجر'); }   // بحث بيطابق اسم التاجر، فالصف بيفضل ظاهر
+  await A.evaluate(async (d) => {
+    const m = await import('/erp-data-layer.js');
+    const o = m.recordSale({ customerId: 'c1', items: [{ productId: 'p1', qty: 5, unitPrice: 100 }], date: d });
+    m.updateOrderItemStatus(o.id, 0, 'delivered', d);
+  }, today);
+  await sleep(3500);
+  const stillThere = await B.evaluate(() => window.__tabMarker === 'alive');
+  const afterEdit = await bal(B);
+  ok(stillThere, 'وانت بتكتب في خانة: مفيش ريلود (الصفحة ما اتمسحتش)', { marker: stillThere });
+  ok(!!afterEdit && afterEdit.startsWith('1,000.00'), 'والرقم القديم فضل زي ما هو لحد ما تخلص كتابة', afterEdit);
+
+  // بعد ما يخرج من الخانة ويمسح المسودة: التحديث بيوصل
+  if (input) {
+    await B.evaluate(() => {
+      const el = document.querySelector('#custSearch');
+      if (el) { el.value = el.defaultValue || ''; el.dispatchEvent(new Event('input', { bubbles: true })); el.blur(); }
+    });
+    await sleep(2500);
+  }
+  const finalB = await bal(B);
+  ok(!!finalB && finalB.startsWith('1,500.00'), 'بعد ما ساب الخانة: الرقم اتحدّث لـ1,500', finalB);
+
+  await b.close();
+  console.log(fail ? `\nFAILURES: ${fail}` : '\nALL PASS');
+  process.exit(fail ? 1 : 0);
+})();
