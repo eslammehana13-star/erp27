@@ -141,6 +141,8 @@
   .inv-search{flex:1;height:34px;border:1px solid transparent;border-radius:9px;background:#F6F3FF;padding:0 12px;font-size:14px;font-family:inherit;}
   .inv-search:focus{border-color:#6C4DE6;background:#fff;outline:none;}
   .inv-paste{height:34px;border-radius:9px;white-space:nowrap;}
+  .inv-box .inv-add{height:34px;border-radius:9px;white-space:nowrap;font-weight:800;background:#6C4DE6 !important;color:#fff !important;border:1px solid #6C4DE6 !important;}
+  .inv-box .inv-add.is-empty{background:#fff !important;color:#6C4DE6 !important;border:1px solid #C9BDF5 !important;}
   .inv-count{font-size:12px;color:#6B648C;white-space:nowrap;}
   .inv-thead,.inv-row{display:grid;grid-template-columns:34px 110px minmax(0,1fr) 90px 110px 110px 76px 120px 40px;align-items:center;gap:6px;}
   .inv-c-sel{display:flex;align-items:center;justify-content:center;}
@@ -649,6 +651,7 @@ function buildItemsPanelHtml(order) {
     <div class="inv-panel${canSplit ? '' : ' inv-no-split'}">
       <div class="inv-tools">
         <input type="search" class="inv-search" id="invSearch-${order.id}" placeholder="ابحث بالكود أو الاسم… (F2)" autocomplete="off">
+        <button type="button" class="secondary inv-add is-empty" data-inv-add="${order.id}" title="اكتب أو الصق كود الصنف في خانة البحث وبعدين اضغط هنا">+ إضافة صنف</button>
         <button type="button" class="secondary inv-paste" data-inv-paste="${order.id}">لصق من شيت</button>
         <span class="inv-count" id="invCount-${order.id}">${order.items.length} صنف · ${order.items.reduce((s, x) => s + (Number(x.qty) || 0), 0)} قطعة</span>
       </div>
@@ -875,8 +878,10 @@ function attachItemsPanelListeners(orderId) {
   const body = document.getElementById('itemsModalBody');
   refreshItemsAvail(orderId);
 
-  // شريط البحث: بيفلتر وبضغط Enter بيضيف
+  // شريط البحث: بيفلتر وبضغط Enter بيضيف، وزرار «إضافة صنف» بيضيف نفس اللي مكتوب في الخانة
   const search = body.querySelector('.inv-search');
+  const addBtn = body.querySelector('[data-inv-add]');
+  const syncAddBtn = () => { if (addBtn) addBtn.classList.toggle('is-empty', !(search && search.value.trim())); };
   if (search) {
     search.addEventListener('input', () => {
       const q = search.value.trim().toLowerCase();
@@ -884,10 +889,17 @@ function attachItemsPanelListeners(orderId) {
         const txt = ((r.querySelector('.inv-c-desc') || {}).textContent || '') + ' ' + ((r.querySelector('.inv-sku') || {}).textContent || '');
         r.style.display = (!q || txt.toLowerCase().includes(q)) ? '' : 'none';
       });
+      syncAddBtn();
     });
     search.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addFromSearch(orderId, search.value); } });
     setTimeout(() => search.focus(), 80);
   }
+  if (addBtn) addBtn.addEventListener('click', () => {
+    if (!search) return;
+    if (!search.value.trim()) { search.focus(); return; } // لسه مفيش كود مكتوب — نوديه لخانة البحث
+    addFromSearch(orderId, search.value);
+  });
+  syncAddBtn();
 
   // قائمة ⋮ لكل سطر
   const closeMenus = () => body.querySelectorAll('.inv-more-menu.open').forEach((m) => m.classList.remove('open'));
