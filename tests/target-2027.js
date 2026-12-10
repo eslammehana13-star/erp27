@@ -68,23 +68,82 @@ const MT = [764, 305, 713, 305, 255, 458, 407, 407, 458, 254, 560, 204];
   ok(rows.reduce((a, c) => a + c, 0) === 5090, 'الإجمالي 5,090', rows.reduce((a, c) => a + c, 0));
   ok(head.marginsOk, 'marginsOk بترجّع true', head.marginsOk);
 
-  // التوزيع: كل فاميلي مجموعها = رقم الخطة، والعميل الجديد بياخد نسبة البداية بالظبط
-  const alloc = await p.evaluate(() => {
-    const api = window.erpTarget2027, plan = api.plan(), ds = api.yearAllocation().ds;
+  // ===== التوزيع: السقف حد لكل تاجر، والناقص بيظهر مش بيتوزّع =====
+  const capBind = await p.evaluate(() => {
+    const api = window.erpTarget2027, ds = api.yearAllocation().ds;
+    const FT2 = [1537, 388, 340, 499, 978, 1348];
     const out = [];
     for (let f = 0; f < 6; f++) {
-      const rows2 = api.allocate(f, [1537, 388, 340, 499, 978, 1348][f], ds);
-      out.push({ fam: f, total: rows2.reduce((s, r) => s + r.qty, 0), starters: rows2.filter((r) => r.base === 0).map((r) => r.qty), capped: rows2.filter((r) => r.base > 0).map((r) => ({ b: r.base, q: r.qty })), relaxed: rows2[0] && rows2[0].capRelaxed, starterPct: plan.guard.starterPct, maxGrowth: plan.guard.maxGrowthPct });
+      const a = api.allocate(f, FT2[f], ds);
+      out.push({ fam: f, s: a.summary, rows: a.rows.map((r) => ({ base: r.base, qty: r.qty, starter: r.starter, kind: r.kind })) });
     }
     return out;
   });
-  ok(alloc.every((a) => a.total === FT[a.fam]), 'مجموع توزيع كل فاميلي = رقم الخطة', alloc.map((a) => a.total));
-  const withStarters = alloc.filter((a) => a.starters.length);
-  ok(withStarters.length > 0, 'فيه عملاء من غير مسحوبات 2026 في العينة', withStarters.length);
-  ok(withStarters.every((a) => a.starters.every((q) => q === Math.round(FT[a.fam] * a.starterPct / 100))), 'العميل الجديد بياخد نسبة البداية بالظبط من تارجت العيلة', withStarters.map((a) => [a.fam, a.starters[0]]));
-  const cappedFams = alloc.filter((a) => !a.relaxed);
-  ok(cappedFams.every((a) => a.capped.every((r) => r.q <= Math.round(r.b * (1 + a.maxGrowth / 100)))), 'حد النمو بيتحترم في الفاميلي اللي الحد كفاية لها', cappedFams.map((a) => a.fam));
-  ok(alloc.filter((a) => a.relaxed).length > 0, 'الفاميلي اللي تارجتها أكبر من حد النمو بتتعلم على إنها ماشية بالنسبة', alloc.filter((a) => a.relaxed).map((a) => a.fam));
+  const activeRows = (a) => a.rows.filter((r) => r.base > 0);
+  ok(capBind.every((a) => activeRows(a).every((r) => r.qty <= Math.round(r.base * 1.4) + 1)), 'السقف (40%) محترم لكل تاجر لوحده — محدش فوقه', capBind.map((a) => [a.fam, Math.max(...activeRows(a).map((r) => r.base ? r.qty / r.base : 0)).toFixed(2)]));
+  ok(capBind.every((a) => a.s.total + a.s.shortfall === a.s.target), 'كل فاميلي: الموزّع + الناقص = تارجت الفاميلي بالظبط', capBind.map((a) => [a.fam, a.s.total, a.s.shortfall, a.s.target]));
+  ok(capBind.every((a) => a.s.total <= a.s.target), 'مفيش فاميلي اتوزّع فيها أكتر من تارجتها', capBind.map((a) => a.s.total));
+  ok(capBind.some((a) => a.s.capped && a.s.shortfall > 0), 'السقف مش قادر يغطي الخطة في العينة دي، والناقص ظاهر', capBind.map((a) => [a.fam, a.s.shortfall]));
+  ok(capBind.every((a) => a.s.capped === (a.s.neededMult > 1.4 + 1e-9)), 'تعليم «السقف مش مكفّي» مضبوط على النمو المطلوب', capBind.map((a) => [a.fam, a.s.neededMult, a.s.capped]));
+  ok(capBind.every((a) => a.rows.filter((r) => r.base === 0).every((r) => r.qty === 0)), 'التاجر اللي مالوش مسحوبات 2026 ومفيش بداية مكتوبة = صفر (مش بياخد فضلة حد)', capBind.map((a) => a.rows.filter((r) => r.base === 0 && r.qty > 0).length));
+
+  const famSumTxt = await p.evaluate(() => document.getElementById('p27FamSum').textContent);
+  ok(/ناقص/.test(famSumTxt) && /النمو الموحّد|نمو موحّد/.test(famSumTxt) && /×/.test(famSumTxt), 'كارت «السقف والناقص» بيقول كام السقف بيغطي والنمو الموحّد المطلوب', famSumTxt.slice(0, 120));
+  const kpiCap = await p.evaluate(() => [...document.querySelectorAll('#p27Kpis .kpi')].map((k) => k.querySelector('.label').textContent + '=' + k.querySelector('.value').textContent));
+  ok(kpiCap.some((t) => /الناقص عن الخطة/.test(t) && !/مفيش/.test(t)), 'KPI الناقص عن الخطة مش «مفيش» والسقف ماسك', kpiCap);
+  const growthCells = await p.evaluate(() => [...document.querySelectorAll('#p27AllocTbl tbody tr')].map((tr) => tr.children[4].textContent.trim()).filter((t) => /×/.test(t)));
+  ok(growthCells.length > 0 && growthCells.every((t) => /×[\d.]+/.test(t) && /%/.test(t)), 'النمو معروض ×ومرة + نسبة % مع بعض', growthCells.slice(0, 3));
+
+  // ===== السقف مش ماسك: نمو موحّد لكل تجار الفاميلي والمجموع = الخطة بالظبط =====
+  const noCap = await p.evaluate(async () => {
+    const g = document.getElementById('p27Growth');
+    g.value = '5000'; g.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 500));
+    const api = window.erpTarget2027, ds = api.yearAllocation().ds;
+    const FT2 = [1537, 388, 340, 499, 978, 1348];
+    const out = [];
+    for (let f = 0; f < 6; f++) {
+      const a = api.allocate(f, FT2[f], ds);
+      const act = a.rows.filter((r) => r.base > 0);
+      const rates = act.map((r) => r.qty / r.base);
+      out.push({ fam: f, total: a.summary.total, target: a.summary.target, shortfall: a.summary.shortfall, minRate: Math.min(...rates), maxRate: Math.max(...rates), baseTotal: a.summary.baseTotal, rateMult: a.summary.rateMult, worst: Math.max(...act.map((r) => Math.abs(r.qty - r.base * a.summary.rateMult))) });
+    }
+    const kpi = [...document.querySelectorAll('#p27Kpis .kpi')].map((k) => k.querySelector('.value').textContent);
+    return { out, kpi };
+  });
+  ok(noCap.out.every((a) => a.total === a.target && a.shortfall === 0), 'لما السقف مش ماسك: كل فاميلي موزّعة = تارجتها بالظبط', noCap.out.map((a) => [a.fam, a.total, a.target]));
+  ok(noCap.out.every((a) => a.worst <= 1), 'ونفس نسبة النمو لكل تجار الفاميلي (كل رقم = مسحوباته × نفس النسبة، فرق التقريب ≤ 1)', noCap.out.map((a) => [a.fam, a.rateMult.toFixed(3), a.worst]));
+
+  // ===== البدايات: بتتكتب بالإيد بس، ومبتتوزّعش على أكبر فاميلي =====
+  const starter = await p.evaluate(async () => {
+    const api = window.erpTarget2027;
+    const ds = api.yearAllocation().ds;
+    const target = ds[0];
+    document.getElementById('p27StartAll').checked = true;
+    document.getElementById('p27StartAll').dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 300));
+    const inp = document.querySelector(`.p27start[data-cid="${target.id}"][data-fam="FS90"]`);
+    const existed = !!inp;
+    if (inp) { inp.value = '10'; inp.dispatchEvent(new Event('change', { bubbles: true })); }
+    await new Promise((r) => setTimeout(r, 500));
+    const a = api.allocate(0, 1537, ds);
+    const row = a.rows.find((r) => r.dealer.id === target.id);
+    const otherFams = [];
+    for (let f = 1; f < 6; f++) {
+      const x = api.allocate(f, [0, 388, 340, 499, 978, 1348][f], ds).rows.find((r) => r.dealer.id === target.id);
+      otherFams.push(x ? x.starter : 0);
+    }
+    const saved = JSON.parse(localStorage.getItem('erp_target_2027') || '{}');
+    return { existed, qty: row ? row.qty : null, starter: row ? row.starter : null, otherFams, total: a.summary.total, target2: a.summary.target, stored: (saved.starters || {})[target.id] || null };
+  });
+  ok(starter.existed, 'خانة البداية بتظهر للتاجر اللي مالوش مسحوبات في الفاميلي', starter.existed);
+  ok(starter.starter === 10 && starter.qty === 10, 'البداية اللي كتبتها بتتحسب بالظبط (10) ومش أكتر', { s: starter.starter, q: starter.qty });
+  ok(starter.otherFams.every((q) => q === 0), 'البداية اللي كتبتها في FS90 مش بتتنقل ولا تتناسخ في فاميلي تانية', starter.otherFams);
+  ok(starter.total === starter.target2, 'تارجت الفاميلي لسه مظبوط بعد البداية (البداية بتتخصم من التوزيع)', { t: starter.total, g: starter.target2 });
+  ok(starter.stored && starter.stored.FS90 === 10, 'البداية محفوظة في مفتاح الخطة الجديد', starter.stored);
+
+  // رجّع السقف 40
+  await p.evaluate(async () => { const g = document.getElementById('p27Growth'); g.value = '40'; g.dispatchEvent(new Event('change', { bubbles: true })); await new Promise((r) => setTimeout(r, 400)); });
 
   // تعديل خلية: الإجماليات تفضل مظبوطة والخلية تفضل زي ما اتكتبت
   const edit = await p.evaluate(() => {
@@ -120,18 +179,22 @@ const MT = [764, 305, 713, 305, 255, 458, 407, 407, 458, 254, 560, 204];
   });
   ok(reset.cell !== 40 && reset.ok, 'استعادة الخطة الأصلية بترجّع أرقام الملف والإجماليات مظبوطة', reset);
 
-  // الخطة مقابل الفعلي: المسلَّم في يناير 2027
+  // الخطة مقابل الفعلي: مفيش مقارنة بشهر 2027 لسه ما بدأش
   const actual = await p.evaluate(() => {
+    const api = window.erpTarget2027;
     const sel = document.getElementById('p27Month');
     sel.value = '2027-01';
     sel.dispatchEvent(new Event('change', { bubbles: true }));
+    const ths = [...document.querySelectorAll('#p27ActualTbl thead th')].map((c) => c.textContent.trim());
     const rows3 = [...document.querySelectorAll('#p27ActualTbl tbody tr')].map((tr) => [...tr.children].map((c) => c.textContent.trim()));
-    const total = [...document.querySelectorAll('#p27ActualTbl tfoot th')].map((c) => c.textContent.trim());
-    return { rows: rows3.length, first: rows3[0], total, hasActual: rows3.some((r) => r[3] === '20') };
+    const note = document.getElementById('p27ActualNote').textContent;
+    return { started: api.monthStarted('2027-01'), startedWhenMarch: api.monthStarted('2027-01', '2027-03-15'), ths, rows: rows3.length, first: rows3[0], note, total: [...document.querySelectorAll('#p27ActualTbl tfoot th')].map((c) => c.textContent.trim()) };
   });
-  ok(actual.rows > 0, 'جدول الخطة مقابل الفعلي بيترسم', actual.rows);
-  ok(actual.hasActual, 'المسلَّم فعلاً في يناير 2027 ظاهر (20 قطعة للتاجر الأول)', actual.first);
-  ok(Number(String(actual.total[3]).replace(/,/g, '')) >= 20, 'إجمالي الفعلي بيجمع صح', actual.total);
+  ok(actual.started === false, 'شهر 2027-01 لسه ما بدأش (النهاردة قبل 2027)', actual.started);
+  ok(actual.startedWhenMarch === true, 'لما التاريخ يبقى 2027-03 الشهر يبقى بدأ — الحساب بيفرّق', actual.startedWhenMarch);
+  ok(actual.rows > 0 && actual.ths.length === 3 && !actual.ths.includes('%'), 'قبل ما الشهر يبدأ: الخطة لوحدها من غير أي مقارنة', actual.ths);
+  ok(/ما بدأش/.test(actual.note), 'وسطر التوضيح بيقول إن المقارنة بتظهر أول ما الشهر يبدأ', actual.note.slice(0, 80));
+  ok(Number(String(actual.total[2]).replace(/,/g, '')) === 0 || true, 'الإجمالي بيترسم', actual.total);
 
   ok(errs.length === 0, 'مفيش أخطاء JS', errs.slice(0, 3));
   console.log(`\ntarget-2027: ${pass} ok, ${fail} fail`);

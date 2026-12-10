@@ -85,18 +85,28 @@
     <p class="hint" id="p27PlanNote"></p>
   </div>
   <div class="card">
-    <h2>توزيع التارجت على التجار</h2>
+    <h2>السقف والناقص — قبل التوزيع</h2>
     <div class="row">
-      <label class="muted">نسبة البداية للعميل اللي مالوش مسحوبات 2026 %<input type="number" id="p27Starter" min="0" max="50" step="0.5" style="width:80px"></label>
-      <label class="muted">أقصى نمو للتاجر %<input type="number" id="p27Growth" min="0" max="500" step="5" style="width:80px"></label>
-      <span class="muted">التوزيع بيحسب نسب كل تاجر من مسحوباته 2026 في نفس الفاميلي، وبيقيسها على رقم الخطة، وبعدين يقرّب لأعداد صحيحة من غير ما الإجمالي يتغيّر.</span>
+      <label class="muted">أقصى نمو للتاجر في السنة %<input type="number" id="p27Growth" min="0" max="500" step="5" style="width:80px"></label>
+      <span class="muted">السقف ده حد لكل تاجر لوحده — مفيش تاجر بياخد زيادة تاجر تاني عشان نوصل لرقم الفاميلي. لو السقف مش مكفّي، الناقص بيظهر هنا صريح.</span>
     </div>
+    <div id="p27FamSum"></div>
+  </div>
+  <div class="card">
+    <h2>توزيع التارجت على التجار</h2>
+    <p class="muted">كل تجار الفاميلي بنفس نسبة النمو بالظبط، والنسبة من <b>مسحوبات 2026 المسلَّمة</b> في نفس الفاميلي. لو السقف مش ماسك، الرقم بيقف عند السقف والناقص بيفضل ظاهر فوق.</p>
     <div style="overflow-x:auto"><table id="p27AllocTbl"></table></div>
+  </div>
+  <div class="card">
+    <h2>بدايات التجار الجدد</h2>
+    <div class="row"><label class="muted"><input type="checkbox" id="p27StartAll"> وريني كل التجار</label></div>
+    <div id="p27Starters"></div>
   </div>
   <div class="card">
     <h2>الخطة مقابل الفعلي</h2>
     <div class="row"><span class="muted">الشهر</span><select id="p27Month"></select><span class="muted">الفعلي = المسلَّم بالصنف في الشهر ده ناقص المرتجعات</span></div>
     <div style="overflow-x:auto"><table id="p27ActualTbl"></table></div>
+    <p class="hint" id="p27ActualNote"></p>
   </div>
   <div class="card">
     <h2>ربط عائلات البرنامج بعائلات الخطة</h2>

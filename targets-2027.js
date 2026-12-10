@@ -13,15 +13,15 @@ const MT = [764, 305, 713, 305, 255, 458, 407, 407, 458, 254, 560, 204];
 const BASE_MATRIX = [[231, 92, 215, 92, 78, 138, 123, 123, 138, 77, 169, 61], [59, 23, 54, 23, 19, 35, 31, 31, 35, 19, 43, 16], [50, 22, 47, 21, 17, 30, 26, 26, 30, 19, 36, 16], [74, 29, 69, 30, 25, 47, 42, 42, 44, 24, 54, 19], [147, 58, 139, 58, 49, 87, 77, 77, 90, 48, 110, 38], [203, 81, 189, 81, 67, 121, 108, 108, 121, 67, 148, 54]];
 const APP_FAMS = ['بوتاجازات', 'أفران', 'أسطح طبخ', 'شفاطات', 'غسالات', 'غسالات أطباق', 'ثلاجات', 'ميكروويف', 'مكانس', 'مكاوي', 'تحضير الطعام', 'مشروبات'];
 const DEFAULT_MAP = { FS90: ['بوتاجازات'], PCG: ['أفران', 'أسطح طبخ', 'شفاطات'], PLC: ['غسالات'], PRF: ['ثلاجات'], PDC: ['غسالات أطباق'], 'PCP/SDA': ['ميكروويف', 'مكانس', 'مكاوي', 'تحضير الطعام', 'مشروبات'] };
-const DEFAULT_GUARD = { starterPct: 3, maxGrowthPct: 40 };
+const DEFAULT_GUARD = { maxGrowthPct: 40 };
 const N = 6, M = 12;
 const sum = (a) => a.reduce((x, y) => x + (Number(y) || 0), 0);
 const fmt = (v) => (Number(v) || 0).toLocaleString('en-US');
 
 /* ---------------- الخطة: تحميل/حفظ ---------------- */
 function fresh() {
-  return { v: 1, year: 2027, familyTotals: FT.slice(), monthTotals: MT.slice(), matrix: BASE_MATRIX.map((r) => r.slice()),
-    mapping: JSON.parse(JSON.stringify(DEFAULT_MAP)), guard: { ...DEFAULT_GUARD }, tradeOnly: true, updatedAt: null };
+  return { v: 2, year: 2027, familyTotals: FT.slice(), monthTotals: MT.slice(), matrix: BASE_MATRIX.map((r) => r.slice()),
+    mapping: JSON.parse(JSON.stringify(DEFAULT_MAP)), guard: { ...DEFAULT_GUARD }, starters: {}, tradeOnly: true, updatedAt: null };
 }
 function loadPlan() {
   try {
@@ -34,6 +34,7 @@ function loadPlan() {
     if (p.matrix.some((r) => !r)) return fresh();
     p.mapping = o.mapping && typeof o.mapping === 'object' ? o.mapping : p.mapping;
     p.guard = { ...DEFAULT_GUARD, ...(o.guard || {}) };
+    p.starters = o.starters && typeof o.starters === 'object' ? o.starters : {};
     p.tradeOnly = o.tradeOnly !== false;
     p.updatedAt = o.updatedAt || null;
     return p;
@@ -123,95 +124,102 @@ function dealers() {
   return list.slice().sort((a, b) => String(a.code || '').localeCompare(String(b.code || '')));
 }
 
-/* ---------------- التوزيع ---------------- */
-function allocate(famIdx, target, ds) {
-  const g = plan.guard, fam = FAM[famIdx];
-  const bases = ds.map((c) => Math.max(base2026(c.id, fam), 0));
-  const baseTotal = sum(bases);
-  const starterIdx = ds.map((c, i) => i).filter((i) => bases[i] <= 0);
-  const starterQty = starterIdx.length ? Math.round(target * (Number(g.starterPct) || 0) / 100) : 0;
-  const out = ds.map(() => 0);
-  let capRelaxed = false, cappedIdx = new Set();
+/* ---------------- التوزيع: نمو موحّد لكل فاميلي، والسقف حد للتاجر مش حوض يتوزّع ----------------
+   القواعد:
+   1. السقف حد لكل تاجر على حدة — مفيش تاجر بياخد زيادة تاجر تاني عشان نوصل لرقم الفاميلي.
+   2. لو السقف مش مكفّي، التوزيع بيقف عند السقف والناقص بيظهر صريح (كام السقف بيغطي، والنمو الموحّد المطلوب للخطة).
+   3. لو السقف مش ماسك، كل تجار الفاميلي بنفس نسبة النمو بالظبط، والنسبة من مسحوبات 2026 المسلَّمة.
+   4. التاجر اللي مالوش مسحوبات 2026 مبياخدش حاجة غير لو إنت كتبتله بداية بنفسك — والبدايات مش بتتوزّع تلقائيًا على أي فاميلي.
+----------------------------------------------------------------------------------------- */
+function startersFor(cid) { return (plan.starters && plan.starters[cid]) || {}; }
+function starterOf(cid, fam) { return Math.max(0, Math.round(Number(startersFor(cid)[fam]) || 0)); }
+const total2026 = (cid) => FAM.reduce((s, f) => s + base2026(cid, f), 0);
 
-  if (baseTotal <= 0) {
-    // مفيش أي مسحوبات 2026 للعيلة دي: بالتساوي
-    const each = Math.floor(target / Math.max(ds.length, 1));
-    out.fill(each);
-    let left0 = target - sum(out);
-    for (let i = 0; left0 > 0 && i < ds.length; i++, left0--) out[i]++;
-  } else {
-    const pool = Math.max(target - starterQty * starterIdx.length, 0);
-    const prop = bases.map((b) => (b > 0 ? pool * b / baseTotal : 0));
-    const cap = bases.map((b) => (b > 0 ? b * (1 + (Number(g.maxGrowthPct) || 0) / 100) : 0));
-    let cur = prop.map((v, i) => Math.min(v, cap[i] || 0));
-    let excess = pool - sum(cur);
-    if (excess > 0.5) {
-      for (let it = 0; it < 12 && excess > 0.5; it++) {
-        const room = cur.map((v, i) => (bases[i] > 0 ? Math.max(cap[i] - v, 0) : 0));
-        const rt = sum(room);
-        if (rt <= 0) break;
-        const add = Math.min(excess, rt);
-        cur = cur.map((v, i) => v + add * room[i] / rt);
-        excess = pool - sum(cur);
-      }
-    }
-    if (excess > 0.5) {
-      // حد النمو مش كفاية لتارجت العيلة: التوزيع بالنسبة على المسحوبات، والفرق بيظهر في التنبيه
-      capRelaxed = true;
-      cur = prop.slice();
-    } else {
-      cur.forEach((v, i) => { if (bases[i] > 0 && v < prop[i] - 0.5) cappedIdx.add(i); });
-    }
-    // أعداد صحيحة: العميل الجديد بنسبته بالظبط، والباقي بالكسور الأكبر
-    starterIdx.forEach((i) => { out[i] = Math.min(starterQty, target); });
-    const nonStart = bases.map((_, i) => i).filter((i) => bases[i] > 0);
-    nonStart.forEach((i) => { out[i] = Math.max(0, Math.floor(cur[i])); });
-    let left = target - sum(out);
-    const order = nonStart.slice().sort((a, b) => (cur[b] - Math.floor(cur[b])) - (cur[a] - Math.floor(cur[a])));
+function largestRemainder(raw, total) {
+  const out = raw.map((v) => Math.max(0, Math.floor(v)));
+  let left = Math.round(total) - sum(out);
+  const frac = raw.map((v, i) => [v - Math.floor(v), i]);
+  if (left > 0) {
+    const order = frac.slice().sort((a, b) => b[0] - a[0]);
     let k = 0;
-    while (left > 0 && order.length) { out[order[k % order.length]]++; left--; k++; if (k > 20000) break; }
-    while (left < 0 && order.length) {
-      const pick = order.find((i) => out[i] > 0);
-      if (pick === undefined) break;
-      out[pick]--; left++;
-    }
+    while (left > 0 && order.length) { out[order[k % order.length][1]]++; left--; k++; if (k > 100000) break; }
+  } else if (left < 0) {
+    const order = frac.slice().sort((a, b) => a[0] - b[0]);
+    let k = 0;
+    while (left < 0 && order.length) { const i = order[k % order.length][1]; if (out[i] > 0) { out[i]--; left++; } k++; if (k > 100000) break; }
   }
+  return out;
+}
 
-  return ds.map((c, i) => {
-    const base = bases[i], qty = out[i], best = bestYear(c.id, fam);
+function allocate(famIdx, target, ds) {
+  const fam = FAM[famIdx];
+  const capPct = Math.max(0, Number(plan.guard.maxGrowthPct) || 0);
+  const capMult = 1 + capPct / 100;
+  const bases = ds.map((c) => Math.max(base2026(c.id, fam), 0));
+  const starters = ds.map((c) => starterOf(c.id, fam));
+  const starterTotal = sum(starters);
+  const baseTotal = sum(bases);
+  const activePool = Math.max(target - starterTotal, 0);
+  const neededMult = baseTotal > 0 ? activePool / baseTotal : null;
+  const capped = neededMult != null && neededMult > capMult + 1e-9;
+  const rateMult = neededMult == null ? null : Math.min(neededMult, capMult);
+  // لو السقف ماسك: كل تاجر بياخد floor(مسحوباته × السقف) بالظبط — مفيش تقريب لفوق يعدّي السقف
+  const share = capped
+    ? bases.map((b) => (b > 0 ? Math.floor(b * capMult) : 0))
+    : largestRemainder(bases.map((b) => (b > 0 ? b * (rateMult || 0) : 0)), baseTotal > 0 ? Math.min(activePool, Math.round(baseTotal * (rateMult || 0))) : 0);
+  const activeTotal = sum(share);
+  const out = share.map((v, i) => (bases[i] > 0 ? v : 0) + starters[i]);
+  const total = sum(out);
+  const summary = { fam, famIdx, target, baseTotal, starterTotal, activeTotal, total, shortfall: target - total,
+    neededMult, rateMult, capped, capPct, overStarters: starterTotal > target };
+  const rows = ds.map((c, i) => {
+    const base = bases[i], qty = out[i], starter = starters[i], best = bestYear(c.id, fam);
+    const mult = base > 0 ? qty / base : null;
     let why;
-    if (baseTotal <= 0) why = `مفيش أي تاجر باع ${fam} في 2026، فالتارجت اتقسّم بالتساوي على التجار.`;
-    else if (base <= 0) why = `مالوش مسحوبات ${fam} في 2026 — خد نسبة البداية ${g.starterPct}% من تارجت العيلة (${fmt(qty)})، راجعها لو مش مناسب.`;
-    else {
-      const share = Math.round(base / baseTotal * 100);
-      why = `مسحوباته ${fam} في 2026 كانت ${fmt(base)} من ${fmt(baseTotal)} (${share}%) — فخد نفس نسبته من تارجت 2027.`;
-      if (capRelaxed) why += ` تارجت العيلة أكبر من اللي حد النمو ${g.maxGrowthPct}% بيسمح بيه، فالنمو هنا ماشي بالنسبة.`;
-      else if (cappedIdx.has(i)) why += ` نزل عن النسبة لأن النمو اتقصّ عند ${g.maxGrowthPct}%.`;
-    }
-    return { dealer: c, base, qty, best, why, capRelaxed, growth: base > 0 ? (qty / base - 1) * 100 : null, warn: best > 0 && qty > best };
+    if (base > 0 && capped) why = `مسحوباته 2026 في ${fam}: ${fmt(base)} — السقف ${capPct}% بيخلي أقصى رقم ${fmt(qty)} (×${capMult.toFixed(2)})، والسقف هو اللي وقف الرقم مش نسبته.`;
+    else if (base > 0) why = `مسحوباته 2026 في ${fam}: ${fmt(base)} — نفس نمو الفاميلي الموحّد ×${rateMult.toFixed(2)}.`;
+    else if (starter > 0) why = `مالوش مسحوبات 2026 في ${fam} — بداية كتبتها إنت بنفسك (${fmt(starter)}).`;
+    else why = `مالوش مسحوبات 2026 في ${fam} — ومن غير بداية مكتوبة مفيش تارجت.`;
+    return { dealer: c, base, qty, active: qty - starter, starter, best, why, mult,
+      pct: mult == null ? null : (mult - 1) * 100, kind: base > 0 ? 'active' : starter > 0 ? 'starter' : 'new',
+      warn: best > base && qty > best, fam, famIdx };
   });
+  return { rows, summary };
 }
 function yearAllocation() {
   const ds = dealers();
   const rows = [];
-  for (let f = 0; f < N; f++) allocate(f, FT[f], ds).forEach((r) => { if (r.base > 0 || r.qty > 0) rows.push({ ...r, fam: FAM[f], famIdx: f }); });
-  return { ds, rows };
+  const fams = [];
+  for (let f = 0; f < N; f++) {
+    const a = allocate(f, FT[f], ds);
+    fams.push(a.summary);
+    a.rows.forEach((r) => { if (r.base > 0 || r.qty > 0) rows.push(r); });
+  }
+  return { ds, rows, fams };
 }
 
 /* ---------------- الرسم ---------------- */
 const $ = (id) => document.getElementById(id);
+const growthCell = (r) => {
+  if (r.base <= 0) return r.starter > 0 ? '<span class="muted">بداية</span>' : '<span class="muted">—</span>';
+  const m = r.mult;
+  const cls = m > 1.6 ? 'warn' : m > 1 ? 'ok' : '';
+  return `<span class="${cls}">×${m.toFixed(2)}</span> <span class="muted">(${r.pct >= 0 ? '+' : ''}${Math.round(r.pct)}%)</span>`;
+};
 function renderKpis() {
-  const { ds, rows } = yearAllocation();
-  const covered = rows.filter((r) => r.base > 0).length;
-  const warn = rows.filter((r) => r.warn).length;
+  const { ds, fams } = yearAllocation();
+  const distributed = sum(fams.map((x) => x.total));
+  const shortfall = sum(fams.map((x) => x.shortfall));
+  const cappedFams = fams.filter((x) => x.capped && x.shortfall > 0);
+  const starters = sum(fams.map((x) => x.starterTotal));
   const ok = marginsOk();
-  const relaxed = FAM.filter((f, i) => { const a = allocate(i, FT[i], ds); return a.length && a[0].capRelaxed; });
   $('p27Kpis').innerHTML = [
     ['إجمالي التارجت 2027', fmt(sum(FT)) + ' قطعة', 'ok'],
+    ['الموزّع على التجار', fmt(distributed) + ' قطعة', shortfall > 0 ? 'warn' : 'ok'],
+    ['الناقص عن الخطة', shortfall > 0 ? fmt(shortfall) + ' قطعة' : 'مفيش', shortfall > 0 ? 'bad' : 'ok'],
+    ['فاميلي السقف مش قادر يغطيها', cappedFams.length ? fmt(cappedFams.length) + ' من ' + fmt(N) : 'مفيش', cappedFams.length ? 'bad' : 'ok'],
+    ['بدايات مكتوبة للتجار الجدد', fmt(starters) + ' قطعة', ''],
     ['التجار الموزّعين', fmt(ds.length), ''],
-    ['سطور فيها مسحوبات 2026', fmt(covered) + ' من ' + fmt(rows.length), ''],
-    ['تنبيهات (تارجت أكبر من أي سنة)', fmt(warn), warn ? 'bad' : ''],
-    ['فاميلي فوق حد النمو', relaxed.length ? relaxed.join(' · ') : 'مفيش', relaxed.length ? 'bad' : 'ok'],
     ['الإجماليات', ok ? '5,090 ✓ بالعيلة وبالشهر' : 'مختلفة — راجع الخطة', ok ? 'ok' : 'bad'],
   ].map(([l, v, cls]) => `<div class="kpi card"><div class="label muted">${l}</div><div class="value ${cls}">${v}</div></div>`).join('');
 }
@@ -236,6 +244,43 @@ function renderPlan() {
     });
   });
 }
+function renderFamSum() {
+  const { fams } = yearAllocation();
+  const capped = fams.filter((x) => x.capped && x.shortfall > 0);
+  const lines = capped.map((x) => `<li><b>${esc(x.fam)}</b>: السقف (${x.capPct}%) بيوصل <b>${fmt(x.total)}</b> من ${fmt(x.target)} — ناقص <b class="bad">${fmt(x.shortfall)}</b> قطعة. عشان توصل للخطة محتاج نمو موحّد <b dir="ltr" style="display:inline-block">×${x.neededMult.toFixed(2)}</b> (${Math.round((x.neededMult - 1) * 100)}%) لكل تجار الفاميلي، وده فوق السقف.</li>`).join('');
+  $('p27FamSum').innerHTML = `<table><thead><tr><th>الفاميلي</th><th>تارجت 2027</th><th>مسحوبات 2026</th><th>بدايات</th><th>موزّع</th><th>ناقص</th><th>النمو المطلوب للخطة</th><th>النمو المستخدم</th></tr></thead><tbody>
+    ${fams.map((x) => `<tr><td><b>${esc(x.fam)}</b></td><td>${fmt(x.target)}</td><td>${fmt(x.baseTotal)}</td><td>${fmt(x.starterTotal)}</td>
+      <td><b>${fmt(x.total)}</b></td><td class="${x.shortfall > 0 ? 'bad' : 'ok'}">${x.shortfall > 0 ? fmt(x.shortfall) : '—'}</td>
+      <td>${x.neededMult == null ? '<span class="muted">مفيش مبيعات 2026</span>' : '<span dir="ltr" style="display:inline-block">×' + x.neededMult.toFixed(2) + '</span> <span class="muted">(' + Math.round((x.neededMult - 1) * 100) + '%)</span>'}</td>
+      <td>${x.rateMult == null ? '<span class="muted">—</span>' : '<span dir="ltr" style="display:inline-block">×' + x.rateMult.toFixed(2) + '</span>'}</td></tr>`).join('')}
+    </tbody><tfoot><tr><th>الإجمالي</th><th>${fmt(sum(fams.map((x) => x.target)))}</th><th></th><th>${fmt(sum(fams.map((x) => x.starterTotal)))}</th><th class="${sum(fams.map((x) => x.shortfall)) > 0 ? 'warn' : 'ok'}">${fmt(sum(fams.map((x) => x.total)))}</th><th class="${sum(fams.map((x) => x.shortfall)) > 0 ? 'bad' : 'ok'}">${fmt(sum(fams.map((x) => x.shortfall)))}</th><th></th><th></th></tr></tfoot></table>
+    ${capped.length ? `<p class="hint bad">السقف مش بيغطي ${fmt(capped.length)} فاميلي — والناقص ظاهر فوق مش متوزّع على حد:</p><ul class="muted" style="margin:4px 18px 0 0;padding:0;font-size:13px;line-height:1.9">${lines}</ul>` : `<p class="hint ok">السقف بيغطي كل الفاميلي — التوزيع موزّع ${fmt(sum(fams.map((x) => x.total)))} من ${fmt(sum(fams.map((x) => x.target)))}.</p>`}`;
+}
+function renderStarters() {
+  const showAll = !!($('p27StartAll') && $('p27StartAll').checked);
+  const dsAll = dealers();
+  const list = showAll ? dsAll : dsAll.filter((c) => total2026(c.id) <= 0);
+  if (!list.length) { $('p27Starters').innerHTML = `<p class="hint muted">كل التجار عندهم مسحوبات مسلَّمة في 2026 في كل الفاميلي. لو عايز تحط بداية لتاجر في فاميلي معيّن، علّم «وريني كل التجار».</p>`; return; }
+  $('p27Starters').innerHTML = `<p class="hint muted">مفيش أي بداية بتتحسب لوحدها: اللي تكتبه هنا بس هو اللي بيتحسب، وبيتخصم من تارجت الفاميلي قبل التوزيع — مش بياخد من حد، ومش بينزل تلقائي في أكبر فاميلي. الخانة اللي جنبها مسحوبات 2026 مش بداية، دي أرقامه الفعلية.</p>
+    <div style="overflow-x:auto"><table><thead><tr><th>التاجر</th>${FAM.map((f) => `<th>${esc(f)}</th>`).join('')}<th>إجمالي البدايات</th></tr></thead><tbody>
+    ${list.map((c) => `<tr><td style="white-space:nowrap">${esc(c.code || '')} ${esc(c.name || '')}</td>${FAM.map((f) => {
+      const b = base2026(c.id, f);
+      if (b > 0) return `<td><span class="muted" title="مسحوبات 2026">${fmt(b)}</span></td>`;
+      return `<td><input type="number" min="0" step="1" class="p27start" data-cid="${esc(c.id)}" data-fam="${esc(f)}" value="${starterOf(c.id, f) || ''}" placeholder="—" style="width:64px;padding:4px 6px;font-size:13px"></td>`;
+    }).join('')}<td><b>${fmt(FAM.reduce((s2, f) => s2 + starterOf(c.id, f), 0))}</b></td></tr>`).join('')}
+    </tbody></table></div>`;
+  $('p27Starters').querySelectorAll('.p27start').forEach((inp) => {
+    inp.addEventListener('change', () => {
+      const cid = inp.dataset.cid, fam = inp.dataset.fam;
+      const v = Math.max(0, Math.round(Number(inp.value) || 0));
+      plan.starters = plan.starters || {};
+      const rec = { ...(plan.starters[cid] || {}) };
+      if (v > 0) rec[fam] = v; else delete rec[fam];
+      plan.starters[cid] = rec;
+      savePlan(); renderAll();
+    });
+  });
+}
 function renderMapping() {
   const fams = [...new Set([...APP_FAMS, ...getFamilies()])];
   const ds = dealers();
@@ -244,7 +289,7 @@ function renderMapping() {
     ${FAM.map((f) => {
       const chosen = famListFor(f);
       const b = ds.reduce((s, c) => s + base2026(c.id, f), 0);
-      return `<tr><td><b>${esc(FAM_AR[f] || f)}</b></td><td style="white-space:normal">${fams.map((a) => `<label class="muted" style="margin-inline-end:10px;white-space:nowrap"><input type="checkbox" class="p27map" data-f="${f}" value="${esc(a)}" ${chosen.includes(a) ? 'checked' : ''}> ${esc(a)}</label>`).join('')}</td><td>${fmt(b)}</td></tr>`;
+      return `<tr><td><b>${esc(FAM_AR[f] || f)}</b></td><td style="white-space:normal">${fams.map((a) => `<label class="muted" style="margin-inline-end:10px;white-space:nowrap"><input type="checkbox" class="p27map" data-f="${esc(f)}" value="${esc(a)}" ${chosen.includes(a) ? 'checked' : ''}> ${esc(a)}</label>`).join('')}</td><td>${fmt(b)}</td></tr>`;
     }).join('')}</tbody></table>`;
   $('p27Map').querySelectorAll('.p27map').forEach((cb) => cb.addEventListener('change', () => {
     const f = cb.dataset.f;
@@ -254,33 +299,42 @@ function renderMapping() {
   }));
 }
 function renderAlloc() {
-  const { rows } = yearAllocation();
-  const byFam = FAM.map((f, i) => rows.filter((r) => r.famIdx === i).reduce((s, r) => s + r.qty, 0));
-  const chk = byFam.map((v, i) => (v === FT[i] ? 'ok' : 'bad'));
-  $('p27AllocTbl').innerHTML = `<thead><tr><th>التاجر</th><th>الفاميلي</th><th>مسحوبات 2026</th><th>تارجت 2027</th><th>النمو</th><th>ليه خد النسبة دي</th></tr></thead><tbody>
+  const { rows, fams } = yearAllocation();
+  $('p27AllocTbl').innerHTML = `<thead><tr><th>التاجر</th><th>الفاميلي</th><th>مسحوبات 2026</th><th>تارجت 2027</th><th>النمو</th><th>ليه خد الرقم ده</th></tr></thead><tbody>
     ${rows.map((r) => `<tr><td style="white-space:nowrap">${esc(r.dealer.code || '')} ${esc(r.dealer.name || '')}</td><td>${esc(r.fam)}</td><td>${fmt(r.base)}</td><td><b>${fmt(r.qty)}</b></td>
-      <td class="${r.growth == null ? 'muted' : r.growth > 0 ? 'ok' : ''}">${r.growth == null ? 'عميل جديد' : (r.growth > 0 ? '+' : '') + r.growth.toFixed(0) + '%'}</td>
-      <td class="muted" style="white-space:normal">${esc(r.why)}${r.warn ? ' <b class="bad">— أكبر من أي سنة باع فيها في العيلة دي</b>' : ''}</td></tr>`).join('')}
-    </tbody><tfoot><tr><th>الإجمالي</th><th style="white-space:normal">${FAM.map((f, i) => `<span class="${chk[i]}">${esc(f)} ${fmt(byFam[i])}/${fmt(FT[i])}</span>`).join(' · ')}</th><th></th><th class="ok">${fmt(sum(byFam))}</th><th></th><th class="muted">كل فاميلي لازم تساوي رقم الخطة</th></tr></tfoot>`;
+      <td style="white-space:nowrap">${growthCell(r)}</td>
+      <td class="muted" style="white-space:normal">${esc(r.why)}${r.warn ? ' <b class="bad">— أكبر من أي سنة باع فيها في الفاميلي دي، راجعه.</b>' : ''}</td></tr>`).join('')}
+    </tbody><tfoot><tr><th>الإجمالي</th><th style="white-space:normal">${fams.map((x) => `<span class="${x.shortfall > 0 ? 'bad' : 'ok'}">${esc(x.fam)} ${fmt(x.total)}/${fmt(x.target)}</span>`).join(' · ')}</th><th></th><th class="${sum(fams.map((x) => x.shortfall)) > 0 ? 'warn' : 'ok'}">${fmt(sum(fams.map((x) => x.total)))}</th><th></th><th class="muted">${sum(fams.map((x) => x.shortfall)) > 0 ? `الناقص ${fmt(sum(fams.map((x) => x.shortfall)))} قطعة — شوف كارت «السقف والناقص» فوق.` : 'كل فاميلي مساوية لرقم الخطة'}</th></tr></tfoot>`;
 }
+function monthStarted(ym, today) { return String(today || localToday()).slice(0, 7) >= String(ym); }
 function renderActual() {
   const ym = $('p27Month').value || '2027-01';
   const mIdx = Number(ym.slice(5, 7)) - 1;
+  const started = monthStarted(ym);
   const { ds } = yearAllocation();
   const rows = [];
   for (let f = 0; f < N; f++) {
-    allocate(f, plan.matrix[f][mIdx], ds).forEach((r) => {
-      const act = actualMonth(r.dealer.id, FAM[f], ym);
-      if (r.qty > 0 || act !== 0) rows.push({ dealer: r.dealer, fam: FAM[f], plan: r.qty, act });
+    allocate(f, plan.matrix[f][mIdx], ds).rows.forEach((r) => {
+      const act = started ? actualMonth(r.dealer.id, FAM[f], ym) : null;
+      if (r.qty > 0 || act) rows.push({ dealer: r.dealer, fam: FAM[f], plan: r.qty, act });
     });
   }
-  const tp = sum(rows.map((r) => r.plan)), ta = sum(rows.map((r) => r.act));
+  const tp = sum(rows.map((r) => r.plan));
+  if (!started) {
+    $('p27ActualTbl').innerHTML = `<thead><tr><th>التاجر</th><th>الفاميلي</th><th>خطة الشهر</th></tr></thead><tbody>
+      ${rows.map((r) => `<tr><td style="white-space:nowrap">${esc(r.dealer.code || '')} ${esc(r.dealer.name || '')}</td><td>${esc(r.fam)}</td><td><b>${fmt(r.plan)}</b></td></tr>`).join('')}
+      </tbody><tfoot><tr><th>الإجمالي</th><th></th><th class="ok">${fmt(tp)}</th></tr></tfoot>`;
+    $('p27ActualNote').innerHTML = `<span class="muted">الشهر ده لسه ما بدأش في 2027 — بنعرض الخطة لوحدها. المقارنة بالمسلَّم الفعلي بتظهر أول ما الشهر يبدأ، ومش بنقارن شهر 2027 بشهر 2026 كأنهم نفس الفترة.</span>`;
+    return;
+  }
+  const ta = sum(rows.map((r) => r.act));
   $('p27ActualTbl').innerHTML = `<thead><tr><th>التاجر</th><th>الفاميلي</th><th>خطة الشهر</th><th>المسلَّم فعلاً</th><th>%</th></tr></thead><tbody>
     ${rows.map((r) => `<tr><td style="white-space:nowrap">${esc(r.dealer.code || '')} ${esc(r.dealer.name || '')}</td><td>${esc(r.fam)}</td><td>${fmt(r.plan)}</td><td><b>${fmt(r.act)}</b></td>
       <td class="${r.act >= r.plan && r.plan > 0 ? 'ok' : r.plan > 0 && r.act === 0 ? 'bad' : ''}">${r.plan > 0 ? Math.round(r.act / r.plan * 100) + '%' : '—'}</td></tr>`).join('')}
     </tbody><tfoot><tr><th>الإجمالي</th><th></th><th>${fmt(tp)}</th><th class="ok">${fmt(ta)}</th><th>${tp ? Math.round(ta / tp * 100) + '%' : '—'}</th></tr></tfoot>`;
+  $('p27ActualNote').innerHTML = `<span class="muted">الفعلي = المسلَّم بالصنف في الشهر ده ناقص المرتجعات، من نفس مصدر التارجت.</span>`;
 }
-function renderAll() { renderKpis(); renderPlan(); renderMapping(); renderAlloc(); renderActual(); }
+function renderAll() { renderKpis(); renderPlan(); renderFamSum(); renderStarters(); renderMapping(); renderAlloc(); renderActual(); }
 
 /* ---------------- التهيئة ---------------- */
 if ($('p27Month')) {
@@ -293,10 +347,9 @@ if ($('p27TradeOnly')) {
   $('p27TradeOnly').checked = plan.tradeOnly !== false;
   $('p27TradeOnly').addEventListener('change', () => { plan.tradeOnly = $('p27TradeOnly').checked; savePlan(); renderAll(); });
 }
-if ($('p27Starter')) {
-  $('p27Starter').value = plan.guard.starterPct;
+if ($('p27StartAll')) $('p27StartAll').addEventListener('change', renderStarters);
+if ($('p27Growth')) {
   $('p27Growth').value = plan.guard.maxGrowthPct;
-  $('p27Starter').addEventListener('change', () => { plan.guard.starterPct = Math.max(0, Number($('p27Starter').value) || 0); savePlan(); renderAll(); });
   $('p27Growth').addEventListener('change', () => { plan.guard.maxGrowthPct = Math.max(0, Number($('p27Growth').value) || 0); savePlan(); renderAll(); });
 }
 if ($('p27Reset')) $('p27Reset').addEventListener('click', () => {
@@ -306,4 +359,4 @@ if ($('p27Reset')) $('p27Reset').addEventListener('click', () => {
   savePlan(); renderAll();
 });
 renderAll();
-window.erpTarget2027 = { plan: () => plan, rebalance, allocate, marginsOk, yearAllocation, base2026, bestYear, actualMonth };
+window.erpTarget2027 = { plan: () => plan, rebalance, allocate, marginsOk, yearAllocation, base2026, bestYear, actualMonth, monthStarted, total2026, starterOf };
