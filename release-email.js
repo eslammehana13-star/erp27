@@ -4,8 +4,7 @@ import { esc, getAll, STORAGE_KEYS } from './erp-data-layer.js?v=r9';
 export const CASES = {
   balance: { label: 'رصيد', word: 'balance' },
   transfer: { label: 'تحويل أو إيداع', word: 'transfer' },
-  check: { label: 'شيك', word: 'check' },
-};
+  check: { label: 'شيك', word: 'check' } };
 /* الجمل زي ما إملاها إسلام بالظبط (بما فيها كتابته) */
 export const LINES = {
   greeting: 'Dears All,',
@@ -13,8 +12,7 @@ export const LINES = {
   to: 'Dear Mariam,',
   balance: (n) => `Kindly note that the customer (${n}) had a balance, please check and release.`,
   transfer: (n) => `Kindly find the transfer note that the customer (${n}) had a balance, please check and release.`,
-  check: (n) => `Kindly find the check (${n}), please check and release.`,
-};
+  check: (n) => `Kindly find the check (${n}), please check and release.` };
 export const COLS = ['Customer Name', 'SO:', 'Finance Release', 'Delivery No', 'ETD', 'notes'];
 
 /** rows: [{ name, so, kase, hasBalance, note }] */

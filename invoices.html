@@ -477,8 +477,7 @@
   </div>
 </div>
 
-<script type="module">
-import {
+<script type="module">import {
   esc, inPeriod, getReportOrders,
   initStorage, addCustomer, getAll, STORAGE_KEYS,
   recordSale, getEffectivePrice, ORDER_STATUSES, updateOrderStatus, updateOrderItemStatus,
@@ -490,8 +489,7 @@ import {
   previewSapSync, applySapSync, buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
   splitOrder, splitUnconfirmedItems, isItemSplittable, splitBlockedReason, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   localDay, customerPayType, getCustomerBalance, createCookerCreditOrder, settleCookerCredit, getCookerCreditOrders,
-  getReturnDefaultPrice, resetTabSyncBaseline,
-} from './erp-data-layer.js?v=r9';
+  getReturnDefaultPrice, resetTabSyncBaseline, localToday, fmtNum } from './erp-data-layer.js?v=r9';
 import { VAT_PCT, NET_DIV } from './erp-constants.js?v=r4';
 import { buildXlsx } from './xlsx-writer.js?v=r4';
 import { openReleaseEmail } from './release-email.js?v=r4';
@@ -528,8 +526,7 @@ const STATUS_META = {
   unconfirmed: 'غير مؤكد',
   confirmed: 'مؤكد',
   release: 'صرف',
-  delivered: 'تم التسليم',
-};
+  delivered: 'تم التسليم' };
 
 function statusOptionsHtml(current) {
   return ORDER_STATUSES.map(s => `<option value="${s}" ${s === current ? 'selected' : ''}>${STATUS_META[s]}</option>`).join('');
@@ -787,8 +784,7 @@ function readCurrentItems(orderId) {
     idx: row.dataset.idx === undefined || row.dataset.idx === '' ? undefined : Number(row.dataset.idx),
     productId: row.dataset.productId,
     qty: Number(row.querySelector('.edit-item-qty').value) || 0,
-    unitPrice: Number(String(row.querySelector('.edit-item-price').value || '').replace(/,/g, '')) || 0,
-  })).filter(it => it.qty > 0);
+    unitPrice: Number(String(row.querySelector('.edit-item-price').value || '').replace(/,/g, '')) || 0 })).filter(it => it.qty > 0);
 }
 
 /** يفتح مودال تفاصيل الأصناف لطلبية معيّنة في نافذة منفصلة فوق الصفحة، بدل ما تنزل الصفحة تحت */
@@ -1001,7 +997,7 @@ function attachItemsPanelListeners(orderId) {
   body.querySelectorAll('[data-item-status]').forEach(sel => sel.addEventListener('change', (e) => {
     let when = null;
     if (e.target.value === 'delivered') {
-      const d = prompt('تاريخ تسليم الصنف (YYYY-MM-DD)؟', new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10));
+      const d = prompt('تاريخ تسليم الصنف (YYYY-MM-DD)؟', localToday());
       if (d === null) { refresh(); openItemsModal(orderId); return; }
       if (!isRealDay(d.trim())) { alert('اكتب تاريخ موجود في التقويم بالشكل ده: 2026-11-24'); refresh(); openItemsModal(orderId); return; }
       when = d.trim();
@@ -1262,8 +1258,7 @@ document.getElementById('btnSaveQuickCustomer').addEventListener('click', () => 
   const newCustomer = addCustomer({
     name,
     category: document.getElementById('qc_category').value.trim() || 'عام',
-    discountRate: Number(document.getElementById('qc_discount').value) || 0,
-  });
+    discountRate: Number(document.getElementById('qc_discount').value) || 0 });
   document.getElementById('s_customerSearch').value = '';
   document.getElementById('qc_name').value = '';
   document.getElementById('qc_category').value = 'عام';
@@ -1370,8 +1365,7 @@ document.getElementById('saleForm').addEventListener('submit', async (e) => {
   const rawItems = Array.from(rows).map(row => ({
     productId: row.querySelector('.line-product').value,
     qty: Number(row.querySelector('.line-qty').value),
-    unitPrice: Number(row.querySelector('.line-price').value),
-  }));
+    unitPrice: Number(row.querySelector('.line-price').value) }));
   const items = Object.values(rawItems.reduce((m, it) => { const k = it.productId + '|' + it.unitPrice; (m[k] ||= { ...it, qty: 0 }).qty += it.qty; return m; }, {}));
 
   updateSaleTotals();
@@ -1462,8 +1456,7 @@ function renderOrdersTable() {
     renewal: o => renewalIds.has(o.id),
     deferred: o => !!o.deferred,
     cooker: o => !!o.cookerCredit,
-    onway: o => !o.deferred && !o.cookerCredit && (o.status === 'confirmed' || o.status === 'release'),
-  };
+    onway: o => !o.deferred && !o.cookerCredit && (o.status === 'confirmed' || o.status === 'release') };
   const FLABEL = { all: 'الكل', unconfirmed: '<i class="ic" data-ic="warn"></i> غير مؤكد', renewal: '⏳ محتاج تجديد', deferred: '⏳ مؤجّل', cooker: '<i class="ic" data-ic="fire"></i> ائتمان بوتاجاز', onway: '<i class="ic" data-ic="truck"></i> في الطريق' };
   document.getElementById('ordFilters').innerHTML = Object.keys(FILTERS).map(k => `<button type="button" class="secondary fbtn ${ordFilter === k ? 'on' : ''}" data-f="${k}">${FLABEL[k]} (${orders.filter(FILTERS[k]).length})</button>`).join('');
   orders = orders.filter(FILTERS[ordFilter]);
@@ -1516,7 +1509,7 @@ function renderOrdersTable() {
           </div>
         </td>
         <td>${(() => {
-          const late = o.etd && o.status !== 'delivered' && o.etd < new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) ? Math.round((Date.parse(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)) - Date.parse(o.etd)) / 86400000) : 0;
+          const late = o.etd && o.status !== 'delivered' && o.etd < localToday() ? Math.round((Date.parse(localToday()) - Date.parse(o.etd)) / 86400000) : 0;
           return `<div class="trk"><input type="text" class="trk-in" placeholder="Finance Release" title="Finance Release" data-trk="financeRelease" data-id="${o.id}" value="${esc(o.financeRelease || '')}"><input type="text" class="trk-in" placeholder="Delivery No" title="Delivery No" data-trk="deliveryNo" data-id="${o.id}" value="${esc(o.deliveryNo || '')}"><div class="trk-row2"><input type="date" class="trk-in" title="ETD" data-trk="etd" data-id="${o.id}" value="${esc(o.etd || '')}">${late ? `<span class="countdown expired">متأخر ${late} يوم</span>` : ''}</div></div>`;
         })()}</td>
         <td>${o.deferred ? '<span class="countdown warn">⏳ مؤجّل</span>' : `<span class="countdown ${cdClass}">${cdLabel}</span>`}</td>
@@ -1544,7 +1537,7 @@ function renderOrdersTable() {
     }
     let when = null;
     if (newStatus === 'delivered') {
-      const d = prompt('تاريخ التسليم (YYYY-MM-DD)؟', new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10));
+      const d = prompt('تاريخ التسليم (YYYY-MM-DD)؟', localToday());
       if (d === null) { refresh(); return; }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d.trim())) { alert('اكتب التاريخ بالشكل ده: 2026-11-24'); refresh(); return; }
       when = d.trim();
@@ -1767,8 +1760,7 @@ function getOrderDetails(orderId) {
   const items = order.items.map(i => ({
     ...i,
     product: products.find(p => p.id === i.productId),
-    lineTotal: i.qty * i.unitPrice,
-  }));
+    lineTotal: i.qty * i.unitPrice }));
   return { order, customer, items };
 }
 
@@ -1901,8 +1893,8 @@ const INV_BADGE = { match: ['<i class="ic" data-ic="check"></i> تمام — م�
 const CHIPS = [['all', 'الكل'], ['match', '<i class="ic" data-ic="check"></i> تمام'], ['diff', '<i class="ic" data-ic="warn"></i> فيه اختلاف'], ['sap_only', '<i class="ic" data-ic="plus"></i> ساب بس'], ['local_only', '<i class="ic" data-ic="minus"></i> برنامج بس']];
 let syncReport = null;
 const syncFilter = { status: 'all', cust: '' };
-document.getElementById('syncDelDate').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-const fmtN = (n) => (n === null || n === undefined ? '—' : (Math.round(n * 100) / 100).toLocaleString('en-US'));
+document.getElementById('syncDelDate').value = localToday();
+const fmtN = (n) => fmtNum(n, { mode: 'dash' });
 const diffById = (id) => syncReport.diffs.find(d => d.id === id);
 const invDiffIds = (inv) => [...inv.diffIds, ...inv.items.flatMap(it => it.diffIds)];
 const applicableIds = (ids) => ids.filter(id => diffById(id).canApply);

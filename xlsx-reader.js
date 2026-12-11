@@ -29,8 +29,7 @@ function readZip(buf) {
       const start = f.lho + 30 + dv.getUint16(f.lho + 26, true) + dv.getUint16(f.lho + 28, true);
       const data = buf.subarray(start, start + f.csize);
       return td.decode(f.method === 0 ? data : await inflateRaw(data));
-    },
-  };
+    } };
 }
 const unesc = (s) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&amp;/g, '&');
 const attr = (s, name) => { const m = new RegExp(`${name}="([^"]*)"`).exec(s); return m ? unesc(m[1]) : null; };

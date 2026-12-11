@@ -2,8 +2,7 @@ import {
   localToday, getAll, STORAGE_KEYS, DIVISIONS, getFactRows, getMonthlyScorecard, getAllCustomerBalances,
   getDealerTargetsOverview, getDealerTargetProgress, getOverCreditLimitCustomers, getAtpWatchlist, getAtpAgeDays,
   getOrdersNeedingRenewal, getDeferredOrders, getChecksDueSoon, getChecksOverdue, getCookerCreditOrders,
-  getDaysSinceLastBackup, getSelloutAnalysis, getSelloutDetail, getSetting, setSetting,
-} from './erp-data-layer.js?v=r9';
+  getDaysSinceLastBackup, getSelloutAnalysis, getSelloutDetail, getSetting, setSetting } from './erp-data-layer.js?v=r9';
 
 import { VAT_PCT as VAT } from './erp-constants.js?v=r2'; // مبيعات الشهر صافي ÷1.14 (قسم 2 في erp27.md)
 const f0 = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -113,8 +112,7 @@ export function loadMyNumbers(period) {
     prevMonth: { key: pm, value: pmV, pct: pct(pmV) },
     lastYear: { key: ly, value: lyV, pct: pct(lyV) },
     debt, confirmed, pending, atpShort: w.negatives.length,
-    hasBaseline: Object.keys(baseline).length > 0,
-  };
+    hasBaseline: Object.keys(baseline).length > 0 };
 }
 
 /** <i class="ic" data-ic="left"></i> { sheets, fileName } تقرير الشهر (Excel) */
@@ -134,8 +132,7 @@ export function buildMonthReport(d) {
       { name: 'أكبر التجار', rows: top, headerRow: hr, moneyCols: [1], widths: [28, 18, 18, 16] },
       { name: 'أصناف ATP', rows: atp, headerRow: hr, widths: [20, 14, 16, 10, 16] },
     ],
-    fileName: `تقرير-شهر-${d.period}.xlsx`,
-  };
+    fileName: `تقرير-شهر-${d.period}.xlsx` };
 }
 
 // ============================================================

@@ -115,19 +115,17 @@
   <p class="muted">التأخير = أيام زيادة عن مدة تحصيل العميل (بتتحسب من تاريخ التسليم/الإيداع + أيام التحصيل المسجلة في صفحة العملاء). <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/></svg> معناه تاريخ التحصيل نفسه فات والشيك لسه مفتوح.</p>
 </div>
 
-<script type="module">
-import {
+<script type="module">import {
   esc, initStorage, getAll, STORAGE_KEYS, recordReceipt, updateCheckDelivery, markCheckCleared, markCheckBounced, updateCheckDetails,
   getChecksOverdue, getChecksDueSoon, localDay,
   closeCheck, previewCloseCheck, reopenCheck, revertCheckClearance, checkStatusLabel,
-  CHECK_CLOSE_REASONS, CHECK_CLOSE_STATUSES,
-} from './erp-data-layer.js?v=r9';
+  CHECK_CLOSE_REASONS, CHECK_CLOSE_STATUSES, localToday } from './erp-data-layer.js?v=r9';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
 import { fmt2 as fmt } from './erp-constants.js?v=r4';
-const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const today = localToday;
 const CK = new Proxy({}, { get: (_, k) => checkStatusLabel(k) });
 const OPEN = ['holding', 'delivered_office', 'deposited_bank'];
 const CLOSED = CHECK_CLOSE_STATUSES;

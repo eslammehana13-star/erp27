@@ -222,14 +222,14 @@
 </section>
 </div>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getSetting, setSetting, productCodeAndDesc } from './erp-data-layer.js?v=r9';
+import { esc, initStorage, getAll, STORAGE_KEYS, getSetting, setSetting, productCodeAndDesc, localToday, fmtNum } from './erp-data-layer.js?v=r9';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 import { NET, getStockOverview, getDealerStockRows, saveCount, importCountText, getCountSessions, deleteCountSession, listProductCodes } from './dealer-stock-data.js?v=r4';
  
 initStorage();
 const $ = (id) => document.getElementById(id);
-const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
-const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const fmt = (n) => fmtNum(n, { mode: 'int' });
+const today = localToday;
 const STATUS = { zero: ['over', 'صفر — فرصة توريد'], est_zero: ['over', 'تقديري صفر'], uncounted_selling: ['low', 'بيتباع ومفيش عدّ'], stale: ['low', 'عدّ قديم'], uncounted: ['none', 'لسه ما اتعدّش'], ok: ['fine', 'تمام'] };
 const badge = (s) => `<span class="badge ${STATUS[s][0]}">${STATUS[s][1]}</span>`;
 const state = { id: null, draft: {}, extra: [] };

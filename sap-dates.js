@@ -25,6 +25,13 @@ function makeDay(y, m, d) {
   return `${yy}-${pad(mm)}-${pad(dd)}`;
 }
 
+/** تاريخ صحيح في التقويم؟ 'YYYY-MM-DD' بالظبط (نفس قاعدة makeDay، مش نسخة تانية) */
+export function isRealDay(v) {
+  const s = typeof v === 'string' ? v.trim() : '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  return !!m && makeDay(m[1], m[2], m[3]) === s;
+}
+
 /** تاريخ كامل 'YYYY-MM-DD'، أو '' لو مش مفهوم أو مستحيل */
 export function parseSapDay(v, { monthFirst = false, excelSerial = false } = {}) {
   if (v === null || v === undefined) return '';

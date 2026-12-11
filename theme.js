@@ -30,6 +30,9 @@ if (location.protocol === 'file:') {
       document.body.appendChild(box);
     }
 
+    // توست جديد بيستبدل اللي قبله بدل ما يتكوّم فوقه: نتيجة استيراد نضيفة ما تظهرش تحت تحذير قديم
+    [...box.querySelectorAll('.toast')].forEach((old) => old.remove());
+
     // اللون بياخد أقوى درجة موجودة في الرسالة نفسها، مش أول عبارة تطابقها:
     // علامة تحذير/خطأ جوّه الرسالة (زي «تم استيراد ١ حركة ⚠ ٢ حركة اتخطّت») تخلّي التوست تحذير،
     // عشان رسالة نجاح فيها تحذير ما تتقراش كأن كل حاجة تمام.
@@ -161,8 +164,7 @@ if (location.protocol === 'file:') {
       'backup.html': '<ellipse cx="12" cy="6.5" rx="7.5" ry="3"/><path d="M4.5 6.5v11c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-11"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>',
       'targets.html': '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
       'manager.html': '<path d="M4 16l5-5 3 3 7-7"/><path d="M15 7h4v4"/>',
-      _default: '<circle cx="12" cy="12" r="3"/>',
-    };
+      _default: '<circle cx="12" cy="12" r="3"/>' };
     const svgIcon = (href) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (SVG_PATHS[href] || SVG_PATHS._default) + '</svg>';
 
     function decorateLink(a, href, label) {

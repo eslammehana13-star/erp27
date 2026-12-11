@@ -197,20 +197,18 @@
 
 </section>
 </div>
-<script type="module">
-import {
+<script type="module">import {
   esc, initStorage, getAll, STORAGE_KEYS, addProduct, updateRecord, deleteRecord, isProductUsed, isProductHidden,
   importProducts, syncCatalogToList, importStockStatus, getDeliveredLines, getAtpWatchlist, buildAtpMap, getAtpAgeDays, getLatestAtpPerProduct, getAtpDroppedProductIds, addProductsFromAtpRows, atpRemainingMismatch, getSupplyAnalysis,
   DIVISIONS, productDivision, productSubPath, isClassified, setProductClassification, getCategoryTree, applyAutoClassification,
   archiveOrDeleteCatalog, clearHistoricalImports, clearAllManualOffers, productCodeAndDesc, downloadBackup, getSetting, setSetting,
-  resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpBatch,
-} from './erp-data-layer.js?v=r9';
+  resetAtpIncoming, undoAtpReset, getAtpResetInfo, getAtpBatch, localToday, fmtNum } from './erp-data-layer.js?v=r9';
 import { VAT_PCT } from './erp-constants.js?v=r4';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
-const fmt = (n) => (Math.round(Number(n) || 0)).toLocaleString('en-US');
+const fmt = (n) => fmtNum(n, { mode: 'int' });
 import { NET_DIV as NET } from './erp-constants.js?v=r4';
 let ov = 'item', editingId = null;
 
@@ -392,11 +390,11 @@ $('itemsBody').addEventListener('click', (e) => {
 
 $('btnExport').addEventListener('click', () => {
   const rows = filtered(), age = getAtpAgeDays();
-  const head = [['المخزون: الأصناف'], ['تاريخ السحب', new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)], ['عمر ملف ATP', age === null ? 'لسه ما اتحدّثش' : `${age} يوم`], ['السعر', 'شامل الضريبة (سعر اللست)'], []];
+  const head = [['المخزون: الأصناف'], ['تاريخ السحب', localToday()], ['عمر ملف ATP', age === null ? 'لسه ما اتحدّثش' : `${age} يوم`], ['السعر', 'شامل الضريبة (سعر اللست)'], []];
   const data = [...head, ['الكود', 'الوصف', 'القسم', 'الفاميلي', 'السعر', 'ATP', 'الجاي', 'محجوز (الساب)', 'Remaining (الساب)', 'حجز بعد الملف', 'المتاح الفعلي', 'لسه ما اتحجزش', 'الحالة']];
   rows.forEach((r) => data.push([r.code, r.desc, productDivision(r.p.category), productSubPath(r.p.category), r.p.basePrice, r.a ? (r.st.atp ?? '') : '', r.a ? (r.st.incoming ?? '') : '', r.a ? (r.st.orders ?? '') : '', r.a ? r.a.remaining : '', r.a ? r.a.pending : '', r.a ? r.eff : '', r.a ? r.a.unbooked : '', r.status[1]]));
   const blob = buildXlsxMulti([{ name: 'الأصناف', rows: data, headerRow: head.length, moneyCols: [4], widths: [18, 50, 12, 20, 12, 8, 8, 12, 14, 12, 12, 14, 14] }]);
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `مخزون-${new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `مخزون-${localToday()}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   alert(`تم سحب ${rows.length} صنف `);
 });
 
@@ -445,7 +443,7 @@ $('btnAtp').addEventListener('click', () => {
 });
 $('btnAddMissing').addEventListener('click', () => {
   const rows = $('missingCodes').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
-    const t = l.split(/[\t;]|\s{2,}|\s+/).map((x) => x.trim()).filter(Boolean);
+    const t = l.split(/[\t;]|\s{2 }|\s+/).map((x) => x.trim()).filter(Boolean);
     return { sku: t[0], price: Number(String(t[1] || '').replace(/[^\d.]/g, '')) };
   }).filter((x) => x.sku);
   const add = addProductsFromAtpRows(rows);

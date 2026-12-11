@@ -114,6 +114,19 @@ const seedContracts = async (p, contractsJson) => p.evaluate(async (cj) => {
   ok(!txt.includes('أوسع مدة في سجل العقود'), 'نص «أوسع مدة في سجل العقود» اتشال من الصفحة', null);
   ok(/المسلَّم في مدة العقد نفسها \(بالأيام\)/.test(txt), 'التلميح بيقول المسلَّم في مدة العقد نفسها بالأيام', null);
 
+  // ---------- 5) التوست الجديد بيستبدل اللي قبله ----------
+  await p.goto(BASE + '/index.html', { waitUntil: 'domcontentloaded' }); await sleep(700);
+  const tst = await p.evaluate(async () => {
+    window.toast('تم استيراد ٣ حركات', 'warn');
+    await new Promise((r) => setTimeout(r, 60));
+    window.toast('تم استيراد ٣ حركات', 'ok');
+    await new Promise((r) => setTimeout(r, 60));
+    const box = document.getElementById('toastBox');
+    const all = [...box.querySelectorAll('.toast')];
+    return { count: all.length, classes: all.map((x) => x.className), text: all.map((x) => x.textContent.trim()) };
+  });
+  ok(tst.count === 1 && /ok/.test(tst.classes[0]), 'توست جديد بيستبدل اللي قبله (واحد بس، وبلون الرسالة الجديدة)', tst);
+
   ok(errs.length === 0, 'مافيش أخطاء في الصفحة', errs);
   await b.close();
   console.log((fail ? 'FAILURES — ' : 'ALL PASS — ') + pass + ' passed, ' + fail + ' failed');

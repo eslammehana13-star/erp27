@@ -272,14 +272,14 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:22px;b
 </div>
 </div>
 <script type="module">
-import { esc, initStorage, getFactRows, getDealerTargetsOverview, getMonthlyScorecard, getSupplyAnalysis, getSelloutAnalysis, getDealerSellThrough } from './erp-data-layer.js?v=r9';
+import { esc, initStorage, getFactRows, getDealerTargetsOverview, getMonthlyScorecard, getSupplyAnalysis, getSelloutAnalysis, getDealerSellThrough, localToday } from './erp-data-layer.js?v=r9';
 import { VAT_PCT } from './erp-constants.js?v=r4';
 initStorage();
 const $=i=>document.getElementById(i),n=v=>Math.round(v||0).toLocaleString('en-US'),pc=(a,b)=>b>0?Math.round(a/b*1000)/10:null,sg=v=>`<span class="${v>=0?'up':'dn'}">${v>=0?'+':''}${n(v)}</span>`;
 const kp=(l,v,s='')=>`<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="label">${s}</div></div>`;
 const tb=(h,r)=>`<div style="overflow-x:auto"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.join('')}</tbody></table></div>`;
 const sum=(a,f=r=>r.net)=>a.reduce((s,r)=>s+f(r),0),by=(a,k)=>{const m=new Map();a.forEach(r=>m.set(k(r),[...(m.get(k(r))||[]),r]));return m;};
-const today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),yNow=+today.slice(0,4);let ALL=[];
+const today=localToday(),yNow=+today.slice(0,4);let ALL=[];
 const YL=[0,1,2,3,4,5].map(k=>yNow-5+k);$('yr').innerHTML=YL.map(y=>`<option>${y}</option>`).join('');$('cy').innerHTML=$('yr').innerHTML;$('yr').value=yNow;$('cy').value=yNow-1;let CY=yNow-1;
 function run(){const vat=+$('vat').value||0;$('vt').textContent=1+vat/100;ALL=getFactRows({basis:'delivery',vatRate:vat});const Y=+$('yr').value;CY=+$('cy').value||Y-1;
  const cur=ALL.filter(r=>+r.date.slice(0,4)===Y),last=cur.reduce((m,r)=>r.date>m?r.date:m,''),cut=`${CY}${last.slice(4)}`,prev=ALL.filter(r=>+r.date.slice(0,4)===CY&&r.date<=cut);
@@ -330,13 +330,13 @@ function sellout(Y){const from=`${Y}-01-01`,to=today<`${Y}-12-31`&&today>from?to
  ${zero.length?`<b>أصناف بتتباع ورصيدها التقديري صفر أو أقل (فرصة توريد / العدّ قديم)</b>${tb(['التاجر','الصنف','سيل أوت','آخر عدّ','مخزون تقديري'],zero.map(x=>`<tr><td>${esc(x.dealer)}</td><td dir="ltr">${esc(x.sku||x.name)}</td><td>${n(x.sellOut)}</td><td>${n(x.count)}</td><td class="dn">${n(x.est)}</td></tr>`))}`:''}`;}
 $('yr').addEventListener('change',run);$('cy').addEventListener('change',run);$('vat').addEventListener('change',run);run();
 </script><script type="module">
-import { esc, initStorage, getSalesYears, getAnalyticsDateBasis, setAnalyticsDateBasis } from './erp-data-layer.js?v=r9';
+import { esc, initStorage, getSalesYears, getAnalyticsDateBasis, setAnalyticsDateBasis, fmtNum } from './erp-data-layer.js?v=r9';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 import { loadAnalytics, buildAnalyticsReport } from './analytics.js?v=r4';
 initStorage();
 
 const $ = (id) => document.getElementById(id);
-const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+const fmt = (n) => fmtNum(n, { mode: 'int' });
 import { MONTHS } from './erp-constants.js?v=r4';
 const gh = (g) => (g.pct === null ? `<span class="muted">${esc(g.label)}</span>` : `<span class="${g.pct >= 0 ? 'up' : 'dn'}">${g.pct >= 0 ? '▲' : '▼'} ${esc(g.label)}</span>`);
 // growthOf بيرجّع كائن {pct, label} مش رقم — أي مقارنة أو حساب لازم يقرأ .pct
@@ -410,14 +410,14 @@ $('btnExport').addEventListener('click', () => {
 initFilters(); fillSub(); run();
 </script>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS } from './erp-data-layer.js?v=r9';
+import { esc, initStorage, getAll, STORAGE_KEYS, fmtNum } from './erp-data-layer.js?v=r9';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 import { renderDealer360 } from './dealer360.js?v=r4';
 import { MONTHS, getDealersOverview360, buildDealer360Sheets } from './dealer360-data.js?v=r4';
  
 initStorage();
 const $ = (id) => document.getElementById(id);
-const n = (v) => Math.round(v || 0).toLocaleString('en-US');
+const n = (n) => fmtNum(n, { mode: 'int' });
 const yNow = new Date().getFullYear();
 const state = { id: null };
 let OV = null;
@@ -490,10 +490,9 @@ calcOverview(); renderView(); renderOverview();
 <script type="module">
 import {
   STORAGE_KEYS, getAll, esc, getCustomerAnalysisRows, getFamilyAnalysisRows,
-  getAllCustomerBalances, getDealerTargetsOverview, getSalesYears, localToday, getFactRows, getMonthlyScorecard
-} from './erp-data-layer.js?v=r9';
+  getAllCustomerBalances, getDealerTargetsOverview, getSalesYears, localToday, getFactRows, getMonthlyScorecard, fmtNum } from './erp-data-layer.js?v=r9';
 
-const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const fmt = (n) => fmtNum(n, { mode: 'intMax' });
 const pct = (v) => (v === null || v === undefined || !isFinite(v)) ? '—' : `${v > 0 ? '+' : ''}${Math.round(v)}%`;
 // growthOf بيرجّع كائن {pct, label} — أي مقارنة أو حساب بيقرأ .pct من هنا
 const gPct = (g) => (g && g.pct !== undefined && g.pct !== null && isFinite(g.pct) ? Number(g.pct) : null);

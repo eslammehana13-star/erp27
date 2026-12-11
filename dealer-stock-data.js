@@ -52,8 +52,7 @@ export function getDealerStockRows(customerId, { staleDays = 30, sinceDays = 365
       productId: r.productId, code: r.sku || cd.code || '', desc: cd.desc || r.name || '', family: p ? getModelFamily(r.sku || cd.code || p.sku, p.category) : 'بدون تصنيف', price,
       count: r.count, countDate: r.countDate, age, prevCount: pv ? pv.qty : null, prevDate: pv ? dayOf(pv.date) : null,
       change: r.count !== null && pv ? r.count - pv.qty : null, movement: r.count !== null && r.est !== null ? r.est - r.count : null,
-      est: r.est, sellIn: r.sellIn, sellOut: r.sellOut, valueNet: r.count !== null ? (r.count * price) / NET : 0, status,
-    };
+      est: r.est, sellIn: r.sellIn, sellOut: r.sellOut, valueNet: r.count !== null ? (r.count * price) / NET : 0, status };
   }).sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.code.localeCompare(b.code));
 }
  
@@ -66,8 +65,7 @@ export function getStockOverview({ staleDays = 30 } = {}) {
     const lastDate = counted.reduce((m, r) => (!m || r.countDate > m ? r.countDate : m), null), age = lastDate ? ageDays(lastDate) : null;
     return {
       customer: c, hasCount: counted.length > 0, items: counted.length, units: counted.reduce((s, r) => s + r.count, 0), valueNet: counted.reduce((s, r) => s + r.valueNet, 0),
-      lastDate, daysSince: age, zeroItems: rows.filter((r) => r.est !== null && r.est <= 0).length, uncountedSelling: rows.filter((r) => r.status === 'uncounted_selling').length, stale: age !== null && age > staleDays,
-    };
+      lastDate, daysSince: age, zeroItems: rows.filter((r) => r.est !== null && r.est <= 0).length, uncountedSelling: rows.filter((r) => r.status === 'uncounted_selling').length, stale: age !== null && age > staleDays };
   });
 }
  

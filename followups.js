@@ -29,8 +29,7 @@ export function saveFollowup(data) {
     done: String(data.done || '').trim(),
     next: String(data.next || '').trim(),
     nextDate: isDate(data.nextDate) ? data.nextDate : '',
-    status: FU_STATUS[data.status] ? data.status : 'open',
-  };
+    status: FU_STATUS[data.status] ? data.status : 'open' };
   if (!rec.customerId) throw new Error('اختار تاجر الأول');
   if (!rec.done && !rec.next) throw new Error('اكتب اللي اتعمل أو الخطوة الجاية');
   const out = addRecord(KEY, rec);

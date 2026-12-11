@@ -1,7 +1,6 @@
 import {
   localDay, localToday, getAll, STORAGE_KEYS, DEALER_SLAB_NAMES, getDealerTargetProgress, getDealerTargetsOverview,
-  getDeliveredLines, getDeliveredReturns, getReportOrders, getSupplyAnalysis, productCodeAndDesc, getModelFamily,
-} from './erp-data-layer.js?v=r9';
+  getDeliveredLines, getDeliveredReturns, getReportOrders, getSupplyAnalysis, productCodeAndDesc, getModelFamily, fmtNum } from './erp-data-layer.js?v=r9';
 
 import { NET_DIV } from './erp-constants.js?v=r2';
 export const NET = NET_DIV;
@@ -11,7 +10,7 @@ const rd = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const dayOf = (d) => localDay(d);
 const inR = (d, from, to) => { const x = dayOf(d); return (!from || x >= from) && (!to || x <= to); };
 const today = () => localToday();
-const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const fmt = (n) => fmtNum(n, { mode: 'intMax' });
 
 export function supplyMap(year) {
   const m = new Map();

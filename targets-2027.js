@@ -1,7 +1,7 @@
 // خطة 2027: تارجت 5,090 قطعة بالفاميلي والشهور، وتوزيعه على التجار على أساس المسلَّم 2026.
 // المصدر الوحيد للمسلَّم = deliveredFamilyMatrix من dealer-targets.js (Line-level delivered + المرتجعات بالسالب).
 // مفيش أي حساب جديد للبيع هنا، ومفيش لمس لأي مفتاح تخزين قديم — خطة 2027 في مفتاح جديد لوحده.
-import { esc, getAll, STORAGE_KEYS, getModelFamily, getFamilies, isTradeDealer, localToday } from './erp-data-layer.js?v=r9';
+import { esc, getAll, STORAGE_KEYS, getModelFamily, getFamilies, isTradeDealer, localToday, fmtNum } from './erp-data-layer.js?v=r9';
 import { deliveredFamilyMatrix } from './dealer-targets.js?v=r5';
 import { MONTHS } from './erp-constants.js?v=r4';
 
@@ -16,7 +16,7 @@ const DEFAULT_MAP = { FS90: ['بوتاجازات'], PCG: ['أفران', 'أسط�
 const DEFAULT_GUARD = { maxGrowthPct: 40 };
 const N = 6, M = 12;
 const sum = (a) => a.reduce((x, y) => x + (Number(y) || 0), 0);
-const fmt = (v) => (Number(v) || 0).toLocaleString('en-US');
+const fmt = (n) => fmtNum(n, { mode: 'raw' });
 
 /* ---------------- الخطة: تحميل/حفظ ---------------- */
 function fresh() {

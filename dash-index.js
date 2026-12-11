@@ -3,12 +3,12 @@
    الأرقام من نفس دوال البرنامج (getFactRows + loadMyNumbers) — عرض بس.
    ========================================================= */
 import { loadMyNumbers } from './index.js?v=r3';
-import { getFactRows } from './erp-data-layer.js?v=r9';
+import { getFactRows, fmtNum } from './erp-data-layer.js?v=r9';
 import { VAT_PCT as VAT } from './erp-constants.js?v=r3';
 import { barChart, watch } from './dash-charts.js?v=r1';
 
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+const fmt = (n) => fmtNum(n, { mode: 'int' });
 
 const canvas = document.getElementById('trendChart');
 const statsBox = document.getElementById('trendStats');

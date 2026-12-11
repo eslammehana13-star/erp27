@@ -5,8 +5,7 @@
  */
 import {
   localDay, getAll, STORAGE_KEYS, getFactRows, getAllCustomerBalances, getCustomerBalance, customerPayType, getCustomerAging, getChecksOverdue,
-  getCookerCreditOrders, getDealerNotCounted, getStatusMismatchOrders, getDealerTargetProgress, getDealerSellThrough, getWhiteSpaceGroups, DEALER_SLAB_NAMES,
-} from './erp-data-layer.js?v=r9';
+  getCookerCreditOrders, getDealerNotCounted, getStatusMismatchOrders, getDealerTargetProgress, getDealerSellThrough, getWhiteSpaceGroups, DEALER_SLAB_NAMES } from './erp-data-layer.js?v=r9';
  
 import { MONTHS, VAT_PCT, r2 } from './erp-constants.js?v=r2';
 export { MONTHS };
@@ -39,9 +38,7 @@ export function getDealer360Extra(customerId, year, { vatRate = VAT_PCT } = {}) 
       slabs: tp.slabs.map((s) => ({ name: s.name, annual: s.annual, reached: s.reached, pctAnnual: s.pctAnnual, pctYtd: s.pctYtd, remaining: s.remaining, requiredPerMonth: s.requiredPerMonth })),
       focus: tp.focus.slab ? { name: tp.focus.slab.name, pinned: tp.focus.pinned } : null, achieved: tp.achieved.total, runRate: tp.runRate, monthsLeft: tp.monthsLeft, behindSlab1: tp.behindSlab1,
       reachedText: tp.reachedCount ? DEALER_SLAB_NAMES[tp.reachedCount - 1] : 'لسه تحت Slab 1',
-      cookers: { annual: tp.cookers.annual, achieved: tp.cookers.achieved, remaining: tp.cookers.remaining, pct: tp.cookers.pct },
-    } : null,
-  };
+      cookers: { annual: tp.cookers.annual, achieved: tp.cookers.achieved, remaining: tp.cookers.remaining, pct: tp.cookers.pct } } : null };
 }
  
 /** نظرة على كل التجار اللي ليهم مبيعات في السنة أو سنة المقارنة: المبيعات، النمو (YTD عادل)، آخر شراء، الرصيد، التارجت */
@@ -70,8 +67,7 @@ export function getDealersOverview360(year, { cmpYear = null, vatRate = VAT_PCT 
     rows.push({
       id: c.id, name: c.name, code: c.code || '', payType, total: r2(x.total), ytdCur: r2(x.ytdCur), ytdPrev: r2(x.ytdPrev), growth: growth(x.ytdCur, x.ytdPrev),
       lastDate: x.last || null, daysSince: daysSince(x.last), orders: x.inv.size, balance, creditLimit: Number(c.creditLimit) || 0,
-      over: payType !== 'cash' && c.creditLimit > 0 && balance > c.creditLimit, target, behind,
-    });
+      over: payType !== 'cash' && c.creditLimit > 0 && balance > c.creditLimit, target, behind });
   });
   return { rows: rows.sort((a, b) => b.total - a.total), lastMonth: lastM, cmpYear: cy };
 }

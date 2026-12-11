@@ -198,13 +198,13 @@
 
 </div>
 <script type="module">
-import { esc, initStorage, downloadBackup } from './erp-data-layer.js?v=r9';
+import { esc, initStorage, downloadBackup, fmtNum } from './erp-data-layer.js?v=r9';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 import { loadHome, buildMonthReport, loadSellout, loadSelloutDealer, buildSelloutReport, loadMyNumbers, saveBaselineSales } from './index.js?v=r4';
 initStorage();
 
 const $ = (id) => document.getElementById(id);
-const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+const fmt = (n) => fmtNum(n, { mode: 'int' });
 const now = new Date();
 $('f_month').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 let D = null, openTile = null, soSel = null;
@@ -304,9 +304,9 @@ render();
 
 <script type="module">
 import { getTodayAlerts, getAlertSettings, setAlertSettings, dismissAlert, clearDismissed, ALERT_DEFAULTS } from './alerts.js?v=r4';
-import { esc } from './erp-data-layer.js?v=r9';
+import { esc, fmtNum } from './erp-data-layer.js?v=r9';
 const $a = (id) => document.getElementById(id);
-const fmtA = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+const fmtA = (n) => fmtNum(n, { mode: 'int' });
 let alTrade = true;
 let SAVED = getAlertSettings();
 
@@ -375,8 +375,8 @@ renderAlerts();
 </script>
 
 <script type="module">
-import { esc, getAgingReport, getActiveOrders, getPromos, localToday } from './erp-data-layer.js?v=r9';
-const fmt = (n) => (Math.round(Number(n) || 0)).toLocaleString('en-US');
+import { esc, getAgingReport, getActiveOrders, getPromos, localToday, fmtNum } from './erp-data-layer.js?v=r9';
+const fmt = (n) => fmtNum(n, { mode: 'int' });
 const today = localToday();
 const items = [];
 try {

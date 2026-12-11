@@ -334,12 +334,12 @@ renderCut();
 renderCheck();
 </script>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getBalanceOverview, addBalanceEntry, getBalanceHistory, importBalanceEntries, getTradeDealers, isTradeDealer, localDay } from './erp-data-layer.js?v=r9';
+import { esc, initStorage, getAll, STORAGE_KEYS, getBalanceOverview, addBalanceEntry, getBalanceHistory, importBalanceEntries, getTradeDealers, isTradeDealer, localDay, fmtNum } from './erp-data-layer.js?v=r9';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { parseSapDay } from './sap-dates.js?v=r1';
 initStorage();
 const $ = (i) => document.getElementById(i);
-const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+const fmt = (n) => fmtNum(n, { mode: 'int' });
 const f2 = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
 const today = () => localDay(new Date());
 let SHOW_ALL = false;
@@ -502,13 +502,13 @@ $('bDate').value = today();
 render();
 </script>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getListPriceAt, updateCustomer, logAudit } from './erp-data-layer.js?v=r9';
+import { esc, initStorage, getAll, STORAGE_KEYS, getListPriceAt, updateCustomer, logAudit, fmtNum } from './erp-data-layer.js?v=r9';
 import { NET_DIV } from './erp-constants.js?v=r4';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { norm, parseSapOrders } from './sap-orders-parse.js?v=r4';
 initStorage();
 const $ = (i) => document.getElementById(i);
-const fmt = (n) => (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmt = (n) => fmtNum(n, { mode: 'fixed2' });
 let LAST_SAP = null, LAST_RATES = [];
 const parse = parseSapOrders;
 /** الخصم المستنتج لكل حساب: لكل سطر 1 − (صافي السطر × قيمة الضريبة ÷ (الكمية × سعر القايمة السارية في تاريخ الأوردر))، والنمط = الأكثر تكرارًا */
@@ -592,13 +592,13 @@ $('file_m').addEventListener('change', async (e) => {
 </script>
 
 <script type="module">
-import { esc, initStorage, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup, backupIsFresh, soaDefaultFrom } from './erp-data-layer.js?v=r9';
+import { esc, initStorage, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup, backupIsFresh, soaDefaultFrom, localToday } from './erp-data-layer.js?v=r9';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 initStorage();
 const $ = (id) => document.getElementById(id);
 import { fmt2 as fmt, NET_DIV } from './erp-constants.js?v=r4';
-const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const today = localToday;
 let SOA = null, SOA_PARSED = null, SOA_ITEMS = [], soaFilter = 'diff';
 $('soaFrom').value = ''; // بتتحدد من الكشف نفسه بعد ما يتقرا
 $('soaRun').addEventListener('click', async () => {

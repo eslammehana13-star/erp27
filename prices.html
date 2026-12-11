@@ -83,13 +83,13 @@
 </div>
 
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPrice, previewPriceList, applyPriceList, getProductsNotInList } from './erp-data-layer.js?v=r9';
+import { esc, initStorage, getAll, STORAGE_KEYS, getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPrice, previewPriceList, applyPriceList, getProductsNotInList, fmtNum } from './erp-data-layer.js?v=r9';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { parseWorkbook, mergePriceLists } from './price-list.js?v=r4';
 
 initStorage();
 const $ = (i) => document.getElementById(i);
-const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const fmt = (n) => fmtNum(n, { mode: 'max2' });
 let PARSED = [], MERGED = null;
 
 $('tabs').addEventListener('click', (e) => {

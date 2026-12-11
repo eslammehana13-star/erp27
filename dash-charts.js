@@ -119,8 +119,7 @@ export function lineChart(canvas, data) {
   const pts = values.map((v, i) => ({
     x: padSide + stepX * i,
     y: base - (v / max) * usable,
-    v,
-  }));
+    v }));
   gridLines(ctx, w, h, padTop, padBottom, 3);
 
   // المنطقة

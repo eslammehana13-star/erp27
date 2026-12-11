@@ -1,6 +1,5 @@
 import {
-  localToday, getSalesOverview, getCustomerAnalysisRows, getFamilyAnalysisRows, getProductAnalysisRows, getSalesTimeBreakdown,
-} from './erp-data-layer.js?v=r9';
+  localToday, getSalesOverview, getCustomerAnalysisRows, getFamilyAnalysisRows, getProductAnalysisRows, getSalesTimeBreakdown } from './erp-data-layer.js?v=r9';
 import { VAT_PCT } from './erp-constants.js?v=r2';
 
 const rd = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -23,8 +22,7 @@ export function loadAnalytics(ui) {
     customers: getCustomerAnalysisRows(p).sort((a, b) => b.curValue - a.curValue),
     families: getFamilyAnalysisRows(p).sort((a, b) => b.curValue - a.curValue),
     products: getProductAnalysisRows(p).sort((a, b) => b.curValue - a.curValue),
-    time: getSalesTimeBreakdown({ year: p.year, granularity: ui.periodType === 'quarter' ? 'quarter' : ui.periodType === 'half' ? 'half' : 'month', vatRate: VAT_PCT }),
-  };
+    time: getSalesTimeBreakdown({ year: p.year, granularity: ui.periodType === 'quarter' ? 'quarter' : ui.periodType === 'half' ? 'half' : 'month', vatRate: VAT_PCT }) };
 }
 
 /** { sheets, fileName } لملف Excel (أرقام صافي بعد خصم الضريبة) */
@@ -48,6 +46,5 @@ export function buildAnalyticsReport(d) {
       { name: 'المنتجات', rows: prod, headerRow: hr, moneyCols: [2, 3], widths: [40, 20, 16, 16, 12, 12, 12, 12] },
       { name: 'الزمني', rows: time, headerRow: hr, moneyCols: [1, 2], widths: [14, 16, 16, 12, 12, 12] },
     ],
-    fileName: `تحليل-${String(r.label).replace(/[\\/:*?"<>|\s]+/g, '-')}.xlsx`,
-  };
+    fileName: `تحليل-${String(r.label).replace(/[\\/:*?"<>|\s]+/g, '-')}.xlsx` };
 }

@@ -252,8 +252,7 @@
 import {
   esc, initStorage, getMonthlyScorecard, getKpiDetailsFor, getAchievedOnlyKpis, isPeriodApproximate, getPeriodTotalValue,
   KPI_TYPES, KPI_DEFAULT_TEMPLATE, getCategoryTags, getMonthKpis, getPreviousKpis, saveMonthKpis,
-  getWhiteSpaceGroups, setWhiteSpaceGroups, setSetting, getTargetCap, setTargetCap,
-} from './erp-data-layer.js?v=r9';
+  getWhiteSpaceGroups, setWhiteSpaceGroups, setSetting, getTargetCap, setTargetCap } from './erp-data-layer.js?v=r9';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
@@ -402,22 +401,20 @@ $('wsReset').addEventListener('click', () => { if (!confirm('استرجاع مج
 $('dash_period').value = currentPeriod();
 loadMonth(); loadWs();
 </script>
-<script type="module">
-import {
+<script type="module">import {
   esc, initStorage, getAll, STORAGE_KEYS,
   DEALER_SLAB_NAMES, distributeEvenly, distributeCount, getDealerTarget, saveDealerTarget, setDealerFocus, deleteDealerTarget,
-  getDealerTargetProgress, getDealerTargetsOverview, getDealerNotCounted, getStatusMismatchOrders,
-} from './erp-data-layer.js?v=r9';
+  getDealerTargetProgress, getDealerTargetsOverview, getDealerNotCounted, getStatusMismatchOrders, localToday, fmtNum } from './erp-data-layer.js?v=r9';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 import { NET, supplyMap, buildDealerReport } from './dealer-targets.js?v=r5';
 initStorage();
 
 import { MONTHS } from './erp-constants.js?v=r4';
-const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const fmt = (n) => fmtNum(n, { mode: 'intMax' });
 const pct = (n) => (n === null || n === undefined ? '-' : `${n}%`);
 const $ = (id) => document.getElementById(id);
 const rd = (n) => Math.round((Number(n) || 0) * 100) / 100;
-const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const today = localToday;
 const state = { year: new Date().getFullYear(), customerId: null };
 const numVal = (id) => { const v = Number($(id).value); return Number.isFinite(v) && v > 0 ? v : 0; };
 const openTab = (id) => window.erpOpenTab(id);

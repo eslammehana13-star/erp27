@@ -16,8 +16,7 @@
  */
 import {
   getAll, STORAGE_KEYS, getSetting, setSetting, getCustomerBalance, customerPayType, getTradeDealers,
-  getDeliveredLines, localDay, localToday,
-} from './erp-data-layer.js?v=r9';
+  getDeliveredLines, localDay, localToday, fmtNum } from './erp-data-layer.js?v=r9';
 
 export const ALERT_DEFAULTS = { creditRatio: 85, checkDays: 7, noBuyMonths: 3 };
 const OPEN_CHECK = ['holding', 'delivered_office', 'deposited_bank'];
@@ -34,8 +33,7 @@ export function getAlertSettings() {
   return {
     creditRatio: clampNum(s.creditRatio, ALERT_DEFAULTS.creditRatio, 1, 100),
     checkDays: clampNum(s.checkDays, ALERT_DEFAULTS.checkDays, 0, 365),
-    noBuyMonths: clampNum(s.noBuyMonths, ALERT_DEFAULTS.noBuyMonths, 1, 36),
-  };
+    noBuyMonths: clampNum(s.noBuyMonths, ALERT_DEFAULTS.noBuyMonths, 1, 36) };
 }
 
 /** حفظ الحدود (أي واحدة لوحدها). بيرجع الحدود بعد الحفظ */
@@ -44,8 +42,7 @@ export function setAlertSettings(patch = {}) {
   const next = {
     creditRatio: clampNum(patch.creditRatio ?? cur.creditRatio, cur.creditRatio, 1, 100),
     checkDays: clampNum(patch.checkDays ?? cur.checkDays, cur.checkDays, 0, 365),
-    noBuyMonths: clampNum(patch.noBuyMonths ?? cur.noBuyMonths, cur.noBuyMonths, 1, 36),
-  };
+    noBuyMonths: clampNum(patch.noBuyMonths ?? cur.noBuyMonths, cur.noBuyMonths, 1, 36) };
   setSetting('alertSettings', next);
   return next;
 }
@@ -55,8 +52,8 @@ export function getDismissed() { const d = getSetting(DISMISS_KEY, null); return
 export function dismissAlert(key, fingerprint) { const d = getDismissed(); d[key] = String(fingerprint); setSetting(DISMISS_KEY, d); return d; }
 export function clearDismissed() { setSetting(DISMISS_KEY, {}); return {}; }
 
-const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
-const fmt2 = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
+const fmt = (n) => fmtNum(n, { mode: 'int' });
+const fmt2 = (n) => fmtNum(n, { mode: 'round2' });
 /** تاريخ بشكل يوم/شهر/سنة — أسهل في القراءة جوه نص عربي من 2026-12-01 */
 const dmy = (d) => { const s = localDay(d); if (!s) return '-'; const [y, m, dd] = s.split('-'); return `${dd}/${m}/${y}`; };
 const dayNum = (d) => { const s = localDay(d); if (!s) return NaN; const [y, m, dd] = s.split('-').map(Number); return Date.UTC(y, (m || 1) - 1, dd || 1); };
@@ -108,8 +105,7 @@ export function getTodayAlerts({ tradeOnly = true, settings = null } = {}) {
   const st = settings ? {
     creditRatio: clampNum(settings.creditRatio, ALERT_DEFAULTS.creditRatio, 1, 100),
     checkDays: clampNum(settings.checkDays, ALERT_DEFAULTS.checkDays, 0, 365),
-    noBuyMonths: clampNum(settings.noBuyMonths, ALERT_DEFAULTS.noBuyMonths, 1, 36),
-  } : getAlertSettings();
+    noBuyMonths: clampNum(settings.noBuyMonths, ALERT_DEFAULTS.noBuyMonths, 1, 36) } : getAlertSettings();
   const custs = getAll(STORAGE_KEYS.CUSTOMERS);
   const cById = new Map(custs.map((c) => [c.id, c]));
   // نطاق التجارة: مقارنة بكود التاجر بعد التطبيع، مش بنص الكود زي ما هو
@@ -132,8 +128,7 @@ export function getTodayAlerts({ tradeOnly = true, settings = null } = {}) {
         ? `الرصيد ${fmt(bal)} من حد ${fmt(lim)} — تعدّى الحد بـ ${fmt(bal - lim)} (${basis})`
         : `الرصيد ${fmt(bal)} من حد ${fmt(lim)} — ${Math.round(pct)}% من الحد، فاضل ${fmt(lim - bal)} (${basis})`,
       href: `customers.html?c=${encodeURIComponent(c.id)}`,
-      tone: bal > lim ? 'danger' : 'warn',
-    });
+      tone: bal > lim ? 'danger' : 'warn' });
   });
   creditAll.sort((a, b) => b.pct - a.pct);
   if (!custs.length) missing.push('مفيش تجار مسجلين في البرنامج، فالتنبيهات مش هتلاقي حاجة تحسبها.');
@@ -152,8 +147,7 @@ export function getTodayAlerts({ tradeOnly = true, settings = null } = {}) {
       key: `check:${k.id}`, fp: `${Math.round((Number(k.amount) || 0) * 100)}|${localDay(k.dueDate)}|${k.status}`,
       checkId: k.id, customerId: k.customerId, name: c ? c.name : '(تاجر محذوف)', amount: Number(k.amount) || 0, dueDate: localDay(k.dueDate), left,
       href: `checks.html?check=${encodeURIComponent(k.id)}`,
-      tone: left < 0 ? 'danger' : 'warn',
-    };
+      tone: left < 0 ? 'danger' : 'warn' };
     if (left < 0) {
       overdue.push({ ...item, text: `شيك ${k.checkNumber ? `رقم ${k.checkNumber} ` : ''}بمبلغ ${fmt2(k.amount)} — استحقاقه ${dmy(k.dueDate)}، فات ${arDays(-left)}` });
     } else if (left <= st.checkDays) {
@@ -168,8 +162,7 @@ export function getTodayAlerts({ tradeOnly = true, settings = null } = {}) {
     return {
       checkId: k.id, customerId: k.customerId, name: c ? c.name : '(تاجر محذوف)', amount: Number(k.amount) || 0,
       text: `شيك ${k.checkNumber ? `رقم ${k.checkNumber} ` : ''}بمبلغ ${fmt2(k.amount)} — من غير تاريخ استحقاق`,
-      href: `checks.html?check=${encodeURIComponent(k.id)}`,
-    };
+      href: `checks.html?check=${encodeURIComponent(k.id)}` };
   }).sort((a, b) => b.amount - a.amount);
   if (!allChecks.length) missing.push('مفيش أي شيك مسجل في البرنامج — تنبيهات الشيكات هتفضل فاضية لحد ما تسجل شيك من صفحة التحصيل.');
 
@@ -191,8 +184,7 @@ export function getTodayAlerts({ tradeOnly = true, settings = null } = {}) {
       customerId: id, name: c.name, lastDate: last, days: daysBetween(last, today), balance: bal,
       text: `آخر شراء ${dmy(last)} — ${agoText(last, today)}${bal > 0 ? ` — عليه ${fmt(bal)}` : ''}`,
       href: `customers.html?c=${encodeURIComponent(id)}`,
-      tone: bal > 0 ? 'warn' : 'muted',
-    });
+      tone: bal > 0 ? 'warn' : 'muted' });
   });
   stoppedAll.sort((a, b) => b.days - a.days);
   if (!lastBuy.size) missing.push('مفيش مبيعات مسلَّمة متسجلة — مش قادر أعرف مين وقف شراء. التنبيه ده محتاج تاريخ تسليم لكل أوردر.');

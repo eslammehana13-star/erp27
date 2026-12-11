@@ -31,7 +31,7 @@ function priceParts(v) {
 /** الكود شكله كود صنف (حروف وأرقام، من غير مسافات) — مايتعاملش أبدًا كعنوان قسم */
 function looksLikeCode(s) {
   const t = String(s || '').trim();
-  return /^[A-Za-z0-9][A-Za-z0-9._\/-]{3,}$/.test(t) && /\d/.test(t);
+  return /^[A-Za-z0-9][A-Za-z0-9._\/-]{3 }$/.test(t) && /\d/.test(t);
 }
 
 /** تاريخ من خلية: 'YYYY-MM-DD' من القارئ، أو نص/رقم إكسل */
@@ -139,8 +139,7 @@ export function parseWorkbook(sheets, { fileName = '' } = {}) {
         barcode: isBlank(barcode) ? '' : String(barcode).replace(/\.0+$/, ''),
         promo: isBlank(cell('promotion')) ? '' : String(cell('promotion')).trim(),
         type,
-        pxx, section, sheet: sh.name, file: fileName, discontinued,
-      });
+        pxx, section, sheet: sh.name, file: fileName, discontinued });
     });
     out.sheets.push(res);
     out.entries.push(...res.entries);
@@ -190,8 +189,7 @@ export function mergePriceLists(files, { precedence = 'big' } = {}) {
     skipped: (files || []).flatMap((f) => f.sheets.flatMap((s) => s.skipped.map((k) => ({ ...k, file: f.fileName, sheet: s.name })))),
     conflicts: conflicts.concat((files || []).flatMap((f) => f.sheets.flatMap((s) => (s.conflicts || []).map((c) => ({ ...c, file: f.fileName }))))),
     primary: primary.map((f) => f.fileName),
-    fill: fill.map((f) => f.fileName),
-  };
+    fill: fill.map((f) => f.fileName) };
   return { entries, stats, listDate: (primary[0] && primary[0].listDate) || (files[0] && files[0].listDate) || '' };
 }
 

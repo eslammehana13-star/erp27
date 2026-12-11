@@ -12,7 +12,7 @@ import { FAMILY_MAP } from './family-map.js?v=r2';
 export const LS_KEY = 'erp_sap_sellout'; // نفس STORAGE_KEYS.SAP_SELLOUT — متسجل في النسخة الاحتياطية
 export const UNMAPPED = 'غير مصنف';
 import { MONTHS, r2 } from './erp-constants.js?v=r2';
-import { saveStoredObject } from './erp-data-layer.js?v=r9';
+import { saveStoredObject, fmtNum as fmtNumShared } from './erp-data-layer.js?v=r9';
 import { parseSapMonth } from './sap-dates.js?v=r1';
 
 const norm = (h) => String(h == null ? '' : h).trim().toLowerCase().replace(/\s+/g, ' ');
@@ -30,8 +30,7 @@ const COLS = {
   gross: ['gross t/o'],
   period: ['period/year', 'period'],
   quarter: ['quarter'],
-  posting: ['posting date'],
-};
+  posting: ['posting date'] };
 
 function colIndex(head, aliases) {
   const H = head.map(norm);
@@ -130,8 +129,7 @@ export function parseSellout(wb, fileName = '') {
       code: c.code,
       name: c.name || c.code,
       items: [...c.items.entries()].map(([m, v]) => [m, v.qty, v.net]), // من غير تقريب: الجمع لازم يطلع زي صفوف الملف بالظبط
-    })),
-  };
+    })) };
   const m = computeModel(stored);
   m.mapChanged = false;
   return m;
@@ -169,8 +167,7 @@ export function computeModel(stored) {
       qty: r2(cq), net: r2(cn), qtyR: cq, netR: cn,
       fams: [...fams.entries()]
         .map(([fam, v]) => ({ fam, qty: r2(v.qty), net: r2(v.net), qtyR: v.qty, netR: v.net, share: cn ? v.net / cn : 0 }))
-        .sort((a, b) => b.net - a.net),
-    });
+        .sort((a, b) => b.net - a.net) });
   });
   customers.sort((a, b) => b.net - a.net);
 
@@ -205,9 +202,7 @@ export function computeModel(stored) {
       custQty: r2(sumQty), custNet: r2(sumNet),
       famQty: r2(sumQty), famNet: r2(sumNet),
       okQty: Math.abs(rawQty - sumQty) < 0.005,
-      okNet: Math.abs(rawNet - sumNet) < 0.005,
-    },
-  };
+      okNet: Math.abs(rawNet - sumNet) < 0.005 } };
 }
 
 /* ---------------- التصدير: نفس الشكل اللي اتعمل قبل كده ---------------- */
@@ -218,8 +213,7 @@ function headLines(m, extra) {
     + ' · ' + m.period.months + ' شهر · ' + m.rows.toLocaleString('en-US') + ' صف · ' + m.customers.length + ' تاجر';
   return {
     per,
-    note: per + ' · القطع = Total Quantity · القيمة = صافي القيمة Net T/O (بعد البونص) بالجنيه' + (extra ? ' · ' + extra : ''),
-  };
+    note: per + ' · القطع = Total Quantity · القيمة = صافي القيمة Net T/O (بعد البونص) بالجنيه' + (extra ? ' · ' + extra : '') };
 }
 
 /** شيت «العائلات لكل عميل» — زي ملف الإكسل بالظبط: عنوان، سطر الفترة، عناوين، صفوف، إجمالي كل عميل، الإجمالي العام */
@@ -245,8 +239,7 @@ export function sheetFamilies(m, only = null) {
   return {
     name: only ? 'عائلات ' + (only.name || only.code).slice(0, 22) : 'العائلات لكل عميل',
     rows, headerRow: 3, totalRow: rows.length - 1, boldRows: bold,
-    moneyCols: [4], widths: [14, 44, 15, 12, 18, 20], fitPage: true,
-  };
+    moneyCols: [4], widths: [14, 44, 15, 12, 18, 20], fitPage: true };
 }
 
 function matrixBlock(rows, bold, label, measure, field, famList, customers, fmtCols) {
@@ -287,8 +280,7 @@ export function sheetMatrix(m) {
     name: 'إجمالي',
     rows, headerRow: netBlock.headerRow, totalRow: qtyBlock.totalRow, boldRows: bold,
     moneyCols: Array.from({ length: m.customers.length + 1 }, (_, i) => i + 1),
-    widths,
-  };
+    widths };
 }
 
 /* ---------------- التخزين: على الجهاز بس ---------------- */
@@ -314,6 +306,6 @@ export function loadSellout() {
 }
 export function clearSellout() { try { localStorage.removeItem(LS_KEY); } catch (e) { /* مفيش حاجة */ } }
 
-export const fmtNum = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+export const fmtNum = (n) => fmtNumShared(n, { mode: 'max2' });
 export const fmtInt = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 export const fmtPct = (p) => (Number(p || 0) * 100).toLocaleString('en-US', { maximumFractionDigits: 1 }) + '%';

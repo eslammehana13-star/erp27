@@ -41,17 +41,16 @@
 </div>
 
 <script type="module">
-import { initStorage, exportAllData, downloadBackup, importBackup, getDaysSinceLastBackup } from './erp-data-layer.js?v=r9';
+import { initStorage, exportAllData, downloadBackup, importBackup, getDaysSinceLastBackup, fmtNum } from './erp-data-layer.js?v=r9';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
-const fmt = (n) => (Number(n) || 0).toLocaleString('en-US');
+const fmt = (n) => fmtNum(n, { mode: 'raw' });
 const LABEL = {
   erp_customers: 'عملاء', erp_products: 'أصناف', erp_sales_orders: 'فواتير', erp_returns: 'مرتجعات',
   erp_receipts: 'تحصيلات', erp_checks: 'شيكات', erp_dealer_stock: 'مخزون التجار', erp_stock_status_log: 'ملفات ATP',
   erp_sap_sellout: 'سيل أوت الساب', erp_audit_log: 'سجل التدقيق', erp_visit_notes: 'ملاحظات الزيارات',
-  erp_balance_history: 'أرصدة البداية', erp_settings: 'الإعدادات (قايمة الأسعار وتاريخها وتاريخ المبيعات جواها)',
-};
+  erp_balance_history: 'أرصدة البداية', erp_settings: 'الإعدادات (قايمة الأسعار وتاريخها وتاريخ المبيعات جواها)' };
 
 function countOf(v) {
   if (Array.isArray(v)) return v.length;

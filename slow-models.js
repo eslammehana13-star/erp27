@@ -14,8 +14,7 @@
  */
 import {
   getAll, STORAGE_KEYS, getSetting, setSetting, getSelloutEffective, getDealerStock, productCodeAndDesc,
-  productFamily, getModelFamily, getPriceHistory, getTradeDealers, localDay, localToday,
-} from './erp-data-layer.js?v=r9';
+  productFamily, getModelFamily, getPriceHistory, getTradeDealers, localDay, localToday } from './erp-data-layer.js?v=r9';
 
 export const SLOW_DEFAULTS = { days: 90, staleDays: 30 };
 const dayMs = 86400000;
@@ -35,8 +34,7 @@ export function setSlowSettings(patch = {}) {
   const cur = getSlowSettings();
   const next = {
     days: clamp(patch.days ?? cur.days, cur.days, 7, 730),
-    tradeOnly: patch.tradeOnly === undefined ? cur.tradeOnly : !!patch.tradeOnly,
-  };
+    tradeOnly: patch.tradeOnly === undefined ? cur.tradeOnly : !!patch.tradeOnly };
   setSetting('slowModels', next);
   return next;
 }
@@ -137,8 +135,7 @@ export function getSlowModels(opts = {}) {
       qty: fresh.reduce((s, i) => s + i.qty, 0), value: Math.round(fresh.reduce((s, i) => s + i.value, 0) * 100) / 100,
       oldQty: old.reduce((s, i) => s + i.qty, 0), oldValue: Math.round(old.reduce((s, i) => s + i.value, 0) * 100) / 100,
       oldestCount: items.reduce((m, i) => (!m || i.countDate < m ? i.countDate : m), ''),
-      staleItems: items.filter((i) => i.staleCount).length,
-    });
+      staleItems: items.filter((i) => i.staleCount).length });
   });
 
   const dealers = allDealers.filter((d) => !tradeOnly || d.trade).sort((a, b) => b.value - a.value || b.oldValue - a.oldValue);
@@ -163,8 +160,7 @@ export function getSlowModels(opts = {}) {
     return {
       ...x, lastSale: sale, daysSinceSale,
       soldRecently: daysSinceSale !== null && daysSinceSale < win,
-      staleCount: x.oldestCount ? daysBetween(x.oldestCount, today) > staleDays : false,
-    };
+      staleCount: x.oldestCount ? daysBetween(x.oldestCount, today) > staleDays : false };
   }).sort((a, b) => (Number(a.soldRecently) - Number(b.soldRecently)) || b.daysSinceSale - a.daysSinceSale || b.value - a.value);
 
   // لكل صنف: اللي مفيش له بيع مسجل في أي مكان
@@ -193,11 +189,8 @@ export function getSlowModels(opts = {}) {
     today, settings: { days: win, staleDays, tradeOnly }, dealers, noSale: noSaleRows, models, modelsNoSale, missing, uncounted, noPrice, unknownOps, hidden: { dealers: hiddenDealers },
     totals: {
       dealers: dealers.length, models: models.length,
-      qty: freshRows.reduce((s, i) => s + i.qty, 0), value: r2(freshRows.reduce((s, i) => s + i.value, 0)),
-    },
+      qty: freshRows.reduce((s, i) => s + i.qty, 0), value: r2(freshRows.reduce((s, i) => s + i.value, 0)) },
     oldTotals: {
-      rows: oldRows.length, qty: oldRows.reduce((s, i) => s + i.qty, 0), value: r2(oldRows.reduce((s, i) => s + i.value, 0)),
-    },
-    noSaleTotals: { rows: noSaleRows.length, qty: noSaleRows.reduce((s, i) => s + i.qty, 0), value: r2(noSaleRows.reduce((s, i) => s + i.value, 0)) },
-  };
+      rows: oldRows.length, qty: oldRows.reduce((s, i) => s + i.qty, 0), value: r2(oldRows.reduce((s, i) => s + i.value, 0)) },
+    noSaleTotals: { rows: noSaleRows.length, qty: noSaleRows.reduce((s, i) => s + i.qty, 0), value: r2(noSaleRows.reduce((s, i) => s + i.value, 0)) } };
 }

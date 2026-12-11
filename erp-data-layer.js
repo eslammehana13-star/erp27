@@ -19,7 +19,7 @@ import { VAT_PCT, NET_DIV, r2, normCode, MONTHS } from './erp-constants.js?v=r2'
 
 
 import { FAMILY_MAP } from './family-map.js?v=r2';
-import { parseSapDay, sapSheetMonthFirst } from './sap-dates.js?v=r1';
+import { parseSapDay, sapSheetMonthFirst, isRealDay } from './sap-dates.js?v=r1';
 import { normFamily } from './price-list.js?v=r2';
 
 const STORAGE_KEYS = {
@@ -70,14 +70,6 @@ function nextInvoiceNo() {
  * عشان تسليم بعد 12 بالليل ما يتحسبش في شهر في صفحة وشهر تاني في صفحة تانية.
  */
 /** تاريخ يوم حقيقي (مش بس الشكل): 2026-02-31 شكله صح ومش موجود في التقويم */
-function isRealDay(d) {
-  const s = typeof d === 'string' ? d.trim() : '';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
-  const [y, m, dd] = s.split('-').map(Number);
-  if (m < 1 || m > 12 || dd < 1 || dd > 31) return false;
-  const x = new Date(Date.UTC(y, m - 1, dd));
-  return x.getUTCFullYear() === y && x.getUTCMonth() === m - 1 && x.getUTCDate() === dd;
-}
 
 function localDay(d) {
   if (d === null || d === undefined || d === '') return '';
@@ -90,6 +82,30 @@ function localDay(d) {
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 }
 function localToday() { return localDay(new Date()); }
+
+/**
+ * فورمات الأرقام الوحيد — الخيارات هي اللي بتحدد الشكل، وكل صفحة بتحتفظ بشكلها بالظبط:
+ *   int    : تقريب لعدد صحيح + فاصل آلاف           → Math.round(v).toLocaleString('en-US')
+ *   intMax : تقريب لأقرب صحيح (بحد أقصى صفر كسور)   → v.toLocaleString('en-US', {maximumFractionDigits:0})
+ *   raw    : زي ما هو + فاصل آلاف                   → v.toLocaleString('en-US')
+ *   max2   : لحد رقمين عشريين                       → v.toLocaleString('en-US', {maximumFractionDigits:2})
+ *   round2 : تقريب لرقمين عشريين ثم عرض             → (Math.round(v*100)/100).toLocaleString('en-US')
+ *   fixed2 : رقمين عشريين بالظبط                     → (Math.round(v*100)/100).toLocaleString('en-US', {min/max:2})
+ *   dash   : null/undefined تطلع «—»، والباقي round2
+ */
+function fmtNum(v, { mode = 'int' } = {}) {
+  const num = Number(v) || 0;
+  switch (mode) {
+    case 'int': return Math.round(num).toLocaleString('en-US');
+    case 'intMax': return num.toLocaleString('en-US', { maximumFractionDigits: 0 });
+    case 'raw': return num.toLocaleString('en-US');
+    case 'max2': return num.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    case 'round2': return (Math.round(num * 100) / 100).toLocaleString('en-US');
+    case 'fixed2': return (Math.round(num * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    case 'dash': return v === null || v === undefined ? '—' : (Math.round(num * 100) / 100).toLocaleString('en-US');
+    default: throw new Error(`شكل رقم مش معروف: ${mode}`);
+  }
+}
 
 /**
  * تاريخ الرصيد الافتتاحي: الرصيد الافتتاحي شايل كل حاجة لحد اليوم ده (بما فيه اليوم نفسه)، فأي حركة تاريخها <= التاريخ ده بتتجاهل
@@ -399,8 +415,7 @@ function addBalanceEntry({ customerId, amount, date, source = 'manual', note = '
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error('اكتب تاريخ الرصيد');
   const rec = addRecord(STORAGE_KEYS.BALANCE_ENTRIES, {
     customerId, amount: Math.round(amt * 100) / 100, date: d,
-    source: source === 'import' ? 'import' : 'manual', note: String(note || '').slice(0, 200),
-  });
+    source: source === 'import' ? 'import' : 'manual', note: String(note || '').slice(0, 200) });
   if (!rec) throw new Error('الحفظ فشل (مساحة ممتلئة؟) — مفيش حاجة اتغيرت');
   logAudit('', 'رصيد بداية جديد', `${c.name} (${c.code || c.id}): ${Math.round(amt * 100) / 100} بتاريخ ${d}${note ? ' — ' + note : ''}`);
   return rec;
@@ -428,8 +443,7 @@ function getBalanceOverview() {
       amount: openingAmountOf(c), date: localDay(openingDateOf(c)), fromEntry: !!e,
       source: e ? e.source : 'card', note: e ? e.note : '', enteredAt: e ? e.createdAt : '',
       salesSince: Math.round((sales.get(c.id) || 0) * 100) / 100,
-      balance: Math.round((bal[c.id] || 0) * 100) / 100,
-    };
+      balance: Math.round((bal[c.id] || 0) * 100) / 100 };
   });
 }
 
@@ -586,8 +600,7 @@ function getCustomerCashCreditMix(customerId) {
   const credit = orders.filter((o) => !(o.discountRate > 0));
   return {
     cashCount: cash.length, cashValue: cash.reduce((s, o) => s + o.total, 0),
-    creditCount: credit.length, creditValue: credit.reduce((s, o) => s + o.total, 0),
-  };
+    creditCount: credit.length, creditValue: credit.reduce((s, o) => s + o.total, 0) };
 }
 
 /** العملاء اللي رصيدهم الحالي تعدّى حد الائتمان بتاعهم (حد الائتمان لازم يكون أكبر من صفر عشان يتفعّل) */
@@ -792,8 +805,7 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
   return {
     customer, from, to, opening, rows, closing: Math.round(closing * 100) / 100, totals: { debit: Math.round(debit * 100) / 100, credit: Math.round(credit * 100) / 100 },
     orders: orders.filter((o) => inR(o.date)).sort((a, b) => new Date(a.date) - new Date(b.date)),
-    checks: checks.filter((c) => inR(c.receivedDate || c.createdAt)),
-  };
+    checks: checks.filter((c) => inR(c.receivedDate || c.createdAt)) };
 }
 
 
@@ -1048,8 +1060,7 @@ function previewSoaSync(parsed, { from = '', tol = 1 } = {}) {
       customer: c, sheet: sh.sheet, from: fromC, hasDiff, sapClosing, progClosing, closeDiff, explain,
       opening: { sap: sapAtFrom, prog: progAtFrom, diff: openDiff, adjust: Math.abs(openDiff) > tol ? { kind: 'opening_adjust', customerId: c.id, amount: openDiff, date: prevDay(fromC), from: fromC } : null },
       invoices, moves,
-      counts: { invMatch: invoices.filter((i) => i.status === 'match').length, invSapOnly: invoices.filter((i) => i.status === 'sap_only').length, add: moves.filter((m) => m.status === 'add').length, moveMatch: moves.filter((m) => m.status === 'match').length },
-    });
+      counts: { invMatch: invoices.filter((i) => i.status === 'match').length, invSapOnly: invoices.filter((i) => i.status === 'sap_only').length, add: moves.filter((m) => m.status === 'add').length, moveMatch: moves.filter((m) => m.status === 'match').length } });
   });
   res.notInFile = customers.length - res.matchedIds.size;
   res.customers.sort((a, b) => Number(b.hasDiff) - Number(a.hasDiff) || Math.abs(b.closeDiff) - Math.abs(a.closeDiff));
@@ -1195,7 +1206,7 @@ function importPromos(text, { from, to = '', label = '' } = {}) {
   const res = { added: 0, replaced: 0, notFound: [], bad: [] };
   let list = getPromos().slice();
   String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((l) => {
-    const t = l.split(/\t+|;|\s{2,}/).map((x) => x.trim()).filter(Boolean), parts = t.length >= 2 ? t : l.split(/\s+/);
+    const t = l.split(/\t+|;|\s{2 }/).map((x) => x.trim()).filter(Boolean), parts = t.length >= 2 ? t : l.split(/\s+/);
     if (parts.length < 2) return;
     const promo = toNum(parts[parts.length - 1]), p = bySku.get(parts[0].toLowerCase());
     if (!(promo > 0)) { if (!/[A-Za-z]{2}/.test(parts[parts.length - 1])) res.bad.push(parts[0]); return; }
@@ -1469,8 +1480,7 @@ function recordSale({ customerId, items, repId = null, discountRate: requestedRa
       type: 'out',
       qty: item.qty,
       refType: 'sales_order',
-      refId: order.id,
-    });
+      refId: order.id });
   });
 
   return order;
@@ -1493,8 +1503,7 @@ function parseHistRows(text, { useDeliveryDate = false } = {}) {
     date: col(/^document date|^date\b/), doc: col(/^sales\s*document|^sales doc/), cust: col(/^sold-to|^sold to|^customer/),
     mat: col(/^material( number)?\b|^material$|^item code/), desc: col(/material desc|^description|^item desc/), qty: col(/quantity|\bqty\b/),
     status: col(/delivery status|^status/), rej: col(/reject/), gi: col(/goods\s*issue/), dd: col(/^delivery date/),
-    price: col(/net price|unit price|^price/), value: col(/net value|line value|^value|amount/),
-  };
+    price: col(/net price|unit price|^price/), value: col(/net value|line value|^value|amount/) };
   // لو التصدير فيه سعر وحدة (Net Price) بناخده زي ما هو، ولو فيه قيمة سطر (Net Value) بنقسمها على الكمية
   const mode = C.price !== -1 ? 'unit' : (C.value !== -1 ? 'total' : '');
   const missing = [];
@@ -1596,8 +1605,7 @@ function importHistoricalOrders(text, { cutoffDate = null, vatRate = VAT_PCT, up
     const fields = {
       customerId: customer.id, repId: null, items, subtotal, cashDiscount: false, discountRate: 0, discountAmount: 0, total: subtotal,
       date: relevant[0].date, invoiceNo: salesDoc, orderNumber: salesDoc, sentByEmail: false, orderNumberUpdatedAt: relevant[0].date,
-      archived: true, status: orderStatus, historicalImport: true,
-    };
+      archived: true, status: orderStatus, historicalImport: true };
     if (updatingExisting) {
       updateRecord(STORAGE_KEYS.SALES_ORDERS, updatingExisting.id, fields);
       res.updated++;
@@ -1685,8 +1693,7 @@ function zeroCustomerBalances() {
       addRecord(STORAGE_KEYS.LEDGER_ADJUSTMENTS, {
         customerId: c.id, date: day, docType: 'تصفير مديونيات قبل تحميل الأرصدة',
         amount: adj, note: 'قيد تصفير — الفواتير والسندات زي ما هي',
-        docNumber: `SOA-OPEN-ZERO-${batchId}`, zeroResetBatch: batchId,
-      });
+        docNumber: `SOA-OPEN-ZERO-${batchId}`, zeroResetBatch: batchId });
     }
     if (bal > 0) debit += bal; else credit += -bal;
     count++;
@@ -1966,8 +1973,7 @@ function updateOrderItems(orderId, newItems, { discountRate: requestedRate } = {
       ...it,
       status,
       ...(status === 'delivered' && prev?.deliveredAt ? { deliveredAt: prev.deliveredAt } : {}),
-      listPriceAtSale: prev?.listPriceAtSale ?? (product ? product.basePrice : it.unitPrice),
-    };
+      listPriceAtSale: prev?.listPriceAtSale ?? (product ? product.basePrice : it.unitPrice) };
   });
 
   const subtotal = itemsWithStatus.reduce((sum, i) => sum + i.qty * i.unitPrice, 0);
@@ -1977,8 +1983,7 @@ function updateOrderItems(orderId, newItems, { discountRate: requestedRate } = {
 
   const updated = updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, {
     items: itemsWithStatus, subtotal, cashDiscount: discountRate > 0, discountRate, discountAmount, total,
-    editedAt: new Date().toISOString(),
-  });
+    editedAt: new Date().toISOString() });
   if (!updated) throw new Error('تعذّر حفظ تعديل الفاتورة — المساحة ممتلئة على الأرجح. اعمل نسخة احتياطية وفرّغ مساحة.');
 
   if (!order.historicalImport) {
@@ -2083,8 +2088,7 @@ function findDataWarnings() {
         customerId: String(o.customerId || ''),
         customerName: cust ? String(cust.name || '') : '',
         date: String(o.date || ''),
-        total: Number(o.total),
-      };
+        total: Number(o.total) };
     });
   return { customers, orders, count: customers.length + orders.length };
 }
@@ -2155,8 +2159,7 @@ function recordReturn({ orderId, items, date = new Date().toISOString() }) {
   const totalValue = itemsWithPrice.reduce((sum, i) => sum + i.qty * i.unitPrice, 0);
 
   const ret = addRecord(STORAGE_KEYS.RETURNS, {
-    orderId, customerId: order.customerId, items: itemsWithPrice, totalValue, date,
-  });
+    orderId, customerId: order.customerId, items: itemsWithPrice, totalValue, date });
   if (!ret) throw new Error('تعذّر حفظ المرتجع — المساحة ممتلئة على الأرجح. اعمل نسخة احتياطية وفرّغ مساحة.');
 
   itemsWithPrice.forEach((it) => {
@@ -2210,8 +2213,7 @@ function recordReceipt({ customerId, amount, method = 'cash', date = new Date().
       deliveryType: checkDetails.deliveryType || 'office', // 'office' | 'bank'
       deliveryDate: checkDetails.deliveryDate || null,      // موعد التسليم/الإيداع المقرر
       status: 'holding', // holding -> delivered_office / deposited_bank -> cleared | bounced
-      receivedDate: date,
-    });
+      receivedDate: date });
     if (!ck) { deleteRecord(STORAGE_KEYS.RECEIPTS, receipt.id); throw new Error('تعذّر حفظ الشيك — المساحة ممتلئة على الأرجح. التحصيل اتلغى. اعمل نسخة احتياطية وفرّغ مساحة.'); }
   }
 
@@ -2319,14 +2321,12 @@ const CHECK_OPEN_STATUSES = ['holding', 'delivered_office', 'deposited_bank'];
 const CHECK_CLOSE_REASONS = {
   covered_deposit: { label: 'اتغطّى بإيداع', moneyArrived: true },
   cancelled: { label: 'اتلغى', moneyArrived: false },
-  returned: { label: 'مترجع', moneyArrived: false },
-};
+  returned: { label: 'مترجع', moneyArrived: false } };
 const CHECK_CLOSE_STATUSES = Object.keys(CHECK_CLOSE_REASONS);
 const CHECK_STATUS_LABELS = {
   holding: 'في الحيازة', delivered_office: 'تم التسليم للمكتب', deposited_bank: 'تم الإيداع بالبنك',
   cleared: 'تم التحصيل', bounced: 'مرتد',
-  covered_deposit: 'اتغطّى بإيداع', cancelled: 'اتلغى', returned: 'مترجع',
-};
+  covered_deposit: 'اتغطّى بإيداع', cancelled: 'اتلغى', returned: 'مترجع' };
 function checkStatusLabel(s) { return CHECK_STATUS_LABELS[s] || s; }
 function isCheckOpen(c) { return !!c && CHECK_OPEN_STATUSES.includes(c.status); }
 function getOpenChecks() { return getAll(STORAGE_KEYS.CHECKS).filter(isCheckOpen); }
@@ -2368,8 +2368,7 @@ function closeCheck(checkId, { reason, keepReceipt = null, date = null, note = '
     const rc = addRecord(STORAGE_KEYS.RECEIPTS, {
       customerId: ck.customerId, amount: Number(ck.amount) || 0, method: 'bank_transfer',
       date: `${patch.closedDate}T12:00:00`, note: `اتغطّى بإيداع — شيك ${ck.checkNumber || '-'}${patch.closedNote ? ' — ' + patch.closedNote : ''}`,
-      fromCheckClose: checkId,
-    });
+      fromCheckClose: checkId });
     if (rc) patch.receiptId = rc.id;
   }
   const upd = updateRecord(STORAGE_KEYS.CHECKS, checkId, patch);
@@ -2378,8 +2377,7 @@ function closeCheck(checkId, { reason, keepReceipt = null, date = null, note = '
     orderId: checkId, action: 'إغلاق شيك', date: when,
     details: `شيك ${ck.checkNumber || '-'} بمبلغ ${ck.amount} — ${r.label}`
       + (patch.closedNote ? ` — ${patch.closedNote}` : '')
-      + (keep ? ' — سند القبض فضل (الفلوس وصلت)' : ' — سند القبض اتلغى والمديونية رجعت'),
-  });
+      + (keep ? ' — سند القبض فضل (الفلوس وصلت)' : ' — سند القبض اتلغى والمديونية رجعت') });
   return { check: upd, before, after, keepReceipt: keep, label: r.label };
 }
 
@@ -2432,12 +2430,10 @@ function reopenCheck(checkId, { note = '' } = {}) {
   const upd = updateRecord(STORAGE_KEYS.CHECKS, checkId, {
     status: backTo, closedReason: null, closedAt: null, closedDate: null, closedNote: null, closedFrom: null,
     receiptVoided: false, receiptKept: false, reopenLog: log,
-    ...(clearReceiptId ? { receiptId: null } : {}),
-  });
+    ...(clearReceiptId ? { receiptId: null } : {}) });
   addRecord(STORAGE_KEYS.AUDIT_LOG, {
     orderId: checkId, action: 'تراجع عن إغلاق شيك', date: when,
-    details: `شيك ${ck.checkNumber || '-'} رجع مفتوح (كان: ${checkStatusLabel(ck.status)}، رجع ${checkStatusLabel(backTo)})` + (note ? ` — ${note}` : '') + receiptNote,
-  });
+    details: `شيك ${ck.checkNumber || '-'} رجع مفتوح (كان: ${checkStatusLabel(ck.status)}، رجع ${checkStatusLabel(backTo)})` + (note ? ` — ${note}` : '') + receiptNote });
   return upd;
 }
 
@@ -2775,8 +2771,7 @@ function getAnalyticsLines(vatRate = VAT_PCT) {
     date: l.date, customerId: l.customerId, customerName: l.customer,
     productId: l.productId, productName: l.productName, family: l.family,
     qty: l.kind === 'return' ? -l.qty : l.qty,
-    value: l.kind === 'return' ? -l.net : l.net,
-  }));
+    value: l.kind === 'return' ? -l.net : l.net }));
 }
 
 /**
@@ -2903,8 +2898,7 @@ function getSalesLines({ basis = 'delivery', includeReturns = true, vatRate = VA
       family: p ? getModelFamily(o.code || p.sku, p.category) : 'بدون تصنيف',
       invoiceNo: o.invoiceNo || '', orderNumber: o.orderNumber || '', orderStatus: o.status || '',
       qty: Number(it.qty) || 0, gross, net: gross / div, date: '', kind: 'sale',
-      itemStatus: it.status || 'unconfirmed', historical: false, promo: false, deferred: !!o.deferred,
-    };
+      itemStatus: it.status || 'unconfirmed', historical: false, promo: false, deferred: !!o.deferred };
   };
   const retsByOrder = new Map();
   if (includeReturns) validReturns().forEach((r) => { const a = retsByOrder.get(r.orderId) || []; a.push(r); retsByOrder.set(r.orderId, a); });
@@ -2947,8 +2941,7 @@ function getSalesLines({ basis = 'delivery', includeReturns = true, vatRate = VA
         family: p ? getModelFamily(o.code || p.sku, p.category) : 'بدون تصنيف',
         invoiceNo: o.invoiceNo || '', orderNumber: o.orderNumber || '', orderStatus: o.status || '',
         qty: Number(ri.qty) || 0, gross: v, net: v / div, date: localDay(r.date), kind: 'return',
-        itemStatus: 'returned', historical: false, promo: isPromoItem(srcLine), deferred: false,
-      });
+        itemStatus: 'returned', historical: false, promo: isPromoItem(srcLine), deferred: false });
     }));
   });
   return lines;
@@ -2959,8 +2952,7 @@ function _deliveredLines() {
   return getSalesLines({ basis: 'delivery', includeReturns: false, vatRate: 0 }).map((l) => ({ // القيمة قبل الضريبة
     orderId: l.orderId, customerId: l.customerId, repId: l.repId, productId: l.productId,
     productName: l.productName, category: l.category, qty: l.qty, value: l.gross,
-    date: l.date, historical: l.historical, promo: l.promo,
-  }));
+    date: l.date, historical: l.historical, promo: l.promo }));
 }
 
 /** المرتجعات المرتبطة بأصناف مسلَّمة فعلاً، بتاريخ المرتجع */
@@ -2968,8 +2960,7 @@ function getDeliveredReturns() { return memoRaw('deliveredReturns', [STORAGE_KEY
 function _deliveredReturns() {
   return getSalesLines({ basis: 'delivery', includeReturns: true, vatRate: 0 }).filter((l) => l.kind === 'return').map((l) => ({ // القيمة قبل الضريبة
     orderId: l.orderId, customerId: l.customerId, repId: l.repId, productId: l.productId,
-    category: l.category, qty: l.qty, value: l.gross, date: l.date, promo: l.promo,
-  }));
+    category: l.category, qty: l.qty, value: l.gross, date: l.date, promo: l.promo }));
 }
 
 function getKpiDetailsFor(kpi) {
@@ -3159,8 +3150,7 @@ function getSalesOverview({ year, periodType = 'ytd', months = [], quarters = []
     topGrowth: { customers: custGrowth.slice(0, 5), families: famGrowth.slice(0, 5) },
     topDecline: { customers: custGrowth.slice(-5).reverse(), families: famGrowth.slice(-5).reverse() },
     summary,
-    dataQuality: { totalRecords, missingFamily, missingProduct },
-  };
+    dataQuality: { totalRecords, missingFamily, missingProduct } };
 }
 
 // ------------------------------------------------------------
@@ -3190,8 +3180,7 @@ function getCustomerAnalysisRows({ year, periodType = 'ytd', months = [], quarte
     return {
       customerId: id, name: customer ? customer.name : '(محذوف)', code: customer ? customer.code || '' : '',
       curValue: cur.value, prevValue: prev.value, curQty: cur.qty, prevQty: prev.qty,
-      valueGrowth: growthOf(cur.value, prev.value), qtyGrowth: growthOf(cur.qty, prev.qty), status,
-    };
+      valueGrowth: growthOf(cur.value, prev.value), qtyGrowth: growthOf(cur.qty, prev.qty), status };
   });
 }
 
@@ -3213,8 +3202,7 @@ function getFamilyAnalysisRows({ year, periodType = 'ytd', months = [], quarters
     return {
       family: fam, curValue: cur.value, prevValue: prev.value, curQty: cur.qty, prevQty: prev.qty,
       valueGrowth: growthOf(cur.value, prev.value), qtyGrowth: growthOf(cur.qty, prev.qty),
-      customerCount: custCount, productCount: prodCount,
-    };
+      customerCount: custCount, productCount: prodCount };
   });
 }
 
@@ -3237,8 +3225,7 @@ function getProductAnalysisRows({ year, periodType = 'ytd', months = [], quarter
     return {
       productId: id, name: cur.name || prev.name || '?', family: famOf.get(id) || 'بدون تصنيف',
       curValue: cur.value, prevValue: prev.value, curQty: cur.qty, prevQty: prev.qty,
-      valueGrowth: growthOf(cur.value, prev.value), qtyGrowth: growthOf(cur.qty, prev.qty), note,
-    };
+      valueGrowth: growthOf(cur.value, prev.value), qtyGrowth: growthOf(cur.qty, prev.qty), note };
   });
 }
 
@@ -3332,8 +3319,7 @@ function aggregateBy(lines, keyFn, kind) {
       map.set(k, {
         key: k,
         name: kind === 'family' ? k : kind === 'product' ? l.productName : kind === 'customer' ? l.customerName : k,
-        value: 0, qty: 0, families: new Set(),
-      });
+        value: 0, qty: 0, families: new Set() });
     }
     const agg = map.get(k);
     agg.value += l.value;
@@ -3455,8 +3441,7 @@ function saveDealerTarget(customerId, year, data) {
     monthly: [0, 1, 2].map((i) => Array.from({ length: 12 }, (_, m) => r2(num(((data.monthly || [])[i] || [])[m])))),
     cookersAnnual: Math.round(num(data.cookersAnnual)),
     cookersQuarters: Array.from({ length: 4 }, (_, q) => Math.round(num((data.cookersQuarters || [])[q]))),
-    focusSlab: normFocus(data.focusSlab),
-  };
+    focusSlab: normFocus(data.focusSlab) };
   const existing = getAll(STORAGE_KEYS.DEALER_TARGETS).find((r) => r.customerId === customerId && Number(r.year) === Number(year));
   return existing ? updateRecord(STORAGE_KEYS.DEALER_TARGETS, existing.id, rec) : addRecord(STORAGE_KEYS.DEALER_TARGETS, rec);
 }
@@ -3497,8 +3482,7 @@ function getDealerTargetProgress(customerId, year, now = new Date()) {
       reached: annual > 0 && a.total >= annual,
       pctAnnual: annual > 0 ? r2((a.total / annual) * 100) : null,
       pctYtd: ytdTarget > 0 ? r2((a.total / ytdTarget) * 100) : null,
-      requiredPerMonth: annual > 0 && monthsLeft > 0 ? r2(remaining / monthsLeft) : null,
-    };
+      requiredPerMonth: annual > 0 && monthsLeft > 0 ? r2(remaining / monthsLeft) : null };
   });
   const reachedCount = slabs.filter((s) => s.reached).length;
   const next = slabs.find((s) => s.annual > 0 && !s.reached) || null;
@@ -3517,9 +3501,7 @@ function getDealerTargetProgress(customerId, year, now = new Date()) {
       pct: t.cookersAnnual > 0 ? r2((a.cookersTotal / t.cookersAnnual) * 100) : null,
       quarters: t.cookersQuarters.map((target, i) => ({ q: i + 1, target, achieved: a.cookerQ[i], remaining: Math.max(target - a.cookerQ[i], 0) })),
       currentQuarter: q, quartersLeft,
-      requiredPerQuarter: t.cookersAnnual > 0 && quartersLeft > 0 ? Math.ceil(cRemaining / quartersLeft) : null,
-    },
-  };
+      requiredPerQuarter: t.cookersAnnual > 0 && quartersLeft > 0 ? Math.ceil(cRemaining / quartersLeft) : null } };
 }
 
 /** كل التجار اللي ليهم تارجت في السنة دي، ومعاهم تقدّمهم */
@@ -3596,8 +3578,7 @@ function saveMonthKpis(period, list) {
       period, name: String(k.name || '').trim() || `KPI ${i + 1}`, metricType: k.metricType, category: cats[0] || null, categories: cats,
       weight: Number(k.weight) || 0, targetValue: k.metricType === 'manual_percent' ? 100 : Number(k.targetValue) || 0, onlyDelivered: false,
       ...kpiDefaults(k.metricType), minFamilies: Math.max(Math.floor(Number(k.minFamilies)) || 4, 1),
-      manualPercent: k.metricType === 'manual_percent' ? (k.manualPercent === '' || k.manualPercent === undefined || k.manualPercent === null ? 100 : Number(k.manualPercent)) : null, order: i,
-    });
+      manualPercent: k.metricType === 'manual_percent' ? (k.manualPercent === '' || k.manualPercent === undefined || k.manualPercent === null ? 100 : Number(k.manualPercent)) : null, order: i });
   });
   return list.length;
 }
@@ -3666,8 +3647,7 @@ function previewSapSync(text, { vatRate = VAT_PCT, priceTolerancePct = 1, compar
   const CI = (col('sales document') >= 0 && col('material') >= 0) ? {
     date: col('document date'), doc: col('sales document'), cust: col('sold-to party'), name: col('sold-to party name'),
     mat: col('material'), desc: col('material description'), qty: col('order quantity'),
-    price: col('net price'), value: col('net value'), status: col('overall delivery'), rej: col('reason for rejection'),
-  } : null;
+    price: col('net price'), value: col('net value'), status: col('overall delivery'), rej: col('reason for rejection') } : null;
   const body = CI ? rowsIn.slice(1) : rowsIn;
   // لو التواريخ بصيغة 12/31/2026 نعرف الترتيب من الأرقام اللي أكبر من 12
   const dateHint = sapSheetMonthFirst(body.map((r) => (CI ? r[CI.date] : r[0])));
@@ -3902,8 +3882,7 @@ function applySapSync(diffs, { deliveryDate = null, vatRate = VAT_PCT } = {}) {
       const order = addRecord(STORAGE_KEYS.SALES_ORDERS, {
         customerId: d.customerId, repId: null, items, subtotal, cashDiscount: disc > 0, discountRate: disc, discountAmount: discAmt, total: ordTotal, date: at,
         invoiceNo: nextInvoiceNo(), orderNumber: d.doc, sentByEmail: false, orderNumberUpdatedAt: at,
-        archived: false, status: items.every((i) => i.status === 'delivered') ? 'delivered' : 'confirmed', sapSynced: true,
-      });
+        archived: false, status: items.every((i) => i.status === 'delivered') ? 'delivered' : 'confirmed', sapSynced: true });
       if (!order) { res.skipped.push(`${d.doc}: تعذّر الحفظ (المساحة؟)`); return; }
       items.forEach((i) => addInventoryTransaction({ productId: i.productId, type: 'out', qty: i.qty, refType: 'sales_order', refId: order.id }));
       syncCashSettlement(order.id);
@@ -4269,14 +4248,12 @@ function splitUnconfirmedItems(orderId, productIds) {
     items: move.map((i) => ({
       productId: i.productId, qty: i.qty, unitPrice: i.unitPrice,
       ...(i.listPriceAtSale != null ? { listPriceAtSale: i.listPriceAtSale } : {}),
-      status: 'unconfirmed',
-    })),
+      status: 'unconfirmed' })),
     subtotal, cashDiscount: discountRate > 0, discountRate, discountAmount, total: subtotal - discountAmount,
     date: order.date, invoiceNo: null, orderNumber: null, sentByEmail: false, archived: false,
     status: 'unconfirmed', deferred: false,
     splitFrom: order.id, splitFromInvoice: order.invoiceNo || '', unconfirmedSplit: true,
-    ...(order.cookerCredit ? { cookerCredit: true, creditDays: order.creditDays, creditSettled: !!order.cookerCredit && !!order.creditSettled } : {}),
-  });
+    ...(order.cookerCredit ? { cookerCredit: true, creditDays: order.creditDays, creditSettled: !!order.cookerCredit && !!order.creditSettled } : {}) });
   if (!child) throw new Error('تعذّر حفظ الفاتورة الجديدة — المساحة ممتلئة على الأرجح. اعمل نسخة احتياطية وفرّغ مساحة.');
   // الطلبية المستوردة تاريخياً مالهاش حركات مخزون، فما نضيفش ليها حركة للجزء اللي اتفصل
   if (!order.historicalImport) move.forEach((i) => addInventoryTransaction({ productId: i.productId, type: 'out', qty: i.qty, refType: 'sales_order', refId: child.id }));
@@ -4363,7 +4340,7 @@ function getOrderAtpAvailability(orderId) {
 function previewPromoPrices(text, { fromDate = '', includeUndelivered = false, tolerance = 1 } = {}) {
   const promos = new Map();
   String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((l) => {
-    let t = l.split(/\t+|;|\s{2,}/).map((x) => x.trim()).filter(Boolean);
+    let t = l.split(/\t+|;|\s{2 }/).map((x) => x.trim()).filter(Boolean);
     if (t.length < 3) t = l.split(/\s+/);
     if (t.length < 3) return;
     const rrp = toNum(t[1]), promo = toNum(t[2]);
@@ -4393,8 +4370,7 @@ function previewPromoPrices(text, { fromDate = '', includeUndelivered = false, t
       rows.push({
         id: `p${++seq}`, status, orderId: o.id, itemIdx: idx, productId: it.productId, sku: pr.sku, customerName: customers.get(o.customerId) || '(محذوف)',
         invoiceNo: o.invoiceNo || '', orderNumber: o.orderNumber || '', date: when, delivered, qty: it.qty, oldPrice: old, newPrice: pr.promo, rrp: pr.rrp, discountRate: disc,
-        delta: Math.round(it.qty * (pr.promo - old) * (1 - disc / 100) * 100) / 100, hasReturn: returned.has(`${o.id}|${it.productId}`), historical: !!o.historicalImport,
-      });
+        delta: Math.round(it.qty * (pr.promo - old) * (1 - disc / 100) * 100) / 100, hasReturn: returned.has(`${o.id}|${it.productId}`), historical: !!o.historicalImport });
     });
   });
   rows.sort((a, b) => a.customerName.localeCompare(b.customerName, 'ar') || a.date.localeCompare(b.date));
@@ -4402,8 +4378,7 @@ function previewPromoPrices(text, { fromDate = '', includeUndelivered = false, t
   return {
     rows, promoCount: promos.size,
     notInCatalog: list.filter((x) => !skuSeen.has(x.sku.toLowerCase())).map((x) => x.sku),
-    noItems: list.filter((x) => skuSeen.has(x.sku.toLowerCase()) && !matched.has(x.sku.toLowerCase())).map((x) => x.sku),
-  };
+    noItems: list.filter((x) => skuSeen.has(x.sku.toLowerCase()) && !matched.has(x.sku.toLowerCase())).map((x) => x.sku) };
 }
 
 /** بيطبّق الصفوف المختارة بس (من previewPromoPrices). أي صنف سعره اتغيّر من ساعة المعاينة بيتخطى. */
@@ -4448,8 +4423,7 @@ function getFactRows({ basis = 'delivery', vatRate = VAT_PCT } = {}) {
     category: l.category, division: l.division, family: l.family, invoiceNo: l.invoiceNo, orderNumber: l.orderNumber, orderStatus: l.orderStatus,
     date: l.date, itemStatus: l.itemStatus, qty: l.kind === 'return' ? -l.qty : l.qty,
     gross: l.kind === 'return' ? -l.gross : l.gross, net: l.kind === 'return' ? -l.net : l.net,
-    kind: l.kind === 'return' ? 'مرتجع' : 'بيع', deferred: l.deferred,
-  }));
+    kind: l.kind === 'return' ? 'مرتجع' : 'بيع', deferred: l.deferred }));
 }
 
 
@@ -4499,14 +4473,12 @@ function getRangeReport({ from = '', to = '', family = '', productId = '', custo
 
   const rows = [...map.values()].map((r) => ({
     key: r.key, code: r.code, name: r.name, family: r.family,
-    qty: r2(r.qty), gross: r2(r.gross), net: r2(r.net), orders: r.orderIds.size,
-  }));
+    qty: r2(r.qty), gross: r2(r.gross), net: r2(r.net), orders: r.orderIds.size }));
   const sum = (k) => r2(rows.reduce((s, r) => s + r[k], 0));
   return {
     rows, groupBy: g, historical, lines,
     from, to, family, productId, vatRate: Number(vatRate) || 0,
-    totals: { rows: rows.length, qty: sum('qty'), gross: sum('gross'), net: sum('net'), orders: r2(rows.reduce((s, r) => s + r.orders, 0)) },
-  };
+    totals: { rows: rows.length, qty: sum('qty'), gross: sum('gross'), net: sum('net'), orders: r2(rows.reduce((s, r) => s + r.orders, 0)) } };
 }
 
 // ------------------------------------------------------------
@@ -4553,8 +4525,7 @@ function getSupplyAnalysis({ from = '', to = '', vatRate = VAT_PCT } = {}) {
   return {
     totals: { ...T, fillRate: rate(T.delivered, T.requested), deferredShare: rate(T.deferred, T.requested), openShare: rate(T.open, T.requested), qtyFill: rate(T.delQty, T.reqQty) },
     byDealer, backorders, atpAgeDays: w.ageDays,
-    products: [...prods.values()].map((P) => ({ ...P, dealers: P.dealers.size })).sort((a, b) => b.net - a.net).slice(0, 15),
-  };
+    products: [...prods.values()].map((P) => ({ ...P, dealers: P.dealers.size })).sort((a, b) => b.net - a.net).slice(0, 15) };
 }
 
 // ------------------------------------------------------------
@@ -4586,8 +4557,7 @@ function getDealer360(customerId, year, { vatRate = VAT_PCT, cmpYear = null } = 
     stock: { items: stock.length, units: stock.reduce((s, r) => s + r.qty, 0), lastDate: stock.reduce((m, r) => (!m || r.date > m ? r.date : m), null),
       zero: stock.filter((r) => r.qty === 0).map((r) => (pMap.get(r.productId) || {}).sku || '?') },
     target: { has: pr.hasTargets, achieved: pr.achieved.total, reached: pr.reachedCount, behindSlab1: pr.behindSlab1, focus: pr.focus.slab ? { name: pr.focus.slab.name, remaining: pr.focus.slab.remaining, perMonth: pr.focus.slab.requiredPerMonth, reached: pr.focus.slab.reached } : null },
-    supply: sup,
-  };
+    supply: sup };
 }
 
 // ------------------------------------------------------------
@@ -4675,8 +4645,7 @@ function getSelloutAnalysis({ from = '', to = '', vatRate = VAT_PCT } = {}) {
     rows, totals: { units: rows.reduce((s, r) => s + r.qty, 0), value: rows.reduce((s, r) => s + r.value, 0), dealers: byDealer.length, promoters: new Set(rows.map((r) => r.promoter)).size, skus: new Set(rows.map((r) => r.code)).size },
     byDealer, byFamily: grp((r) => r.family, (r) => ({ family: r.family, units: 0, value: 0 })), bySku: grp((r) => r.code, (r) => ({ sku: r.code, name: r.name, units: 0, value: 0 })).slice(0, 15),
     byDate: grp((r) => r.date, (r) => ({ date: r.date, units: 0, value: 0 })).sort((a, b) => a.date.localeCompare(b.date)),
-    unknown: { dealers: [...new Set(rows.filter((r) => !r.dealerKnown).map((r) => r.cc))], skus: [...new Set(rows.filter((r) => !r.skuKnown).map((r) => r.code))] },
-  };
+    unknown: { dealers: [...new Set(rows.filter((r) => !r.dealerKnown).map((r) => r.cc))], skus: [...new Set(rows.filter((r) => !r.skuKnown).map((r) => r.code))] } };
 }
 
 /**
@@ -4719,8 +4688,7 @@ function getSelloutDetail(customerId, { from = '', to = '', vatRate = VAT_PCT } 
   return {
     customer: c, ops, items: rows, daily: [...daily.values()].sort((a, b) => a.date.localeCompare(b.date)),
     totals: { qty: live.reduce((s, o) => s + o.qty, 0), value: Math.round(live.reduce((s, o) => s + o.value, 0)), ops: live.length, voidedOps: ops.length - live.length, voidedQty: ops.filter((o) => o.voided).reduce((s, o) => s + o.qty, 0), items: rows.filter((r) => r.qty > 0).length, days: daily.size, promoters: [...new Set(live.map((o) => o.promoter).filter(Boolean))] },
-    unknownSkus: [...new Set(ops.filter((o) => !o.known).map((o) => o.sku))],
-  };
+    unknownSkus: [...new Set(ops.filter((o) => !o.known).map((o) => o.sku))] };
 }
 
 /** لتاجر واحد وصنف صنف: سيل إن (مسلَّم) وسيل أوت في الفترة، وآخر عدّ مخزون عنده، والمخزون التقديري = آخر عدّ + المسلَّم بعده − سيل أوت بعده (من اليوم اللي بعد العدّ) */
@@ -4831,8 +4799,7 @@ const BACKUP_LABELS = {
   erp_sap_statements: 'كشوف الساب', erp_followups: 'سجل المتابعة', erp_visit_notes: 'ملاحظات الزيارات',
   erp_dealer_targets: 'تارجتات التجار', erp_sellout: 'سيل أوت', erp_sap_sellout: 'سيل أوت الساب',
   erp_balance_entries: 'أرصدة البداية', erp_ledger_adjustments: 'تسويات الحساب', erp_monthly_kpis: 'مؤشرات الشهر',
-  erp_inventory_transactions: 'حركات المخزون', erp_audit_log: 'سجل التدقيق', erp_settings: 'الإعدادات', erp_meta: 'بيانات النسخة',
-};
+  erp_inventory_transactions: 'حركات المخزون', erp_audit_log: 'سجل التدقيق', erp_settings: 'الإعدادات', erp_meta: 'بيانات النسخة' };
 const labelOfKey = (k) => BACKUP_LABELS[k] || k;
 /** الجداول اللي من غيرها الملف مش نسخة كاملة، ومينفعش نستعيده */
 const CORE_BACKUP_KEYS = [STORAGE_KEYS.CUSTOMERS, STORAGE_KEYS.PRODUCTS, STORAGE_KEYS.SALES_ORDERS];
@@ -5330,12 +5297,10 @@ function getDealerTotals({ from = '', to = '', customerIds = [], family = '', pr
   const { perDealer, div } = _salesByMonth({ from, to, customerIds, family, productId, vatRate });
   const rows = [...perDealer.values()].map((r) => ({
     key: r.cust.id, code: r.cust.code || '', name: r.cust.name || '',
-    qty: r2(r.qty), gross: r2(r.gross), net: r2(r.gross / div), orders: 0,
-  })).filter((r) => r.qty !== 0 || r.gross !== 0);
+    qty: r2(r.qty), gross: r2(r.gross), net: r2(r.gross / div), orders: 0 })).filter((r) => r.qty !== 0 || r.gross !== 0);
   return {
     rows,
-    totals: { qty: r2(rows.reduce((s, r) => s + r.qty, 0)), gross: r2(rows.reduce((s, r) => s + r.gross, 0)), net: r2(rows.reduce((s, r) => s + r.net, 0)), rows: rows.length },
-  };
+    totals: { qty: r2(rows.reduce((s, r) => s + r.qty, 0)), gross: r2(rows.reduce((s, r) => s + r.gross, 0)), net: r2(rows.reduce((s, r) => s + r.net, 0)), rows: rows.length } };
 }
 
 /** تفصيل العائلات لكل تاجر في الفترة — مرة واحدة، ونفس أساس القائمة والتفصيل */
@@ -5358,8 +5323,7 @@ function getDealersFamilyDetail({ customerIds = [], from = '', to = '', family =
     }
     const rows = [...fams.values()].map((f) => ({
       family: f.family, qty: r2(f.qty), gross: r2(f.gross), net: r2(f.gross / div),
-      items: f.items.sort((a, b) => b.gross - a.gross),
-    })).sort((a, b) => b.gross - a.gross);
+      items: f.items.sort((a, b) => b.gross - a.gross) })).sort((a, b) => b.gross - a.gross);
     const totals = { qty: r2(rows.reduce((s, x) => s + x.qty, 0)), gross: r2(rows.reduce((s, x) => s + x.gross, 0)), net: r2(rows.reduce((s, x) => s + x.net, 0)) };
     // نسبة كل صنف من إجمالي التاجر = قيمته هو، مش قيمة عائلته (كانت بتطلع 100% لكل صنف)
     rows.forEach((x) => { x.share = totals.gross ? x.gross / totals.gross : 0; x.items.forEach((i) => { i.share = totals.gross ? i.gross / totals.gross : 0; }); });
@@ -5367,8 +5331,7 @@ function getDealersFamilyDetail({ customerIds = [], from = '', to = '', family =
     return {
       dealer: customer ? { id: customer.id, code: customer.code || '', name: customer.name || '' } : { id, code: '', name: '' },
       from, to, rows, totals, unclassified, unclassifiedShare: totals.gross ? unclassified / totals.gross : 0,
-      historyMonths: r ? r.histMonths : [], orderMonths: r ? r.orderMonths : [], granularity: 'month',
-    };
+      historyMonths: r ? r.histMonths : [], orderMonths: r ? r.orderMonths : [], granularity: 'month' };
   });
 }
 
@@ -5541,7 +5504,7 @@ export {
   getCheckAuditLog,
   getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, getReturnDefaultPrice, findDataWarnings,
   addBalanceEntry, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, storageUsage,
-  initStorage, localDay, localToday, isRealDay, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
+  initStorage, localDay, localToday, fmtNum, isRealDay, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
   // عام
   getAll, addRecord, updateRecord, deleteRecord,
   // عملاء
@@ -5596,5 +5559,4 @@ export {
   getPromos, importPromos, deletePromo, getPromoPerformance,
   // نسخ احتياطي
   exportAllData, downloadBackup, importBackup, saveStoredObject, saveTable, getDaysSinceLastBackup, backupIsFresh,
-  soaDefaultFrom,
-};
+  soaDefaultFrom };

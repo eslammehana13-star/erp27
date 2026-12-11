@@ -550,12 +550,12 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else boot();
 </script>
 <script type="module">
-import { esc, initStorage, getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, setTradeDealers, storageUsage, getSetting, setSetting } from './erp-data-layer.js?v=r9';
+import { esc, initStorage, getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, setTradeDealers, storageUsage, getSetting, setSetting, fmtNum } from './erp-data-layer.js?v=r9';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 initStorage();
 const $ = (i) => document.getElementById(i);
-const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
-const fmt2 = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
+const fmt = (n) => fmtNum(n, { mode: 'int' });
+const fmt2 = (n) => fmtNum(n, { mode: 'round2' });
 let PENDING = null;
 
 $('hFile').addEventListener('change', async (e) => {

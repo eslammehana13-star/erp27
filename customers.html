@@ -170,8 +170,7 @@ import {
   recordReceipt, updateCheckDelivery, markCheckCleared, markCheckBounced, getChecksDueSoon, getChecksOverdue, getCookerCreditOrders,
   getCustomerStatementDetailed, productCodeAndDesc, localDay, getCashLegacyPreview, applyCashSettlement, deleteRecord, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup,
   zeroCustomerBalances, undoCustomerZero, getCustomerZeroInfo,
-  resetDealerStock, undoDealerStockReset, getDealerStockResetInfo,
-} from './erp-data-layer.js?v=r9';
+  resetDealerStock, undoDealerStockReset, getDealerStockResetInfo } from './erp-data-layer.js?v=r9';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { openFollowupDialog, summaryMap, summaryLine } from './followups.js?v=r4';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
@@ -278,8 +277,7 @@ $('customerForm').addEventListener('submit', (e) => {
     name: $('c_name').value.trim(), code, category: $('c_category').value.trim() || 'عام', payType: $('c_pay').value,
     creditLimit: Number($('c_limit').value) || 0, discountRate: Number($('c_discount').value) || 0,
     openingBalance: Number($('c_opening').value) || 0, openingBalanceDate: $('c_openingDate').value || null, checkDays: Number($('c_checkDays').value) || 0,
-    city: erpCityRead($('c_city'), $('c_cityOther')),
-  });
+    city: erpCityRead($('c_city'), $('c_cityOther')) });
   e.target.reset(); limitHint(); $('c_city').innerHTML = erpCityOptionsHtml(''); erpCityToggle($('c_city'), $('c_cityOther')); refresh();
   alert('تم إضافة العميل ');
 });
@@ -398,8 +396,7 @@ function saveCustomer(id, row) {
   updateCustomer(id, {
     name: q('.e-name').value.trim() || old.name, code, city: erpCityRead(q('.e-city'), q('.e-city-other')), category: q('.e-cat').value.trim() || 'عام', payType,
     creditLimit: Number(q('.e-limit').value) || 0, discountRate: Number(q('.e-disc').value) || 0,
-    openingBalance: Number(q('.e-open').value) || 0, openingBalanceDate: q('.e-opendate').value || null, checkDays: Number(q('.e-days').value) || 0,
-  });
+    openingBalance: Number(q('.e-open').value) || 0, openingBalanceDate: q('.e-opendate').value || null, checkDays: Number(q('.e-days').value) || 0 });
   editingId = null; refresh();
 }
 function delCustomer(id) {
