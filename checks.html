@@ -235,8 +235,15 @@ $('body').addEventListener('click', (e) => {
     // الشيك على «اتغطّى بإيداع»: لو الإيداع اتسجل كسند قبض لوحده، سند الشيك بيتلغي عشان ما يتحسبش مرتين
     const keep = reason === 'covered_deposit' ? !q('.c-keep').checked : false;
     try {
-      const linkEl = row.querySelector('.c-link');
-      const res = closeCheck(b.dataset.closeSave, { reason, keepReceipt: keep, date, note, linkReceiptId: linkEl && linkEl.value ? linkEl.value : null });
+      const pickEls = [...row.querySelectorAll('.c-pick:checked')];
+      const newEl = row.querySelector('.c-new');
+      const hasCands = !!row.querySelector('.c-pick');
+      const recordNewReceipt = newEl ? newEl.checked : !hasCands;
+      const res = closeCheck(b.dataset.closeSave, {
+        reason, keepReceipt: keep, date, note,
+        linkReceiptIds: recordNewReceipt ? [] : pickEls.map((i) => i.value),
+        recordNewReceipt,
+      });
       closingId = null; render();
       alert(`اتقفل: ${res.label} \nرصيد العميل: ${fmt(res.before)} - ${fmt(res.after)}`);
     } catch (err) { alert(' ' + err.message); }
@@ -271,18 +278,40 @@ function refreshClosePreview(row) {
   if (!pv) { out.textContent = ''; return; }
   // شيك قديم/مستورد مالوش سند: لو الإيداع اللي غطّاه مسجّل أصلاً بنربط بيه بدل ما نعمل سند تاني لنفس الفلوس
   const dep = pv.deposits || [];
-  const picked = (row.querySelector('.c-link') || {}).value || ''; // الاختيار الحالي مايتلغيش عند إعادة الرسم
+  // الاختيارات الحالية مايتلغوش عند إعادة الرسم (سبب تغيير تاني في نفس الصف)
+  const picked = new Set([...row.querySelectorAll('.c-pick:checked')].map((i) => i.value));
+  const newChecked = !!(row.querySelector('.c-new') || {}).checked;
   let depHtml = '';
   if (pv.noOwnReceipt) {
     if (!dep.length) depHtml = '<br><span class="muted">مفيش سند مسجّل للتاجر — الإغلاق هيسجّل سند تحويل جديد.</span>';
-    else if (dep.length === 1) depHtml = `<br><span class="muted">هيتربط بسند مسجّل: ${esc(dep[0].methodLabel)} ${fmt(dep[0].amount)} بتاريخ ${esc(dep[0].date)} — مفيش سند جديد.</span>`;
-    else depHtml = `<br><b>فيه ${dep.length} سندات مسجّلة بتغطي الشيك — اختار اللي غطّاه:</b><br><select class="c-link">${dep.map((d) => `<option value="${esc(d.id)}"${d.id === picked ? ' selected' : ''}>${esc(d.methodLabel)} ${fmt(d.amount)} — ${esc(d.date)}${d.note ? ' — ' + esc(d.note) : ''}</option>`).join('')}</select>`;
+    else depHtml = `<br><b>السندات المسجّلة اللي ممكن تكون غطّت الشيك (${fmt(pv.amount)}) — اختار اللي غطّاه، وممكن أكتر من سند:</b>`
+      + `<div class="c-picks" data-amt="${pv.amount}">${dep.map((d) => `<label style="display:block;margin:3px 0"><input type="checkbox" class="c-pick" value="${esc(d.id)}" data-amount="${d.amount}"${picked.has(d.id) ? ' checked' : ''}> ${esc(d.methodLabel)} ${fmt(d.amount)} — ${esc(d.date)}${d.note ? ' — ' + esc(d.note) : ''}</label>`).join('')}</div>`
+      + '<div class="c-total muted"></div>'
+      + `<label style="display:block;margin-top:4px"><input type="checkbox" class="c-new"${newChecked ? ' checked' : ''}> سجّل سند تحويل جديد بدل ده</label>`;
   }
   out.innerHTML = `<b>رصيد العميل: ${fmt(pv.before)} → ${fmt(pv.after)}</b><br>${pv.keepReceipt ? 'سند القبض بيفضل — الفلوس وصلت' : 'سند القبض هيتلغي والمديونية هترجع'} · الشيك هيخرج من المفتوح والسجل بيفضل.` + depHtml;
+  updatePickTotal(row);
+}
+
+/** مجموع السندات المختارة ولو ناقص عن مبلغ الشيك بنقول الكام الناقص */
+function updatePickTotal(row) {
+  const box = row.querySelector('.c-picks'); const out = row.querySelector('.c-total');
+  if (!box || !out) return;
+  const amt = Number(box.dataset.amt) || 0;
+  const picks = [...box.querySelectorAll('.c-pick:checked')];
+  const sum = picks.reduce((t, i) => t + (Number(i.dataset.amount) || 0), 0);
+  const newChecked = !!(row.querySelector('.c-new') || {}).checked;
+  if (newChecked) { out.innerHTML = `هيتسجّل سند تحويل جديد بمبلغ ${fmt(amt)}.`; out.className = 'c-total muted'; return; }
+  const missing = Math.round((amt - sum) * 100) / 100;
+  out.innerHTML = `المجموع المختار: ${fmt(sum)} من ${fmt(amt)}` + (missing > 0.004 ? ` — <b class="bad">ناقص ${fmt(missing)}</b>` : ' — <b class="good">مغطّي</b>');
+  out.className = 'c-total';
 }
 $('body').addEventListener('change', (e) => {
   if (!closingId) return;
-  if (e.target.classList && e.target.classList.contains('c-link')) return; // اختيار السند نفسه مايعيدش رسم القايمة
+  // اختيار السند نفسه مايعيدش رسم القايمة — بنحدّث المجموع بس
+  if (e.target.classList && (e.target.classList.contains('c-pick') || e.target.classList.contains('c-new'))) {
+    const r = e.target.closest('tr'); if (r) updatePickTotal(r); return;
+  }
   const row = e.target.closest('tr');
   if (row && row.dataset.id === closingId) refreshClosePreview(row);
 });

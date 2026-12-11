@@ -2343,7 +2343,7 @@ function depositCandidatesFor(ck) {
   return getAll(STORAGE_KEYS.RECEIPTS)
     .filter((r) => r.customerId === ck.customerId && !r.voided && !r.fromCheckClose)
     .filter((r) => !linked.has(r.id))
-    .filter((r) => (Number(r.amount) || 0) + 0.004 >= amt)
+    .filter((r) => (Number(r.amount) || 0) > 0)
     .map((r) => ({ id: r.id, amount: Number(r.amount) || 0, date: localDay(r.date), method: String(r.method || ''), methodLabel: RECEIPT_METHOD_LABELS[String(r.method || '')] || String(r.method || 'سند'), note: String(r.note || '') }))
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
@@ -2359,11 +2359,11 @@ function previewCloseCheck(checkId, { reason, keepReceipt = null } = {}) {
   const after = keep ? before : Math.round((before + (Number(ck.amount) || 0)) * 100) / 100;
   const noOwnReceipt = keep && !ck.receiptId;
   const deposits = noOwnReceipt ? depositCandidatesFor(ck) : [];
-  return { before, after, keepReceipt: keep, label: r.label, open: isCheckOpen(ck), deposits, noOwnReceipt };
+  return { before, after, keepReceipt: keep, label: r.label, open: isCheckOpen(ck), deposits, noOwnReceipt, amount: Number(ck.amount) || 0 };
 }
 
 /** يقفل الشيك بالسبب المتسجل ويرجّع الرصيد قبل وبعد */
-function closeCheck(checkId, { reason, keepReceipt = null, date = null, note = '', linkReceiptId = null } = {}) {
+function closeCheck(checkId, { reason, keepReceipt = null, date = null, note = '', linkReceiptIds = [], recordNewReceipt = false } = {}) {
   const ck = getAll(STORAGE_KEYS.CHECKS).find((c) => c.id === checkId);
   if (!ck) throw new Error('الشيك مش موجود');
   const r = CHECK_CLOSE_REASONS[reason];
@@ -2384,23 +2384,31 @@ function closeCheck(checkId, { reason, keepReceipt = null, date = null, note = '
   } else if (ck.receiptId && keep) {
     updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { settledBy: 'deposit', settledNote: patch.closedNote || 'اتغطّى بإيداع' });
   } else if (!ck.receiptId && keep) {
-    // شيك مستورد أو قديم من غير سند قبض: مسارين حسب الدليل الموجود، مش سند جديد كل مرة
+    // شيك مستورد أو قديم من غير سند قبض: القرار بيتاخد بالسندات اللي اتختارت أو بسند جديد صريح — مفيش ربط صامت
     const cands = depositCandidatesFor(ck);
-    let pick = linkReceiptId ? cands.find((c) => c.id === linkReceiptId) : null;
-    if (linkReceiptId && !pick) throw new Error('السند المختار مش إيداع مسجّل للتاجر ده بيغطي مبلغ الشيك');
-    if (!pick && !linkReceiptId && cands.length === 1) pick = cands[0];
-    if (!pick && !linkReceiptId && cands.length > 1) {
-      const list = cands.map((c) => `${fmtNum(c.amount, { mode: 'fixed2' })} بتاريخ ${c.date}`).join(' / ');
-      throw new Error(`فيه ${cands.length} إيداعات مسجّلة للتاجر بتغطي الشيك (${list}) — اختار أنهي واحد غطّاه`);
+    const wantIds = (Array.isArray(linkReceiptIds) ? linkReceiptIds : []).filter(Boolean);
+    if (!wantIds.length && !recordNewReceipt && cands.length) {
+      throw new Error(`فيه ${cands.length} سند مسجّل للتاجر ممكن يكون غطّى الشيك — اختار السند (أو السندات) اللي غطّاه، أو اختار «سجّل سند جديد»`);
     }
-    if (pick) {
-      // السند متسجل أصلاً: بنربط الشيك بيه وبنسيب الفلوس زي ما هي (مفيش سند جديد)
-      const prev = getAll(STORAGE_KEYS.RECEIPTS).find((r) => r.id === pick.id) || {};
-      patch.receiptId = pick.id;
+    if (wantIds.length) {
+      const picks = wantIds.map((id) => cands.find((c) => c.id === id)).filter(Boolean);
+      if (picks.length !== wantIds.length) throw new Error('في سند مختار مش مسجّل للتاجر ده أو مربوط بشيك تاني');
+      const sum = Math.round(picks.reduce((t, c) => t + c.amount, 0) * 100) / 100;
+      const amt = Number(ck.amount) || 0;
+      if (sum + 0.004 < amt) {
+        throw new Error(`السندات المختارة مجموعها ${fmtNum(sum, { mode: 'fixed2' })} — ناقص ${fmtNum(amt - sum, { mode: 'fixed2' })} من مبلغ الشيك ${fmtNum(amt, { mode: 'fixed2' })}. اختار سندات تكمّل المبلغ أو اختار «سجّل سند جديد»`);
+      }
+      const all = getAll(STORAGE_KEYS.RECEIPTS);
+      patch.receiptId = picks[0].id;
       patch.linkedExistingReceipt = true;
-      patch.linkedReceiptPrev = { settledBy: prev.settledBy || null, settledNote: prev.settledNote || null };
-      updateRecord(STORAGE_KEYS.RECEIPTS, pick.id, { settledBy: 'deposit', settledNote: patch.closedNote || 'اتغطّى بإيداع' });
-      moneyNote = ` — ربط سند مسجّل: ${pick.methodLabel} ${fmtNum(pick.amount, { mode: 'fixed2' })} بتاريخ ${pick.date} (مفيش سند جديد)`;
+      patch.linkedReceiptIds = picks.map((c) => c.id);
+      patch.linkedReceiptPrev = picks.map((c) => {
+        const prev = all.find((r) => r.id === c.id) || {};
+        return { id: c.id, settledBy: prev.settledBy || null, settledNote: prev.settledNote || null };
+      });
+      picks.forEach((c) => updateRecord(STORAGE_KEYS.RECEIPTS, c.id, { settledBy: 'deposit', settledNote: patch.closedNote || 'اتغطّى بإيداع' }));
+      const named = picks.map((c) => `${c.methodLabel} ${fmtNum(c.amount, { mode: 'fixed2' })} بتاريخ ${c.date}`).join(' + ');
+      moneyNote = ` — ربط ${picks.length > 1 ? `${picks.length} سندات مسجّلة` : 'سند مسجّل'}: ${named} (المجموع ${fmtNum(sum, { mode: 'fixed2' })} — مفيش سند جديد)`;
     } else {
       const rc = addRecord(STORAGE_KEYS.RECEIPTS, {
       customerId: ck.customerId, amount: Number(ck.amount) || 0, method: 'bank_transfer',
@@ -2452,9 +2460,9 @@ function reopenCheck(checkId, { note = '' } = {}) {
   const ownReceipt = ck.receiptId ? getAll(STORAGE_KEYS.RECEIPTS).find((r) => r.id === ck.receiptId && r.fromCheckClose === checkId) : null;
   // إيداع كان مسجّل قبل الإغلاق واتربط بيه: مايتشالش ولا يتلغي — الشيك بس بيرجع من غيره
   const unlinkExisting = !!ck.linkedExistingReceipt;
-  if (unlinkExisting && ck.receiptId) {
-    const prev = ck.linkedReceiptPrev || {};
-    updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { settledBy: prev.settledBy || null, settledNote: prev.settledNote || null });
+  if (unlinkExisting) {
+    const prevList = Array.isArray(ck.linkedReceiptPrev) ? ck.linkedReceiptPrev : (ck.linkedReceiptPrev ? [{ id: ck.receiptId, ...ck.linkedReceiptPrev }] : []);
+    prevList.forEach((prev) => { if (prev && prev.id) updateRecord(STORAGE_KEYS.RECEIPTS, prev.id, { settledBy: prev.settledBy || null, settledNote: prev.settledNote || null }); });
   }
   let receiptNote = '';
   let clearReceiptId = false;
@@ -2477,7 +2485,7 @@ function reopenCheck(checkId, { note = '' } = {}) {
   log.push({ date: when, fromReason: ck.status, note: String(note || '').trim() });
   const upd = updateRecord(STORAGE_KEYS.CHECKS, checkId, {
     status: backTo, closedReason: null, closedAt: null, closedDate: null, closedNote: null, closedFrom: null,
-    receiptVoided: false, receiptKept: false, reopenLog: log, linkedExistingReceipt: false, linkedReceiptPrev: null,
+    receiptVoided: false, receiptKept: false, reopenLog: log, linkedExistingReceipt: false, linkedReceiptPrev: null, linkedReceiptIds: null,
     ...(clearReceiptId || unlinkExisting ? { receiptId: null } : {}) });
   addRecord(STORAGE_KEYS.AUDIT_LOG, {
     orderId: checkId, action: 'تراجع عن إغلاق شيك', date: when,
