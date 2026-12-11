@@ -2331,6 +2331,23 @@ function checkStatusLabel(s) { return CHECK_STATUS_LABELS[s] || s; }
 function isCheckOpen(c) { return !!c && CHECK_OPEN_STATUSES.includes(c.status); }
 function getOpenChecks() { return getAll(STORAGE_KEYS.CHECKS).filter(isCheckOpen); }
 
+/**
+ * سندات إيداع/تحويل مسجّلة للتاجر ممكن تكون هي اللي غطّت الشيك:
+ * مش ملغية، مش سند عمله إغلاق شيك تاني، مش مربوط بشيك تاني، وبيغطي مبلغ الشيك.
+ * الفايدة: شيك قديم مالوش سند مايعملش سند تاني لنفس الفلوس.
+ */
+function depositCandidatesFor(ck) {
+  const amt = Number(ck.amount) || 0;
+  const linked = new Set(getAll(STORAGE_KEYS.CHECKS).filter((k) => k.id !== ck.id && k.receiptId).map((k) => k.receiptId));
+  return getAll(STORAGE_KEYS.RECEIPTS)
+    .filter((r) => r.customerId === ck.customerId && !r.voided && !r.fromCheckClose)
+    .filter((r) => ['bank_transfer', 'deposit', 'cash_deposit'].includes(String(r.method || '')))
+    .filter((r) => !linked.has(r.id))
+    .filter((r) => (Number(r.amount) || 0) + 0.004 >= amt)
+    .map((r) => ({ id: r.id, amount: Number(r.amount) || 0, date: localDay(r.date), note: String(r.note || '') }))
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+
 /** معاينة أثر إغلاق الشيك على رصيد العميل قبل ما يتسجل حاجة */
 function previewCloseCheck(checkId, { reason, keepReceipt = null } = {}) {
   const ck = getAll(STORAGE_KEYS.CHECKS).find((c) => c.id === checkId);
@@ -2340,11 +2357,13 @@ function previewCloseCheck(checkId, { reason, keepReceipt = null } = {}) {
   const keep = keepReceipt === null ? r.moneyArrived : !!keepReceipt;
   const before = Math.round(getCustomerBalance(ck.customerId) * 100) / 100;
   const after = keep ? before : Math.round((before + (Number(ck.amount) || 0)) * 100) / 100;
-  return { before, after, keepReceipt: keep, label: r.label, open: isCheckOpen(ck) };
+  const noOwnReceipt = keep && !ck.receiptId;
+  const deposits = noOwnReceipt ? depositCandidatesFor(ck) : [];
+  return { before, after, keepReceipt: keep, label: r.label, open: isCheckOpen(ck), deposits, noOwnReceipt };
 }
 
 /** يقفل الشيك بالسبب المتسجل ويرجّع الرصيد قبل وبعد */
-function closeCheck(checkId, { reason, keepReceipt = null, date = null, note = '' } = {}) {
+function closeCheck(checkId, { reason, keepReceipt = null, date = null, note = '', linkReceiptId = null } = {}) {
   const ck = getAll(STORAGE_KEYS.CHECKS).find((c) => c.id === checkId);
   if (!ck) throw new Error('الشيك مش موجود');
   const r = CHECK_CLOSE_REASONS[reason];
@@ -2359,17 +2378,34 @@ function closeCheck(checkId, { reason, keepReceipt = null, date = null, note = '
     receiptVoided: !keep, receiptKept: keep,
     closedFrom: ck.status, // الحالة اللي كان عليها قبل الإغلاق — التراجع بيرجّعه عليها
   };
+  let moneyNote = '';
   if (ck.receiptId && !keep) {
     updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { voided: true, voidedReason: reason, voidedDate: when, voidedNote: patch.closedNote });
   } else if (ck.receiptId && keep) {
     updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { settledBy: 'deposit', settledNote: patch.closedNote || 'اتغطّى بإيداع' });
   } else if (!ck.receiptId && keep) {
-    // شيك مستورد أو قديم من غير سند قبض: قفله كـ«اتغطّى بإيداع» هو اللي بيسجل الفلوس — مرة واحدة بس
-    const rc = addRecord(STORAGE_KEYS.RECEIPTS, {
+    // شيك مستورد أو قديم من غير سند قبض: مسارين حسب الدليل الموجود، مش سند جديد كل مرة
+    const cands = depositCandidatesFor(ck);
+    let pick = linkReceiptId ? cands.find((c) => c.id === linkReceiptId) : null;
+    if (linkReceiptId && !pick) throw new Error('السند المختار مش إيداع مسجّل للتاجر ده بيغطي مبلغ الشيك');
+    if (!pick && !linkReceiptId && cands.length === 1) pick = cands[0];
+    if (!pick && !linkReceiptId && cands.length > 1) {
+      const list = cands.map((c) => `${fmtNum(c.amount, { mode: 'fixed2' })} بتاريخ ${c.date}`).join(' / ');
+      throw new Error(`فيه ${cands.length} إيداعات مسجّلة للتاجر بتغطي الشيك (${list}) — اختار أنهي واحد غطّاه`);
+    }
+    if (pick) {
+      // الإيداع متسجل أصلاً: بنربط الشيك بيه وبنسيب الفلوس زي ما هي (مفيش سند جديد)
+      patch.receiptId = pick.id;
+      patch.linkedExistingReceipt = true;
+      moneyNote = ` — ربط إيداع مسجّل: سند ${fmtNum(pick.amount, { mode: 'fixed2' })} بتاريخ ${pick.date} (مفيش سند جديد)`;
+    } else {
+      const rc = addRecord(STORAGE_KEYS.RECEIPTS, {
       customerId: ck.customerId, amount: Number(ck.amount) || 0, method: 'bank_transfer',
       date: `${patch.closedDate}T12:00:00`, note: `اتغطّى بإيداع — شيك ${ck.checkNumber || '-'}${patch.closedNote ? ' — ' + patch.closedNote : ''}`,
       fromCheckClose: checkId });
-    if (rc) patch.receiptId = rc.id;
+      if (rc) patch.receiptId = rc.id;
+      moneyNote = ' — سجّل سند تحويل جديد (مفيش إيداع مسجّل للتاجر)';
+    }
   }
   const upd = updateRecord(STORAGE_KEYS.CHECKS, checkId, patch);
   const after = Math.round(getCustomerBalance(ck.customerId) * 100) / 100;
@@ -2377,7 +2413,8 @@ function closeCheck(checkId, { reason, keepReceipt = null, date = null, note = '
     orderId: checkId, action: 'إغلاق شيك', date: when,
     details: `شيك ${ck.checkNumber || '-'} بمبلغ ${ck.amount} — ${r.label}`
       + (patch.closedNote ? ` — ${patch.closedNote}` : '')
-      + (keep ? ' — سند القبض فضل (الفلوس وصلت)' : ' — سند القبض اتلغى والمديونية رجعت') });
+      + (keep ? ' — سند القبض فضل (الفلوس وصلت)' : ' — سند القبض اتلغى والمديونية رجعت')
+      + moneyNote });
   return { check: upd, before, after, keepReceipt: keep, label: r.label };
 }
 
@@ -2410,6 +2447,8 @@ function reopenCheck(checkId, { note = '' } = {}) {
   // السند اللي الإغلاق نفسه عمله (شيك من غير سند اتغطّى بإيداع): مالوش مالك تاني، فبيتشال مع التراجع —
   // وإلا الشيك يرجع مفتوح وسند التحويل يفضل مسجّل، فالمديونية تفضل مشطوبة وشيك حي مالوش دين.
   const ownReceipt = ck.receiptId ? getAll(STORAGE_KEYS.RECEIPTS).find((r) => r.id === ck.receiptId && r.fromCheckClose === checkId) : null;
+  // إيداع كان مسجّل قبل الإغلاق واتربط بيه: مايتشالش ولا يتلغي — الشيك بس بيرجع من غيره
+  const unlinkExisting = !!ck.linkedExistingReceipt;
   let receiptNote = '';
   let clearReceiptId = false;
   if (ownReceipt) {
@@ -2421,6 +2460,8 @@ function reopenCheck(checkId, { note = '' } = {}) {
     // سند قبض الشيك بيرجع مسجّل، وسند التغطية (كاش/إيداع) اللي قفل الشيك بيفضل زي ما هو —
     // ده اللي بيخلي الرصيد سالب (رصيد ليه عند التاجر) وده صح، مش خطأ
     receiptNote = ' — سند قبض الشيك رجع مسجّل، وأي سند تغطية (كاش/إيداع) على نفس الفاتورة فضل زي ما هو';
+  } else if (unlinkExisting) {
+    receiptNote = ' — الإيداع المسجّل اللي غطّى الشيك فضل زي ما هو، والشيك رجع من غير سند';
   } else if (ck.receiptKept) {
     receiptNote = ' — سند قبض الشيك كان فضل مسجّل وقت الإغلاق ومالوش تغيير';
   }
@@ -2429,8 +2470,8 @@ function reopenCheck(checkId, { note = '' } = {}) {
   log.push({ date: when, fromReason: ck.status, note: String(note || '').trim() });
   const upd = updateRecord(STORAGE_KEYS.CHECKS, checkId, {
     status: backTo, closedReason: null, closedAt: null, closedDate: null, closedNote: null, closedFrom: null,
-    receiptVoided: false, receiptKept: false, reopenLog: log,
-    ...(clearReceiptId ? { receiptId: null } : {}) });
+    receiptVoided: false, receiptKept: false, reopenLog: log, linkedExistingReceipt: false,
+    ...(clearReceiptId || unlinkExisting ? { receiptId: null } : {}) });
   addRecord(STORAGE_KEYS.AUDIT_LOG, {
     orderId: checkId, action: 'تراجع عن إغلاق شيك', date: when,
     details: `شيك ${ck.checkNumber || '-'} رجع مفتوح (كان: ${checkStatusLabel(ck.status)}، رجع ${checkStatusLabel(backTo)})` + (note ? ` — ${note}` : '') + receiptNote });
@@ -5530,7 +5571,7 @@ export {
   importLedgerAdjustments, importOpeningBalances, getReconciliationReport, getCustomerBalanceAsOf,
   // شيكات
   updateCheckDelivery, markCheckCleared, markCheckBounced, getChecksDueSoon,
-  closeCheck, previewCloseCheck, reopenCheck, revertCheckClearance, checkStatusLabel,
+  closeCheck, previewCloseCheck, depositCandidatesFor, reopenCheck, revertCheckClearance, checkStatusLabel,
   CHECK_CLOSE_REASONS, CHECK_CLOSE_STATUSES,
   // أهداف
   // التارجت الشهري (KPIs)
