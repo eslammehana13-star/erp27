@@ -271,16 +271,18 @@ function refreshClosePreview(row) {
   if (!pv) { out.textContent = ''; return; }
   // شيك قديم/مستورد مالوش سند: لو الإيداع اللي غطّاه مسجّل أصلاً بنربط بيه بدل ما نعمل سند تاني لنفس الفلوس
   const dep = pv.deposits || [];
+  const picked = (row.querySelector('.c-link') || {}).value || ''; // الاختيار الحالي مايتلغيش عند إعادة الرسم
   let depHtml = '';
   if (pv.noOwnReceipt) {
-    if (!dep.length) depHtml = '<br><span class="muted">مفيش إيداع مسجّل للتاجر — الإغلاق هيسجّل سند تحويل جديد.</span>';
-    else if (dep.length === 1) depHtml = `<br><span class="muted">هيتربط بإيداع مسجّل: ${fmt(dep[0].amount)} بتاريخ ${esc(dep[0].date)} — مفيش سند جديد.</span>`;
-    else depHtml = `<br><b>فيه ${dep.length} إيداعات مسجّلة بتغطي الشيك — اختار اللي غطّاه:</b><br><select class="c-link">${dep.map((d) => `<option value="${esc(d.id)}">${fmt(d.amount)} — ${esc(d.date)}${d.note ? ' — ' + esc(d.note) : ''}</option>`).join('')}</select>`;
+    if (!dep.length) depHtml = '<br><span class="muted">مفيش سند مسجّل للتاجر — الإغلاق هيسجّل سند تحويل جديد.</span>';
+    else if (dep.length === 1) depHtml = `<br><span class="muted">هيتربط بسند مسجّل: ${esc(dep[0].methodLabel)} ${fmt(dep[0].amount)} بتاريخ ${esc(dep[0].date)} — مفيش سند جديد.</span>`;
+    else depHtml = `<br><b>فيه ${dep.length} سندات مسجّلة بتغطي الشيك — اختار اللي غطّاه:</b><br><select class="c-link">${dep.map((d) => `<option value="${esc(d.id)}"${d.id === picked ? ' selected' : ''}>${esc(d.methodLabel)} ${fmt(d.amount)} — ${esc(d.date)}${d.note ? ' — ' + esc(d.note) : ''}</option>`).join('')}</select>`;
   }
   out.innerHTML = `<b>رصيد العميل: ${fmt(pv.before)} → ${fmt(pv.after)}</b><br>${pv.keepReceipt ? 'سند القبض بيفضل — الفلوس وصلت' : 'سند القبض هيتلغي والمديونية هترجع'} · الشيك هيخرج من المفتوح والسجل بيفضل.` + depHtml;
 }
 $('body').addEventListener('change', (e) => {
   if (!closingId) return;
+  if (e.target.classList && e.target.classList.contains('c-link')) return; // اختيار السند نفسه مايعيدش رسم القايمة
   const row = e.target.closest('tr');
   if (row && row.dataset.id === closingId) refreshClosePreview(row);
 });
