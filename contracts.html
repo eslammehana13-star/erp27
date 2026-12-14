@@ -95,13 +95,22 @@ function saveContracts(o) {
 }
 let contracts = loadContracts();
 
-/** عقد التاجر في سنة: السلابس الثلاثة + مستهدف البوتاجاز. بيقرا صيغة الصفحة القديمة كمان (كان فيها cookers بس). */
+/** سجل عقد التاجر في سنة محددة. المفتاح الجديد «cid|سنة» عشان تاجر واحد يبقى له عقد في كل سنة من غير ما يمسح اللي قبله.
+ *  الصيغة القديمة كانت مفتاح cid لوحده — بنقراها كعقد سنة THIS_YEAR (أو السنة المكتوبة جواها). */
+function recOf(cid, year) {
+  const keyed = contracts[cid + '|' + year];
+  if (keyed) return keyed;
+  const legacy = contracts[cid];
+  if (!legacy || legacy.slabs === undefined && legacy.year === undefined && legacy.cookers === undefined) return null;
+  const ly = Number(legacy.year) || THIS_YEAR;
+  return ly === Number(year) ? legacy : null;
+}
+/** عقد التاجر في سنة: السلابس الثلاثة + مستهدف البوتاجاز + سلاب العقد */
 function contractOf(cid, year) {
-  const k = contracts[cid] || {};
-  const sameYear = !k.year || Number(k.year) === Number(year);
-  const slabs = sameYear && Array.isArray(k.slabs) ? [0, 1, 2].map((i) => Number(k.slabs[i]) || 0) : [0, 0, 0];
-  const cookers = sameYear ? (Number(k.cookers) || 0) : 0;
-  const f = sameYear ? Number(k.focus) : 0;                 // السلاب المستهدفة في العقد: 1 / 2 / 3 (0 = مش محددة)
+  const k = recOf(cid, year) || {};
+  const slabs = Array.isArray(k.slabs) ? [0, 1, 2].map((i) => Number(k.slabs[i]) || 0) : [0, 0, 0];
+  const cookers = Number(k.cookers) || 0;
+  const f = Number(k.focus);                                // السلاب المستهدفة في العقد: 1 / 2 / 3 (0 = مش محددة)
   const focus = Number.isInteger(f) && f >= 1 && f <= 3 ? f : null;
   return { slabs, cookers, focus };
 }
@@ -109,7 +118,9 @@ function contractOf(cid, year) {
 /* ---------- المسلَّم فعلياً من 1/1 لحد النهاردة ---------- */
 /** لكل تاجر: قيمة المسلَّم صافي ÷ الضريبة (نفس قاعدة البرنامج) + عدد البوتاجازات، ناقص المرتجعات */
 function achievedMap(year) {
-  const from = `${year}-01-01`, to = today;
+  const from = `${year}-01-01`;
+  const yearEnd = `${year}-12-31`;
+  const to = today < yearEnd ? today : yearEnd;   // سنة ماضية: نقف عند آخر السنة، مش النهاردة
   const out = new Map();
   const bump = (cid, val, cook) => {
     if (!cid) return;
@@ -134,13 +145,22 @@ function achievedMap(year) {
 
 /* ---------- السنة اللي شغالين فيها ---------- */
 function yearsList() {
-  const ys = new Set([THIS_YEAR, THIS_YEAR + 1]);
-  Object.values(contracts).forEach((k) => { const y = Number(k && k.year); if (y) ys.add(y); });
+  const ys = new Set([THIS_YEAR - 1, THIS_YEAR, THIS_YEAR + 1]);
+  Object.keys(contracts).forEach((key) => {
+    const rec = contracts[key] || {};
+    const fromKey = key.indexOf('|') >= 0 ? Number(key.split('|')[1]) : 0;
+    const y = Number(rec.year) || fromKey;
+    if (y) ys.add(y);
+  });
   return [...ys].sort((a, b) => a - b);
 }
-const YEARS = yearsList();
-const withContracts = Object.values(contracts).map((k) => Number(k && k.year)).filter(Boolean).sort((a, b) => a - b);
-let YEAR = withContracts.length ? withContracts[withContracts.length - 1] : THIS_YEAR;
+let YEARS = yearsList();
+/** نفتح على السنة الحالية، وإلا آخر سنة مسجلة قبلها (سنة مستقبلية متسجلة بالغلط ما تسرقش الفتح) */
+function defaultYear() {
+  const recYears = Object.keys(contracts).map((key) => Number((contracts[key] || {}).year) || (key.indexOf('|') >= 0 ? Number(key.split('|')[1]) : 0)).filter((y) => y && y <= THIS_YEAR).sort((a, b) => a - b);
+  return recYears.length ? recYears[recYears.length - 1] : THIS_YEAR;
+}
+let YEAR = defaultYear();
 
 /* ---------- القايمة ---------- */
 function dealers() {
@@ -217,14 +237,16 @@ function renderTable(rows) {
     + [0, 1, 2].map(slabHead).join('') + '</tr></thead>';
   if (!rows.length) { $('ckTbl').innerHTML = head + '<tbody><tr><td colspan="11" class="muted">مفيش تجار مطابقين للفلتر.</td></tr></tbody>'; return; }
   const body = rows.map(({ c, p, k }) => {
+    const draftFocus = draft.get(c.id + '|focus');
+    const focusSel = draftFocus !== undefined ? Number(draftFocus) || 0 : (k.focus || 0);
     const allDone = p.slabs.some((s) => s.annual > 0) && p.slabs.every((s) => !(s.annual > 0) || s.reached);
-    const cells = p.slabs.map((s, i) => `<td class="num sep"><input class="slab-in" type="number" min="0" step="1" inputmode="numeric" data-cid="${esc(c.id)}" data-k="slab${i}" value="${k.slabs[i] || ''}" placeholder="0"></td>`
+    const cells = p.slabs.map((s, i) => `<td class="num sep"><input class="slab-in" type="number" min="0" step="1" inputmode="numeric" data-cid="${esc(c.id)}" data-k="slab${i}" value="${draft.has(c.id + '|slab' + i) ? esc(draft.get(c.id + '|slab' + i)) : (k.slabs[i] || '')}" placeholder="0"></td>`
       + `<td class="num ${s.reached ? 'ok' : ''}">${slabState(s)}</td>`).join('');
     return `<tr class="${allDone ? 'done' : ''}"><td>${esc(c.name || '')}</td><td dir="ltr">${esc(c.code || '')}</td>`
       + `<td class="num">${fmt(p.achieved)}</td><td>${p.reachedCount ? '<span class="ok">' + esc(p.currentSlab) + '</span>' : esc(p.currentSlab)}</td>`
       + `<td class="sep"><select class="focus-in" data-cid="${esc(c.id)}" data-k="focus">`
-      + `<option value="0" ${k.focus ? '' : 'selected'}>مش محددة</option>`
-      + [1, 2, 3].map((n) => `<option value="${n}" ${k.focus === n ? 'selected' : ''}>${SLAB_NAMES[n - 1]}</option>`).join('')
+      + `<option value="0" ${focusSel === 0 ? 'selected' : ''}>مش محددة</option>`
+      + [1, 2, 3].map((n) => `<option value="${n}" ${focusSel === n ? 'selected' : ''}>${SLAB_NAMES[n - 1]}</option>`).join('')
       + `</select><div class="focus-note">${focusCell(p.focus)}</div></td>`
       + cells + '</tr>';
   }).join('');
@@ -237,7 +259,7 @@ function renderCookers(rows) {
   const body = rows.map(({ c, p, k }) => {
     const kk = p.cook, done = kk.target > 0 && kk.achieved >= kk.target;
     return `<tr class="${done ? 'done' : ''}"><td>${esc(c.name || '')}</td><td dir="ltr">${esc(c.code || '')}</td>`
-      + `<td class="num"><input class="slab-in" type="number" min="0" step="1" inputmode="numeric" data-cid="${esc(c.id)}" data-k="cookers" value="${k.cookers || ''}" placeholder="0"></td>`
+      + `<td class="num"><input class="slab-in" type="number" min="0" step="1" inputmode="numeric" data-cid="${esc(c.id)}" data-k="cookers" value="${draft.has(c.id + '|cookers') ? esc(draft.get(c.id + '|cookers')) : (k.cookers || '')}" placeholder="0"></td>`
       + `<td class="num">${fmt(kk.achieved)}</td>`
       + `<td class="num ${done ? 'ok' : ''}">${kk.target > 0 ? (done ? 'اتحقق' : fmt(kk.remaining)) : '<span class="muted">مفيش مستهدف</span>'}</td>`
       + `<td class="num">${kk.target > 0 ? pct(kk.pct) : '—'}</td></tr>`;
@@ -258,25 +280,43 @@ function render() {
   window.__rows = rows;
 }
 
+/* ---------- مسودة التعديلات غير المحفوظة ---------- */
+const draft = new Map();   // «cid|الحقل» → القيمة اللي على الشاشة
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (!t || !t.dataset || !t.dataset.cid || !t.dataset.k) return;
+  draft.set(t.dataset.cid + '|' + t.dataset.k, String(t.value));
+});
+
 /* ---------- الحفظ ---------- */
 $('ckSave').addEventListener('click', () => {
   const next = { ...loadContracts() };
-  let n = 0;
+  // بنجمّع كل خانات التاجر الواحد الأول، وبعدين نقارن ونكتب مرة واحدة
+  const edits = new Map();   // cid → { slabs, cookers, focus }
   document.querySelectorAll('input.slab-in, select.focus-in').forEach((inp) => {
-    const cid = inp.dataset.cid, k = inp.dataset.k;
+    const cid = inp.dataset.cid, k = String(inp.dataset.k || '');
     const raw = String(inp.value || '').trim();
     const v = raw === '' ? 0 : Math.max(Math.round(Number(raw) || 0), 0);
-    const isFocus = k === 'focus';
-    const rec = next[cid] && Number(next[cid].year) === Number(YEAR) ? next[cid] : { year: YEAR, slabs: [0, 0, 0], cookers: 0 };
-    const fresh = { ...rec, year: YEAR };
-    if (k === 'cookers') fresh.cookers = v;
-    else if (isFocus) fresh.focus = Number(inp.value) || 0;
-    else { const i = Number(String(k).replace('slab', '')); const sl = Array.isArray(fresh.slabs) ? [...fresh.slabs] : [0, 0, 0]; sl[i] = v; fresh.slabs = sl; }
-    if (JSON.stringify(fresh) !== JSON.stringify(rec)) n++;
-    next[cid] = fresh;
+    const cur = edits.get(cid) || (() => { const base = contractOf(cid, YEAR); return { slabs: [...base.slabs], cookers: base.cookers, focus: base.focus || 0 }; })();
+    if (k === 'cookers') cur.cookers = v;
+    else if (k === 'focus') cur.focus = Number(inp.value) || 0;
+    else { const i = Number(k.replace('slab', '')); if (i >= 0 && i <= 2) cur.slabs[i] = v; }
+    edits.set(cid, cur);
+  });
+  let n = 0;
+  edits.forEach((cur, cid) => {
+    const rec = recOf(cid, YEAR);
+    const before = { slabs: contractOf(cid, YEAR).slabs, cookers: contractOf(cid, YEAR).cookers, focus: contractOf(cid, YEAR).focus || 0 };
+    const changed = JSON.stringify(before) !== JSON.stringify(cur);
+    if (!changed) return;
+    n++;
+    next[cid + '|' + YEAR] = { ...(rec || {}), year: YEAR, slabs: cur.slabs, cookers: cur.cookers, focus: cur.focus };
   });
   if (saveContracts(next)) {
     contracts = next;
+    draft.clear();
+    YEARS = yearsList();
+    $('ckYear').innerHTML = YEARS.map((y) => `<option value="${y}" ${y === YEAR ? 'selected' : ''}>${y}</option>`).join('');
     $('ckSaveMsg').innerHTML = `<span class="ok">اتحفظ (${n} تاجر اتغيّر)</span>`;
     render();
   } else {

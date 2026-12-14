@@ -83,9 +83,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   });
   await p.click('#ckSave');
   await sleep(700);
-  const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('erp_dealer_contracts')));
-  ok(saved.c2 && saved.c2.slabs[0] === 40000 && saved.c2.cookers === 8, 'أرقام بيتا اتحفظت في العقد', saved.c2);
-  ok(saved.c1 && saved.c1.slabs[1] === 300000, 'عقد ألفا القديم ما اتغيّرش', saved.c1);
+  const saved = await p.evaluate(() => { const o = JSON.parse(localStorage.getItem('erp_dealer_contracts')); return { keys: Object.keys(o), c2: o['c2|' + new Date().getFullYear()], legacyC1: o.c1 }; });
+  ok(saved.c2 && saved.c2.slabs[0] === 40000 && saved.c2.cookers === 8, 'أرقام بيتا اتحفظت في عقد السنة', saved.c2);
+  ok(saved.legacyC1 && saved.legacyC1.slabs[1] === 300000, 'عقد ألفا القديم (صيغة قديمة) ما اتغيّرش', saved.legacyC1);
   const after = await p.evaluate(() => [...document.querySelectorAll('#ckTbl tbody tr')].map((tr) => ({ code: tr.children[1].innerText.trim(), reached: tr.children[3].innerText.trim(), s1: tr.children[6].innerText.trim() })));
   const b3 = after.find((x) => x.code === '8200100021') || {};
   ok(b3.reached === 'Slab 1', 'بعد الحفظ بيتا عدّى السلاب 1 (50,000 ≥ 40,000)', b3.reached);
@@ -100,7 +100,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(600);
   let st = await p.evaluate(() => {
     const tr = [...document.querySelectorAll('#ckTbl tbody tr')].find((x) => x.children[1].innerText.trim() === '8200100014');
-    return { sel: tr.querySelector('select.focus-in').value, txt: tr.children[4].innerText.trim(), saved: JSON.parse(localStorage.getItem('erp_dealer_contracts')).c1.focus };
+    return { sel: tr.querySelector('select.focus-in').value, txt: tr.children[4].innerText.trim(), saved: (JSON.parse(localStorage.getItem('erp_dealer_contracts'))['c1|' + new Date().getFullYear()] || {}).focus };
   });
   ok(st.sel === '2' && st.saved === 2, 'سلاب العقد لألفا اتحفظ (Slab 2)', st);
   ok(/Slab 2/.test(st.txt) && /فاضل/.test(st.txt), 'لما سلاب العقد لسه ما اتحققش بيقول فاضل قد إيه', st.txt);
@@ -114,6 +114,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(/حقّق سلاب العقد/.test(st.txt), 'لما يحقق سلاب العقد بتظهر علامة واضحة', st.txt);
   ok(/حقّقوا سلاب العقد/.test(st.kpi), 'KPI «حقّقوا سلاب العقد» موجود', st.kpi.replace(/\n/g, ' | '));
   ok(errs.length === 0, 'مفيش أخطاء كونسول', errs.slice(0, 3));
+
+  // سنة تانية: عقد 2026 ما يتمسحش لما نحفظ في 2027
+  const Y2 = (new Date().getFullYear()) + 1;
+  await p.select('#ckYear', String(Y2));
+  await sleep(400);
+  await p.evaluate((Y2) => { const el = document.querySelector('input.slab-in[data-cid="c1"][data-k="slab0"]'); el.value = '777000'; el.dispatchEvent(new Event('input', { bubbles: true })); }, Y2);
+  await p.click('#ckSave');
+  await sleep(600);
+  const two = await p.evaluate(() => JSON.parse(localStorage.getItem('erp_dealer_contracts')));
+  const Ynow = new Date().getFullYear();
+  ok(two['c1|' + Y2] && two['c1|' + Y2].slabs[0] === 777000, 'عقد سنة ' + Y2 + ' اتحفظ لوحده', two['c1|' + Y2]);
+  ok(!two['c1|' + Ynow] || two['c1|' + Ynow].slabs[0] === 100000, 'عقد ' + Ynow + ' ما اتغيّرش لما حفظنا في ' + Y2, two['c1|' + Ynow]);
+  const back = await p.evaluate(() => { document.querySelector('#ckYear').value = String(new Date().getFullYear()); document.querySelector('#ckYear').dispatchEvent(new Event('change')); return true; });
+  await sleep(400);
+  const rowsBack = await p.evaluate(() => [...document.querySelectorAll('#ckTbl tbody tr')].map((tr) => ({ code: tr.children[1].innerText.trim(), s1: (tr.querySelector('input[data-k="slab0"]') || {}).value })));
+  ok((rowsBack.find((x) => x.code === '8200100014') || {}).s1 === '100000', 'رجوع لسنة ' + Ynow + ' بيعرض أرقامها الأصلية', rowsBack);
 
   console.log('\npass ' + pass + ' / fail ' + fail);
   await b.close();
