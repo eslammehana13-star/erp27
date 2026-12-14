@@ -24,7 +24,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.reload({ waitUntil: 'domcontentloaded' }); await sleep(1200);
 
   const r = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js');
+    const m = await import(new URL('erp-data-layer.js', location.href).href);
     const K = m.STORAGE_KEYS;
     const d = '2026-12-10', out = {};
     const o = m.recordSale({ customerId: 'c1', items: [{ productId: 'p1', qty: 10, unitPrice: 100 }, { productId: 'p2', qty: 5, unitPrice: 200 }], date: d });

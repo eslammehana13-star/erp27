@@ -34,7 +34,7 @@ const SAP = [
   await p.reload({ waitUntil: 'domcontentloaded' }); await sleep(1200);
 
   const out = await p.evaluate(async (sapText) => {
-    const m = await import('/erp-data-layer.js');
+    const m = await import(new URL('erp-data-layer.js', location.href).href);
     const K = m.STORAGE_KEYS;
     const r = {};
     // ---- 1) التكرار والتعارض ----
