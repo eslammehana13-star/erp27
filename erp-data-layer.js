@@ -168,12 +168,14 @@ const _readCache = new Map();
 // لحد ما المستخدم يستعيد نسخة أو يصفّره بنفسه. مفيش أي كتابة فوق النص القديم.
 // ------------------------------------------------------------
 const CORRUPT_REGISTRY = '__corrupt__registry';
+const _corruptMem = new Set();   // لو كتابة السجل نفسها فشلت (مساحة) تفضل الحماية شغالة في الجلسة
 let _corruptBypass = 0;
 function corruptList() {
   try { const a = JSON.parse(localStorage.getItem(CORRUPT_REGISTRY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
 }
 function noteCorrupt(key, raw) {
   const text = String(raw == null ? '' : raw);
+  _corruptMem.add(key);
   try {
     const list = corruptList();
     if (list.some((x) => x.key === key && x.bytes === text.length)) return;
@@ -185,9 +187,14 @@ function noteCorrupt(key, raw) {
     localStorage.setItem(CORRUPT_REGISTRY, JSON.stringify(list));
   } catch (e) { console.error('سجل الجداول التالفة:', e); }
 }
-function getCorruptTables() { return corruptList(); }
-function isCorrupt(key) { return corruptList().some((x) => x.key === key); }
-function clearCorrupt(key) { try { localStorage.setItem(CORRUPT_REGISTRY, JSON.stringify(corruptList().filter((x) => x.key !== key))); } catch (e) { /* */ } }
+function getCorruptTables() {
+  const list = corruptList();
+  [..._corruptMem].forEach((k) => { if (!list.some((x) => x.key === k)) list.push({ key: k, quarantineKey: null, iso: null, bytes: null, memoryOnly: true }); });
+  return list;
+}
+function hasAnyCorrupt() { return _corruptMem.size > 0 || corruptList().length > 0; }
+function isCorrupt(key) { return _corruptMem.has(key) || corruptList().some((x) => x.key === key); }
+function clearCorrupt(key) { _corruptMem.delete(key); try { localStorage.setItem(CORRUPT_REGISTRY, JSON.stringify(corruptList().filter((x) => x.key !== key))); } catch (e) { /* */ } }
 /** تنفيذ كتابة مسموحة على جدول متقفل (استعادة نسخة/تصفير مؤكد من المستخدم) */
 function withCorruptBypass(fn) { _corruptBypass++; try { return fn(); } finally { _corruptBypass--; } }
 
@@ -210,8 +217,8 @@ function getAll(key) {
 }
 
 function saveAll(key, data) {
-  if (!_corruptBypass && isCorrupt(key)) {
-    console.error(`كتابة ممنوعة على جدول تالف: ${key}`);
+  if (!_corruptBypass && hasAnyCorrupt()) {
+    console.error(`كتابة ممنوعة: فيه جدول تالف (${key})`);
     return false;
   }
   try {
@@ -887,7 +894,7 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
 // ائتمان البوتاجاز لعميل كاش: طلبية بوتاجازات بس، برقم فاتورة لوحدها، المبلغ الآجل = قيمتها كلها،
 // والمدة بالأيام من تاريخ التسليم. بتتعلّم cookerCredit، وبتتقفل بـ"تم السداد" (creditSettled).
 // ------------------------------------------------------------
-function createCookerCreditOrder({ customerId, items, discountRate = null, creditDays = 30, date = new Date().toISOString() }) {
+function createCookerCreditOrder({ customerId, items, discountRate = null, creditDays = 30, date = new Date().toISOString(), confirmZeroPrice = false }) {
   const c = getAll(STORAGE_KEYS.CUSTOMERS).find((x) => x.id === customerId);
   if (!c) throw new Error('العميل مش موجود');
   if (customerPayType(c) !== 'cash') throw new Error('ائتمان البوتاجاز للعميل الكاش بس. العميل الائتمان بوتاجازه جوه حده الائتماني.');
@@ -900,7 +907,7 @@ function createCookerCreditOrder({ customerId, items, discountRate = null, credi
     if (!p || !hasCat(p.category, 'بوتاجازات')) throw new Error('الطلبية دي بوتاجازات بس');
     if (!(Number(it.qty) > 0) || !(Number(it.unitPrice) >= 0)) throw new Error('الكمية لازم أكبر من صفر والسعر مش سالب');
   });
-  const order = recordSale({ customerId, items, discountRate, date });
+  const order = recordSale({ customerId, items, discountRate, date, confirmZeroPrice });
   const updated = updateRecord(STORAGE_KEYS.SALES_ORDERS, order.id, { cookerCredit: true, creditDays: days, creditSettled: false });
   logAudit(order.id, 'ائتمان بوتاجاز', `طلبية ائتمان بوتاجاز لعميل كاش بقيمة ${order.total.toLocaleString('en-US')} — ${days} يوم من تاريخ التسليم`);
   return updated || order;
@@ -3838,23 +3845,42 @@ function previewSapSync(text, { vatRate = VAT_PCT, priceTolerancePct = 1, compar
   // إزالة التكرار بقاعدة إسلام: نفس المستند + نفس رقم البند + نفس التاريخ + نفس قيمة السطر = سطر واحد.
   // الحارس: رقم بند/مادة مختلفة = سطرين حقيقيين مش مكرر. ونفس البند بقيمتين مختلفتين = تعارض بيتعرض للمستخدم يختار.
   const resolveChoices = resolveConflicts || {};
+  const pickOf = (ck) => {
+    const raw = resolveChoices[ck];
+    if (raw === '' || raw === null || raw === undefined) return null;   // مفيش اختيار — مش صفر
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= 0 ? n : null;
+  };
+  const addConflict = (ck, doc, item, rows) => {
+    if (!conflicts.has(ck)) conflicts.set(ck, { doc, item, rows: [], resolved: null });
+    const c = conflicts.get(ck);
+    rows.forEach((r) => { if (!c.rows.includes(r)) c.rows.push(r); });
+    return c;
+  };
   rawByDoc.forEach((sd, k) => {
-    const seen = new Set(), firstByItem = new Map(), kept = [];
+    const seen = new Map(), firstByItem = new Map(), kept = [];
     sd.rows.forEach((r) => {
-      const dk = r.item ? `${r.item}|${sd.date}|${r.lineValue}` : `${r.material.toLowerCase()}|${r.qty}|${r.lineValue}|${sd.date}`;
-      if (seen.has(dk)) { out.duplicates++; return; }
-      seen.add(dk);
+      const mat = String(r.material || '').toLowerCase();
+      // رقم البند والمادة جزء من الهوية: مادة مختلفة بنفس رقم البند مش تكرار
+      const dk = r.item ? `${r.item}|${mat}|${sd.date}|${r.lineValue}` : `noitem|${mat}|${r.qty}|${r.lineValue}|${sd.date}`;
+      const ck = r.item ? `${k}|${r.item}|${mat}` : `noitem|${k}|${mat}`;
+      const prev = seen.get(dk);
+      if (prev) {
+        // نفس السطر بالحرف: الحالة بس مختلفة؟ تبقى مشكلة قرار مش تكرار — تتعرض للمستخدم
+        if (prev.state !== r.state) { addConflict(`${ck}|state`, sd.doc, r.item, [prev, r]); return; }
+        if (!r.item) { addConflict(`${ck}|noitem`, sd.doc, '', [prev, r]); return; }   // من غير رقم بند ما نحذفش
+        out.duplicates++;
+        return;
+      }
+      seen.set(dk, r);
       if (!r.item) { kept.push(r); return; }
-      const ck = `${k}|${r.item}`;
       const first = firstByItem.get(ck);
       if (!first) { firstByItem.set(ck, r); kept.push(r); return; }
       const same = Math.abs(first.lineValue - r.lineValue) <= 0.005 && Math.abs(first.qty - r.qty) <= 1e-9;
       if (same) { out.duplicates++; return; }
-      if (!conflicts.has(ck)) conflicts.set(ck, { doc: sd.doc, item: r.item, rows: [first], resolved: null });
-      const c = conflicts.get(ck);
-      c.rows.push(r);
-      const pick = Number(resolveChoices[ck]);
-      if (Number.isInteger(pick) && pick >= 0 && pick < c.rows.length) {
+      const c = addConflict(ck, sd.doc, r.item, [first, r]);
+      const pick = pickOf(ck);
+      if (pick !== null && pick < c.rows.length) {
         c.resolved = pick;
         const idx = kept.indexOf(first);
         if (idx >= 0) kept[idx] = c.rows[pick];
@@ -3862,7 +3888,7 @@ function previewSapSync(text, { vatRate = VAT_PCT, priceTolerancePct = 1, compar
     });
     docs.set(k, { doc: sd.doc, date: sd.date, custCode: sd.custCode, custName: sd.custName, lines: kept });
   });
-  out.conflicts = [...conflicts.values()].map((c) => ({ key: `${normDoc(c.doc)}|${c.item}`, doc: c.doc, item: c.item, resolved: c.resolved,
+  out.conflicts = [...conflicts.entries()].map(([ckey, c]) => ({ key: ckey, doc: c.doc, item: c.item, resolved: c.resolved,
     rows: c.rows.map((r) => ({ material: r.material, desc: r.desc, qty: r.qty, value: r.lineValue, state: r.state })) }));
   out.counts.sapDocs = docs.size;
   if (!docs.size) return out;
@@ -4917,17 +4943,24 @@ function getDealerSellThrough(customerId, { from = '', to = '' } = {}) {
 // ------------------------------------------------------------
 
 function exportAllData({ allowCorrupt = false } = {}) {
-  const corrupt = corruptList();
-  if (corrupt.length && !allowCorrupt) {
-    const names = corrupt.map((x) => labelOfKey(x.key)).join('، ');
-    throw new Error(`التصدير متوقف: الجدول التالي تالف (${names}). استعيد نسخة احتياطية أو صفّره الأول، عشان ما تاخدش نسخة فاضية على إنها سليمة.`);
-  }
   const dump = { _format: 2 };
   backupKeys().forEach((key) => {
     const raw = localStorage.getItem(key);
     if (raw === null) return;                 // مفيش بيانات: ما نكتبش صف فاضي مضلل
     dump[key] = getAll(key);                  // المصفوفات والكائنات (زي الإعدادات وسيل أوت الساب) زي ما هي
   });
+  // الفحص بعد القراءة: التلف اللي بيتكشف أثناء التصدير نفسه ما يخرجش في ملف شكله سليم
+  const corrupt = getCorruptTables();
+  if (corrupt.length) {
+    if (!allowCorrupt) {
+      const names = corrupt.map((x) => labelOfKey(x.key)).join('، ');
+      throw new Error(`التصدير متوقف: الجدول التالي تالف (${names}). استعيد نسخة احتياطية أو صفّره الأول، عشان ما تاخدش نسخة فاضية على إنها سليمة.`);
+    }
+    // نسخة الأمان: النص الخام للتالف بيتحفظ زي ما هو في حقل منفصل (مش [] مكانه)
+    const rawMap = {};
+    corrupt.forEach((x) => { const raw = localStorage.getItem(x.key); if (raw !== null) rawMap[x.key] = raw; });
+    dump.__corruptRaw = rawMap;
+  }
   dump.exportedAt = new Date().toISOString();
   return dump;
 }
@@ -5021,6 +5054,11 @@ function importBackup(jsonData) {
   if (!marked) throw new Error('الملف مش نسخة احتياطية من البرنامج — نزّل النسخة من صفحة «النسخة الاحتياطية»');
   const keys = backupKeys();
   const incoming = keys.filter((k) => Object.prototype.hasOwnProperty.call(src, k));
+  const corruptKeys = getCorruptTables().map((x) => x.key);
+  const missingCorrupt = corruptKeys.filter((k) => !incoming.includes(k));
+  if (missingCorrupt.length) {
+    throw new Error('النسخة دي مفيهاش: ' + missingCorrupt.map(labelOfKey).join('، ') + ' — الجدول التالف لازم يترجع من نسخة فيها بياناته، عشان الحفظ ما يفضلش مقفول.');
+  }
   if (!incoming.length) throw new Error('الملف مفيهوش أي بيانات معروفة');
   const missingCore = CORE_BACKUP_KEYS.filter((k) => !incoming.includes(k));
   if (missingCore.length) throw new Error('النسخة ناقصة: ' + missingCore.map(labelOfKey).join('، '));

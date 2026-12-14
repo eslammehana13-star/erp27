@@ -46,7 +46,8 @@ const SAP = [
     r.conflictDocBlocked = confDoc ? pv.diffs.filter((d) => d.doc === confDoc && d.canApply).length === 0 : null;
     r.conflictDiffShown = pv.diffs.some((d) => d.kind === 'sap_conflict');
     // نفس الملف مع اختيار المستخدم للسطر الأول
-    const pv2 = m.previewSapSync(sapText, { vatRate: 14, resolveConflicts: { [`${m.normDoc ? m.normDoc(confDoc) : confDoc}|40`]: 0 } });
+    const cKey = (pv.conflicts || [])[0] ? pv.conflicts[0].key : null;
+    const pv2 = m.previewSapSync(sapText, { vatRate: 14, resolveConflicts: cKey ? { [cKey]: 0 } : {} });
     r.afterChoice = { conflictsOpen: (pv2.conflicts || []).filter((c) => c.resolved === null).length };
 
     // ---- 2) جدول تالف ----

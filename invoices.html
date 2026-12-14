@@ -1705,7 +1705,15 @@ document.getElementById('ccCreate').addEventListener('click', () => {
   if (!items.length) { alert('أضف بوتاجاز واحد على الأقل'); return; }
   if (!confirmAtp(items, null)) return;
   try {
-    const o = createCookerCreditOrder({ customerId, items, discountRate: dv === '' ? null : Number(dv), creditDays: Number(document.getElementById('cc_days').value) });
+    let o;
+    try {
+      o = createCookerCreditOrder({ customerId, items, discountRate: dv === '' ? null : Number(dv), creditDays: Number(document.getElementById('cc_days').value) });
+    } catch (err) {
+      if (err && err.code === 'ZERO_PRICE_CONFIRM') {
+        if (!confirm('فيه بوتاجاز بسعر صفر في الطلبية. تحفظ كده؟')) return;
+        o = createCookerCreditOrder({ customerId, items, discountRate: dv === '' ? null : Number(dv), creditDays: Number(document.getElementById('cc_days').value), confirmZeroPrice: true });
+      } else throw err;
+    }
     document.getElementById('ccLines').innerHTML = ''; document.getElementById('cc_disc').value = '';
     alert(`اتعملت طلبية ائتمان بوتاجاز  فاتورة #${o.invoiceNo} بقيمة ${o.total.toLocaleString('en-US')}.\nالمدة بتبدأ من تاريخ التسليم: غيّر حالة الطلبية لـ Delivered وقت التسليم.`);
     refresh();
@@ -2062,11 +2070,14 @@ function applySyncIds(ids) {
   runSyncCompare();
 }
 
-const syncChoices = {};   // اختيار المستخدم لسطر التعارض: مفتاح (مستند|بند) ← رقم السطر
+const syncChoices = {};   // اختيار المستخدم لسطر التعارض: مفتاح (مستند|بند|مادة) ← رقم السطر
+let lastSyncText = '';
 function runSyncCompare() {
   const text = document.getElementById('sapSyncText').value;
   const box = document.getElementById('syncResult');
   if (!text.trim()) { alert('الصق تقرير الساب الأول'); return; }
+  // الاختيار مربوط بترتيب السطور: أي نص جديد يبدأ من غير اختيارات قديمة
+  if (text !== lastSyncText) { Object.keys(syncChoices).forEach((k) => delete syncChoices[k]); lastSyncText = text; }
   const r = previewSapSync(text, { vatRate: Number(document.getElementById('syncVat').value) || 0, priceTolerancePct: Number(document.getElementById('syncTol').value) || 0, comparePrice: document.getElementById('syncComparePrice').checked, compareStatus: document.getElementById('syncCompareStatus').checked, resolveConflicts: syncChoices });
   if (!r.counts.sapDocs) { syncReport = null; box.innerHTML = '<p class="muted"><i class="ic" data-ic="warn"></i> ملقيتش أوردرات في اللي الصقته. الصق التقرير بكل أعمدته من الساب (من أول Document Date).</p>'; return; }
   syncReport = r;
