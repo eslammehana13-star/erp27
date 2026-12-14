@@ -20,7 +20,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     ]));
     localStorage.setItem('erp_products', JSON.stringify([{ id: 'p1', sku: 'P1', name: 'صنف', basePrice: 100, category: 'عام' }]));
     localStorage.setItem('erp_settings', JSON.stringify({ tradeDealers: ['T01', 'T02'] }));
-    const m = await import('/erp-data-layer.js?v=r9');
+    const m = await import('/erp-data-layer.js?v=rz1');
     const K = m.STORAGE_KEYS;
     // تاجر عنده فاتورة 1000 وسندين 1000 → رصيد -1000 (سلفة)
     const o = m.recordSale({ customerId: 'c1', items: [{ productId: 'p1', qty: 1, unitPrice: 1000 }], date: '2026-06-01' });
@@ -52,7 +52,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // تحذير الاستيراد: حركة بتاريخ الرصيد الافتتاحي نفسه
   const imp = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=r9');
+    const m = await import('/erp-data-layer.js?v=rz1');
     const K = m.STORAGE_KEYS;
     localStorage.setItem(K.CUSTOMERS, JSON.stringify([
       { id: 'c3', name: 'تاجر ثالث', code: 'T03', payType: 'credit', openingBalance: 1000, openingBalanceDate: '2026-03-15', createdAt: '2025-01-01T00:00:00Z' },
@@ -68,7 +68,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // التحذير لازم يوصل للشاشة فعلاً (توست على صفحة الفواتير)
   await p.goto(BASE + '/invoices.html', { waitUntil: 'domcontentloaded' }); await sleep(1200);
   await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=r9');
+    const m = await import('/erp-data-layer.js?v=rz1');
     const K = m.STORAGE_KEYS;
     localStorage.setItem(K.CUSTOMERS, JSON.stringify([
       { id: 'c3', name: 'تاجر ثالث', code: 'T03', payType: 'credit', openingBalance: 1000, openingBalanceDate: '2026-03-15', createdAt: '2025-01-01T00:00:00Z' },

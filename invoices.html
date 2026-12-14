@@ -489,7 +489,7 @@
   previewSapSync, applySapSync, buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
   splitOrder, splitUnconfirmedItems, isItemSplittable, splitBlockedReason, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   localDay, customerPayType, getCustomerBalance, createCookerCreditOrder, settleCookerCredit, getCookerCreditOrders,
-  getReturnDefaultPrice, resetTabSyncBaseline, localToday, fmtNum } from './erp-data-layer.js?v=r9';
+  getReturnDefaultPrice, resetTabSyncBaseline, localToday, fmtNum } from './erp-data-layer.js?v=rz1';
 import { VAT_PCT, NET_DIV } from './erp-constants.js?v=r4';
 import { buildXlsx } from './xlsx-writer.js?v=r4';
 import { openReleaseEmail } from './release-email.js?v=r4';
@@ -1382,7 +1382,16 @@ document.getElementById('saleForm').addEventListener('submit', async (e) => {
 
   const repId = null;
   const typedDiscount = document.getElementById('s_discount').value;
-  const saved = recordSale({ customerId, items, repId, discountRate: typedDiscount === '' ? null : Number(typedDiscount) });
+  let saved;
+  try {
+    saved = recordSale({ customerId, items, repId, discountRate: typedDiscount === '' ? null : Number(typedDiscount) });
+  } catch (err) {
+    if (err && err.code === 'ZERO_PRICE_CONFIRM') {
+      const list = (err.lines || []).map((l) => `• ${(getAll(STORAGE_KEYS.PRODUCTS).find((p) => p.id === l.productId) || {}).name || l.productId} — كمية ${l.qty} بسعر ${l.unitPrice}`).join('\n');
+      if (!confirm(`فيه سطر سعره صفر:\n${list}\n\nتحفظ الفاتورة كده؟`)) return;
+      saved = recordSale({ customerId, items, repId, discountRate: typedDiscount === '' ? null : Number(typedDiscount), confirmZeroPrice: true });
+    } else throw err;
+  }
   if (deferMap) {
     const deferTotal = Object.values(deferMap).reduce((s, v) => s + v, 0), total = items.reduce((s, i) => s + i.qty, 0);
     try {
@@ -2009,6 +2018,27 @@ function renderSync() {
   }));
   document.getElementById('btnSyncApply').addEventListener('click', () => applySyncIds(selectedSyncIds()));
   syncSelectedCount();
+
+  // التعارض: السطور المختلفة بتتعرض والمستخدم يختار — مفيش اختيار تلقائي
+  const conf = (r.conflicts || []).filter((c) => c.resolved === null);
+  if (conf.length) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.style.cssText = 'border:2px solid #C8102E; margin-bottom:10px;';
+    card.innerHTML = `<h2 style="color:#C8102E;"><i class="ic" data-ic="warn"></i> سطور متعارضة في الساب (${conf.length}) — اختار السطر الصح</h2>
+      <p class="muted">نفس رقم البند جه بقيمتين مختلفتين. الأوردر المتعارض مش هيتطبق لحد ما تختار، وباقي التقرير شغال عادي.</p>` +
+      conf.map((c) => `<div style="margin:8px 0;"><b dir="ltr">${esc(c.doc)}</b> — بند <b dir="ltr">${esc(String(c.item))}</b>
+        <select data-conf="${esc(c.key)}" style="max-width:420px;">
+          <option value="">— اختار السطر —</option>
+          ${c.rows.map((row, i) => `<option value="${i}">${esc(row.material)} · كمية ${row.qty} · قيمة ${row.value}${row.state ? ' · ' + esc(row.state) : ''}</option>`).join('')}
+        </select></div>`).join('');
+    box.prepend(card);
+    card.querySelectorAll('select[data-conf]').forEach((sel) => sel.addEventListener('change', () => {
+      const k = sel.dataset.conf;
+      if (sel.value === '') delete syncChoices[k]; else syncChoices[k] = Number(sel.value);
+      runSyncCompare();
+    }));
+  }
 }
 
 function applySyncIds(ids) {
@@ -2017,7 +2047,11 @@ function applySyncIds(ids) {
   const delivering = chosen.some(d => d.kind === 'status' || d.kind === 'item_add' || d.kind === 'missing_order');
   if (!confirm(`هتطبّق ${chosen.length} تعديل. هننزّل نسخة احتياطية الأول تلقائياً.${delivering ? `\nالأصناف اللي هتتعلّم Delivered هتاخد تاريخ ${document.getElementById('syncDelDate').value}.` : ''}\nتكمل؟`)) return;
   downloadBackup();
-  const res = applySapSync(chosen, { deliveryDate: document.getElementById('syncDelDate').value, vatRate: Number(document.getElementById('syncVat').value) || 0 });
+  let res = applySapSync(chosen, { deliveryDate: document.getElementById('syncDelDate').value, vatRate: Number(document.getElementById('syncVat').value) || 0 });
+  if (res.needsZeroPriceConfirm) {
+    if (!confirm(`فيه سطور بسعر صفر:\n${res.needsZeroPriceConfirm.slice(0, 12).join('\n')}\n\nتحفظ كده؟ (مفيش أي تعديل اتحفظ لحد دلوقتي)`)) return;
+    res = applySapSync(chosen, { deliveryDate: document.getElementById('syncDelDate').value, vatRate: Number(document.getElementById('syncVat').value) || 0, confirmZeroPrice: true });
+  }
   let msg = `تم <i class="ic" data-ic="check"></i>\nتعديل ${res.applied} فرق على ${res.updatedOrders} فاتورة`;
   if (res.created) msg += `\nأوردرات اتضافت: ${res.created}`;
   if (res.linked) msg += `\nأرقام اتربطت: ${res.linked}`;
@@ -2028,11 +2062,12 @@ function applySyncIds(ids) {
   runSyncCompare();
 }
 
+const syncChoices = {};   // اختيار المستخدم لسطر التعارض: مفتاح (مستند|بند) ← رقم السطر
 function runSyncCompare() {
   const text = document.getElementById('sapSyncText').value;
   const box = document.getElementById('syncResult');
   if (!text.trim()) { alert('الصق تقرير الساب الأول'); return; }
-  const r = previewSapSync(text, { vatRate: Number(document.getElementById('syncVat').value) || 0, priceTolerancePct: Number(document.getElementById('syncTol').value) || 0, comparePrice: document.getElementById('syncComparePrice').checked, compareStatus: document.getElementById('syncCompareStatus').checked });
+  const r = previewSapSync(text, { vatRate: Number(document.getElementById('syncVat').value) || 0, priceTolerancePct: Number(document.getElementById('syncTol').value) || 0, comparePrice: document.getElementById('syncComparePrice').checked, compareStatus: document.getElementById('syncCompareStatus').checked, resolveConflicts: syncChoices });
   if (!r.counts.sapDocs) { syncReport = null; box.innerHTML = '<p class="muted"><i class="ic" data-ic="warn"></i> ملقيتش أوردرات في اللي الصقته. الصق التقرير بكل أعمدته من الساب (من أول Document Date).</p>'; return; }
   syncReport = r;
   renderSync();

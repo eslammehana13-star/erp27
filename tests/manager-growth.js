@@ -19,7 +19,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   });
   await p.reload({ waitUntil: 'domcontentloaded' }); await sleep(900);
   const seeded = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=r9');
+    const m = await import('/erp-data-layer.js?v=rz1');
     const mk = (day, price) => {
       const o = m.recordSale({ customerId: 'c1', items: [{ productId: 'p1', qty: 1, unitPrice: price }], date: day });
       m.updateOrderItemStatus(o.id, 0, 'delivered', day);

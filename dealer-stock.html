@@ -222,7 +222,7 @@
 </section>
 </div>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getSetting, setSetting, productCodeAndDesc, localToday, fmtNum } from './erp-data-layer.js?v=r9';
+import { esc, initStorage, getAll, STORAGE_KEYS, getSetting, setSetting, productCodeAndDesc, localToday, fmtNum } from './erp-data-layer.js?v=rz1';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 import { NET, getStockOverview, getDealerStockRows, saveCount, importCountText, getCountSessions, deleteCountSession, listProductCodes } from './dealer-stock-data.js?v=r4';
  
@@ -433,7 +433,7 @@ renderDealerSelect();
 refresh();
 </script>
 <script type="module">
-import { esc } from './erp-data-layer.js?v=r9';
+import { esc } from './erp-data-layer.js?v=rz1';
 import { NET_DIV } from './erp-constants.js?v=r4';
 import { getSlowModels, getSlowSettings, setSlowSettings } from './slow-models.js?v=r4';
 
@@ -480,7 +480,7 @@ function render() {
       <td data-label="الصنف"><span class="code">${esc(i.code)}</span><span class="desc">${esc(i.desc)}</span></td>
       <td data-label="الفاميلي">${esc(i.family)}</td>
       <td data-label="الكمية"><b>${fmt(i.qty)}</b></td>
-      <td data-label="القيمة">${i.noPrice ? '<span class="bad">من غير سعر</span>' : fmt(i.value)}</td>
+      <td data-label="القيمة">${i.noPrice ? '<span class="bad">من غير سعر</span>' : fmt(i.value)}${i.zeroPrice ? ' <span class="zp" style="display:inline-block;padding:1px 7px;border-radius:9px;background:#FFF3CD;color:#8A6D00;font-weight:700;font-size:11.5px;">سعر صفر</span>' : ''}</td>
       <td data-label="آخر بيع">${i.lastSale ? dmy(i.lastSale) : '<span class="muted">مفيش بيع مسجل</span>'}</td>
       <td data-label="من غير بيع">${agoDays(i.daysSinceSale)}</td>
       <td data-label="العدّ">${countCell(i)}</td>
@@ -494,7 +494,7 @@ function render() {
       <td data-label="الصنف"><span class="code">${esc(r.code)}</span><span class="desc">${esc(r.desc)}</span></td>
       <td data-label="الفاميلي">${esc(r.family)}</td>
       <td data-label="الكمية"><b>${fmt(r.qty)}</b></td>
-      <td data-label="القيمة">${r.noPrice ? '<span class="bad">من غير سعر</span>' : fmt(r.value)}</td>
+      <td data-label="القيمة">${r.noPrice ? '<span class="bad">من غير سعر</span>' : fmt(r.value)}${r.zeroPrice ? ' <span class="zp" style="display:inline-block;padding:1px 7px;border-radius:9px;background:#FFF3CD;color:#8A6D00;font-weight:700;font-size:11.5px;">سعر صفر</span>' : ''}</td>
       <td data-label="العدّ">${countCell(r)}</td>
     </tr>`).join('')}</tbody></table>`
     : '<p class="muted">مفيش صنف عند تاجر من غير بيع مسجل.</p>';

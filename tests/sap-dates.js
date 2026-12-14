@@ -67,7 +67,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ---------- 2b) نفس الحالات من مسار معاينة الساب ----------
   const soaDates = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=r9');
+    const m = await import('/erp-data-layer.js?v=rz1');
     const one = (txt) => {
       const parsed = m.parseSoaWorkbook({ sheets: [
         { name: 'Summary', rows: [['T01', 'تاجر أول', 0]] },

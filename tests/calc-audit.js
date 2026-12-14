@@ -28,7 +28,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }, old);
   await p.reload({ waitUntil: 'domcontentloaded' }); await sleep(800);
   const out = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=r9');
+    const m = await import('/erp-data-layer.js?v=rz1');
     const late = m.getChecksOverdue();
     const byId = new Map(late.map((x) => [x.id, x]));
     // من غير مدى تواريخ: الشهور بتيجي من الحركات + ملف التاريخ (monthsBetween بترجع فاضي هنا)
@@ -58,7 +58,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // عائلات المصفوفة: صنف اتشال من المنتجات بعد ما اتباع لازم عائلته تفضل في المصفوفة والإجمالي يطابق التحليل
   const fam = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=r9');
+    const m = await import('/erp-data-layer.js?v=rz1');
     localStorage.setItem('erp_customers', JSON.stringify([{ id: 'c9', name: 'تاجر تالت', code: 'T09', payType: 'credit', openingBalance: 0, createdAt: '2025-01-01T00:00:00Z' }]));
     localStorage.setItem('erp_products', JSON.stringify([{ id: 'p9', sku: 'M9', name: 'موديل ٩', basePrice: 100, category: 'قسم قديم' }]));
     const o = m.recordSale({ customerId: 'c9', items: [{ productId: 'p9', qty: 4, unitPrice: 250 }], date: '2026-05-04' });
@@ -74,7 +74,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // تاريخ تسليم مستحيل (31 فبراير) ما يتخزّنش، وتاريخ قديم مستحيل ما يتحسبش كتاريخ تسليم
   const dts2 = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=r9');
+    const m = await import('/erp-data-layer.js?v=rz1');
     const K = m.STORAGE_KEYS;
     localStorage.setItem('erp_customers', JSON.stringify([{ id: 'c8', name: 'تاجر رابع', code: 'T08', payType: 'credit', openingBalance: 0, createdAt: '2025-01-01T00:00:00Z' }]));
     localStorage.setItem('erp_products', JSON.stringify([{ id: 'p8', sku: 'M8', name: 'موديل ٨', basePrice: 100, category: 'عام' }]));
@@ -96,7 +96,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // كارت عدد التجار في «المحقق بس»: تفاصيله بنفس أساس الكروت (صافي) مش قبل الضريبة
   const basis = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=r9');
+    const m = await import('/erp-data-layer.js?v=rz1');
     localStorage.setItem('erp_customers', JSON.stringify([{ id: 'c1', name: 'تاجر أول', code: 'T01', payType: 'credit', openingBalance: 0, createdAt: '2025-01-01T00:00:00Z' }]));
     localStorage.setItem('erp_products', JSON.stringify([{ id: 'p1', sku: 'P1', name: 'صنف عرض', basePrice: 100, category: 'عام' }]));
     localStorage.setItem('erp_settings', JSON.stringify({ tradeDealers: ['T01'] }));

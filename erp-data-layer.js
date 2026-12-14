@@ -161,9 +161,40 @@ function generateId(prefix = 'id') {
  * بنرجّع نسخة سطحية (slice) عشان أي sort/push على النتيجة ما يوصلش للكاش. الكائنات جوه الجدول ما بتتعدّلش في مكانها في أي مكان في البرنامج (اتراجعت).
  */
 const _readCache = new Map();
-function getAll(key) {
+
+// ------------------------------------------------------------
+// الجداول التالفة: الفرق بين «جدول فاضي» و«جدول مش قادر أقراه».
+// النص الخام بيتحفظ مرة واحدة في مفتاح منفصل لكل جدول، والكتابة على الجدول بتتقفل
+// لحد ما المستخدم يستعيد نسخة أو يصفّره بنفسه. مفيش أي كتابة فوق النص القديم.
+// ------------------------------------------------------------
+const CORRUPT_REGISTRY = '__corrupt__registry';
+let _corruptBypass = 0;
+function corruptList() {
+  try { const a = JSON.parse(localStorage.getItem(CORRUPT_REGISTRY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function noteCorrupt(key, raw) {
+  const text = String(raw == null ? '' : raw);
   try {
-    const raw = localStorage.getItem(key);
+    const list = corruptList();
+    if (list.some((x) => x.key === key && x.bytes === text.length)) return;
+    const iso = new Date().toISOString();
+    const qKey = `${key}__corrupt__${iso}`;
+    let saved = false;
+    try { localStorage.setItem(qKey, text); saved = true; } catch (e) { console.error('تعذّر حفظ نسخة الجدول التالف:', e); }
+    list.push({ key, quarantineKey: saved ? qKey : null, iso, bytes: text.length });
+    localStorage.setItem(CORRUPT_REGISTRY, JSON.stringify(list));
+  } catch (e) { console.error('سجل الجداول التالفة:', e); }
+}
+function getCorruptTables() { return corruptList(); }
+function isCorrupt(key) { return corruptList().some((x) => x.key === key); }
+function clearCorrupt(key) { try { localStorage.setItem(CORRUPT_REGISTRY, JSON.stringify(corruptList().filter((x) => x.key !== key))); } catch (e) { /* */ } }
+/** تنفيذ كتابة مسموحة على جدول متقفل (استعادة نسخة/تصفير مؤكد من المستخدم) */
+function withCorruptBypass(fn) { _corruptBypass++; try { return fn(); } finally { _corruptBypass--; } }
+
+function getAll(key) {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(key);
     if (!raw) return [];
     if (raw.charCodeAt(0) !== 91) return JSON.parse(raw); // مش مصفوفة (الإعدادات والـ meta): بتتقرا طازة
     const c = _readCache.get(key);
@@ -173,11 +204,16 @@ function getAll(key) {
     return val.slice();
   } catch (e) {
     console.error(`فشل قراءة ${key}:`, e);
+    noteCorrupt(key, raw);
     return [];
   }
 }
 
 function saveAll(key, data) {
+  if (!_corruptBypass && isCorrupt(key)) {
+    console.error(`كتابة ممنوعة على جدول تالف: ${key}`);
+    return false;
+  }
   try {
     localStorage.setItem(key, JSON.stringify(data));
     localStorage.setItem(STORAGE_KEYS.META, JSON.stringify({ lastUpdated: new Date().toISOString() }));
@@ -187,6 +223,14 @@ function saveAll(key, data) {
     if (typeof alert === "function") alert(" تعذّر حفظ البيانات (المساحة ممتلئة؟) — اعمل نسخة احتياطية فوراً");
     return false;
   }
+}
+
+/**
+ * علامة «سعر صفر» — عرض بس، مفيش أي حساب جديد.
+ * بتفرّق بين منتج سعره صفر فعلاً ومنتج سعره مش متسجل، عشان الصفر ما يبقاش صامت.
+ */
+function zeroPriceTag(price) {
+  return Number(price) > 0 ? '' : '<span class="zp" style="display:inline-block;padding:1px 7px;border-radius:9px;background:#FFF3CD;color:#8A6D00;font-weight:700;font-size:11.5px;">سعر صفر</span>';
 }
 
 function esc(v) { return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
@@ -249,6 +293,22 @@ function initStorage() {
   migrateDeliveredOrders();
   migrateCashLegacy();
   migrateSapOrderDiscounts();
+  showCorruptBanner();
+}
+
+/** تنبيه ثابت أعلى أي صفحة باسم أي جدول تالف — مفيش قراءة صامتة لجدول فاضي */
+function showCorruptBanner() {
+  if (typeof document === 'undefined' || !document.body) return;
+  const list = corruptList();
+  if (!list.length) return;
+  if (document.getElementById('corruptTableBanner')) return;
+  const names = list.map((x) => labelOfKey(x.key)).join('، ');
+  const div = document.createElement('div');
+  div.id = 'corruptTableBanner';
+  div.setAttribute('role', 'alert');
+  div.style.cssText = 'position:sticky;top:0;z-index:9999;background:#C8102E;color:#fff;padding:10px 14px;border-radius:0 0 10px 10px;font-weight:700;font-size:13px;line-height:1.6;box-shadow:0 2px 8px rgba(0,0,0,.25)';
+  div.innerHTML = `<i class="ic" data-ic="warn"></i> جدول بيانات تالف: ${esc(names)} — القراءة بترجع فاضي والكتابة عليه مقفولة. النص الأصلي محفوظ. افتح صفحة «النسخة الاحتياطية» واستعيد نسخة، أو صفّر الجدول بنفسك.`;
+  document.body.prepend(div);
 }
 
 /**
@@ -525,6 +585,16 @@ function deliveredPartsOf(o) {
   return [...byDay.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([day, value]) => ({ value, day }));
 }
 
+/**
+ * قيمة المرتجع اللي بتتخصم من الرصيد: بنود المنتجات اللي اتسلّمت فعلًا في نفس الفاتورة بس.
+ * دالة واحدة يستخدمها الرصيد والتقادم، عشان مايبقاش فيه فلترين مختلفين لنفس الحساب.
+ */
+function deliveredReturnValue(r, deliveredIn) {
+  const dels = deliveredIn.get(r.orderId);
+  if (!dels || !dels.size) return 0;
+  return (r.items || []).filter((ri) => dels.has(ri.productId)).reduce((s, ri) => s + (Number(ri.qty) || 0) * (Number(ri.unitPrice) || 0), 0);
+}
+
 function computeBalances(ids, cutoff) {
   const want = ids ? new Set(ids) : null;
   const customers = getAll(STORAGE_KEYS.CUSTOMERS).filter((c) => !want || want.has(c.id));
@@ -558,9 +628,7 @@ function computeBalances(ids, cutoff) {
   orders.forEach((o) => deliveredIn.set(o.id, new Set(o.items.filter((it) => it.status === 'delivered').map((it) => it.productId))));
   validReturns().forEach((r) => {
     const c = cMap.get(r.customerId); if (!c || !afterOpen(c, r.date) || !inCut(r.date)) return;
-    const dels = deliveredIn.get(r.orderId);
-    if (!dels || !dels.size) return;
-    const value = r.items.filter((ri) => dels.has(ri.productId)).reduce((s, ri) => s + (Number(ri.qty) || 0) * (Number(ri.unitPrice) || 0), 0);
+    const value = deliveredReturnValue(r, deliveredIn);
     if (value) acc.get(c.id).returns += value;
   });
   getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).forEach((x) => { const c = cMap.get(x.customerId); if (!c || !afterOpen(c, x.date, x) || !inCut(x.date)) return; acc.get(c.id).adj += x.amount; });
@@ -647,7 +715,13 @@ function getCustomerAging(customerId) {
     const ck = ckBy.get(r.id), bd = (ck && ck.bouncedDate) || r.date;
     if (!creditOk && afterOpen(customer, bd)) debits.push({ date: bd, amount: r.amount, remaining: r.amount, label: 'ارتداد شيك' });
   });
-  validReturns().filter((r) => r.customerId === customerId && afterOpen(customer, r.date)).forEach((r) => credits.push({ date: r.date, amount: r.totalValue }));
+  // نفس شرط computeBalances بالظبط: المرتجع بيتخصم على البنود المسلّمة فعلًا في نفس الفاتورة بس
+  const deliveredIn = new Map();
+  orders.forEach((o) => deliveredIn.set(o.id, new Set(o.items.filter((it) => it.status === 'delivered').map((it) => it.productId))));
+  validReturns().filter((r) => r.customerId === customerId && afterOpen(customer, r.date)).forEach((r) => {
+    const value = deliveredReturnValue(r, deliveredIn);
+    if (value) credits.push({ date: r.date, amount: value });
+  });
 
   debits.sort((a, b) => new Date(a.date) - new Date(b.date));
   credits.sort((a, b) => new Date(a.date) - new Date(b.date));
@@ -1162,7 +1236,14 @@ function addProduct({ name, sku, unit = 'قطعة', reorderLevel = 0, openingSto
  * إنت اللي بتتحكم فيه لما تحطه ولما تشيله.
  */
 function setProductOffer(productId, offerPrice) {
-  return updateRecord(STORAGE_KEYS.PRODUCTS, productId, { offerPrice });
+  // null/فاضي = إلغاء العرض. أي رقم لازم يكون أكبر من صفر — الصفر مش سعر.
+  // ملاحظة: في JavaScript ‏null <= 0 بتطلع true، فالفحص بيميز null عن الرقم قبل المقارنة.
+  if (offerPrice === null || offerPrice === undefined || String(offerPrice).trim() === '') {
+    return updateRecord(STORAGE_KEYS.PRODUCTS, productId, { offerPrice: null });
+  }
+  const n = Number(offerPrice);
+  if (!Number.isFinite(n) || n <= 0) throw new Error('سعر العرض لازم يكون رقم أكبر من صفر. لو عايز تلغي العرض سيب الخانة فاضية.');
+  return updateRecord(STORAGE_KEYS.PRODUCTS, productId, { offerPrice: n });
 }
 
 /** بيمسح أي عرض يدوي قديم من كل المنتجات (العروض بقت مجدولة من صفحة العروض). بيرجّع عدد المنتجات اللي اتمسح عرضها */
@@ -1182,7 +1263,7 @@ function clearProductOffer(productId) {
 function getEffectivePrice(productId) {
   const product = getAll(STORAGE_KEYS.PRODUCTS).find((p) => p.id === productId);
   if (!product) return 0;
-  if (product.offerPrice !== null && product.offerPrice !== undefined) return product.offerPrice; // عرض يدوي بيغلب
+  if (product.offerPrice !== null && product.offerPrice !== undefined && Number(product.offerPrice) > 0) return product.offerPrice; // عرض يدوي بيغلب (الصفر مش عرض)
   const pr = activePromoFor(product); // وإلا عرض مجدول شغال النهارده
   return pr ? pr.promo : product.basePrice;
 }
@@ -1447,7 +1528,15 @@ function resolveDiscountRate(customerId, requested) {
  * (subtotal / discountRate / discountAmount / total) عشان تقدر ترجع تتأكد.
  * ملاحظة: سعر العرض (لو موجود على المنتج) بيتطبق دايماً، والخصم فوقه.
  */
-function recordSale({ customerId, items, repId = null, discountRate: requestedRate = null, date = new Date().toISOString() }) {
+function recordSale({ customerId, items, repId = null, discountRate: requestedRate = null, date = new Date().toISOString(), confirmZeroPrice = false }) {
+  // سطر بسعر صفر مش بيتحفظ من غير تأكيد صريح (الواجهة بتسأل وتعيد النداء بـconfirmZeroPrice)
+  const zeroLines = (items || []).filter((i) => !(Number(i.unitPrice) > 0));
+  if (zeroLines.length && !confirmZeroPrice) {
+    const err = new Error('فيه سطر بسعر صفر — محتاج تأكيد قبل الحفظ');
+    err.code = 'ZERO_PRICE_CONFIRM';
+    err.lines = zeroLines.map((i) => ({ productId: i.productId, qty: i.qty, unitPrice: Number(i.unitPrice) || 0 }));
+    throw err;
+  }
   const subtotal = items.reduce((sum, i) => sum + i.qty * i.unitPrice, 0);
   const discountRate = resolveDiscountRate(customerId, requestedRate);
   const discountAmount = subtotal * (discountRate / 100);
@@ -2237,7 +2326,7 @@ function updateCheckDelivery(checkId, { status, deliveryDate }) {
 /** صفوف سجل التدقيق الخاصة بشيك معيّن (الأحدث أولاً) — عشان أثر أي تغيير في الفلوس يفضل موجود */
 function getCheckAuditLog(checkId) {
   return getAll(STORAGE_KEYS.AUDIT_LOG)
-    .filter((a) => a.orderId === `check:${checkId}`)
+    .filter((a) => a.orderId === `check:${checkId}` || a.orderId === String(checkId)) // السجلات القديمة اتكتبت بالـid الخام
     .sort((a, b) => new Date(b.date) - new Date(a.date));
 }
 
@@ -2421,7 +2510,7 @@ function closeCheck(checkId, { reason, keepReceipt = null, date = null, note = '
   const upd = updateRecord(STORAGE_KEYS.CHECKS, checkId, patch);
   const after = Math.round(getCustomerBalance(ck.customerId) * 100) / 100;
   addRecord(STORAGE_KEYS.AUDIT_LOG, {
-    orderId: checkId, action: 'إغلاق شيك', date: when,
+    orderId: `check:${checkId}`, action: 'إغلاق شيك', date: when,
     details: `شيك ${ck.checkNumber || '-'} بمبلغ ${ck.amount} — ${r.label}`
       + (patch.closedNote ? ` — ${patch.closedNote}` : '')
       + (keep ? ' — سند القبض فضل (الفلوس وصلت)' : ' — سند القبض اتلغى والمديونية رجعت')
@@ -2488,7 +2577,7 @@ function reopenCheck(checkId, { note = '' } = {}) {
     receiptVoided: false, receiptKept: false, reopenLog: log, linkedExistingReceipt: false, linkedReceiptPrev: null, linkedReceiptIds: null,
     ...(clearReceiptId || unlinkExisting ? { receiptId: null } : {}) });
   addRecord(STORAGE_KEYS.AUDIT_LOG, {
-    orderId: checkId, action: 'تراجع عن إغلاق شيك', date: when,
+    orderId: `check:${checkId}`, action: 'تراجع عن إغلاق شيك', date: when,
     details: `شيك ${ck.checkNumber || '-'} رجع مفتوح (كان: ${checkStatusLabel(ck.status)}، رجع ${checkStatusLabel(backTo)})` + (note ? ` — ${note}` : '') + receiptNote });
   return upd;
 }
@@ -3679,7 +3768,7 @@ function sapDocState(lines) { const st = new Set(lines.map((l) => l.state)); ret
 /** حالة صنف عندك: حالته لو كلها واحدة، وإلا mixed */
 function localItemState(l) { return l.statuses && l.statuses.size === 1 ? [...l.statuses][0] : 'mixed'; }
 
-function previewSapSync(text, { vatRate = VAT_PCT, priceTolerancePct = 1, comparePrice = false, compareStatus = false } = {}) {
+function previewSapSync(text, { vatRate = VAT_PCT, priceTolerancePct = 1, comparePrice = false, compareStatus = false, resolveConflicts = {} } = {}) {
   const vatDiv = 1 + (Number(vatRate) || 0) / 100;
   const tol = Math.max(Number(priceTolerancePct) || 0, 0);
   const customers = getAll(STORAGE_KEYS.CUSTOMERS);
@@ -3689,6 +3778,10 @@ function previewSapSync(text, { vatRate = VAT_PCT, priceTolerancePct = 1, compar
   const out = { diffs: [], invoices: [], rawRows: 0, comparePrice: !!comparePrice, compareStatus: !!compareStatus, range: { from: null, to: null }, badRows: 0, counts: { sapDocs: 0, matchedClean: 0, withDiffs: 0 } };
   let seq = 0;
   const skippedDocs = new Map(), notRelDocs = new Set();
+  // تكرار/تعارض السطور: التجميع بيحصل على سطور مفلترة بقاعدة إسلام (مستند + بند + تاريخ + قيمة)
+  const rawByDoc = new Map(), conflicts = new Map();
+  out.duplicates = 0;
+  out.itemColumnFallback = false;
   const push = (d) => { const x = { id: `d${++seq}`, canApply: true, note: '', localText: '—', sapText: '—', ...d }; out.diffs.push(x); return x; };
 
   // 1) قراءة تقرير الساب وتجميعه في أوردرات
@@ -3703,13 +3796,14 @@ function previewSapSync(text, { vatRate = VAT_PCT, priceTolerancePct = 1, compar
   const CI = (col('sales document') >= 0 && col('material') >= 0) ? {
     date: col('document date'), doc: col('sales document'), cust: col('sold-to party'), name: col('sold-to party name'),
     mat: col('material'), desc: col('material description'), qty: col('order quantity'),
-    price: col('net price'), value: col('net value'), status: col('overall delivery'), rej: col('reason for rejection') } : null;
+    price: col('net price'), value: col('net value'), item: col('sales document item'), status: col('overall delivery'), rej: col('reason for rejection') } : null;
+  out.itemColumnFallback = !(CI && CI.item >= 0);
   const body = CI ? rowsIn.slice(1) : rowsIn;
   // لو التواريخ بصيغة 12/31/2026 نعرف الترتيب من الأرقام اللي أكبر من 12
   const dateHint = sapSheetMonthFirst(body.map((r) => (CI ? r[CI.date] : r[0])));
   const docs = new Map();
   body.forEach((r) => {
-    let dateStr, doc, custCode, custName, material, desc, qty, net, status, rej;
+    let dateStr, doc, custCode, custName, material, desc, qty, net, status, rej, itemNo = '', lineValue = 0;
     if (CI) {
       const g = (i) => (i >= 0 ? r[i] : '');
       dateStr = g(CI.date); doc = g(CI.doc); custCode = g(CI.cust); custName = g(CI.name);
@@ -3718,6 +3812,8 @@ function previewSapSync(text, { vatRate = VAT_PCT, priceTolerancePct = 1, compar
       const lineVal = CI.value >= 0 ? toNum(g(CI.value)) : 0;
       const q = toNum(qty);
       net = CI.price >= 0 ? unit : (q ? lineVal / q : lineVal);
+      itemNo = CI.item >= 0 ? String(g(CI.item) || '').trim() : '';
+      lineValue = lineVal;
       out.rawRows++;
     } else {
       const raw = r.length >= 14;
@@ -3725,6 +3821,7 @@ function previewSapSync(text, { vatRate = VAT_PCT, priceTolerancePct = 1, compar
       [dateStr, doc, custCode, custName, material, desc, qty, net, status, rej] = raw
         ? [r[0], r[2], r[4], r[5], r[7], r[8], r[9], r[10], r[13], r[14]]
         : [r[0], r[1], r[2], '', r[3], r[4], r[5], r[6], r[7], ''];
+      lineValue = toNum(qty) * toNum(net);
     }
     const d = normSapDate(dateStr, CI ? dateHint : true);
     const docN = String(doc || '').trim();
@@ -3733,11 +3830,40 @@ function previewSapSync(text, { vatRate = VAT_PCT, priceTolerancePct = 1, compar
     if (st === 'not relevant' || String(rej || '').trim()) { notRelDocs.add(normDoc(docN)); return; }
     const state = st === 'completed' ? 'delivered' : st === 'partially delivered' ? 'partial' : 'pending';
     const k = normDoc(docN);
-    if (!docs.has(k)) docs.set(k, { doc: docN, date: d, custCode: String(custCode || '').trim(), custName: String(custName || '').trim(), lines: [] });
-    docs.get(k).lines.push({ material: String(material).trim(), desc: String(desc || '').trim(), qty: toNum(qty), net: toNum(net), state });
+    if (!rawByDoc.has(k)) rawByDoc.set(k, { doc: docN, date: d, custCode: String(custCode || '').trim(), custName: String(custName || '').trim(), rows: [] });
+    rawByDoc.get(k).rows.push({ item: itemNo, material: String(material).trim(), desc: String(desc || '').trim(), qty: toNum(qty), net: toNum(net), lineValue, state });
     if (!out.range.from || d < out.range.from) out.range.from = d;
     if (!out.range.to || d > out.range.to) out.range.to = d;
   });
+  // إزالة التكرار بقاعدة إسلام: نفس المستند + نفس رقم البند + نفس التاريخ + نفس قيمة السطر = سطر واحد.
+  // الحارس: رقم بند/مادة مختلفة = سطرين حقيقيين مش مكرر. ونفس البند بقيمتين مختلفتين = تعارض بيتعرض للمستخدم يختار.
+  const resolveChoices = resolveConflicts || {};
+  rawByDoc.forEach((sd, k) => {
+    const seen = new Set(), firstByItem = new Map(), kept = [];
+    sd.rows.forEach((r) => {
+      const dk = r.item ? `${r.item}|${sd.date}|${r.lineValue}` : `${r.material.toLowerCase()}|${r.qty}|${r.lineValue}|${sd.date}`;
+      if (seen.has(dk)) { out.duplicates++; return; }
+      seen.add(dk);
+      if (!r.item) { kept.push(r); return; }
+      const ck = `${k}|${r.item}`;
+      const first = firstByItem.get(ck);
+      if (!first) { firstByItem.set(ck, r); kept.push(r); return; }
+      const same = Math.abs(first.lineValue - r.lineValue) <= 0.005 && Math.abs(first.qty - r.qty) <= 1e-9;
+      if (same) { out.duplicates++; return; }
+      if (!conflicts.has(ck)) conflicts.set(ck, { doc: sd.doc, item: r.item, rows: [first], resolved: null });
+      const c = conflicts.get(ck);
+      c.rows.push(r);
+      const pick = Number(resolveChoices[ck]);
+      if (Number.isInteger(pick) && pick >= 0 && pick < c.rows.length) {
+        c.resolved = pick;
+        const idx = kept.indexOf(first);
+        if (idx >= 0) kept[idx] = c.rows[pick];
+      }
+    });
+    docs.set(k, { doc: sd.doc, date: sd.date, custCode: sd.custCode, custName: sd.custName, lines: kept });
+  });
+  out.conflicts = [...conflicts.values()].map((c) => ({ key: `${normDoc(c.doc)}|${c.item}`, doc: c.doc, item: c.item, resolved: c.resolved,
+    rows: c.rows.map((r) => ({ material: r.material, desc: r.desc, qty: r.qty, value: r.lineValue, state: r.state })) }));
   out.counts.sapDocs = docs.size;
   if (!docs.size) return out;
 
@@ -3879,6 +4005,18 @@ function previewSapSync(text, { vatRate = VAT_PCT, priceTolerancePct = 1, compar
       localStatus: o.status || 'unconfirmed', localDelivered: o.items.filter((it) => it.status === 'delivered').length, localTotalItems: o.items.length, sapStatus: null, diffIds: [ld.id],
       items: [...aggLocal(o).map.values()].map((a) => ({ key: a.key, sku: (a.product && a.product.sku) || '', desc: a.product ? a.product.name : '(منتج محذوف)', localQty: a.qty, sapQty: null, localNet: a.net, sapNet: null, localState: localItemState(a), sapState: null, diffIds: [] })) });
   });
+
+  // 4) التعارض: الأوردر المتعارض ما يتطبقش، والسطور المختلفة بتتعرض للمستخدم يختار بنفسه (مفيش اختيار تلقائي)
+  const openConflicts = (out.conflicts || []).filter((c) => c.resolved === null);
+  if (openConflicts.length) {
+    const docsWithConflict = new Set(openConflicts.map((c) => normDoc(c.doc)));
+    out.diffs.forEach((d) => { if (docsWithConflict.has(normDoc(d.doc))) d.canApply = false; });
+    openConflicts.forEach((c) => {
+      const id = `c${++seq}`;
+      out.diffs.push({ id, kind: 'sap_conflict', doc: c.doc, item: c.item, canApply: false, label: 'سطر متعارض في الساب',
+        localText: '—', sapText: '—', note: `البند ${c.item} جه بقيمتين مختلفتين — اختر السطر الصح`, rows: c.rows });
+    });
+  }
   return out;
 }
 
@@ -3916,8 +4054,18 @@ function migrateSapOrderDiscounts() {
 }
 
 /** بيطبّق الفروقات المختارة بس (من ناتج previewSapSync). deliveryDate: تاريخ التسليم للأصناف اللي هتتعلّم Delivered (التقرير مفيهوش Goods Issue) */
-function applySapSync(diffs, { deliveryDate = null, vatRate = VAT_PCT } = {}) {
+function applySapSync(diffs, { deliveryDate = null, vatRate = VAT_PCT, confirmZeroPrice = false } = {}) {
   const vatDiv = 1 + (Number(vatRate) || 0) / 100;
+  // سطور بسعر صفر: التأكيد بيتطلب مرة واحدة قبل أول كتابة، والإلغاء ما بيغيّرش أي بيانات
+  const zeroLines = [];
+  (diffs || []).filter((d) => d.canApply).forEach((d) => {
+    if (d.kind === 'missing_order') (d.lines || []).forEach((l) => { if (!(Number(l.net) > 0)) zeroLines.push(`${d.doc}: ${l.material}`); });
+    else if (d.kind === 'item_add') { if (!(Number(d.net) > 0)) zeroLines.push(`${d.doc}: ${d.sku || d.key || ''}`); }
+    else if (d.kind === 'price') { if (!(Number(d.newNet) > 0)) zeroLines.push(`${d.doc}: ${d.sku || d.key || ''}`); }
+  });
+  if (zeroLines.length && !confirmZeroPrice) {
+    return { created: 0, linked: 0, updatedOrders: 0, applied: 0, skipped: [], autoCreatedProducts: [], needsZeroPriceConfirm: zeroLines };
+  }
   const dDate = /^\d{4}-\d{2}-\d{2}$/.test(deliveryDate || '') ? deliveryDate : localToday();
   const res = { created: 0, linked: 0, updatedOrders: 0, applied: 0, skipped: [], autoCreatedProducts: [] };
   const byOrder = new Map();
@@ -4738,7 +4886,8 @@ function getSelloutDetail(customerId, { from = '', to = '', vatRate = VAT_PCT } 
     const r = it.productId ? st.get(it.productId) : null;
     const span = from && to ? Math.max(1, Math.round((new Date(to) - new Date(from)) / dayMs) + 1) : (it.first && it.last ? Math.max(1, Math.round((new Date(it.last) - new Date(it.first)) / dayMs) + 1) : 0);
     const sellIn = r ? r.sellIn : 0;
-    return { ...it, promoters: [...it.promoters], value: Math.round(it.value), perWeek: span ? Math.round((it.qty / span) * 7 * 10) / 10 : 0, sellIn, sellThrough: sellIn > 0 ? Math.round((it.qty / sellIn) * 100) : null, count: r ? r.count : null, countDate: r ? r.countDate : null, est: r ? r.est : null };
+    const unitPrice = it.productId ? Number((getAll(STORAGE_KEYS.PRODUCTS).find((x) => x.id === it.productId) || {}).basePrice) || 0 : 0;
+    return { ...it, promoters: [...it.promoters], price: unitPrice, zeroPrice: !(unitPrice > 0), value: Math.round(it.value), perWeek: span ? Math.round((it.qty / span) * 7 * 10) / 10 : 0, sellIn, sellThrough: sellIn > 0 ? Math.round((it.qty / sellIn) * 100) : null, count: r ? r.count : null, countDate: r ? r.countDate : null, est: r ? r.est : null };
   }).sort((a, b) => b.qty - a.qty || b.sellIn - a.sellIn);
   const live = ops.filter((o) => !o.voided);
   return {
@@ -4767,7 +4916,12 @@ function getDealerSellThrough(customerId, { from = '', to = '' } = {}) {
 // النسخ الاحتياطي والاستيراد (Backup / Restore) - إجباري
 // ------------------------------------------------------------
 
-function exportAllData() {
+function exportAllData({ allowCorrupt = false } = {}) {
+  const corrupt = corruptList();
+  if (corrupt.length && !allowCorrupt) {
+    const names = corrupt.map((x) => labelOfKey(x.key)).join('، ');
+    throw new Error(`التصدير متوقف: الجدول التالي تالف (${names}). استعيد نسخة احتياطية أو صفّره الأول، عشان ما تاخدش نسخة فاضية على إنها سليمة.`);
+  }
   const dump = { _format: 2 };
   backupKeys().forEach((key) => {
     const raw = localStorage.getItem(key);
@@ -4778,8 +4932,8 @@ function exportAllData() {
   return dump;
 }
 
-function downloadBackup() {
-  const data = exportAllData();
+function downloadBackup(allowCorrupt = false) {
+  const data = exportAllData({ allowCorrupt });
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -4895,7 +5049,8 @@ function importBackup(jsonData) {
   }
 
   // 2) نسخة أمان إجبارية قبل أي كتابة — لو مش نزلت، الاستعادة بتتلغي
-  try { downloadBackup(); } catch (e) { throw new Error('تعذّر تنزيل نسخة الأمان — الاستعادة اتلغت والبيانات زي ما هي'); }
+  // نسخة الأمان دي لازم تتنزل حتى لو فيه جدول تالف — هي طريق الخروج من الحالة دي
+  try { downloadBackup(true); } catch (e) { throw new Error('تعذّر تنزيل نسخة الأمان — الاستعادة اتلغت والبيانات زي ما هي'); }
 
   // 3) كتابة متحقَّق منها: نحفظ القديم، ونكتب، ولو أي كتابة فشلت نرجّع ونتأكد إن الرجوع نجح
   const before = new Map();
@@ -4921,6 +5076,7 @@ function importBackup(jsonData) {
     if (!rolledBack) throw new Error('الاستعادة فشلت، والرجوع ما كملش — البيانات ممكن تكون ناقصة. استخدم نسخة الأمان اللي اتنزلت على جهازك');
     throw new Error('الاستعادة فشلت (المساحة مش كافية؟) — البيانات رجعت زي ما كانت');
   }
+  incoming.forEach((k) => clearCorrupt(k));
   try { migrateDeliveredOrders(); migrateCashLegacy(); } catch (e) { console.error('migrate after restore', e); }
   return true;
 }
@@ -5562,7 +5718,7 @@ export {
   addBalanceEntry, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, storageUsage,
   initStorage, localDay, localToday, fmtNum, isRealDay, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
   // عام
-  getAll, addRecord, updateRecord, deleteRecord,
+  getAll, addRecord, updateRecord, deleteRecord, zeroPriceTag, getCorruptTables, isCorrupt, clearCorrupt, withCorruptBypass,
   // عملاء
   addCustomer, getCustomerBalance, getAllCustomerBalances, getCustomerStatement,
   getOverCreditLimitCustomers, getCustomerAging, getAgingReport, customerPayType, updateCustomer, getChecksOverdue, getCustomerStatementDetailed, createCookerCreditOrder, settleCookerCredit, getCookerCreditOrders, parseSoaWorkbook, previewSoaSync, applySoaSync,
@@ -5571,7 +5727,7 @@ export {
   importCustomers, importProducts,
   // منتجات ومخزون
   addProduct, isProductUsed,
-  clearAllManualOffers, getEffectivePrice,
+  clearAllManualOffers, getEffectivePrice, setProductOffer,
   importStockStatus, getDealerStock,
   // عمليات مركّبة
   recordSale, recordReceipt,

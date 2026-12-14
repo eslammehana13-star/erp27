@@ -14,7 +14,7 @@ const seedContracts = async (p, contractsJson) => p.evaluate(async (cj) => {
   ]));
   localStorage.setItem('erp_products', JSON.stringify([{ id: 'p1', sku: 'BGS-100', name: 'بوتاجاز', basePrice: 100, category: 'بوتاجازات' }]));
   localStorage.setItem('erp_settings', JSON.stringify({ tradeDealers: ['T04', 'T03'] }));
-  const m = await import('/erp-data-layer.js?v=r9');
+  const m = await import('/erp-data-layer.js?v=rz1');
   const mk = (date, qty) => { const o = m.recordSale({ customerId: 'c4', items: [{ productId: 'p1', qty, unitPrice: 100 }], date }); m.updateOrderItemStatus(o.id, 0, 'delivered', date); };
   mk('2026-03-05', 10); // برّه مدة العقد
   mk('2026-03-18', 3);  // جوّه المدة
@@ -49,7 +49,7 @@ const seedContracts = async (p, contractsJson) => p.evaluate(async (cj) => {
 
   // ---------- 2) تطبيع التواريخ الخام + تكرار الاستيراد ----------
   const mig = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=r9');
+    const m = await import('/erp-data-layer.js?v=rz1');
     localStorage.clear();
     localStorage.setItem('erp_customers', JSON.stringify([{ id: 'c1', name: 'تاجر', code: 'T01', payType: 'credit', openingBalance: 0, createdAt: '2025-01-01T00:00:00Z' }]));
     localStorage.setItem('erp_settings', JSON.stringify({ tradeDealers: ['T01'] }));
@@ -80,7 +80,7 @@ const seedContracts = async (p, contractsJson) => p.evaluate(async (cj) => {
   });
   await p.goto(BASE + '/statement.html', { waitUntil: 'domcontentloaded' }); await sleep(1200);
   const fresh = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=r9');
+    const m = await import('/erp-data-layer.js?v=rz1');
     return { balance: m.getCustomerBalance('c1'), date: m.getAll(m.STORAGE_KEYS.LEDGER_ADJUSTMENTS)[0].date, report: m.getSetting('storedDatesNormalisedReport') };
   });
   ok(fresh.date === '2026-03-15' && fresh.balance === 500, 'على تحميل جديد: الحركة القديمة اتطبّعت وبقت داخلة في الرصيد (500)', fresh);
@@ -88,7 +88,7 @@ const seedContracts = async (p, contractsJson) => p.evaluate(async (cj) => {
 
   // ---------- 3) الشيك: الحالة اللي كان عليها قبل الإغلاق من سجل التدقيق ----------
   const ck = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=r9');
+    const m = await import('/erp-data-layer.js?v=rz1');
     localStorage.clear();
     localStorage.setItem('erp_customers', JSON.stringify([{ id: 'c1', name: 'تاجر', code: 'T01', payType: 'credit', openingBalance: 0, createdAt: '2025-01-01T00:00:00Z' }]));
     localStorage.setItem('erp_checks', JSON.stringify([{

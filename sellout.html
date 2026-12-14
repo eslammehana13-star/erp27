@@ -244,7 +244,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 </section>
 </div>
 <script type="module">
-import { esc, initStorage, importSellout, pullSellout, getSetting, setSetting, getSelloutAnalysis, getSelloutDetail, localToday } from './erp-data-layer.js?v=r9';
+import { esc, initStorage, importSellout, pullSellout, getSetting, setSetting, getSelloutAnalysis, getSelloutDetail, localToday } from './erp-data-layer.js?v=rz1';
 import { VAT_PCT } from './erp-constants.js?v=r4';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 initStorage();
@@ -285,7 +285,7 @@ function renderDetail() {
   const sellIn = d.items.reduce((s, r) => s + r.sellIn, 0);
   $('dKpis').innerHTML = kpi('قطع سيل أوت', n(T.qty)) + kpi('قيمة تقديرية', n(T.value)) + kpi('عدد العمليات', T.ops) + kpi('أصناف اتباعت', T.items) + kpi('أيام فيها بيع', T.days) + kpi('سيل إن (مسلَّم)', n(sellIn)) + kpi('نسبة البيع للتوريد', sellIn ? Math.round(T.qty / sellIn * 100) + '%' : '-') + (T.voidedOps ? kpi('عمليات ملغاة', `${T.voidedOps} (${T.voidedQty} قطعة)`) : '');
   $('dItems').innerHTML = tb(['الكود', 'الصنف', 'الفاميلي', 'عمليات', 'سيل أوت', 'قيمة تقديرية', 'أول بيع', 'آخر بيع', 'متوسط/أسبوع', 'سيل إن', 'بيع/توريد', 'آخر عدّ', 'تاريخ العدّ', 'مخزون تقديري'],
-    d.items.map((r) => `<tr class="clk ${skuFilter && skuFilter === String(r.sku).toLowerCase() ? 'sel' : ''}" data-sku="${esc(String(r.sku).toLowerCase())}"><td dir="ltr">${esc(r.sku)}</td><td style="white-space:normal;min-width:180px;">${esc(String(r.name).split(' — ').pop())}</td><td>${esc(r.family)}</td><td>${r.ops}</td><td><b>${n(r.qty)}</b></td><td>${n(r.value)}</td><td>${esc(r.first || '-')}</td><td>${esc(r.last || '-')}</td><td>${r.perWeek || '-'}</td><td>${n(r.sellIn)}</td><td class="${r.sellThrough !== null && r.sellThrough < 50 ? 'bad' : ''}">${r.sellThrough === null ? '-' : r.sellThrough + '%'}</td><td>${r.count === null ? '-' : n(r.count)}</td><td>${esc(r.countDate || '-')}</td><td class="${r.est !== null && r.est <= 0 && r.qty > 0 ? 'bad' : ''}">${r.est === null ? '-' : n(r.est)}${r.est !== null && r.est <= 0 && r.qty > 0 ? ' ' : ''}</td></tr>`));
+    d.items.map((r) => `<tr class="clk ${skuFilter && skuFilter === String(r.sku).toLowerCase() ? 'sel' : ''}" data-sku="${esc(String(r.sku).toLowerCase())}"><td dir="ltr">${esc(r.sku)}</td>${r.zeroPrice ? ' <span class="zp" style="display:inline-block;padding:1px 7px;border-radius:9px;background:#FFF3CD;color:#8A6D00;font-weight:700;font-size:11.5px;">سعر صفر</span>' : ''}<td style="white-space:normal;min-width:180px;">${esc(String(r.name).split(' — ').pop())}</td><td>${esc(r.family)}</td><td>${r.ops}</td><td><b>${n(r.qty)}</b></td><td>${n(r.value)}</td><td>${esc(r.first || '-')}</td><td>${esc(r.last || '-')}</td><td>${r.perWeek || '-'}</td><td>${n(r.sellIn)}</td><td class="${r.sellThrough !== null && r.sellThrough < 50 ? 'bad' : ''}">${r.sellThrough === null ? '-' : r.sellThrough + '%'}</td><td>${r.count === null ? '-' : n(r.count)}</td><td>${esc(r.countDate || '-')}</td><td class="${r.est !== null && r.est <= 0 && r.qty > 0 ? 'bad' : ''}">${r.est === null ? '-' : n(r.est)}${r.est !== null && r.est <= 0 && r.qty > 0 ? ' ' : ''}</td></tr>`));
   $('dItems').querySelectorAll('tr[data-sku]').forEach((tr) => tr.onclick = () => { skuFilter = skuFilter === tr.dataset.sku ? null : tr.dataset.sku; renderDetail(); });
   renderOps();
   $('dDaily').innerHTML = tb(['التاريخ', 'عمليات', 'قطع', 'قيمة تقديرية'], d.daily.map((x) => `<tr><td>${esc(x.date)}</td><td>${x.ops}</td><td>${n(x.qty)}</td><td>${n(x.value)}</td></tr>`));

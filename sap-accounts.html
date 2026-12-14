@@ -125,7 +125,7 @@
 
 <script type="module">
 import { NET_DIV } from './erp-constants.js?v=r4';
-import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup, saveTable } from './erp-data-layer.js?v=r9';
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup, saveTable } from './erp-data-layer.js?v=rz1';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { parseSapDay } from './sap-dates.js?v=r1';
 initStorage();
@@ -334,7 +334,7 @@ renderCut();
 renderCheck();
 </script>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getBalanceOverview, addBalanceEntry, getBalanceHistory, importBalanceEntries, getTradeDealers, isTradeDealer, localDay, fmtNum } from './erp-data-layer.js?v=r9';
+import { esc, initStorage, getAll, STORAGE_KEYS, getBalanceOverview, addBalanceEntry, getBalanceHistory, importBalanceEntries, getTradeDealers, isTradeDealer, localDay, fmtNum } from './erp-data-layer.js?v=rz1';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { parseSapDay } from './sap-dates.js?v=r1';
 initStorage();
@@ -502,7 +502,7 @@ $('bDate').value = today();
 render();
 </script>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getListPriceAt, updateCustomer, logAudit, fmtNum } from './erp-data-layer.js?v=r9';
+import { esc, initStorage, getAll, STORAGE_KEYS, getListPriceAt, updateCustomer, logAudit, fmtNum, getTradeDealers, isTradeDealer } from './erp-data-layer.js?v=rz1';
 import { NET_DIV } from './erp-constants.js?v=r4';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { norm, parseSapOrders } from './sap-orders-parse.js?v=r4';
@@ -540,11 +540,23 @@ function impliedRates(sap, custs) {
 function compare(sap) {
   const prods = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
   const custs = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c]));
-  const erp = getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => !o.voided && !o.cookerCredit);
+  // فلتر التجارة: المقارنة دي لتجارك بس (أكواد الساب). الفلتر بيحصل قبل أي مطابقة أو تصنيف،
+  // عشان حسابات الشركة التانية ما تدخلش أي قائمة ولا أي عدّاد.
+  const tradeSet = new Set(getTradeDealers().map((x) => String(x).trim()).filter(Boolean));
+  const inTrade = (code) => tradeSet.has(String(code || '').trim());
+  const erpAll = getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => !o.voided && !o.cookerCredit);
+  if (!tradeSet.size) {
+    // مفيش لستة تجار: ممنوع نعرض الشركة كلها — بنقفل ونطلب تسجيل الأكواد
+    return { onlySap: [], onlyErp: [], qtyDiff: [], valDiff: [], rates: [], noNo: 0, matched: 0, tradeMissing: true, outsideSap: 0, outsideErp: 0, sapTotal: 0, sapIn: 0, erpIn: 0 };
+  }
+  const erp = erpAll.filter((o) => inTrade((custs.get(o.customerId) || {}).code));
+  const outsideErp = erpAll.length - erp.length;
+  const sapIn = new Map([...sap.orders].filter(([, s]) => inTrade(s.acc)));
+  const outsideSap = sap.orders.size - sapIn.size;
   const withNo = erp.filter((o) => norm(o.orderNumber)); const noNo = erp.filter((o) => !norm(o.orderNumber));
   const em = new Map(); withNo.forEach((o) => em.set(norm(o.orderNumber), o));
   const onlySap = [], onlyErp = [], qtyDiff = [], valDiff = [];
-  sap.orders.forEach((s) => {
+  sapIn.forEach((s) => {
     const o = em.get(s.doc);
     if (!o) { onlySap.push(s); return; }
     const m = new Map(), netF = (1 - (o.discountRate || 0) / 100) / NET_DIV;
@@ -556,15 +568,23 @@ function compare(sap) {
     const implied = gross > 0 ? Math.round((1 - (s.val * NET_DIV) / gross) * 1000) / 10 : null; // الخصم اللي الساب طبّقه فعلًا
     if (Math.abs(ev - s.val) > 1) valDiff.push({ doc: s.doc, cust: (custs.get(o.customerId) || {}).name || s.name, sv: s.val, ev, ratio: ev ? s.val / ev : 0, disc: o.discountRate || 0, implied });
   });
-  em.forEach((o, no) => { if (!sap.orders.has(no)) onlyErp.push({ o, cust: (custs.get(o.customerId) || {}).name || '', no }); });
-  return { onlySap, onlyErp, qtyDiff, valDiff, rates: impliedRates(sap, custs), noNo: noNo.length, matched: sap.orders.size - onlySap.length };
+  em.forEach((o, no) => { if (!sapIn.has(no)) onlyErp.push({ o, cust: (custs.get(o.customerId) || {}).name || '', no }); });
+  const sapTrade = { orders: sapIn, rejected: (sap.rejected || []).filter((x) => inTrade(x.acc)) };
+  return { onlySap, onlyErp, qtyDiff, valDiff, rates: impliedRates(sapTrade, custs), noNo: noNo.length, matched: sapIn.size - onlySap.length,
+    tradeMissing: false, outsideSap, outsideErp, sapTotal: sap.orders.size, sapIn: sapIn.size, erpIn: erp.length };
 }
 const tbl = (h, rows) => rows.length ? `<table><thead><tr>${h.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>` : '<p class="good"><i class="ic" data-ic="check"></i> مفيش</p>';
 function render(sap) {
   const r = compare(sap);
   LAST_RATES = r.rates || [];
   const rejDocs = new Set(sap.rejected.map((x) => x.doc));
-  $('out').innerHTML = `<div class="card"><b>الملخص:</b> طلبيات الساب ${sap.orders.size} | متطابقة بالرقم ${r.matched} | في الساب بس ${r.onlySap.length} | في البرنامج بس ${r.onlyErp.length} | فرق كمية ${r.qtyDiff.length} | فرق قيمة ${r.valDiff.length} | سطور مرفوضة ${sap.rejected.length} | أوردرات في البرنامج من غير رقم ساب ${r.noNo}<p class="muted">"Not Delivered" مش بيتحسب مشكلة. السطور اللي ليها Reason for Rejection بتتعرض لوحدها وبتتشال من المقارنة.</p></div>
+  if (r.tradeMissing) {
+    $('out').innerHTML = `<div class="card"><b class="bad">أكواد التجار لازم تتسجل الأول.</b><p class="muted">المقارنة دي لتجارك بس، ولستة أكواد التجار مش متسجلة. عشان ما تتعرضش حسابات الشركة كلها، المقارنة متوقفة لحد ما تسجل أكوادك من صفحة الإعدادات.</p></div>`;
+    LAST_RATES = [];
+    return;
+  }
+  const tradeNote = `<p class="muted">المقارنة على تجارك بس: ${r.sapIn} أوردر من الساب و${r.erpIn} أوردر من البرنامج. اتشال ${r.outsideSap} أوردر من الساب و${r.outsideErp} من البرنامج لأن حسابهم برّه تجارك.</p>`;
+  $('out').innerHTML = `<div class="card">${tradeNote}<b>الملخص:</b> طلبيات الساب ${r.sapIn} | متطابقة بالرقم ${r.matched} | في الساب بس ${r.onlySap.length} | في البرنامج بس ${r.onlyErp.length} | فرق كمية ${r.qtyDiff.length} | فرق قيمة ${r.valDiff.length} | سطور مرفوضة ${sap.rejected.length} | أوردرات في البرنامج من غير رقم ساب ${r.noNo}<p class="muted">"Not Delivered" مش بيتحسب مشكلة. السطور اللي ليها Reason for Rejection بتتعرض لوحدها وبتتشال من المقارنة.</p></div>
   <div class="card"><h2>١) في الساب ومش في البرنامج (${r.onlySap.length})</h2>${tbl(['رقم الساب', 'كود الحساب', 'العميل', 'التاريخ', 'عدد الأصناف', 'القيمة'], r.onlySap.map((s) => `<tr><td>${esc(s.doc)}</td><td>${esc(s.acc)}</td><td>${esc(s.name)}</td><td>${esc(s.dt)}</td><td>${s.lines.size}</td><td class="num">${fmt(s.val)}</td></tr>`))}</div>
   <div class="card"><h2>٢) في البرنامج ومش في الساب (${r.onlyErp.length})</h2>${tbl(['رقم الساب', 'العميل', 'التاريخ', 'الحالة', 'الإجمالي'], r.onlyErp.map((x) => `<tr><td>${esc(x.no)}</td><td>${esc(x.cust)}</td><td>${esc(String(x.o.date).slice(0, 10))}</td><td>${esc(x.o.status || '')}</td><td class="num">${fmt(x.o.total)}</td></tr>`))}</div>
   <div class="card"><h2>٣) متطابقة بس الكمية مختلفة (${r.qtyDiff.length})</h2>${tbl(['رقم الساب', 'العميل', 'الصنف', 'الوصف', 'كمية الساب', 'كمية البرنامج'], r.qtyDiff.map((x) => `<tr><td>${esc(x.doc)}</td><td>${esc(x.cust)}</td><td>${esc(x.mat)}</td><td>${esc(x.desc)}</td><td class="num bad">${x.sq}</td><td class="num bad">${x.eq}</td></tr>`))}</div>
@@ -592,7 +612,7 @@ $('file_m').addEventListener('change', async (e) => {
 </script>
 
 <script type="module">
-import { esc, initStorage, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup, backupIsFresh, soaDefaultFrom, localToday } from './erp-data-layer.js?v=r9';
+import { esc, initStorage, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup, backupIsFresh, soaDefaultFrom, localToday } from './erp-data-layer.js?v=rz1';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 initStorage();

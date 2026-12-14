@@ -19,7 +19,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.reload({ waitUntil: 'domcontentloaded' }); await sleep(800);
 
   const run = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=r9');
+    const m = await import('/erp-data-layer.js?v=rz1');
     const K = m.STORAGE_KEYS;
     const seedOpen = (amount, date, createdAt) => {
       localStorage.setItem(K.BALANCE_ENTRIES, JSON.stringify([{ id: 'be1', customerId: 'c1', amount, date, source: 'import', note: '', createdAt }]));

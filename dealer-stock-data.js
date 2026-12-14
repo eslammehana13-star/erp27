@@ -4,7 +4,7 @@
  * (سجل عدّ: سطر لكل صنف في كل عدّ، وآخر عدّ للصنف هو اللي بيتحسب).
  * القاعدة: عدّ واحد للصنف في اليوم الواحد (لو عدّيت نفس الصنف تاني في نفس اليوم، الجديد بيحل محل القديم).
  */
-import { localDay, localToday, getAll, getSetting, STORAGE_KEYS, getDealerSellThrough, productCodeAndDesc, productFamily, getModelFamily, isProductHidden } from './erp-data-layer.js?v=r9';
+import { localDay, localToday, getAll, getSetting, STORAGE_KEYS, getDealerSellThrough, productCodeAndDesc, productFamily, getModelFamily, isProductHidden } from './erp-data-layer.js?v=rz1';
  
 import { NET_DIV } from './erp-constants.js?v=r2';
 export const NET = NET_DIV; // أسعار اللست شاملة الضريبة، والقيمة هنا صافي ÷1.14
@@ -43,13 +43,13 @@ export function getDealerStockRows(customerId, { staleDays = 30, sinceDays = 365
   });
   return getDealerSellThrough(customerId, { from }).map((r) => {
     const p = pMap.get(r.productId), cd = productCodeAndDesc(p), pv = prev.get(r.productId);
-    const price = p ? Number(p.basePrice) || 0 : 0, age = r.countDate ? ageDays(r.countDate) : null;
+    const price = p ? Number(p.basePrice) || 0 : 0, zeroPrice = !(price > 0), age = r.countDate ? ageDays(r.countDate) : null;
     let status = 'ok';
     if (r.count === null) status = r.sellOut > 0 ? 'uncounted_selling' : 'uncounted';
     else if (r.est !== null && r.est <= 0) status = r.count === 0 ? 'zero' : 'est_zero';
     else if (age > staleDays) status = 'stale';
     return {
-      productId: r.productId, code: r.sku || cd.code || '', desc: cd.desc || r.name || '', family: p ? getModelFamily(r.sku || cd.code || p.sku, p.category) : 'بدون تصنيف', price,
+      productId: r.productId, code: r.sku || cd.code || '', desc: cd.desc || r.name || '', family: p ? getModelFamily(r.sku || cd.code || p.sku, p.category) : 'بدون تصنيف', price, zeroPrice,
       count: r.count, countDate: r.countDate, age, prevCount: pv ? pv.qty : null, prevDate: pv ? dayOf(pv.date) : null,
       change: r.count !== null && pv ? r.count - pv.qty : null, movement: r.count !== null && r.est !== null ? r.est - r.count : null,
       est: r.est, sellIn: r.sellIn, sellOut: r.sellOut, valueNet: r.count !== null ? (r.count * price) / NET : 0, status };

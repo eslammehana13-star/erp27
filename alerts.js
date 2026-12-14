@@ -16,7 +16,7 @@
  */
 import {
   getAll, STORAGE_KEYS, getSetting, setSetting, getCustomerBalance, customerPayType, getTradeDealers,
-  getDeliveredLines, localDay, localToday, fmtNum } from './erp-data-layer.js?v=r9';
+  getDeliveredLines, localDay, localToday, fmtNum } from './erp-data-layer.js?v=rz1';
 
 export const ALERT_DEFAULTS = { creditRatio: 85, checkDays: 7, noBuyMonths: 3 };
 const OPEN_CHECK = ['holding', 'delivered_office', 'deposited_bank'];
