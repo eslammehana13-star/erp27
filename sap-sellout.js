@@ -12,7 +12,7 @@ import { FAMILY_MAP } from './family-map.js?v=r2';
 export const LS_KEY = 'erp_sap_sellout'; // نفس STORAGE_KEYS.SAP_SELLOUT — متسجل في النسخة الاحتياطية
 export const UNMAPPED = 'غير مصنف';
 import { MONTHS, r2 } from './erp-constants.js?v=r2';
-import { saveStoredObject, fmtNum as fmtNumShared } from './erp-data-layer.js?v=rz1';
+import { saveStoredObject, fmtNum as fmtNumShared, getMyDealerCodes, normDealerCode } from './erp-data-layer.js?v=rz1';
 import { parseSapMonth } from './sap-dates.js?v=r1';
 
 const norm = (h) => String(h == null ? '' : h).trim().toLowerCase().replace(/\s+/g, ' ');
@@ -141,12 +141,24 @@ export function parseSellout(wb, fileName = '') {
  */
 export function computeModel(stored) {
   if (!stored || stored.v !== 2 || !Array.isArray(stored.customers)) return null;
+  // تجار إسلام بس: ملف السيل أوت بييجي بقائمة عملاء الشركة كلها، والقوايم والإجمالي والتصدير هنا لتجارك المعتمدين بس
+  const mine = getMyDealerCodes();
+  const filterActive = mine.size > 0;
+  const keptStored = filterActive ? stored.customers.filter((c) => mine.has(normDealerCode(c.code))) : stored.customers;
+  let hiddenQty = 0, hiddenNet = 0;
+  if (filterActive) {
+    stored.customers.forEach((c) => {
+      if (mine.has(normDealerCode(c.code))) return;
+      (c.items || []).forEach(([, q, n]) => { hiddenQty += q; hiddenNet += n; });
+    });
+  }
+
   const customers = [];
   const unmapped = new Map();
   const famTot = new Map();
   let sumQty = 0, sumNet = 0;
 
-  stored.customers.forEach((c) => {
+  keptStored.forEach((c) => {
     const fams = new Map();
     let cq = 0, cn = 0;
     (c.items || []).forEach(([model, q, n]) => {
@@ -182,8 +194,8 @@ export function computeModel(stored) {
       : 'من ' + monthName(ms[0]) + ' إلى ' + monthName(ms[ms.length - 1]);
   const qspan = !qs.length ? '' : qs.length === 1 ? qs[0] : qs[0] + '–' + qs[qs.length - 1];
 
-  const rawQty = Number(stored.rawQty != null ? stored.rawQty : sumQty);
-  const rawNet = Number(stored.rawNet != null ? stored.rawNet : sumNet);
+  const rawQty = Number(stored.rawQty != null ? stored.rawQty : sumQty + hiddenQty);
+  const rawNet = Number(stored.rawNet != null ? stored.rawNet : sumNet + hiddenNet);
   return {
     stored,
     fileName: stored.fileName || '',
@@ -199,10 +211,12 @@ export function computeModel(stored) {
     unmapped: [...unmapped.values()].map((u) => ({ ...u, net: r2(u.net), qty: r2(u.qty) })).sort((a, b) => b.net - a.net),
     ties: {
       rowsQty: r2(rawQty), rowsNet: r2(rawNet),
-      custQty: r2(sumQty), custNet: r2(sumNet),
-      famQty: r2(sumQty), famNet: r2(sumNet),
-      okQty: Math.abs(rawQty - sumQty) < 0.005,
-      okNet: Math.abs(rawNet - sumNet) < 0.005 } };
+      custQty: r2(sumQty + hiddenQty), custNet: r2(sumNet + hiddenNet),  // كل عملاء الملف — للتحقق من صحة القراءة
+      famQty: r2(sumQty), famNet: r2(sumNet),                           // تجارك المعروضين
+      okQty: Math.abs(rawQty - (sumQty + hiddenQty)) < 0.005,
+      okNet: Math.abs(rawNet - (sumNet + hiddenNet)) < 0.005 },
+    filter: { active: filterActive, codes: mine.size, shown: customers.length,
+      hiddenCustomers: stored.customers.length - keptStored.length, hiddenQty: r2(hiddenQty), hiddenNet: r2(hiddenNet) } };
 }
 
 /* ---------------- التصدير: نفس الشكل اللي اتعمل قبل كده ---------------- */
@@ -211,9 +225,10 @@ const MONEY_COLS = 5;
 function headLines(m, extra) {
   const per = 'الفترة: ' + m.period.label + (m.period.quarters ? ' (' + m.period.quarters + ')' : '')
     + ' · ' + m.period.months + ' شهر · ' + m.rows.toLocaleString('en-US') + ' صف · ' + m.customers.length + ' تاجر';
+  const hid = m.filter && m.filter.hiddenCustomers ? ' · ' + m.filter.hiddenCustomers + ' عميل تاني في الملف مش من تجارك (متخفي)' : '';
   return {
     per,
-    note: per + ' · القطع = Total Quantity · القيمة = صافي القيمة Net T/O (بعد البونص) بالجنيه' + (extra ? ' · ' + extra : '') };
+    note: per + ' · القطع = Total Quantity · القيمة = صافي القيمة Net T/O (بعد البونص) بالجنيه' + (extra ? ' · ' + extra : '') + hid };
 }
 
 /** شيت «العائلات لكل عميل» — زي ملف الإكسل بالظبط: عنوان، سطر الفترة، عناوين، صفوف، إجمالي كل عميل، الإجمالي العام */

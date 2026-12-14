@@ -125,7 +125,7 @@
 
 <script type="module">
 import { NET_DIV } from './erp-constants.js?v=r4';
-import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup, saveTable } from './erp-data-layer.js?v=rz1';
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup, saveTable, getMyDealerCodes, normDealerCode } from './erp-data-layer.js?v=rz1';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { parseSapDay } from './sap-dates.js?v=r1';
 initStorage();
@@ -202,19 +202,32 @@ function parse(wb) {
 }
 function render() {
   const custs = getAll(STORAGE_KEYS.CUSTOMERS);
-  rowsUI = parsed.accounts.map((acc) => {
+  // تجار إسلام بس: ملف حسابات الساب بييجي بحسابات الشركة كلها، فالجدول ده بيتعرض لأكوادك المعتمدة بس
+  const mine = getMyDealerCodes();
+  const allAcc = parsed.accounts;
+  const accs = mine.size ? allAcc.filter((a) => mine.has(normDealerCode(a.account))) : allAcc;
+  const hiddenAcc = allAcc.length - accs.length;
+  if (!accs.length) {
+    rowsUI = [];
+    $('matchBody').innerHTML = '';
+    $('matchSummary').textContent = `الملف فيه ${allAcc.length} حساب، ومفيش ولا واحد بكود من أكواد تجارك (${mine.size} كود). اتأكد إن كود الساب متسجل في كارت كل عميل.`;
+    $('matchCard').style.display = '';
+    return;
+  }
+  rowsUI = accs.map((acc) => {
     let best = null, how = 'none';
     const byCode = custs.find((c) => digits(c.code) && digits(c.code) === acc.account || digits(c.sapAccount) === acc.account && digits(c.sapAccount));
     if (byCode) { best = byCode; how = 'code'; }
     else { let bs = 0; custs.forEach((c) => { const s = score(c.name, acc.name); if (s > bs) { bs = s; best = c; } }); how = bs >= 0.6 ? 'name' : 'none'; if (how === 'none') best = null; }
     return { acc, cust: best ? best.id : '', how, on: how === 'code' && !acc.bad };
   });
-  const opts = (sel) => `<option value="">— مش بتاعي / مش متأكد —</option>${custs.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map((c) => `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}${c.code ? ' (' + esc(c.code) + ')' : ''}</option>`).join('')}`;
+  const myCusts = mine.size ? custs.filter((c) => mine.has(normDealerCode(c.code || c.sapAccount))) : custs;
+  const opts = (sel) => `<option value="">— مش بتاعي / مش متأكد —</option>${myCusts.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map((c) => `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}${c.code ? ' (' + esc(c.code) + ')' : ''}</option>`).join('')}`;
   const span = (acc) => { const ds = acc.rows.map((x) => x.d).filter(Boolean).sort(); const none = acc.rows.length - ds.length; if (!ds.length) return '<span class="bad">بدون تاريخ</span>'; return `<span dir="ltr">${esc(ds[0])}${ds[ds.length - 1] !== ds[0] ? ' → ' + esc(ds[ds.length - 1]) : ''}</span>` + (none ? ` <span class="bad">+ ${none} بدون تاريخ</span>` : ''); };
   $('matchBody').innerHTML = rowsUI.map((r, i) => `<tr data-i="${i}"><td><input type="checkbox" class="on" ${r.on ? 'checked' : ''} ${r.acc.bad ? 'disabled' : ''}></td><td dir="ltr">${esc(r.acc.account)}</td><td>${esc(r.acc.name)}</td><td class="num">${fmt(r.acc.balance)}</td><td><select class="sel">${opts(r.cust)}</select></td><td class="dtspan">${span(r.acc)}</td><td><span class="tag ${r.how === 'code' ? 't-code' : r.how === 'name' ? 't-name' : 't-none'}">${r.how === 'code' ? 'كود' : r.how === 'name' ? 'اسم قريب — أكّد' : 'مفيش'}</span>${r.acc.bad ? `<div class="bad" style="font-size:12px;white-space:normal;max-width:260px"> محظور الحفظ: ${esc(r.acc.bad)}</div>` : ''}</td></tr>`).join('');
   const n = (h) => rowsUI.filter((r) => r.how === h).length;
-  const nb = parsed.accounts.filter((a) => a.bad).length;
-  $('matchSummary').textContent = (parsed.dateFixes ? ` ${parsed.dateFixes} تاريخ في الملف كان مكتوب كنص أو رقم واتحوّل لتاريخ. ` : '') + (nb ? ` ${nb} حساب فشل فحص السلامة (الافتتاحي + الحركات ≠ رصيد الملخص) ومحظور حفظه، السبب جنب كل واحد. ` : '') + `${parsed.accounts.length} حساب في الملف (رصيد لحد ${parsed.asOf || parsed.label}). متطابق بالكود: ${n('code')}، اسم قريب محتاج تأكيدك: ${n('name')}، مفيش مطابقة: ${n('none')}. مفيش عميل بيتعمل من الملف، وغير المؤكَّد مبيتحفظش.`;
+  const nb = accs.filter((a) => a.bad).length;
+  $('matchSummary').textContent = (parsed.dateFixes ? ` ${parsed.dateFixes} تاريخ في الملف كان مكتوب كنص أو رقم واتحوّل لتاريخ. ` : '') + (nb ? ` ${nb} حساب فشل فحص السلامة (الافتتاحي + الحركات ≠ رصيد الملخص) ومحظور حفظه، السبب جنب كل واحد. ` : '') + `${accs.length} حساب بتاعك في الملف${hiddenAcc ? ` (و${hiddenAcc} حساب تاني للشركة متخفي)` : ''} (رصيد لحد ${parsed.asOf || parsed.label}). متطابق بالكود: ${n('code')}، اسم قريب محتاج تأكيدك: ${n('name')}، مفيش مطابقة: ${n('none')}. مفيش عميل بيتعمل من الملف، وغير المؤكَّد مبيتحفظش.`;
   $('matchCard').style.display = '';
 }
 $('matchBody').addEventListener('change', (e) => {
@@ -571,7 +584,8 @@ function compare(sap) {
   em.forEach((o, no) => { if (!sapIn.has(no)) onlyErp.push({ o, cust: (custs.get(o.customerId) || {}).name || '', no }); });
   const sapTrade = { orders: sapIn, rejected: (sap.rejected || []).filter((x) => inTrade(x.acc)) };
   return { onlySap, onlyErp, qtyDiff, valDiff, rates: impliedRates(sapTrade, custs), noNo: noNo.length, matched: sapIn.size - onlySap.length,
-    tradeMissing: false, outsideSap, outsideErp, sapTotal: sap.orders.size, sapIn: sapIn.size, erpIn: erp.length };
+    tradeMissing: false, outsideSap, outsideErp, sapTotal: sap.orders.size, sapIn: sapIn.size, erpIn: erp.length,
+    rejectedIn: sapTrade.rejected, rejectedOut: (sap.rejected || []).length - sapTrade.rejected.length };
 }
 const tbl = (h, rows) => rows.length ? `<table><thead><tr>${h.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>` : '<p class="good"><i class="ic" data-ic="check"></i> مفيش</p>';
 function render(sap) {
@@ -584,14 +598,14 @@ function render(sap) {
     return;
   }
   const tradeNote = `<p class="muted">المقارنة على تجارك بس: ${r.sapIn} أوردر من الساب و${r.erpIn} أوردر من البرنامج. اتشال ${r.outsideSap} أوردر من الساب و${r.outsideErp} من البرنامج لأن حسابهم برّه تجارك.</p>`;
-  $('out').innerHTML = `<div class="card">${tradeNote}<b>الملخص:</b> طلبيات الساب ${r.sapIn} | متطابقة بالرقم ${r.matched} | في الساب بس ${r.onlySap.length} | في البرنامج بس ${r.onlyErp.length} | فرق كمية ${r.qtyDiff.length} | فرق قيمة ${r.valDiff.length} | سطور مرفوضة ${sap.rejected.length} | أوردرات في البرنامج من غير رقم ساب ${r.noNo}<p class="muted">"Not Delivered" مش بيتحسب مشكلة. السطور اللي ليها Reason for Rejection بتتعرض لوحدها وبتتشال من المقارنة.</p></div>
+  $('out').innerHTML = `<div class="card">${tradeNote}<b>الملخص:</b> طلبيات الساب ${r.sapIn} | متطابقة بالرقم ${r.matched} | في الساب بس ${r.onlySap.length} | في البرنامج بس ${r.onlyErp.length} | فرق كمية ${r.qtyDiff.length} | فرق قيمة ${r.valDiff.length} | سطور مرفوضة ${r.rejectedIn.length} | أوردرات في البرنامج من غير رقم ساب ${r.noNo}<p class="muted">"Not Delivered" مش بيتحسب مشكلة. السطور اللي ليها Reason for Rejection بتتعرض لوحدها وبتتشال من المقارنة.</p></div>
   <div class="card"><h2>١) في الساب ومش في البرنامج (${r.onlySap.length})</h2>${tbl(['رقم الساب', 'كود الحساب', 'العميل', 'التاريخ', 'عدد الأصناف', 'القيمة'], r.onlySap.map((s) => `<tr><td>${esc(s.doc)}</td><td>${esc(s.acc)}</td><td>${esc(s.name)}</td><td>${esc(s.dt)}</td><td>${s.lines.size}</td><td class="num">${fmt(s.val)}</td></tr>`))}</div>
   <div class="card"><h2>٢) في البرنامج ومش في الساب (${r.onlyErp.length})</h2>${tbl(['رقم الساب', 'العميل', 'التاريخ', 'الحالة', 'الإجمالي'], r.onlyErp.map((x) => `<tr><td>${esc(x.no)}</td><td>${esc(x.cust)}</td><td>${esc(String(x.o.date).slice(0, 10))}</td><td>${esc(x.o.status || '')}</td><td class="num">${fmt(x.o.total)}</td></tr>`))}</div>
   <div class="card"><h2>٣) متطابقة بس الكمية مختلفة (${r.qtyDiff.length})</h2>${tbl(['رقم الساب', 'العميل', 'الصنف', 'الوصف', 'كمية الساب', 'كمية البرنامج'], r.qtyDiff.map((x) => `<tr><td>${esc(x.doc)}</td><td>${esc(x.cust)}</td><td>${esc(x.mat)}</td><td>${esc(x.desc)}</td><td class="num bad">${x.sq}</td><td class="num bad">${x.eq}</td></tr>`))}</div>
   <div class="card"><h2>٤) متطابقة بس القيمة مختلفة (للمراجعة) (${r.valDiff.length})</h2><p class="muted">قيمة الساب = مجموع Net Value (صافي من غير ضريبة). قيمة البرنامج بقت على نفس الأساس: الكمية × سعر الصنف × (1 − خصم الأوردر) ÷ قيمة الضريبة. وعمود «الخصم اللي الساب طبّقه» = 1 − (قيمة الساب × قيمة الضريبة ÷ الإجمالي قبل الخصم)، فالسطر اللي برّه النمط بيشرح نفسه.</p>${tbl(['رقم الساب', 'العميل', 'قيمة الساب', 'قيمة البرنامج', 'الفرق (ساب − برنامج)', 'النسبة (ساب ÷ برنامج)', 'خصم الأوردر'], r.valDiff.map((x) => `<tr><td>${esc(x.doc)}</td><td>${esc(x.cust)}</td><td class="num">${fmt(x.sv)}</td><td class="num">${fmt(x.ev)}</td><td class="num">${fmt(x.sv - x.ev)}</td><td class="num">${x.ratio.toFixed(4)}</td><td>${x.disc}%</td></tr>`))}</div>
   <div class="card"><h2>الخصم المستنتج لكل عميل من الملف (${r.rates.length})</h2><p class="muted">النسبة دي <b>مستنتجة — ممكن تكون برومو مش خصم</b>، لأنها محسوبة من أسعار القايمة السارية في تاريخ كل أوردر: تاجر مشترياته أغلبها عروض هيطلع له خصم وهمي. هي للمقارنة بس — إنت اللي بتكتب نسبة الخصم في كارت العميل، والزرار تحت مش بيشتغل غير لما تضغطه.</p>
   ${r.rates.length ? `<table><thead><tr><th>كود الحساب</th><th>العميل في الساب</th><th>العميل في البرنامج</th><th>نسبته في البرنامج</th><th>الخصم المستنتج</th><th>الثقة</th><th>سطور محسوبة</th><th>سطور برّه النمط</th><th></th></tr></thead><tbody>${r.rates.map((x) => `<tr><td>${esc(x.acc)}</td><td>${esc(x.name)}</td><td>${x.cust ? esc(x.cust.name) : '<span class="bad">مش مطابق</span>'}</td><td class="num">${x.cust ? (x.cust.discountRate || 0) + '%' : '—'}</td><td class="num"><b>${x.implied === null ? '—' : x.implied + '%'}</b></td><td class="num ${x.conf < 60 ? 'bad' : ''}">${x.implied === null ? '—' : x.conf + '%'}</td><td class="num">${x.inl}/${x.n}</td><td class="num ${x.off ? 'bad' : ''}">${x.off}</td><td>${x.cust && x.implied !== null && Math.abs((x.cust.discountRate || 0) - x.implied) > 0.05 ? `<button type="button" class="use-rate" data-cust="${esc(x.cust.id)}" data-rate="${x.implied}">استخدم ${x.implied}%</button>` : (x.cust ? '<span class="muted">مطابق</span>' : '')}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">مفيش سطور مطابقة بسعر قايمة.</p>'}</div>
-  <div class="card"><h2>مرفوضة في الساب (${sap.rejected.length} سطر)</h2>${tbl(['رقم الساب', 'العميل', 'الصنف', 'الكمية', 'سبب الرفض'], sap.rejected.map((x) => `<tr><td>${esc(x.doc)}</td><td>${esc(x.name)}</td><td>${esc(x.mat)}</td><td class="num">${x.qty}</td><td>${esc(x.rej)}${rejDocs.has(x.doc) && sap.orders.has(x.doc) ? ' <span class="muted">(باقي الأوردر شغال)</span>' : ''}</td></tr>`))}</div>`;
+  <div class="card"><h2>مرفوضة في الساب (${r.rejectedIn.length} سطر)</h2>${tbl(['رقم الساب', 'العميل', 'الصنف', 'الكمية', 'سبب الرفض'], r.rejectedIn.map((x) => `<tr><td>${esc(x.doc)}</td><td>${esc(x.name)}</td><td>${esc(x.mat)}</td><td class="num">${x.qty}</td><td>${esc(x.rej)}${rejDocs.has(x.doc) && sap.orders.has(x.doc) ? ' <span class="muted">(باقي الأوردر شغال)</span>' : ''}</td></tr>`))}${r.rejectedOut ? `<p class="muted">فيه ${r.rejectedOut} سطر مرفوض لحسابات مش تبعك — متخفي.</p>` : ''}</div>`;
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.use-rate'); if (!b) return;
@@ -612,7 +626,7 @@ $('file_m').addEventListener('change', async (e) => {
 </script>
 
 <script type="module">
-import { esc, initStorage, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup, backupIsFresh, soaDefaultFrom, localToday } from './erp-data-layer.js?v=rz1';
+import { esc, initStorage, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup, backupIsFresh, soaDefaultFrom, localToday, getMyDealerCodes, normDealerCode } from './erp-data-layer.js?v=rz1';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 initStorage();
@@ -620,6 +634,8 @@ const $ = (id) => document.getElementById(id);
 import { fmt2 as fmt, NET_DIV } from './erp-constants.js?v=r4';
 const today = localToday;
 let SOA = null, SOA_PARSED = null, SOA_ITEMS = [], soaFilter = 'diff';
+/** شيتات الملف اللي مش متطابقة — بنعرض منها اللي بكود من أكواد تجارك بس (شيتات الشركة التانية متخفية) */
+const unmatchedMine = (r) => { const mine = getMyDealerCodes(); const all = (r && r.unmatched) || []; return mine.size ? all.filter((u) => mine.has(normDealerCode(u.account))) : all; };
 $('soaFrom').value = ''; // بتتحدد من الكشف نفسه بعد ما يتقرا
 $('soaRun').addEventListener('click', async () => {
   const f = $('soaFile').files[0]; if (!f) { alert('اختار ملف كشف الساب (xlsx) الأول'); return; }
@@ -661,12 +677,13 @@ function exportSoa() {
     x.explain.items.forEach((i) => det.push([x.customer.name, x.customer.code || '', LBL[i.cat], i.date, i.label, i.effect, i.detail]));
     x.explain.afterAsOf.forEach((a) => aft.push([x.customer.name, a.date, a.type, a.doc, a.amount]));
   });
-  const un = [['الشيت', 'الكود', 'الاسم', 'الرصيد'], ...r.unmatched.map((u) => [u.sheet, u.account, u.name || '', u.balance])];
+  const unMine = unmatchedMine(r);
+  const un = [['الشيت', 'الكود', 'الاسم', 'الرصيد'], ...unMine.map((u) => [u.sheet, u.account, u.name || '', u.balance])];
   const sheets = [
     { name: 'ملخص المطابقة', rows: sum, headerRow: head.length, moneyCols: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], widths: [28, 12, 14, 14, 14, 16, 16, 16, 16, 14, 18, 18, 16, 14] },
     { name: 'تفاصيل الفروق', rows: det, headerRow: head.length, moneyCols: [5], widths: [26, 12, 26, 12, 60, 14, 50] },
     { name: 'بعد تاريخ الكشف', rows: aft, headerRow: head.length, moneyCols: [4], widths: [26, 12, 20, 16, 14] },
-    { name: 'شيتات مش عندك', rows: un, widths: [24, 14, 28, 14], moneyCols: [3] },
+    ...(unMine.length ? [{ name: 'شيتات مش عندك', rows: un, widths: [24, 14, 28, 14], moneyCols: [3] }] : []),
   ];
   const blob = buildXlsxMulti(sheets), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `مطابقة-الساب-${r.asOf || today()}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -699,7 +716,8 @@ function renderSoa() {
       ${adds ? `<div class="hint" style="margin-top:8px;"><b>حركات في الساب ومش عندك (هتتضاف بنفس القيمة والاسم):</b></div><table><thead><tr><th></th><th>التاريخ</th><th>النوع</th><th>رقم المستند</th><th>المبلغ</th><th>ملاحظة الساب</th></tr></thead><tbody>${adds}</tbody></table>` : ''}
       ${localOnly ? `<details style="margin-top:8px;"><summary class="muted" style="cursor:pointer;">حركات عندك ومش ظاهرة في الساب (تنبيه بس)</summary><ul style="font-size:12.5px;">${localOnly}</ul></details>` : ''}</details>`;
   }).join('') || '<div class="card muted">مفيش عملاء في الفلتر ده.</div>';
-  const un = r.unmatched.length ? `<details class="card"><summary class="muted" style="cursor:pointer;">شيتات في الملف مش عندك (اتخطّت): ${r.unmatched.length}</summary><table><thead><tr><th>الشيت</th><th>الكود</th><th>الرصيد</th></tr></thead><tbody>${r.unmatched.map((u) => `<tr><td>${esc(u.sheet)}</td><td dir="ltr">${esc(u.account)}</td><td>${fmt(u.balance)}</td></tr>`).join('')}</tbody></table></details>` : '';
+  const unMine = unmatchedMine(r);
+  const un = r.unmatched.length ? `<details class="card"><summary class="muted" style="cursor:pointer;">شيتات في الملف مش عندك (اتخطّت): ${r.unmatched.length}${unMine.length ? ` — منها ${unMine.length} بكود من أكواد تجارك، راجعهم` : ' (كلها لحسابات مش تبعك)'}</summary>${unMine.length ? `<table><thead><tr><th>الشيت</th><th>الكود</th><th>الرصيد</th></tr></thead><tbody>${unMine.map((u) => `<tr><td>${esc(u.sheet)}</td><td dir="ltr">${esc(u.account)}</td><td>${fmt(u.balance)}</td></tr>`).join('')}</tbody></table>` : ''}</details>` : '';
   out.innerHTML = head + totalsHtml(r) + cards + un + (r.errors.length ? `<div class="alert"><ul>${r.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '');
   $('soaFilter').addEventListener('change', (e) => { soaFilter = e.target.value; renderSoa(); });
   $('soaSelAll').addEventListener('click', () => { out.querySelectorAll('.soa-chk').forEach((c) => { if (SOA_ITEMS[c.dataset.k].kind === 'add_movement') c.checked = true; }); soaCount(); });

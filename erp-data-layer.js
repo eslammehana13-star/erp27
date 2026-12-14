@@ -5397,6 +5397,27 @@ function getTradeDealers() { const a = getSetting(TRADE_DEALERS_KEY, null); retu
 function setTradeDealers(codes) { setSetting(TRADE_DEALERS_KEY, [...new Set((codes || []).map((x) => String(x).trim()).filter(Boolean))]); return getTradeDealers(); }
 function isTradeDealer(code) { const list = getTradeDealers(); return !list.length || list.includes(String(code || '').trim()); }
 
+/**
+ * كود التاجر بعد التطبيع: لو الكود فيه رقم الساب (٦ أرقام أو أكتر) بنقارن الأرقام بدون أصفار بادئة،
+ * وأي كود تاني بيتقارن زي ما هو بحروف صغيرة (نفس قاعدة مطابقة الساب).
+ */
+function normDealerCode(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return '';
+  const d = s.replace(/\D/g, '');
+  if (d.length >= 6) return d.replace(/^0+/, '') || '0';
+  return s.toLowerCase();
+}
+/**
+ * أكواد تجار إسلام بس — عشان أي قائمة أو بحث في ملفات الساب ما يعرضش عملاء الشركة كلها.
+ * الأساس: لستة التجارة لو متسجلة، وإلا أكواد العملاء اللي في البرنامج (البرنامج فيه تجار إسلام بس).
+ */
+function getMyDealerCodes() {
+  const list = getTradeDealers();
+  const src = list.length ? list : getAll(STORAGE_KEYS.CUSTOMERS).map((c) => c.code || c.sapAccount);
+  return new Set(src.map(normDealerCode).filter(Boolean));
+}
+
 
 // ------------------------------------------------------------
 // عائلات الأصناف: خريطة الموديل ← العائلة، وتفصيل التاجر
@@ -5753,7 +5774,7 @@ export {
   getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPriceInfo, getListPrice, previewPriceList, applyPriceList, getProductsNotInList,
   getCheckAuditLog,
   getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, getReturnDefaultPrice, findDataWarnings,
-  addBalanceEntry, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, storageUsage,
+  addBalanceEntry, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, normDealerCode, getMyDealerCodes, storageUsage,
   initStorage, localDay, localToday, fmtNum, isRealDay, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
   // عام
   getAll, addRecord, updateRecord, deleteRecord, zeroPriceTag, getCorruptTables, isCorrupt, clearCorrupt, withCorruptBypass,
