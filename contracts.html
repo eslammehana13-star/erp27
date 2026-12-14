@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>عقود التجار</title>
 <style>
-:root{--bg:#F4F5F6;--card:#fff;--text:#1B1F23;--muted:#5F6A73;--primary:#111;--danger:#C8102E;--ok:#1B8A5A;--border:#DDE1E4}
+:root{--bg:#F4F5F6;--card:#fff;--text:#1B1F23;--muted:#5F6A73;--danger:#C8102E;--ok:#1B8A5A;--border:#DDE1E4}
 *{box-sizing:border-box}
 body{font-family:'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:16px}
 h1{font-size:22px;margin:0 0 10px}
@@ -14,27 +14,26 @@ h2{font-size:16px;margin:0 0 8px}
 .kpis{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .kpi{padding:10px 14px;flex:1;min-width:130px}
 .kpi .label{font-size:12px}
-.kpi .value{font-size:19px}
+.kpi .value{font-size:19px;font-weight:700}
 table{width:100%;border-collapse:collapse;font-size:12px}
-th,td{padding:4px 5px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap}
+th,td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap}
 th{background:#F7F8F9;font-size:11px;white-space:normal;line-height:1.35}
 tr:hover td{background:#FAFAFB}
-select,input,button,textarea{padding:6px 8px;font-size:13px;font-family:inherit;border:1px solid var(--border);border-radius:8px;background:#fff}
+input,select,button{padding:6px 8px;font-size:13px;font-family:inherit;border:1px solid var(--border);border-radius:8px;background:#fff}
 button{border:none;font-weight:700;cursor:pointer}
-.num{width:64px}
-.date{width:120px}
-td.contract input.date{display:block;margin-top:3px}
-.cline{display:flex;align-items:center;gap:4px;white-space:nowrap;margin-bottom:2px}
-.cline .num{width:62px}
-.name{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td input.slab-in{width:84px;padding:4px 6px;font-size:12px;text-align:left;direction:ltr}
+td:first-child{max-width:120px;overflow:hidden;text-overflow:ellipsis}
+select.focus-in{padding:3px 5px;font-size:12px}
+.focus-note{font-size:11px;margin-top:2px;white-space:normal;max-width:130px}
 .muted{color:var(--muted);font-size:12.5px}
 .ok{color:var(--ok);font-weight:700}
 .bad{color:var(--danger);font-weight:700}
 .warn{color:#8A5A00;font-weight:700}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
-tr.saved td{background:#EAF7F0}
-.slab{display:inline-block;background:#EFEAFE;color:#4B3F8F;border-radius:5px;padding:0 2px;margin-inline-start:1px;font-size:10px}
-td.note input{width:100px;font-size:11.5px;margin-top:3px}
+.slabhead{font-weight:700;color:#4B3F8F}
+.bonus{display:inline-block;background:#EFEAFE;color:#4B3F8F;border-radius:6px;padding:0 5px;font-size:11px;margin-inline-start:3px}
+tr.done td{background:#F1FAF4}
+.sep{border-inline-start:2px solid #E7E9EB}
 </style>
 <link rel="stylesheet" href="theme.css?v=r4">
 <link rel="stylesheet" href="dash.css?v=r4">
@@ -50,241 +49,248 @@ td.note input{width:100px;font-size:11.5px;margin-top:3px}
 <body class="dash">
 <nav></nav>
 <h1>عقود التجار</h1>
-<p class="muted">عقد كل تاجر في مكان واحد: الخصم، حد الائتمان، مدة الدفع، السلابس، مدة العقد، وعدد البوتاجازات المتعاقد عليها مقارنة بالمسلَّم فعلاً. الخصم وحد الائتمان ومدة الدفع بيتكتبوا على كارت العميل نفسه (نفس أرقام العملاء وكشف الحساب)، والعقد والبوتاجازات ليهم سجل لوحده.</p>
+<p class="muted">أرقام عقد كل تاجر بتتكتب هنا مرة واحدة أول السنة وقت توقيع العقد: السلابس الثلاثة (السلاب الأول بيستحق خصم إضافي <b>1%</b>، والتاني <b>2%</b>، والتالت <b>3%</b>) ومستهدف البوتاجاز. والبرنامج بيقيس عليها المسلَّم فعلياً من <b>1/1</b> لحد اليوم اللي بتفتح فيه الصفحة (بعد المرتجعات): كل تاجر وصل لفين، وفاضل له قد إيه لكل سلاب.</p>
 
 <div class="kpis" id="ckKpis"></div>
 
-<div id="ckRangeNotice"></div>
-
 <div class="card">
   <div class="row">
-    <input type="search" id="ckSearch" placeholder="ابحث بالكود أو الاسم…" style="flex:1;min-width:220px">
-    <label class="muted"><input type="checkbox" id="ckOnly"> اللي عليهم عقد بس</label>
+    <input type="search" id="ckSearch" placeholder="ابحث بالكود أو الاسم…" style="flex:1;min-width:200px">
     <label class="muted"><input type="checkbox" id="ckTradeOnly" checked> التجار بس</label>
-    <button type="button" class="secondary" id="ckSaveAll" style="background:#6C4DE6;color:#fff;border-radius:9px;padding:8px 14px">حفظ التعديلات</button>
+    <label class="muted">السنة <select id="ckYear"></select></label>
+    <button type="button" id="ckSave" style="background:#6C4DE6;color:#fff;border-radius:9px;padding:8px 14px">حفظ أرقام العقود</button>
+    <span class="muted" id="ckSaveMsg"></span>
   </div>
+  <p class="hint muted" id="ckPeriod"></p>
   <table id="ckTbl"></table>
-  <p class="hint muted" id="ckNote"></p>
+</div>
+
+<div class="card">
+  <h2>البوتاجازات (بند لوحده)</h2>
+  <p class="hint muted">عدد البوتاجازات المسلَّمة فعلياً من أول السنة لحد النهاردة (ناقص المرتجعات)، والمستهدف السنوي، والفاضل. المستهدف بيتكتب هنا في الجدول ده كمان.</p>
+  <table id="ckCook"></table>
 </div>
 
 <script type="module">
-import { esc, getAll, STORAGE_KEYS, updateCustomer, isTradeDealer, getDealerTarget, DEALER_SLAB_NAMES, localToday, getSetting, setSetting, fmtNum } from './erp-data-layer.js?v=rz1';
-import { deliveredFamilyMatrix, deliveredFamilyInRange } from './dealer-targets.js?v=r5';
+import { esc, getAll, STORAGE_KEYS, isTradeDealer, localToday, localDay, fmtNum, getDeliveredLines, getDeliveredReturns } from './erp-data-layer.js?v=rz1';
+import { NET_DIV } from './erp-constants.js?v=r4';
 
-const KEY = 'erp_dealer_contracts'; // مفتاح جديد لوحده — مفيش لمس لأي مفتاح قديم
-const COOKER_FAM = 'بوتاجازات';
-const YEAR = 2027;
+const KEY = 'erp_dealer_contracts';   // نفس مفتاح الصفحة القديمة — العقد بتاع كل تاجر في مكانه
+const SLAB_NAMES = ['Slab 1', 'Slab 2', 'Slab 3'];
+const BONUS = ['1%', '2%', '3%'];     // الخصم الإضافي اللي بيستحقه السلاب
+const COOKER = 'بوتاجازات';
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => fmtNum(n, { mode: 'int' });
+const pct = (v) => (v === null || v === undefined || !Number.isFinite(v) ? '—' : Math.round(v) + '%');
+const today = localToday();
+const THIS_YEAR = Number(today.slice(0, 4));
 
+/* ---------- التخزين ---------- */
 function loadContracts() {
   try { const raw = localStorage.getItem(KEY); const o = raw ? JSON.parse(raw) : {}; return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
 }
 function saveContracts(o) {
   try { localStorage.setItem(KEY, JSON.stringify(o)); return true; }
-  catch (e) { alert('تعذّر حفظ العقد — المساحة ممتلئة على الأرجح. اعمل نسخة احتياطية وفرّغ مساحة.'); return false; }
+  catch (e) { return false; }
 }
 let contracts = loadContracts();
 
-/** حدود تاريخ العقود (١٥ سنة قبل وبعد النهاردة) — للتحقق من تاريخ العقد بس.
- *  المسلَّم مش بيتحسب على أوسع مدة في السجل: بيتحسب في مدة العقد نفسها بالأيام. */
-// الحدود بتتحسب من النهاردة بدل سنة مثبّتة، عشان ما ترفضش تاريخ حقيقي بعد كام سنة (سنة مثبّتة بتخنق بصمت)
-const MIN_DATE = (() => { const d = new Date(); d.setFullYear(d.getFullYear() - 15); return d.toISOString().slice(0, 10); })();
-const MAX_DATE = (() => { const d = new Date(); d.setFullYear(d.getFullYear() + 15); return d.toISOString().slice(0, 10); })();
-/** المسلَّم في عيلة (بوتاجازات) لتاجر في مدة العقد نفسها — نفس مصدر المسلَّم بتاع التارجت، بس بالأيام
- *  مش بالشهر: عقد 15–20 مارس مايحسبش مسلَّمات 5 مارس. */
-function deliveredIn(cid, fam, from, to) {
-  return deliveredFamilyInRange(cid, fam, from, to);
+/** عقد التاجر في سنة: السلابس الثلاثة + مستهدف البوتاجاز. بيقرا صيغة الصفحة القديمة كمان (كان فيها cookers بس). */
+function contractOf(cid, year) {
+  const k = contracts[cid] || {};
+  const sameYear = !k.year || Number(k.year) === Number(year);
+  const slabs = sameYear && Array.isArray(k.slabs) ? [0, 1, 2].map((i) => Number(k.slabs[i]) || 0) : [0, 0, 0];
+  const cookers = sameYear ? (Number(k.cookers) || 0) : 0;
+  const f = sameYear ? Number(k.focus) : 0;                 // السلاب المستهدفة في العقد: 1 / 2 / 3 (0 = مش محددة)
+  const focus = Number.isInteger(f) && f >= 1 && f <= 3 ? f : null;
+  return { slabs, cookers, focus };
 }
 
-/** مدة سجل العقود كلها (أقدم بداية لأحدث نهاية) — دي اللي كانت بتحدد مصفوفة المسلَّم القديمة */
-function legacyContractRange() {
-  let from = null, to = null;
-  Object.values(contracts).forEach((k) => {
-    if (k.from) from = from === null ? k.from : (k.from < from ? k.from : from);
-    if (k.to) to = to === null ? k.to : (k.to > to ? k.to : to);
+/* ---------- المسلَّم فعلياً من 1/1 لحد النهاردة ---------- */
+/** لكل تاجر: قيمة المسلَّم صافي ÷ الضريبة (نفس قاعدة البرنامج) + عدد البوتاجازات، ناقص المرتجعات */
+function achievedMap(year) {
+  const from = `${year}-01-01`, to = today;
+  const out = new Map();
+  const bump = (cid, val, cook) => {
+    if (!cid) return;
+    const r = out.get(cid) || { val: 0, cook: 0 };
+    r.val += val; r.cook += cook; out.set(cid, r);
+  };
+  const inR = (d) => d && d >= from && d <= to;
+  getDeliveredLines().forEach((l) => {
+    const d = localDay(l.date);
+    if (!inR(d)) return;
+    const isCook = String(l.category || '').split('|').map((x) => x.trim()).includes(COOKER);
+    bump(l.customerId, (Number(l.value) || 0) / NET_DIV, isCook ? (Number(l.qty) || 0) : 0);
   });
-  if (from === null) from = MIN_DATE;
-  if (to === null) to = '2027-12-31';
-  return { from: from < MIN_DATE ? MIN_DATE : from, to: to > MAX_DATE ? MAX_DATE : to };
-}
-
-/** الرقم اللي كان ظاهر على الشاشة قبل التحديث — بنفس صيغة الكود القديمة بالحرف:
- *  مصفوفة مسلَّم واحدة على أوسع مدة في السجل (فأي تسليم برّه المدة دي كان مقصوص من الشهر)،
- *  وبعدها بنجمع شهور العقد من المصفوفة دي. لو حسبناه بمدى العقد نفسه الرقم بيطلع غلط
- *  (إشعار بيفضل يقول «قبل ٩ بعد ٣» لرقم كان على الشاشة ٣ أصلاً). */
-let _legacyMatrix = null, _legacyKey = '';
-function legacyDeliveredIn(cid, fam, from, to) {
-  const r = legacyContractRange(), key = r.from + '|' + r.to;
-  if (_legacyKey !== key) { _legacyMatrix = deliveredFamilyMatrix({ from: r.from, to: r.to }); _legacyKey = key; }
-  const rec = _legacyMatrix.get(cid);
-  if (!rec) return 0;
-  let n = 0;
-  rec.byMonth.forEach((m, ym) => { if ((!from || ym >= String(from).slice(0, 7)) && (!to || ym <= String(to).slice(0, 7))) n += m.get(fam) || 0; });
-  return n;
-}
-
-/** الرقم القديم (زي ما كان على الشاشة بالشهر المقصوص على السجل) مقابل الرقم الجديد (بمدى العقد بالأيام).
- *  كله بيتحسب جوّه المتصفح — مفيش أي رفع لأي بيانات. */
-function rangeChanges() {
-  const out = [];
-  Object.keys(contracts).forEach((cid) => {
-    const k = contracts[cid] || {};
-    if (!k.from && !k.to) return;
-    const c = getAll(STORAGE_KEYS.CUSTOMERS).find((x) => x.id === cid);
-    if (!c) return;
-    const before = legacyDeliveredIn(cid, COOKER_FAM, k.from || '', k.to || '');
-    const after = deliveredFamilyInRange(cid, COOKER_FAM, k.from || '', k.to || '');
-    if (before === after) return;
-    const agreed = Number(k.cookers) || 0;
-    const pct = (n) => (agreed ? Math.round((n / agreed) * 100) + '%' : '—');
-    out.push({ code: c.code || '', name: c.name || '', before, after, pctBefore: pct(before), pctAfter: pct(after), from: k.from || '', to: k.to || '' });
+  getDeliveredReturns().forEach((l) => {
+    const d = localDay(l.date);
+    if (!inR(d)) return;
+    const isCook = String(l.category || '').split('|').map((x) => x.trim()).includes(COOKER);
+    bump(l.customerId, -(Number(l.value) || 0) / NET_DIV, isCook ? -(Number(l.qty) || 0) : 0);
   });
   return out;
 }
 
-/** إشعار مرة واحدة: أول تحميل بعد التحديث، لو رقم أي عقد اتغيّر، بنقوله قبل/بعد. مابيرجعش تاني بعد ما يتقفل. */
-function showRangeNoticeOnce() {
-  const box = document.getElementById('ckRangeNotice');
-  if (!box) return;
-  if (getSetting('contractsRangeNoticeDismissed')) { box.innerHTML = ''; return; }
-  const rows = rangeChanges();
-  if (!rows.length) { box.innerHTML = ''; return; }
-  box.innerHTML = `<div class="card" id="ckRangeCard" style="border:1px solid #E0A800;background:#FFF9E6">
-    <div class="row" style="justify-content:space-between;align-items:flex-start">
-      <div>
-        <strong>تحديث: المسلَّم في العقد بقى بيتحسب في مدة العقد نفسها</strong>
-        <p class="muted" style="margin:6px 0 8px">قبل كده كان بيتحسب بالشهر كله، فكان بيضم تسليمات برّه مدة العقد. دي العقود اللي رقمها اتغيّر عندك:</p>
-        <table style="width:auto"><thead><tr><th>الكود</th><th>التاجر</th><th>مدة العقد</th><th>قبل</th><th>بعد</th></tr></thead>
-        <tbody>${rows.map((r) => `<tr><td dir="ltr">${esc(r.code)}</td><td>${esc(r.name)}</td><td dir="ltr">${esc(r.from || '—')} → ${esc(r.to || '—')}</td><td class="num">${fmt(r.before)} (${r.pctBefore})</td><td class="num"><b>${fmt(r.after)} (${r.pctAfter})</b></td></tr>`).join('')}</tbody></table>
-      </div>
-      <button type="button" class="secondary" id="ckRangeDismiss">تمام، قفل الإشعار</button>
-    </div>
-  </div>`;
-  document.getElementById('ckRangeDismiss').addEventListener('click', () => {
-    setSetting('contractsRangeNoticeDismissed', true);
-    box.innerHTML = '';
-  });
+/* ---------- السنة اللي شغالين فيها ---------- */
+function yearsList() {
+  const ys = new Set([THIS_YEAR, THIS_YEAR + 1]);
+  Object.values(contracts).forEach((k) => { const y = Number(k && k.year); if (y) ys.add(y); });
+  return [...ys].sort((a, b) => a - b);
 }
-const fmt = (n) => fmtNum(n, { mode: 'raw' });
+const YEARS = yearsList();
+const withContracts = Object.values(contracts).map((k) => Number(k && k.year)).filter(Boolean).sort((a, b) => a - b);
+let YEAR = withContracts.length ? withContracts[withContracts.length - 1] : THIS_YEAR;
 
+/* ---------- القايمة ---------- */
 function dealers() {
-  const all = getAll(STORAGE_KEYS.CUSTOMERS).filter((c) => !c.archived);
-  const trade = document.getElementById('ckTradeOnly').checked;
-  const only = document.getElementById('ckOnly').checked;
-  const q = document.getElementById('ckSearch').value.trim().toLowerCase();
-  return all
+  const trade = $('ckTradeOnly').checked;
+  const q = $('ckSearch').value.trim().toLowerCase();
+  return getAll(STORAGE_KEYS.CUSTOMERS)
+    .filter((c) => !c.archived)
     .filter((c) => !trade || isTradeDealer(c.code))
-    .filter((c) => !only || contracts[c.id])
     .filter((c) => !q || String(c.code || '').toLowerCase().includes(q) || String(c.name || '').toLowerCase().includes(q))
-    .sort((a, b) => String(a.code || '').localeCompare(String(b.code || '')));
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar'));
 }
 
-function renderKpis() {
-  const list = dealers();
-  const withC = list.filter((c) => contracts[c.id] && (contracts[c.id].from || contracts[c.id].to));
-  const cookers = list.reduce((s, c) => s + (Number((contracts[c.id] || {}).cookers) || 0), 0);
-  const limits = list.reduce((s, c) => s + (Number(c.creditLimit) || 0), 0);
-  const today = localToday();
-  const active = withC.filter((c) => { const k = contracts[c.id]; return (!k.from || k.from <= today) && (!k.to || k.to >= today); });
-  document.getElementById('ckKpis').innerHTML = [
-    ['تجار في القايمة', fmt(list.length), ''],
-    ['عليهم عقد مسجّل', fmt(withC.length), ''],
-    ['عقود سارية النهاردة', fmt(active.length), ''],
-    ['إجمالي البوتاجازات المتعاقد عليها', fmt(cookers) + ' قطعة', 'ok'],
-    ['إجمالي حد الائتمان', fmt(limits), ''],
-  ].map(([l, v, cls]) => `<div class="kpi card"><div class="label muted">${l}</div><div class="value ${cls}">${v}</div></div>`).join('');
+function progressOf(cid, ach) {
+  const k = contractOf(cid, YEAR), a = ach.get(cid) || { val: 0, cook: 0 };
+  const achieved = Math.round(a.val * 100) / 100;
+  const slabs = k.slabs.map((annual, i) => {
+    const remaining = Math.max(annual - achieved, 0);
+    return { name: SLAB_NAMES[i], annual, remaining: Math.round(remaining * 100) / 100,
+      reached: annual > 0 && achieved >= annual, pctAnnual: annual > 0 ? (achieved / annual) * 100 : null };
+  });
+  const reachedCount = slabs.filter((s) => s.reached).length;
+  const nextIdx = slabs.findIndex((s) => s.annual > 0 && !s.reached);
+  const cookTarget = k.cookers;
+  const fs = k.focus ? slabs[k.focus - 1] : null;           // سلاب العقد
+  const focusState = !k.focus ? { name: '', reached: false, remaining: null, set: false }
+    : !fs || !(fs.annual > 0) ? { name: SLAB_NAMES[k.focus - 1], reached: false, remaining: null, set: true, noNumber: true }
+      : { name: SLAB_NAMES[k.focus - 1], reached: fs.reached, remaining: fs.remaining, set: true };
+  return {
+    achieved, slabs, reachedCount, hasNumbers: k.slabs.some((v) => v > 0) || cookTarget > 0,
+    cook: { achieved: a.cook, target: cookTarget, remaining: Math.max(cookTarget - a.cook, 0), pct: cookTarget > 0 ? (a.cook / cookTarget) * 100 : null },
+    currentSlab: reachedCount ? SLAB_NAMES[reachedCount - 1] : (slabs.some((s) => s.annual > 0) ? 'لسه تحت السلاب 1' : '—'),
+    nextIdx, focus: focusState,
+  };
 }
 
-function slabCell(c) {
-  const t = getDealerTarget(c.id, YEAR);
-  const short = (v) => (Number(v) >= 1e6 ? (Number(v) / 1e6).toFixed(2).replace(/\.00$/, '') + 'M' : fmt(v));
-  const vals = (t.slabs || []).map((v, i) => (Number(v) ? `<span class="slab" title="${DEALER_SLAB_NAMES[i]}: ${fmt(v)}">${short(v)}</span>` : '')).join('');
-  return vals || '<span class="muted">مفيش سلاب</span>';
+function renderKpis(rows) {
+  const passed = (i) => rows.filter((r) => r.p.slabs[i].reached).length;
+  const cookAch = rows.reduce((s, r) => s + r.p.cook.achieved, 0);
+  const cookTgt = rows.reduce((s, r) => s + r.p.cook.target, 0);
+  $('ckKpis').innerHTML = [
+    ['تجار عليهم أرقام عقد', fmt(rows.filter((r) => r.p.hasNumbers).length) + ' من ' + fmt(rows.length)],
+    ['عدّوا السلاب 1', fmt(passed(0))],
+    ['عدّوا السلاب 2', fmt(passed(1))],
+    ['عدّوا السلاب 3', fmt(passed(2))],
+    ['حقّقوا سلاب العقد', fmt(rows.filter((r) => r.p.focus.reached).length)],
+    ['بوتاجاز مسلَّم (قطعة)', fmt(cookAch) + (cookTgt ? ' / ' + fmt(cookTgt) : '')],
+  ].map(([l, v]) => `<div class="kpi card"><div class="label muted">${esc(l)}</div><div class="value">${esc(v)}</div></div>`).join('');
+}
+
+function slabHead(i) {
+  return `<th class="slabhead sep">${SLAB_NAMES[i]}<span class="bonus">+${BONUS[i]}</span><div class="muted" style="font-weight:400">الرقم السنوي</div></th>`
+    + `<th class="slabhead">الموقف<div class="muted" style="font-weight:400">% · الفاضل</div></th>`;
+}
+
+/** خانة موقف السلاب: النسبة + الفاضل، أو «اتحقق» لو عدّاه */
+function slabState(s) {
+  if (!s || !(s.annual > 0)) return '<span class="muted">مفيش رقم</span>';
+  return s.reached
+    ? `<span class="ok"><i class="ic" data-ic="check"></i> اتحقق ${pct(s.pctAnnual)}</span>`
+    : `${pct(s.pctAnnual)} · ${fmt(s.remaining)}`;
+}
+
+function focusCell(f) {
+  if (!f.set) return '<span class="muted">—</span>';
+  if (f.noNumber) return `<span class="warn">${esc(f.name)}: مفيش رقم متسجل</span>`;
+  return f.reached
+    ? `<span class="ok"><i class="ic" data-ic="check"></i> حقّق سلاب العقد (${esc(f.name)})</span>`
+    : `<span>${esc(f.name)} · فاضل ${fmt(f.remaining)}</span>`;
+}
+
+function renderTable(rows) {
+  const head = '<thead><tr><th>التاجر</th><th>الكود</th><th>المحقق من 1/1</th><th>وصل لـ</th>'
+    + '<th class="slabhead sep">سلاب العقد<div class="muted" style="font-weight:400">اللي بنشتغل عليه</div></th>'
+    + [0, 1, 2].map(slabHead).join('') + '</tr></thead>';
+  if (!rows.length) { $('ckTbl').innerHTML = head + '<tbody><tr><td colspan="11" class="muted">مفيش تجار مطابقين للفلتر.</td></tr></tbody>'; return; }
+  const body = rows.map(({ c, p, k }) => {
+    const allDone = p.slabs.some((s) => s.annual > 0) && p.slabs.every((s) => !(s.annual > 0) || s.reached);
+    const cells = p.slabs.map((s, i) => `<td class="num sep"><input class="slab-in" type="number" min="0" step="1" inputmode="numeric" data-cid="${esc(c.id)}" data-k="slab${i}" value="${k.slabs[i] || ''}" placeholder="0"></td>`
+      + `<td class="num ${s.reached ? 'ok' : ''}">${slabState(s)}</td>`).join('');
+    return `<tr class="${allDone ? 'done' : ''}"><td>${esc(c.name || '')}</td><td dir="ltr">${esc(c.code || '')}</td>`
+      + `<td class="num">${fmt(p.achieved)}</td><td>${p.reachedCount ? '<span class="ok">' + esc(p.currentSlab) + '</span>' : esc(p.currentSlab)}</td>`
+      + `<td class="sep"><select class="focus-in" data-cid="${esc(c.id)}" data-k="focus">`
+      + `<option value="0" ${k.focus ? '' : 'selected'}>مش محددة</option>`
+      + [1, 2, 3].map((n) => `<option value="${n}" ${k.focus === n ? 'selected' : ''}>${SLAB_NAMES[n - 1]}</option>`).join('')
+      + `</select><div class="focus-note">${focusCell(p.focus)}</div></td>`
+      + cells + '</tr>';
+  }).join('');
+  $('ckTbl').innerHTML = head + '<tbody>' + body + '</tbody>';
+}
+
+function renderCookers(rows) {
+  const head = '<thead><tr><th>التاجر</th><th>الكود</th><th>المستهدف (قطعة)</th><th>مسلَّم من 1/1</th><th>الفاضل</th><th>%</th></tr></thead>';
+  if (!rows.length) { $('ckCook').innerHTML = head + '<tbody><tr><td colspan="6" class="muted">مفيش تجار مطابقين للفلتر.</td></tr></tbody>'; return; }
+  const body = rows.map(({ c, p, k }) => {
+    const kk = p.cook, done = kk.target > 0 && kk.achieved >= kk.target;
+    return `<tr class="${done ? 'done' : ''}"><td>${esc(c.name || '')}</td><td dir="ltr">${esc(c.code || '')}</td>`
+      + `<td class="num"><input class="slab-in" type="number" min="0" step="1" inputmode="numeric" data-cid="${esc(c.id)}" data-k="cookers" value="${k.cookers || ''}" placeholder="0"></td>`
+      + `<td class="num">${fmt(kk.achieved)}</td>`
+      + `<td class="num ${done ? 'ok' : ''}">${kk.target > 0 ? (done ? 'اتحقق' : fmt(kk.remaining)) : '<span class="muted">مفيش مستهدف</span>'}</td>`
+      + `<td class="num">${kk.target > 0 ? pct(kk.pct) : '—'}</td></tr>`;
+  }).join('');
+  $('ckCook').innerHTML = head + '<tbody>' + body + '</tbody>';
 }
 
 function render() {
-  renderKpis();
-  const list = dealers();
-  const head = `<thead><tr>
-    <th>الكود</th><th>التاجر</th><th>الخصم %</th><th>حد الائتمان</th><th>الدفع (يوم)</th>
-    <th>السلابس ${YEAR}</th><th title="المتعاقد عليه، والمسلَّم في مدة العقد نفسها (بالأيام)، ومدة العقد">العقد: متعاقد / مسلَّم / المدة</th></tr></thead>`;
-  const body = list.map((c) => {
-    const k = contracts[c.id] || {};
-    const from = k.from || '', to = k.to || '';
-    const agreed = Number(k.cookers) || 0;
-    const del = from || to ? deliveredIn(c.id, COOKER_FAM, from, to) : 0;
-    const pct = agreed ? Math.round(del / agreed * 100) : null;
-    const delCls = pct == null ? 'muted' : pct >= 100 ? 'ok' : pct >= 70 ? 'warn' : 'bad';
-    return `<tr data-cid="${c.id}">
-      <td dir="ltr">${esc(c.code || '')}</td>
-      <td class="note"><div class="name" title="${esc(c.name || '')}">${esc(c.name || '')} <span class="muted">${c.payType === 'cash' ? 'كاش' : 'آجل'}</span></div><input type="text" data-k="note" value="${esc(k.note || '')}" placeholder="ملاحظات العقد…"></td>
-      <td><input type="number" class="num" data-f="discountRate" value="${Number(c.discountRate) || 0}" min="0" max="100" step="0.5"></td>
-      <td><input type="number" class="num" data-f="creditLimit" value="${Number(c.creditLimit) || 0}" min="0" step="1000" style="width:90px"></td>
-      <td><input type="number" class="num" data-f="checkDays" value="${Number(c.checkDays) || 0}" min="0" max="365" step="1" style="width:50px"></td>
-      <td>${slabCell(c)}</td>
-      <td class="contract">
-        <div class="cline"><span class="muted">متعاقد</span> <input type="number" class="num" data-k="cookers" value="${agreed || ''}" min="0" step="1" placeholder="—" title="بوتاجازات متعاقد عليها"></div>
-        <div class="cline"><span class="muted">مسلَّم</span> <b class="${delCls}">${from || to ? fmt(del) + (pct == null ? '' : ` (${pct}%)`) : '—'}</b></div>
-        <input type="date" class="date" data-k="from" value="${esc(from)}" min="${MIN_DATE}" max="${MAX_DATE}" title="من">
-        <input type="date" class="date" data-k="to" value="${esc(to)}" min="${MIN_DATE}" max="${MAX_DATE}" title="إلى">
-      </td>
-    </tr>`;
-  }).join('');
-  document.getElementById('ckTbl').innerHTML = head + '<tbody>' + (body || `<tr><td colspan="7" class="muted">مفيش تجار مطابقين للفلتر.</td></tr>`) + '</tbody>';
-  document.getElementById('ckNote').textContent = 'الخصم وحد الائتمان ومدة الدفع بيتحفظوا على كارت العميل. البوتاجازات والمدة والملاحظات بيتحفظوا في سجل العقود. المسلَّم بيتحسب من الفواتير المسلَّمة بالصنف ناقص المرتجعات.';
-  document.getElementById('ckTbl').querySelectorAll('tbody tr[data-cid]').forEach((tr) => {
-    const cid = tr.dataset.cid;
-    tr.querySelectorAll('input').forEach((inp) => {
-      inp.addEventListener('change', () => {
-        const f = inp.dataset.f, k = inp.dataset.k;
-        if (f) {
-          const raw = String(inp.value).trim();
-          const cust = list.find((x) => x.id === cid) || {};
-          const prev = Number(cust[f]) || 0;
-          const n = raw === '' ? NaN : Number(raw);
-          // خانة فاضية مش صفر: مدة الدفع = 0 معناها كل شيك متأخر فورًا، فبنرجّع القيمة القديمة بدل ما نخزّن صفر
-          if (!Number.isFinite(n)) {
-            inp.value = prev;
-            alert('الخانة دي مش بتتحوّل لصفر لوحدها. القيمة رجعت زي ما كانت (' + prev + '). لو عايز صفر اكتبه بنفسك.');
-            return;
-          }
-          const v = Math.max(0, n);
-          try { updateCustomer(cid, { [f]: v }); } catch (e) { alert(' ' + e.message); inp.value = prev; return; }
-          inp.value = v;
-        } else if (k) {
-          const rec = contracts[cid] || {};
-          if (k === 'cookers') rec[k] = inp.value === '' ? 0 : Math.max(0, Math.round(Number(inp.value) || 0));
-          else rec[k] = inp.value;
-          rec.updatedAt = new Date().toISOString();
-          contracts[cid] = rec;
-          if (!saveContracts(contracts)) return;
-        }
-        tr.classList.add('saved');
-        setTimeout(() => tr.classList.remove('saved'), 900);
-        if (k) {
-          // إعادة رسم الصفوف بتعمل inputs جديدة: نرجّع الفوكس لنفس الخانة عشان الكتابة تكمّل
-          const key = f ? 'data-f="' + f + '"' : 'data-k="' + k + '"';
-          render();
-          const again = document.querySelector('#ckTbl tr[data-cid="' + cid + '"] input[' + key + ']');
-          if (again) {
-            again.focus();
-            try { again.setSelectionRange(again.value.length, again.value.length); } catch (e) {}
-            const row2 = again.closest('tr');
-            if (row2) { row2.classList.add('saved'); setTimeout(() => row2.classList.remove('saved'), 900); }
-          }
-        }
-      });
-    });
-  });
+  const ach = achievedMap(YEAR);
+  const rows = dealers().map((c) => ({ c, k: contractOf(c.id, YEAR), p: null })).map((r) => ({ ...r, p: progressOf(r.c.id, ach) }));
+  const beforeStart = today < `${YEAR}-01-01`;
+  $('ckPeriod').innerHTML = `السنة <b>${YEAR}</b> — المحقق محسوب من <b>1/1/${YEAR}</b> لحد <b>${esc(today)}</b>.`
+    + (beforeStart ? ` <span class="warn">السنة دي لسه ما بدأتش، فالمحقق هيفضل صفر لحد 1/1/${YEAR}.</span>` : '')
+    + (rows.some((r) => !r.p.hasNumbers) ? ' <span class="warn">فيه تجار لسه من غير أرقام سلابس — اكتبها في الخانات واحفظ.</span>' : '');
+  renderKpis(rows);
+  renderTable(rows);
+  renderCookers(rows);
+  window.__rows = rows;
 }
 
-document.getElementById('ckSearch').addEventListener('input', render);
-document.getElementById('ckOnly').addEventListener('change', render);
-document.getElementById('ckTradeOnly').addEventListener('change', render);
-document.getElementById('ckSaveAll').addEventListener('click', () => { saveContracts(contracts); render(); });
+/* ---------- الحفظ ---------- */
+$('ckSave').addEventListener('click', () => {
+  const next = { ...loadContracts() };
+  let n = 0;
+  document.querySelectorAll('input.slab-in, select.focus-in').forEach((inp) => {
+    const cid = inp.dataset.cid, k = inp.dataset.k;
+    const raw = String(inp.value || '').trim();
+    const v = raw === '' ? 0 : Math.max(Math.round(Number(raw) || 0), 0);
+    const isFocus = k === 'focus';
+    const rec = next[cid] && Number(next[cid].year) === Number(YEAR) ? next[cid] : { year: YEAR, slabs: [0, 0, 0], cookers: 0 };
+    const fresh = { ...rec, year: YEAR };
+    if (k === 'cookers') fresh.cookers = v;
+    else if (isFocus) fresh.focus = Number(inp.value) || 0;
+    else { const i = Number(String(k).replace('slab', '')); const sl = Array.isArray(fresh.slabs) ? [...fresh.slabs] : [0, 0, 0]; sl[i] = v; fresh.slabs = sl; }
+    if (JSON.stringify(fresh) !== JSON.stringify(rec)) n++;
+    next[cid] = fresh;
+  });
+  if (saveContracts(next)) {
+    contracts = next;
+    $('ckSaveMsg').innerHTML = `<span class="ok">اتحفظ (${n} تاجر اتغيّر)</span>`;
+    render();
+  } else {
+    $('ckSaveMsg').innerHTML = '<span class="bad">تعذّر الحفظ — المساحة ممتلئة على الأرجح. اعمل نسخة احتياطية وفرّغ مساحة.</span>';
+  }
+});
+
+/* ---------- الفلاتر والسنة ---------- */
+$('ckSearch').addEventListener('input', render);
+$('ckTradeOnly').addEventListener('change', render);
+$('ckYear').innerHTML = YEARS.map((y) => `<option value="${y}" ${y === YEAR ? 'selected' : ''}>${y}</option>`).join('');
+$('ckYear').addEventListener('change', () => { YEAR = Number($('ckYear').value); $('ckSaveMsg').textContent = ''; render(); });
 
 render();
-showRangeNoticeOnce();
-window.erpContracts = { contracts: () => contracts, deliveredIn };
 </script>
 </body>
 </html>

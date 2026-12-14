@@ -178,7 +178,7 @@ function parse(wb) {
     const hi = sh.rows.findIndex((r) => String(r[0]).trim() === 'Account'); if (hi < 0) return;
     const H = sh.rows[hi].map((h) => String(h || '').trim().toLowerCase());
     const col = (re) => H.findIndex((h) => re.test(h));
-    const cDoc = col(/^document number/), cRef = col(/^reference/), cDD = col(/^document date/), cPD = col(/^posting date/), cTy = col(/^document type/), cAm = col(/^amount/), cTx = col(/^text/);
+    const cDoc = col(/^document number/), cRef = col(/^reference/), cDD = col(/^document date/), cPD = col(/^posting date/), cTy = col(/^document type/), cAm = col(/^amount/), cTx = col(/^text/), cDue = col(/^net due date/);
     if (cAm < 0 || cTy < 0) return;
     const body = sh.rows.slice(hi + 1);
     const cnt = new Map(); body.forEach((r) => { const a = digits(r[0]); if (accounts.has(a)) cnt.set(a, (cnt.get(a) || 0) + 1); });
@@ -190,7 +190,7 @@ function parse(wb) {
       if (a && a !== main[0]) return;
       const ty = String(r[cTy] || '').trim();
       if (!a && (!ty || /^(ending\s+)?balance$/i.test(ty))) return; /* صف الإجمالي مش حركة */
-      acc.rows.push({ d: (cPD >= 0 && normDate(r[cPD])) || (cDD >= 0 && normDate(r[cDD])) || '', t: typeCode(ty), doc: String(r[cDoc] || ''), ref: String(r[cRef] || ''), a: r[cAm], x: String((cTx >= 0 && r[cTx]) || '').slice(0, 60), adj: a ? 0 : 1 });
+      acc.rows.push({ d: (cPD >= 0 && normDate(r[cPD])) || (cDD >= 0 && normDate(r[cDD])) || '', t: typeCode(ty), doc: String(r[cDoc] || ''), ref: String(r[cRef] || ''), a: r[cAm], x: String((cTx >= 0 && r[cTx]) || '').slice(0, 60), due: (cDue >= 0 && normDate(r[cDue])) || '', adj: a ? 0 : 1 });
     });
   });
   accounts.forEach((acc) => {

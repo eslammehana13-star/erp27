@@ -1005,7 +1005,7 @@ function parseSoaWorkbook(wb) {
       if (manual && !type) { ending = amount; return; } // سطر من غير كود حساب ومن غير عنوان = مجموع الشيت (الرصيد الختامي)، مش حركة
       const post = soaParseDate(g(r, 'post'), conv), docDate = soaParseDate(g(r, 'docDate'), conv);
       const date = post || docDate || soaLabelDate(type) || '';
-      rows.push({ undated: !date, account: acct, docNo: String(g(r, 'doc')).trim(), ref: String(g(r, 'ref')).trim(), asg: String(g(r, 'asg')).trim(), date, type, kind: soaKind(type), amount, text: String(g(r, 'text')).trim(), manual });
+      rows.push({ undated: !date, account: acct, docNo: String(g(r, 'doc')).trim(), ref: String(g(r, 'ref')).trim(), asg: String(g(r, 'asg')).trim(), date, type, kind: soaKind(type), amount, text: String(g(r, 'text')).trim(), due: soaParseDate(g(r, 'due'), conv), manual });
     });
     const sum = Math.round(rows.reduce((t, x) => t + x.amount, 0) * 100) / 100;
     let sm = account ? summary.get(normCode(account)) : null;
