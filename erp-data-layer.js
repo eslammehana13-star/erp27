@@ -5404,8 +5404,9 @@ function isTradeDealer(code) { const list = getTradeDealers(); return !list.leng
 function normDealerCode(v) {
   const s = String(v == null ? '' : v).trim();
   if (!s) return '';
-  const d = s.replace(/\D/g, '');
-  if (d.length >= 6) return d.replace(/^0+/, '') || '0';
+  const num = /^\d+(\.0+)?$/.test(s) ? s.replace(/\.0+$/, '') : '';   // كود رقمي بحت (وأحيانًا بييجي 1234567.0 من قارئ الإكسل)
+  const digits = num || (s.replace(/\D/g, '').length >= 6 && /^[\d\s-]+$/.test(s) ? s.replace(/\D/g, '') : '');
+  if (digits) return digits.replace(/^0+/, '') || '0';
   return s.toLowerCase();
 }
 /**
@@ -5414,9 +5415,11 @@ function normDealerCode(v) {
  */
 function getMyDealerCodes() {
   const list = getTradeDealers();
-  const src = list.length ? list : getAll(STORAGE_KEYS.CUSTOMERS).map((c) => c.code || c.sapAccount);
+  const src = list.length ? list : getAll(STORAGE_KEYS.CUSTOMERS).flatMap((c) => [c.code, c.sapAccount]);
   return new Set(src.map(normDealerCode).filter(Boolean));
 }
+/** true = مفيش أي كود معروف لتجار إسلام، فممنوع نعرض ملف الشركة كله (الفشل بيقفل مش بيفتح) */
+function noDealerCodes() { return getMyDealerCodes().size === 0; }
 
 
 // ------------------------------------------------------------
@@ -5774,7 +5777,7 @@ export {
   getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPriceInfo, getListPrice, previewPriceList, applyPriceList, getProductsNotInList,
   getCheckAuditLog,
   getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, getReturnDefaultPrice, findDataWarnings,
-  addBalanceEntry, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, normDealerCode, getMyDealerCodes, storageUsage,
+  addBalanceEntry, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, normDealerCode, getMyDealerCodes, noDealerCodes, storageUsage,
   initStorage, localDay, localToday, fmtNum, isRealDay, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
   // عام
   getAll, addRecord, updateRecord, deleteRecord, zeroPriceTag, getCorruptTables, isCorrupt, clearCorrupt, withCorruptBypass,

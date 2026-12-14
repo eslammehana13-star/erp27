@@ -205,23 +205,26 @@ function render() {
   // تجار إسلام بس: ملف حسابات الساب بييجي بحسابات الشركة كلها، فالجدول ده بيتعرض لأكوادك المعتمدة بس
   const mine = getMyDealerCodes();
   const allAcc = parsed.accounts;
-  const accs = mine.size ? allAcc.filter((a) => mine.has(normDealerCode(a.account))) : allAcc;
+  // مفيش أكواد تجار معروفة: منعرضش حسابات الشركة كلها — بنطلب تسجيل الأكواد
+  const accs = mine.size ? allAcc.filter((a) => mine.has(normDealerCode(a.account))) : [];
   const hiddenAcc = allAcc.length - accs.length;
   if (!accs.length) {
     rowsUI = [];
     $('matchBody').innerHTML = '';
-    $('matchSummary').textContent = `الملف فيه ${allAcc.length} حساب، ومفيش ولا واحد بكود من أكواد تجارك (${mine.size} كود). اتأكد إن كود الساب متسجل في كارت كل عميل.`;
+    $('matchSummary').textContent = mine.size
+      ? `الملف فيه ${allAcc.length} حساب، ومفيش ولا واحد بكود من أكواد تجارك (${mine.size} كود). اتأكد إن كود الساب متسجل في كارت كل عميل.`
+      : `مفيش أي كود تاجر متسجل، فمش هينفع نعرض حسابات الملف (دي حسابات الشركة كلها). سجّل أكواد تجارك من صفحة العملاء الأول.`;
     $('matchCard').style.display = '';
     return;
   }
+  const myCusts = mine.size ? custs.filter((c) => mine.has(normDealerCode(c.code || c.sapAccount))) : [];
   rowsUI = accs.map((acc) => {
     let best = null, how = 'none';
-    const byCode = custs.find((c) => digits(c.code) && digits(c.code) === acc.account || digits(c.sapAccount) === acc.account && digits(c.sapAccount));
+    const byCode = myCusts.find((c) => digits(c.code) && digits(c.code) === acc.account || digits(c.sapAccount) === acc.account && digits(c.sapAccount));
     if (byCode) { best = byCode; how = 'code'; }
-    else { let bs = 0; custs.forEach((c) => { const s = score(c.name, acc.name); if (s > bs) { bs = s; best = c; } }); how = bs >= 0.6 ? 'name' : 'none'; if (how === 'none') best = null; }
+    else { let bs = 0; myCusts.forEach((c) => { const s = score(c.name, acc.name); if (s > bs) { bs = s; best = c; } }); how = bs >= 0.6 ? 'name' : 'none'; if (how === 'none') best = null; }
     return { acc, cust: best ? best.id : '', how, on: how === 'code' && !acc.bad };
   });
-  const myCusts = mine.size ? custs.filter((c) => mine.has(normDealerCode(c.code || c.sapAccount))) : custs;
   const opts = (sel) => `<option value="">— مش بتاعي / مش متأكد —</option>${myCusts.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map((c) => `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}${c.code ? ' (' + esc(c.code) + ')' : ''}</option>`).join('')}`;
   const span = (acc) => { const ds = acc.rows.map((x) => x.d).filter(Boolean).sort(); const none = acc.rows.length - ds.length; if (!ds.length) return '<span class="bad">بدون تاريخ</span>'; return `<span dir="ltr">${esc(ds[0])}${ds[ds.length - 1] !== ds[0] ? ' → ' + esc(ds[ds.length - 1]) : ''}</span>` + (none ? ` <span class="bad">+ ${none} بدون تاريخ</span>` : ''); };
   $('matchBody').innerHTML = rowsUI.map((r, i) => `<tr data-i="${i}"><td><input type="checkbox" class="on" ${r.on ? 'checked' : ''} ${r.acc.bad ? 'disabled' : ''}></td><td dir="ltr">${esc(r.acc.account)}</td><td>${esc(r.acc.name)}</td><td class="num">${fmt(r.acc.balance)}</td><td><select class="sel">${opts(r.cust)}</select></td><td class="dtspan">${span(r.acc)}</td><td><span class="tag ${r.how === 'code' ? 't-code' : r.how === 'name' ? 't-name' : 't-none'}">${r.how === 'code' ? 'كود' : r.how === 'name' ? 'اسم قريب — أكّد' : 'مفيش'}</span>${r.acc.bad ? `<div class="bad" style="font-size:12px;white-space:normal;max-width:260px"> محظور الحفظ: ${esc(r.acc.bad)}</div>` : ''}</td></tr>`).join('');
@@ -555,8 +558,9 @@ function compare(sap) {
   const custs = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c]));
   // فلتر التجارة: المقارنة دي لتجارك بس (أكواد الساب). الفلتر بيحصل قبل أي مطابقة أو تصنيف،
   // عشان حسابات الشركة التانية ما تدخلش أي قائمة ولا أي عدّاد.
-  const tradeSet = new Set(getTradeDealers().map((x) => String(x).trim()).filter(Boolean));
-  const inTrade = (code) => tradeSet.has(String(code || '').trim());
+  const myCodes = getMyDealerCodes();
+  const tradeSet = myCodes;
+  const inTrade = (code) => myCodes.has(normDealerCode(code));
   const erpAll = getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => !o.voided && !o.cookerCredit);
   if (!tradeSet.size) {
     // مفيش لستة تجار: ممنوع نعرض الشركة كلها — بنقفل ونطلب تسجيل الأكواد
@@ -635,7 +639,7 @@ import { fmt2 as fmt, NET_DIV } from './erp-constants.js?v=r4';
 const today = localToday;
 let SOA = null, SOA_PARSED = null, SOA_ITEMS = [], soaFilter = 'diff';
 /** شيتات الملف اللي مش متطابقة — بنعرض منها اللي بكود من أكواد تجارك بس (شيتات الشركة التانية متخفية) */
-const unmatchedMine = (r) => { const mine = getMyDealerCodes(); const all = (r && r.unmatched) || []; return mine.size ? all.filter((u) => mine.has(normDealerCode(u.account))) : all; };
+const unmatchedMine = (r) => { const mine = getMyDealerCodes(); const all = (r && r.unmatched) || []; return mine.size ? all.filter((u) => mine.has(normDealerCode(u.account))) : []; };
 $('soaFrom').value = ''; // بتتحدد من الكشف نفسه بعد ما يتقرا
 $('soaRun').addEventListener('click', async () => {
   const f = $('soaFile').files[0]; if (!f) { alert('اختار ملف كشف الساب (xlsx) الأول'); return; }

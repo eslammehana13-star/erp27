@@ -12,7 +12,7 @@ import { FAMILY_MAP } from './family-map.js?v=r2';
 export const LS_KEY = 'erp_sap_sellout'; // نفس STORAGE_KEYS.SAP_SELLOUT — متسجل في النسخة الاحتياطية
 export const UNMAPPED = 'غير مصنف';
 import { MONTHS, r2 } from './erp-constants.js?v=r2';
-import { saveStoredObject, fmtNum as fmtNumShared, getMyDealerCodes, normDealerCode } from './erp-data-layer.js?v=rz1';
+import { saveStoredObject, fmtNum as fmtNumShared, getMyDealerCodes, noDealerCodes, normDealerCode } from './erp-data-layer.js?v=rz1';
 import { parseSapMonth } from './sap-dates.js?v=r1';
 
 const norm = (h) => String(h == null ? '' : h).trim().toLowerCase().replace(/\s+/g, ' ');
@@ -143,8 +143,10 @@ export function computeModel(stored) {
   if (!stored || stored.v !== 2 || !Array.isArray(stored.customers)) return null;
   // تجار إسلام بس: ملف السيل أوت بييجي بقائمة عملاء الشركة كلها، والقوايم والإجمالي والتصدير هنا لتجارك المعتمدين بس
   const mine = getMyDealerCodes();
-  const filterActive = mine.size > 0;
-  const keptStored = filterActive ? stored.customers.filter((c) => mine.has(normDealerCode(c.code))) : stored.customers;
+  const noCodes = noDealerCodes();
+  const filterActive = !noCodes;
+  // مفيش أكواد تجار معروفة: ممنوع نعرض ملف الشركة كله — بنعرض ولا حاجة والواجهة بتقول له يسجّل أكواده
+  const keptStored = noCodes ? [] : stored.customers.filter((c) => mine.has(normDealerCode(c.code)));
   let hiddenQty = 0, hiddenNet = 0;
   if (filterActive) {
     stored.customers.forEach((c) => {
@@ -215,7 +217,7 @@ export function computeModel(stored) {
       famQty: r2(sumQty), famNet: r2(sumNet),                           // تجارك المعروضين
       okQty: Math.abs(rawQty - (sumQty + hiddenQty)) < 0.005,
       okNet: Math.abs(rawNet - (sumNet + hiddenNet)) < 0.005 },
-    filter: { active: filterActive, codes: mine.size, shown: customers.length,
+    filter: { active: filterActive, noCodes, codes: mine.size, shown: customers.length,
       hiddenCustomers: stored.customers.length - keptStored.length, hiddenQty: r2(hiddenQty), hiddenNet: r2(hiddenNet) } };
 }
 
