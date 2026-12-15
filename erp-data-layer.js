@@ -584,13 +584,14 @@ function deliveredPartsOf(o) {
   const byDay = new Map();
   // تاريخ بديل لما تاريخ التسليم يكون ناقص/مش مفهوم: تاريخ الطلبية، وإلا تاريخ الإنشاء، وإلا النهاردة.
   // مهم إن الرصيد والكشف يستخدموا نفس اليوم ده، وإلا سطر يتحسب في واحد ويغيب في التاني.
-  const fallbackDay = [localDay(o.deliveredAt), localDay(o.date), localDay(o.createdAt)].find((d) => isRealDay(String(d || ''))) || localToday();
+  const dayOf = (v) => { const d = localDay(v); return isRealDay(d) ? d : ''; };   // ISO بوقت بيتقبل، والنص التالف لأ
+  const fallbackDay = [dayOf(o.deliveredAt), dayOf(o.date), dayOf(o.createdAt)].find(Boolean) || localToday();
   items.filter((it) => it.status === 'delivered').forEach((it) => {
     const value = (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor;
     if (!(value > 0.004)) return;
     const raw = it.deliveredAt || o.deliveredAt || o.date;
-    const real = isRealDay(String(raw || '').trim());
-    const day = localDay(real ? raw : fallbackDay);
+    const real = dayOf(raw);
+    const day = real || fallbackDay;
     const prev = byDay.get(day);
     byDay.set(day, { value: (prev ? prev.value : 0) + value, estimated: (prev ? prev.estimated : false) || !real });
   });
@@ -858,14 +859,13 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
     if (o.historicalImport) bits.push('مستورد من الساب');
     if (o.cookerCredit) bits.push(`ائتمان بوتاجاز ${o.creditDays} يوم من تاريخ التسليم${o.creditSettled ? ' — مسدد' : ''}`);
     const parts = deliveredPartsOf(o);
-    const orderDay = [localDay(o.deliveredAt), localDay(o.date)].find(dayOk) || '';
     parts.forEach((p) => {
       // تاريخ تسليم ناقص/مش مفهوم: السطر مسلَّم فعلاً فبيظهر بعلامة «تاريخ ناقص» بدل ما يختفي،
       // لكنه لسه بيعدّي على قاعدة الرصيد الافتتاحي بتاريخ الفاتورة عشان مايتعدّش مرتين
       const missing = !!p.estimated || !dayOk(p.day);
-      const day = dayOk(p.day) ? p.day : orderDay;
+      const day = p.day || '';
       if (day && !afterOpen(customer, day)) { hidden.invoices += 1; hidden.invoiceValue += p.value; return; }
-      mv.push({ date: day, dateMissing: missing, pr: 0, kind: 'invoice', orderId: o.id, type: o.cookerCredit ? 'ائتمان بوتاجاز' : 'فاتورة بيع', doc: String(o.invoiceNo || ''), orderNo: String(o.orderNumber || ''), debit: Math.round(p.value * 100) / 100, credit: 0, note: missing ? [...bits, 'تاريخ التسليم ناقص — خد تاريخ الفاتورة لحد ما يتظبط'].join(' — ') : bits.join(' — '), source: o.historicalImport ? 'ساب' : 'برنامج' });
+      mv.push({ date: day, dateMissing: missing, pr: 0, kind: 'invoice', orderId: o.id, type: o.cookerCredit ? 'ائتمان بوتاجاز' : 'فاتورة بيع', doc: String(o.invoiceNo || ''), orderNo: String(o.orderNumber || ''), debit: Math.round(p.value * 100) / 100, credit: 0, note: missing ? [...bits, 'تاريخ التسليم ناقص — بيتحسب بتاريخ بديل لحد ما يتظبط'].join(' — ') : bits.join(' — '), source: o.historicalImport ? 'ساب' : 'برنامج' });
     });
     // فاتورة اتسلّمت وقيمتها صفر: مالهاش جزء بقيمة، فكانت بتختفي من الكشف خالص — بتظهر هنا كحركة صفر
     if (!parts.length) {
@@ -899,8 +899,9 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
       mv.push({ date: bd, pr: 2, kind: 'bounce', type: why.t, doc: ck ? String(ck.checkNumber || '') : '', orderNo: '', debit: r.amount, credit: 0, note: `${why.n}${ck ? ' — شيك رقم ' + (ck.checkNumber || '-') : ''}`, source: 'برنامج' });
     }
   });
-  getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).filter((a) => a.customerId === customerId && !afterOpen(customer, a.date, a)).forEach((a) => { hidden.adjustments += 1; hidden.adjustmentValue += Math.abs(Number(a.amount) || 0); });
-  getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).filter((a) => a.customerId === customerId && afterOpen(customer, a.date, a)).forEach((a) => {
+  const myAdj = getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).filter((a) => a.customerId === customerId);
+  myAdj.filter((a) => !afterOpen(customer, a.date, a)).forEach((a) => { hidden.adjustments += 1; hidden.adjustmentValue += Math.abs(Number(a.amount) || 0); });
+  myAdj.filter((a) => afterOpen(customer, a.date, a)).forEach((a) => {
     mv.push({ date: a.date, pr: 3, kind: 'adjustment', type: a.docType || 'حركة', doc: String(a.docNumber || ''), orderNo: '', debit: a.amount > 0 ? a.amount : 0, credit: a.amount < 0 ? -a.amount : 0, note: a.note || '', source: (a.historicalImport || a.soaImport) ? 'ساب' : 'برنامج' });
   });
   mv.sort((a, b) => { const x = a.date || '9999-99-99', y = b.date || '9999-99-99'; return x < y ? -1 : x > y ? 1 : a.pr - b.pr; });
@@ -5841,18 +5842,22 @@ function normaliseStoredDatesOnce() {
  *  بيتشغّل مع كل تحميل (مش مرة واحدة) عشان أي استيراد/استعادة/مزامنة بعد كده ما تدخّلش سطور من غير تاريخ،
  *  ومش بيكتب حاجة لو مفيش سطر محتاج إصلاح. */
 function repairDeliveredDates() {
+  // جدول الطلبيات التالف مايتلمسش: بنستنى معالجة الفساد الأول بدل ما نكتب فوقه
+  if (isCorrupt(STORAGE_KEYS.SALES_ORDERS)) return { changed: 0, orders: 0, skipped: 'corrupt' };
   const rows = getAll(STORAGE_KEYS.SALES_ORDERS);
+  const dayOf = (v) => { const d = localDay(v); return isRealDay(d) ? d : ''; };
   const changes = [];
   rows.forEach((o) => {
     if (!o || o.voided || !Array.isArray(o.items)) return;
-    const fallbacks = [localDay(o.deliveredAt), localDay(o.date), localDay(o.createdAt)].filter((d) => isRealDay(String(d || '')));
-    const day = fallbacks[0] || localToday();
+    // بنكتب تاريخ من عندنا بس لما يكون فيه تاريخ حقيقي على الطلبية نفسها.
+    // لو مفيش، ما بنخترعش تاريخ (تاريخ النهاردة ممكن يبقى غلط): الكشف هيعرضه بعلامة «تاريخ ناقص» للمراجعة.
+    const day = [dayOf(o.deliveredAt), dayOf(o.date)].find(Boolean) || '';
+    if (!day) return;
     let touched = false;
     o.items.forEach((it, idx) => {
       if (!it || it.status !== 'delivered') return;
-      const kept = localDay(it.deliveredAt);
-      if (isRealDay(String(kept || ''))) return;
-      changes.push({ orderId: o.id, invoiceNo: String(o.invoiceNo || ''), idx, was: String(it.deliveredAt || ''), to: day });
+      if (dayOf(it.deliveredAt)) return;
+      changes.push({ orderId: o.id, invoiceNo: String(o.invoiceNo || ''), idx, productId: String(it.productId || ''), was: String(it.deliveredAt || ''), to: day });
       it.deliveredAt = day;
       it.deliveredAtAuto = true;
       touched = true;
@@ -5864,7 +5869,10 @@ function repairDeliveredDates() {
   const byOrder = new Map();
   changes.forEach((c) => { const k = c.orderId; if (!byOrder.has(k)) byOrder.set(k, { invoiceNo: c.invoiceNo, n: 0, to: c.to }); const e = byOrder.get(k); e.n += 1; });
   byOrder.forEach((e, orderId) => logAudit(orderId, 'إصلاح تاريخ تسليم', `${e.n} سطر مسلَّم كان من غير تاريخ تسليم — اتحط ${e.to} (تاريخ الطلبية/الفاتورة) — راجعه وعدّله لو مش صح`));
-  setSetting('deliveredDatesRepairUndo', { at: new Date().toISOString(), changes: changes.slice(-2000) });
+  // سجل التراجع تراكمي (مش بيستبدل اللي قبله)، ومحتفظ بأحدث 2000 سطر — الأقدم بيتشال
+  const prev = getSetting('deliveredDatesRepairUndo', null);
+  const kept = prev && Array.isArray(prev.changes) ? prev.changes : [];
+  setSetting('deliveredDatesRepairUndo', { at: new Date().toISOString(), changes: [...kept, ...changes].slice(-2000) });
   return { changed: changes.length, orders: byOrder.size };
 }
 
@@ -5876,8 +5884,12 @@ function undoDeliveredDatesRepair() {
   let reverted = 0;
   undo.changes.forEach((c) => {
     const o = rows.find((x) => x && x.id === c.orderId);
-    const it = o && Array.isArray(o.items) ? o.items[c.idx] : null;
-    if (!it) return;
+    const items = o && Array.isArray(o.items) ? o.items : [];
+    // السطر ممكن يكون اتحرك (فصل أصناف/حذف سطر): بنطابق الصنف الأول، وبعدها رقم السطر
+    const byIdx = items[c.idx];
+    const it = byIdx && (!c.productId || String(byIdx.productId || '') === c.productId) ? byIdx : items.find((x) => x && c.productId && String(x.productId || '') === c.productId && x.deliveredAt === c.to);
+    // ما نرجّعش سطر إسلام عدّله بإيده بعد الإصلاح (العلامة اتشالت أو التاريخ اتغيّر)
+    if (!it || !it.deliveredAtAuto || it.deliveredAt !== c.to) return;
     if (c.was) it.deliveredAt = c.was; else delete it.deliveredAt;
     delete it.deliveredAtAuto;
     reverted += 1;

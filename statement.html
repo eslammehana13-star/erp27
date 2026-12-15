@@ -105,6 +105,7 @@ const hiddenNote = (h) => {
   if (h.invoices) parts.push(`${h.invoices} فاتورة بإجمالي ${fmt(h.invoiceValue)}`);
   if (h.receipts) parts.push(`${h.receipts} تحصيل بإجمالي ${fmt(h.receiptValue)}`);
   if (h.returns) parts.push(`${h.returns} مرتجع بإجمالي ${fmt(h.returnValue)}`);
+  if (h.adjustments) parts.push(`${h.adjustments} تسوية بإجمالي ${fmt(h.adjustmentValue)}`);
   return `${h.count} حركة قبل تاريخ الرصيد الافتتاحي${h.cut ? ` (${h.cut})` : ''}: ${parts.join(' · ')} — داخلة في الرصيد الافتتاحي ومش بتتحسب كحركة لوحدها.`;
 };
 const typeLabel = (t) => { if (TYPE[t]) return TYPE[t]; const s = String(t || '').trim(); if (/collect|rcc|under coll/i.test(s)) return 'تحصيل'; if (/credit note/i.test(s)) return 'إشعار دائن'; if (/invoice/i.test(s)) return 'فاتورة'; if (/wht/i.test(s)) return 'ضريبة خصم وإضافة 3% — تسوية' + (s.replace(/3\s*%?\s*wht/i, '').trim() ? ' ' + s.replace(/3\s*%?\s*wht/i, '').trim() : ''); return s ? 'حركة ساب (' + s + ')' : '-'; };

@@ -90,14 +90,46 @@ const seed = (opts = {}) => {
     };
   });
   ok(safety.rows.some((x) => x.startsWith('فاتورة بيع') && x.includes('ناقص')), 'سطر مسلَّم من غير أي تاريخ بيظهر بعلامة «تاريخ ناقص»', safety.rows);
+  // ٣ب) نفس الحالة المشوّشة: رصيد الكشف لازم يساوي رصيد العميل (مفيش سطر بيتحسب في واحد وبيتجاهل في التاني)
+  ok(Math.abs(safety.closing - safety.balance) < 0.01, 'في حالة التاريخ الناقص: رصيد الكشف = رصيد العميل', safety);
 
-  // ٤) رصيد الكشف = رصيد العميل (مفيش سطر بيتحسب في واحد وبيتجاهل في التاني)
-  const consistent = await p.evaluate(async () => {
+  // ٤) الإصلاح idempotent: تشغيل تاني ما بيكتبش حاجة
+  const idem = await p.evaluate(async () => {
     const m = await import('./erp-data-layer.js');
-    const d = m.getCustomerStatementDetailed('c1', {});
-    return { closing: d.closing, balance: m.getCustomerBalance('c1') };
+    const before = localStorage.getItem('erp_sales_orders');
+    const r2 = m.repairDeliveredDates();
+    return { changed: r2.changed, same: localStorage.getItem('erp_sales_orders') === before };
   });
-  ok(Math.abs(consistent.closing - consistent.balance) < 0.01, 'رصيد آخر الكشف = رصيد العميل في «العملاء»', consistent);
+  ok(idem.changed === 0 && idem.same, 'الإصلاح تشغيل تاني ما بيعملش أي كتابة', idem);
+
+  // ٥) تعديل التاريخ بإيد المستخدم بيشيل علامة «اتحط أوتوماتيك»، والإصلاح ما بيرجّعهاش
+  const manual = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    all[0].items[0] = { ...all[0].items[0], status: 'delivered', deliveredAt: '2026-12-12', deliveredAtAuto: true };
+    all[0].status = 'delivered';
+    localStorage.setItem('erp_sales_orders', JSON.stringify(all));
+    m.setOrderItemDeliveredAt('o1', 0, '2026-12-13');
+    const after = JSON.parse(localStorage.getItem('erp_sales_orders'))[0].items[0];
+    return { deliveredAt: after.deliveredAt, auto: !!after.deliveredAtAuto, list: m.getAutoFilledDeliveredDates().length };
+  });
+  ok(manual.deliveredAt === '2026-12-13' && manual.auto === false && manual.list === 0, 'تعديل التاريخ بإيد المستخدم بيشيل علامة المراجعة', manual);
+
+  // ٦) التراجع بيرجّع السطور التلقائية بس، ومايمسحش تعديل المستخدم
+  const undo = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    all[0].items = [
+      { productId: 'p1', qty: 1, unitPrice: 11400, status: 'delivered', deliveredAt: '2026-12-10', deliveredAtAuto: true },
+    ];
+    localStorage.setItem('erp_sales_orders', JSON.stringify(all));
+    m.repairDeliveredDates();                      // بيسجل تراجع للسطر التلقائي
+    m.setOrderItemDeliveredAt('o1', 0, '2026-12-20');   // المستخدم عدّل بإيده بعدها
+    const r = m.undoDeliveredDatesRepair();
+    const it = JSON.parse(localStorage.getItem('erp_sales_orders'))[0].items[0];
+    return { reverted: r.reverted, deliveredAt: it.deliveredAt };
+  });
+  ok(undo.deliveredAt === '2026-12-20', 'التراجع ما بيمسحش تاريخ عدّله المستخدم بإيده', undo);
 
   // ٤) «تم التسليم» من غير تاريخ → يتعبّى تاريخ اليوم أوتوماتيك
   await open({ orderDate: '2026-12-10', orderStatus: 'unconfirmed', itemDelivered: false });
