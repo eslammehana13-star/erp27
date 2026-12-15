@@ -1906,8 +1906,8 @@ function updateOrderStatus(orderId, status, deliveredAt = null) {
   const items = order.items.map((it) => (status === 'delivered' && it.status === 'delivered' ? it : applyDeliveryStamp(it, status, deliveredAt)));
   // أول مرة الطلبية تتعلّم Confirmed بنختم وقتها: منه بيتحسب الخصم من المتاح بعد آخر ملف ATP (قاعدة 12/13).
   const patch = { status, items };
-  // طلبية اتقفلت في قسم «اتسلّم» (عرض بس) وحالتها اتغيّرت لحالة مش مسلَّمة لازم ترجع تبان فوق تاني
-  if (status !== 'delivered') patch.filedDeliveredAt = null;
+  // طلبية كانت متسلَّمة (وممكن تكون متقفولة في قسم «اتسلّم» — عرض بس) ورجعت لحالة مش مسلَّمة: ترجع تبان فوق تاني
+  if (order.status !== status && status !== 'delivered') patch.filedDeliveredAt = null;
   if (status === 'unconfirmed') patch.confirmedAt = null;
   else if (!order.confirmedAt) patch.confirmedAt = new Date().toISOString();
   const r = updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, patch);
@@ -1962,7 +1962,8 @@ function updateOrderItemStatus(orderId, itemIndex, status, deliveredAt = null) {
   let orderStatus = order.status;
   if (items.every((it) => it.status === 'delivered')) orderStatus = 'delivered';
   else if (order.status === 'delivered') orderStatus = 'confirmed';
-  const r = updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, { items, status: orderStatus });
+  // نفس قاعدة updateOrderStatus: طلبية رجعت من «تم التسليم» لحالة تانية ما تفضلش مقفولة في قسم «اتسلّم»
+  const r = updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, { items, status: orderStatus, ...(order.status !== orderStatus && orderStatus !== 'delivered' ? { filedDeliveredAt: null } : {}) });
   if (r) syncCashSettlement(orderId);
   return r;
 }

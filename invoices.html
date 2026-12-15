@@ -98,8 +98,8 @@
   #ordersTable .countdown { font-size: 11px; padding: 2px 7px; }
   #ordersTable .status-select { font-size: 11.5px; padding: 3px 5px; }
   /* أزرار الصف: أيقونات 16px رقيقة، رمادي باهت وبتبقى بنفسجي عند الهوفر */
-  #ordersTable td.row-actions .act-btn:not(:first-child) { margin-inline-start: 2px; }
-  #ordersTable .copy-btn, #ordersTable td.row-actions .act-btn { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; min-height: 0; padding: 0; border: none; background: transparent; box-shadow: none !important; color: #9AA0A6; border-radius: 6px; cursor: pointer; flex: none; font-size: 13px; line-height: 1; }
+  #ordersTable td.row-actions .act-btn:not(:first-child) { margin-inline-start: 1px; }
+  #ordersTable .copy-btn, #ordersTable td.row-actions .act-btn { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; min-height: 0; padding: 0; border: none; background: transparent; box-shadow: none !important; color: #9AA0A6; border-radius: 6px; cursor: pointer; flex: none; font-size: 13px; line-height: 1; }
   #ordersTable .copy-btn svg, #ordersTable td.row-actions .act-btn svg { width: 16px; height: 16px; display: block; }
   #ordersTable .copy-btn:hover, #ordersTable td.row-actions .act-btn:hover { background: #F1ECFF; color: #6C4DE6; }
   #ordersTable td.row-actions .act-btn.act-danger:hover { background: #FDE8EA; color: var(--danger); }
@@ -113,6 +113,8 @@
   #ordersTable tr.filed-sep .filed-btn:hover { color: var(--primary); }
   #ordersTable tr.filed-sep .filed-btn svg { width: 15px; height: 15px; flex: none; }
   #ordersTable tr.filed-sep .filed-hint { font-size: 11px; font-weight: 400; color: var(--muted); }
+  #ordersTable tr.filed-sep .filed-warn { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 700; color: #B25E00; background: #FFF3E0; border-radius: 999px; padding: 1px 7px; }
+  #ordersTable tr.filed-sep .filed-warn svg { width: 12px; height: 12px; }
   #ordersTable tr.filed-row td { background: #FAFBFC; }
   #ordersTable tr.filed-row .inv-name, #ordersTable tr.filed-row .inv-lbl { color: #6B7280; }
   #ordersTable td.row-actions .act-btn.act-file:hover { background: #E8F6EF; color: #1B8A5A; }
@@ -1460,16 +1462,21 @@ document.getElementById('orderSearch').addEventListener('input', renderOrdersTab
 const isFiledDelivered = (o) => !!o.filedDeliveredAt;
 let filedOpen = false;   // قسم «اتسلّم» مقفول افتراضياً عشان الصفحة تفضل هادية
 
-/** نقل الفاتورة لقسم «اتسلّم»: عرض بس. لو لسه عليها حاجة (حالة مش مسلَّمة، كميات مؤجلة، ائتمان بوتاجاز ما اتحصّلش)
- *  بنسأل الأول عشان ما يبقاش فيه فاتورة مختفية وهو فاكرها خلصت */
+/** إيه اللي لسه على الفاتورة ومخليها مش «خلصت»: حالة مش مسلَّمة، كميات مؤجلة، أو ائتمان بوتاجاز ما اتحصّلش */
+function orderStillIssues(o) {
+  const out = [];
+  const st = o.status || 'unconfirmed';
+  if (st !== 'delivered') out.push(`حالتها «${STATUS_META[st]}» مش «تم التسليم» — مش هتتسجل مسلَّمة والأرقام والتارجت مش هيتأثروا`);
+  if (o.deferred) out.push('فيها كميات مؤجلة مستنية الساب');
+  if (o.cookerCredit && !o.creditSettled) out.push('ائتمان بوتاجاز لسه ما اتحصّلش');
+  return out;
+}
+
+/** نقل الفاتورة لقسم «اتسلّم»: عرض بس. لو لسه عليها حاجة بنسأل الأول عشان ما يبقاش فيه فاتورة مختفية وهو فاكرها خلصت */
 function fileDeliveredOrder(orderId) {
   const o = getAll(STORAGE_KEYS.SALES_ORDERS).find(x => x.id === orderId);
   if (!o) return;
-  const still = [];
-  const st = o.status || 'unconfirmed';
-  if (st !== 'delivered') still.push(`حالتها «${STATUS_META[st]}» مش «تم التسليم» — مش هتتسجل مسلَّمة والأرقام والتارجت مش هيتأثروا`);
-  if (o.deferred) still.push('فيها كميات مؤجلة مستنية الساب');
-  if (o.cookerCredit && !o.creditSettled) still.push('ائتمان بوتاجاز لسه ما اتحصّلش');
+  const still = orderStillIssues(o);
   if (still.length) {
     const name = o.invoiceNo ? `الفاتورة #${o.invoiceNo}` : 'الفاتورة دي';
     if (!confirm(`${name} لسه عليها:\n• ${still.join('\n• ')}\n\nأنقلها لقسم اتسلّم برضه؟ (ترجعها في أي وقت من نفس الزرار)`)) return;
@@ -1581,14 +1588,18 @@ function renderOrdersTable() {
   };
 
   // فاصل قسم «اتسلّم» في آخر الجدول: بيقول فيه كام فاتورة، وبيفتحهم لما تدوس عليه
-  const filedExpanded = filedOpen || !!query;   // البحث بيفتح القسم لوحده عشان النتيجة ما تختفيش
+  // البحث بيفتح القسم لوحده عشان النتيجة ما تختفيش — وفي الحالة دي الفاصل ثابت من غير زرار
+  // (زرار في نص البحث كان بيقلب حالة القسم في الخلفية من غير ما المستخدم يشوف حاجة)
+  const filedExpanded = filedOpen || !!query;
+  const filedIssues = filedOrders.filter(o => orderStillIssues(o).length).length;
+  const filedHead = `<i class="ic" data-ic="${filedExpanded ? 'up' : 'down'}"></i><span>اتسلّم (${filedOrders.length})</span>`
+    + (filedIssues ? `<span class="filed-warn"><i class="ic" data-ic="warn"></i> ${filedIssues} عليها حاجة</span>` : '')
+    + (shownFiled.length < filedOrders.length ? `<span class="filed-hint">بيتعرض ${shownFiled.length} من ${filedOrders.length} — استخدم البحث للباقي</span>` : '');
   const filedSection = shownFiled.length ? `
       <tr class="filed-sep"><td colspan="9">
-        <button type="button" class="filed-btn" id="filedToggle">
-          <i class="ic" data-ic="${filedExpanded ? 'up' : 'down'}"></i>
-          <span>اتسلّم (${filedOrders.length})</span>
-          <span class="filed-hint">${filedExpanded ? 'اضغط تقفل القسم' : 'اضغط تشوف اللي اتسلّم'}</span>
-        </button>
+        ${query
+          ? `<div class="filed-btn">${filedHead}<span class="filed-hint">نتايج البحث</span></div>`
+          : `<button type="button" class="filed-btn" id="filedToggle">${filedHead}<span class="filed-hint">${filedExpanded ? 'اضغط تقفل القسم' : 'اضغط تشوف اللي اتسلّم'}</span></button>`}
       </td></tr>` + (filedExpanded ? shownFiled.map(o => rowHtml(o, true)).join('') : '') : '';
 
   tbody.innerHTML = shownOpen.map(o => rowHtml(o, false)).join('') + filedSection;

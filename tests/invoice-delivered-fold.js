@@ -151,10 +151,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   s = await state();
   ok(s.sep === null && s.top.length === 0, 'مفيش نتايج: الجدول فاضي ومفيش قسم', s);
 
-  // 9) تغيير الحالة لحالة مش مسلَّمة بيرجّع الفاتورة فوق لوحدها
-  await p.evaluate(() => { const i = document.getElementById('orderSearch'); i.value = ''; i.dispatchEvent(new Event('input')); });
+  // 9) أثناء البحث: الفاصل ثابت من غير زرار، والحالة ما بتتقلبش
+  const search = (q) => p.evaluate((q) => { const i = document.getElementById('orderSearch'); i.value = q; i.dispatchEvent(new Event('input')); }, q);
+  s = await state();
+  if (s.filedVisible.length) { await toggleFiled(); await sleep(400); }   // نقفل القسم الأول
+  await search('بيتا');
   await sleep(400);
-  await toggleFiled();   // نفتح القسم عشان نوصل لاختيار الحالة جوه الصف
+  const whileSearch = await p.evaluate(() => ({
+    hasToggle: !!document.querySelector('#filedToggle'),
+    filed: [...document.querySelectorAll('#ordersTable tr.filed-row .inv-number-input')].map((i) => i.value),
+  }));
+  ok(whileSearch.hasToggle === false, 'وقت البحث مفيش زرار فتح/قفل في الفاصل', whileSearch);
+  ok(whileSearch.filed.includes('503'), 'وقت البحث القسم مفتوح لوحده', whileSearch.filed);
+  await search('');
+  await sleep(400);
+  s = await state();
+  ok(s.sep && s.filedVisible.length === 0, 'بعد مسح البحث القسم رجع مقفول زي ما كان', s.filedVisible);
+
+  // 10) تغيير الحالة لحالة مش مسلَّمة بيرجّع الفاتورة فوق لوحدها
+  await toggleFiled();
   await sleep(400);
   await p.evaluate(() => { const sel = document.querySelector('[data-order-status="o3"]'); sel.value = 'confirmed'; sel.dispatchEvent(new Event('change')); });
   await sleep(700);
@@ -163,14 +178,35 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(s.sep === null, 'قسم اتسلّم اختفى بعد الرجوع', s.sep);
   ok(s.stored.find((o) => o.id === 'o3').filed === false, 'العلامة اتشالت لوحدها مع تغيير الحالة');
 
-  // 10) القسم مرتب بالأحدث نقلًا
+  // 11) التأكيد بيقول إن عليها كميات مؤجلة وائتمان بوتاجاز ما اتحصّلش
+  await p.evaluate(() => {
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    const o = all.find((x) => x.id === 'o5');
+    o.deferred = true; o.cookerCredit = true; o.creditSettled = false;
+    localStorage.setItem('erp_sales_orders', JSON.stringify(all));
+  });
+  await p.reload({ waitUntil: 'networkidle2' });
+  await sleep(1000);
+  dialogMode = 'dismiss';
+  dialogText = '';
+  await clickFile('o5');
+  await sleep(400);
+  ok(/مؤجلة/.test(dialogText), 'التأكيد بيذكر الكميات المؤجلة', dialogText);
+  ok(/بوتاجاز/.test(dialogText), 'التأكيد بيذكر ائتمان البوتاجاز', dialogText);
+  dialogMode = 'accept';
+  await clickFile('o5');
+  await sleep(500);
+  s = await state();
+  ok(s.sep && /عليها حاجة/.test(s.sep), 'الفاصل بيقول فيه فواتير عليها حاجة', s.sep);
+
+  // 12) القسم مرتب بالأحدث نقلًا
   await clickFile('o1');
   await sleep(400);
   await clickFile('o2');
   await sleep(500);
   s = await state();
   if (!s.filedVisible.length) { await toggleFiled(); await sleep(400); s = await state(); }
-  ok(JSON.stringify(s.filedVisible) === JSON.stringify(['502', '501']), 'آخر فاتورة اتنقلت هي أول واحدة في القسم', s.filedVisible);
+  ok(JSON.stringify(s.filedVisible) === JSON.stringify(['502', '501', '505']), 'آخر فاتورة اتنقلت هي أول واحدة في القسم', s.filedVisible);
 
   // 11) مفيش أخطاء في الكونسول
   ok(errs.length === 0, 'مفيش أخطاء في الصفحة', errs);
