@@ -1906,6 +1906,8 @@ function updateOrderStatus(orderId, status, deliveredAt = null) {
   const items = order.items.map((it) => (status === 'delivered' && it.status === 'delivered' ? it : applyDeliveryStamp(it, status, deliveredAt)));
   // أول مرة الطلبية تتعلّم Confirmed بنختم وقتها: منه بيتحسب الخصم من المتاح بعد آخر ملف ATP (قاعدة 12/13).
   const patch = { status, items };
+  // طلبية اتقفلت في قسم «اتسلّم» (عرض بس) وحالتها اتغيّرت لحالة مش مسلَّمة لازم ترجع تبان فوق تاني
+  if (status !== 'delivered') patch.filedDeliveredAt = null;
   if (status === 'unconfirmed') patch.confirmedAt = null;
   else if (!order.confirmedAt) patch.confirmedAt = new Date().toISOString();
   const r = updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, patch);

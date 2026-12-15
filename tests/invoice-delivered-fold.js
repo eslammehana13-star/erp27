@@ -132,6 +132,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(s.stored.find((o) => o.id === 'o4').filed === false, '504 ما اتخزنتش كمسلَّمة');
   dialogMode = 'accept';
 
+  // 6ب) القسم مقفول تاني — البحث لوحده لازم يفتحه
+  await toggleFiled();
+  await sleep(400);
+  s = await state();
+  ok(s.sep && s.filedVisible.length === 0, 'القسم اتقفل تاني', s.filedVisible);
+
   // 7) البحث (باسم العميل) بيلاقي الفاتورة اللي تحت
   await p.evaluate(() => { const i = document.getElementById('orderSearch'); i.value = 'بيتا'; i.dispatchEvent(new Event('input')); });
   await sleep(500);
@@ -145,7 +151,28 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   s = await state();
   ok(s.sep === null && s.top.length === 0, 'مفيش نتايج: الجدول فاضي ومفيش قسم', s);
 
-  // 9) مفيش أخطاء في الكونسول
+  // 9) تغيير الحالة لحالة مش مسلَّمة بيرجّع الفاتورة فوق لوحدها
+  await p.evaluate(() => { const i = document.getElementById('orderSearch'); i.value = ''; i.dispatchEvent(new Event('input')); });
+  await sleep(400);
+  await toggleFiled();   // نفتح القسم عشان نوصل لاختيار الحالة جوه الصف
+  await sleep(400);
+  await p.evaluate(() => { const sel = document.querySelector('[data-order-status="o3"]'); sel.value = 'confirmed'; sel.dispatchEvent(new Event('change')); });
+  await sleep(700);
+  s = await state();
+  ok(s.top.includes('503'), '503 رجعت فوق لما حالتها اتغيّرت لمؤكد', s.top);
+  ok(s.sep === null, 'قسم اتسلّم اختفى بعد الرجوع', s.sep);
+  ok(s.stored.find((o) => o.id === 'o3').filed === false, 'العلامة اتشالت لوحدها مع تغيير الحالة');
+
+  // 10) القسم مرتب بالأحدث نقلًا
+  await clickFile('o1');
+  await sleep(400);
+  await clickFile('o2');
+  await sleep(500);
+  s = await state();
+  if (!s.filedVisible.length) { await toggleFiled(); await sleep(400); s = await state(); }
+  ok(JSON.stringify(s.filedVisible) === JSON.stringify(['502', '501']), 'آخر فاتورة اتنقلت هي أول واحدة في القسم', s.filedVisible);
+
+  // 11) مفيش أخطاء في الكونسول
   ok(errs.length === 0, 'مفيش أخطاء في الصفحة', errs);
 
   console.log(`\n${pass} passed, ${fail} failed`);

@@ -79,10 +79,9 @@
   #ordersTbl th:nth-child(9), #ordersTbl td:nth-child(9) { width: 116px; }
   #ordersTable .inv-cust { gap: 3px; }
   #ordersTable .inv-cust .inv-line { gap: 4px; max-width: 100%; min-width: 0; }
-  #ordersTable .inv-name { min-width: 0; }
   #ordersTable .inv-lbl { font-size: 10.5px; color: var(--muted); }
   #ordersTable .inv-number-input { width: 58px; height: 22px; min-height: 0; font-size: 11.5px; padding: 0 5px; text-align: center; border-radius: 6px !important; }
-  #ordersTable .inv-name { font-size: 13px; max-width: 100%; }
+  #ordersTable .inv-name { font-size: 13px; max-width: 100%; min-width: 0; }
   #ordersTable .inv-code { font-size: 11px; }
   #ordersTable .mini-save { height: 20px; min-height: 0; padding: 0 7px; font-size: 10.5px; line-height: 1; border-radius: 6px; }
   #ordersTable .inv-meta { gap: 4px; }
@@ -99,9 +98,7 @@
   #ordersTable .countdown { font-size: 11px; padding: 2px 7px; }
   #ordersTable .status-select { font-size: 11.5px; padding: 3px 5px; }
   /* أزرار الصف: أيقونات 16px رقيقة، رمادي باهت وبتبقى بنفسجي عند الهوفر */
-  #ordersTable td.row-actions { gap: 3px; }
-  #ordersTable td.row-actions .act-btn { margin-inline-start: 2px; }
-  #ordersTable td.row-actions .act-btn:first-child { margin-inline-start: 0; }
+  #ordersTable td.row-actions .act-btn:not(:first-child) { margin-inline-start: 2px; }
   #ordersTable .copy-btn, #ordersTable td.row-actions .act-btn { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; min-height: 0; padding: 0; border: none; background: transparent; box-shadow: none !important; color: #9AA0A6; border-radius: 6px; cursor: pointer; flex: none; font-size: 13px; line-height: 1; }
   #ordersTable .copy-btn svg, #ordersTable td.row-actions .act-btn svg { width: 16px; height: 16px; display: block; }
   #ordersTable .copy-btn:hover, #ordersTable td.row-actions .act-btn:hover { background: #F1ECFF; color: #6C4DE6; }
@@ -1463,13 +1460,19 @@ document.getElementById('orderSearch').addEventListener('input', renderOrdersTab
 const isFiledDelivered = (o) => !!o.filedDeliveredAt;
 let filedOpen = false;   // قسم «اتسلّم» مقفول افتراضياً عشان الصفحة تفضل هادية
 
-/** نقل الفاتورة لقسم «اتسلّم»: لو حالتها لسه مش «تم التسليم» بنسأل قبل ما نخبيها، عشان ما يبقاش فيه فاتورة مختفية وهو فاكرها اتسجلت */
+/** نقل الفاتورة لقسم «اتسلّم»: عرض بس. لو لسه عليها حاجة (حالة مش مسلَّمة، كميات مؤجلة، ائتمان بوتاجاز ما اتحصّلش)
+ *  بنسأل الأول عشان ما يبقاش فيه فاتورة مختفية وهو فاكرها خلصت */
 function fileDeliveredOrder(orderId) {
   const o = getAll(STORAGE_KEYS.SALES_ORDERS).find(x => x.id === orderId);
   if (!o) return;
-  if ((o.status || 'unconfirmed') !== 'delivered') {
+  const still = [];
+  const st = o.status || 'unconfirmed';
+  if (st !== 'delivered') still.push(`حالتها «${STATUS_META[st]}» مش «تم التسليم» — مش هتتسجل مسلَّمة والأرقام والتارجت مش هيتأثروا`);
+  if (o.deferred) still.push('فيها كميات مؤجلة مستنية الساب');
+  if (o.cookerCredit && !o.creditSettled) still.push('ائتمان بوتاجاز لسه ما اتحصّلش');
+  if (still.length) {
     const name = o.invoiceNo ? `الفاتورة #${o.invoiceNo}` : 'الفاتورة دي';
-    if (!confirm(`${name} حالتها لسه «${STATUS_META[o.status || 'unconfirmed']}» مش «تم التسليم».\nهتنقل لقسم اتسلّم من غير ما تتسجل مسلَّمة (الأرقام والتارجت مش هيتأثروا).\nلو هي فعلاً اتسلّمت، الأفضل تغيّر حالتها الأول.\n\nأنقلها زي ما هي؟`)) return;
+    if (!confirm(`${name} لسه عليها:\n• ${still.join('\n• ')}\n\nأنقلها لقسم اتسلّم برضه؟ (ترجعها في أي وقت من نفس الزرار)`)) return;
   }
   if (!updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, { filedDeliveredAt: new Date().toISOString() })) { alert('مقدرتش أحفظ — جرّب تاني'); return; }
   refresh();
@@ -1506,7 +1509,8 @@ function renderOrdersTable() {
   document.getElementById('ordFilters').innerHTML = Object.keys(FILTERS).map(k => `<button type="button" class="secondary fbtn ${ordFilter === k ? 'on' : ''}" data-f="${k}">${FLABEL[k]} (${notFiled.filter(FILTERS[k]).length})</button>`).join('');
   const matched = orders.filter(FILTERS[ordFilter]);
   const openOrders = matched.filter(o => !isFiledDelivered(o));
-  const filedOrders = matched.filter(isFiledDelivered);
+  // القسم مرتب بالأحدث نقلًا — اللي لسه ناقله بيدوس عليه بيلاقيه أول واحد
+  const filedOrders = matched.filter(isFiledDelivered).sort((a, b) => new Date(b.filedDeliveredAt) - new Date(a.filedDeliveredAt));
   const shownOpen = query ? openOrders : openOrders.slice(0, 60);
   const shownFiled = query ? filedOrders : filedOrders.slice(0, 60);
   const tbody = document.getElementById('ordersTable');
@@ -1577,14 +1581,15 @@ function renderOrdersTable() {
   };
 
   // فاصل قسم «اتسلّم» في آخر الجدول: بيقول فيه كام فاتورة، وبيفتحهم لما تدوس عليه
+  const filedExpanded = filedOpen || !!query;   // البحث بيفتح القسم لوحده عشان النتيجة ما تختفيش
   const filedSection = shownFiled.length ? `
       <tr class="filed-sep"><td colspan="9">
         <button type="button" class="filed-btn" id="filedToggle">
-          <i class="ic" data-ic="${filedOpen ? 'up' : 'down'}"></i>
+          <i class="ic" data-ic="${filedExpanded ? 'up' : 'down'}"></i>
           <span>اتسلّم (${filedOrders.length})</span>
-          <span class="filed-hint">${filedOpen ? 'اضغط تقفل القسم' : 'اضغط تشوف اللي اتسلّم'}</span>
+          <span class="filed-hint">${filedExpanded ? 'اضغط تقفل القسم' : 'اضغط تشوف اللي اتسلّم'}</span>
         </button>
-      </td></tr>` + (filedOpen ? shownFiled.map(o => rowHtml(o, true)).join('') : '') : '';
+      </td></tr>` + (filedExpanded ? shownFiled.map(o => rowHtml(o, true)).join('') : '') : '';
 
   tbody.innerHTML = shownOpen.map(o => rowHtml(o, false)).join('') + filedSection;
   tbody.querySelectorAll('[data-trk]').forEach(inp => inp.addEventListener('change', () => { updateRecord(STORAGE_KEYS.SALES_ORDERS, inp.dataset.id, { [inp.dataset.trk]: inp.value.trim() }); if (inp.dataset.trk === 'etd') renderOrdersTable(); }));
@@ -1592,7 +1597,7 @@ function renderOrdersTable() {
   tbody.querySelectorAll('[data-file-delivered]').forEach(btn => btn.addEventListener('click', () => fileDeliveredOrder(btn.dataset.fileDelivered)));
   tbody.querySelectorAll('[data-unfile-delivered]').forEach(btn => btn.addEventListener('click', () => unfiledDeliveredOrder(btn.dataset.unfileDelivered)));
   const filedToggle = tbody.querySelector('#filedToggle');
-  if (filedToggle) filedToggle.addEventListener('click', () => { filedOpen = !filedOpen; renderOrdersTable(); });
+  if (filedToggle) filedToggle.addEventListener('click', () => { filedOpen = !filedOpen; refresh(); });
   tbody.querySelectorAll('[data-order-status]').forEach(sel => sel.addEventListener('change', (e) => {
     const ord = getAll(STORAGE_KEYS.SALES_ORDERS).find(x => x.id === sel.dataset.orderStatus);
     const newStatus = e.target.value;
