@@ -249,7 +249,7 @@ const seed = (opts = {}) => {
     const it = JSON.parse(localStorage.getItem('erp_sales_orders'))[0].items[0];
     return { changed: rep.changed, hasOwnDate: !!it.deliveredAt, flag: !!it.deliveredAtAuto, listed: m.getAutoFilledDeliveredDates().length };
   });
-  ok(inherit.changed === 0 && inherit.hasOwnDate === false && inherit.listed === 0, 'السطر الوارث تاريخ تسليم حقيقي: الإصلاح ما بيكتبش عليه ومش في القايمة', inherit);
+  ok(inherit.changed === 1 && inherit.hasOwnDate === true && inherit.flag && inherit.listed === 1, 'السطر الوارث تاريخ تسليم الطلبية: الإصلاح بيكتبه ويعلّمه للمراجعة (زي أي قارئ تاني للتاريخ)', inherit);
 
   // ٧و) خروج السطر من «مسلَّم» بيشيل علامة التراجع كمان
   const exitFlag = await p.evaluate(async () => {
@@ -262,6 +262,23 @@ const seed = (opts = {}) => {
     return { status: it.status, noAuto: !!it.deliveredAtNoAuto, hasDate: !!it.deliveredAt };
   });
   ok(exitFlag.status === 'confirmed' && exitFlag.noAuto === false && exitFlag.hasDate === false, 'الخروج من «مسلَّم» بيشيل علامة التراجع والتاريخ', exitFlag);
+
+  // ٧ح) مزامنة الساب لما تغيّر حالة صنف لمسلَّم: بتاخد تاريخ التسليم اللي في شاشة المزامنة
+  const sap = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    all[0].date = '2026-12-10'; all[0].status = 'confirmed'; all[0].deliveredAt = '';
+    all[0].items = [{ productId: 'p1', qty: 1, unitPrice: 11400, status: 'confirmed' }];
+    localStorage.setItem('erp_sales_orders', JSON.stringify(all));
+    let err = '';
+    let res = {};
+    try {
+      res = m.applySapSync([{ kind: 'status', newState: 'delivered', productId: 'p1', orderId: 'o1', doc: 'SAP-1', canApply: true, label: 'حالة الصنف' }], { deliveryDate: '2026-12-09' });
+    } catch (e) { err = String(e && e.message || e); }
+    const it = JSON.parse(localStorage.getItem('erp_sales_orders'))[0].items[0];
+    return { err, applied: res.applied, status: it.status, date: it.deliveredAt || '' };
+  });
+  ok(!sap.err && sap.status === 'delivered' && sap.date === '2026-12-09', 'مزامنة الساب بتغيّر الحالة لمسلَّم بتاريخ التسليم اللي في الشاشة', sap);
 
   // ٨) جدول طلبيات متعلَّم كتالف: الإصلاح ما يكتبش فوقه
   const corrupt = await p.evaluate(async () => {
