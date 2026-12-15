@@ -5943,8 +5943,9 @@ function getAutoFilledDeliveredDates() {
     const autoRows = rows.filter((it) => it.deliveredAtAuto);
     const orderHasDate = !!(realDayOf(o.deliveredAt) || realDayOf(o.date));   // الطلبية نفسها ليها تاريخ حقيقي؟
     // السطر محتاج مراجعة لو مالوش تاريخ حقيقي بنفسه، والطلبيه نفسها كمان مالهاش تاريخ تسليم حقيقي تتوارثه
-    const orderDelivered = realDayOf(o.deliveredAt);
-    const need = rows.filter((it) => !realDayOf(it.deliveredAt) && !orderDelivered);
+    // السطر محتاج مراجعة لو مالوش تاريخ تسليم مكتوب بنفسه. (قبل ما الإصلاح يشتغل، أو لو الجدول تالف،
+    // السطور اللي بتورث تاريخ تسليم الطلبية بتظهر هنا كمان — بعد الإصلاح بتبقى autoRows.)
+    const need = rows.filter((it) => !realDayOf(it.deliveredAt));
     const undoneRows = need.filter((it) => it.deliveredAtNoAuto);
     if (!est.length && !autoRows.length && !undoneRows.length) return;   // مفيش حاجة محتاجة مراجعة
     // السطور المحتاجة مراجعة: الناقصة + اللي اتعبّى تاريخها أوتوماتيك (من غير تكرار)
@@ -5962,6 +5963,8 @@ function getAutoFilledDeliveredDates() {
       missing: !orderHasDate,
       undone: undoneRows.length > 0,
       usedDay: usedDays.length ? usedDays.join(' / ') : String((autoRows[0] && autoRows[0].deliveredAt) || orderFallbackDay(o)),
+      // مصدر التاريخ اللي اتحط أوتوماتيك: تسليم الطلبية ولا تاريخ الفاتورة — المراجعة بتختلف
+      source: realDayOf(o.deliveredAt) ? 'order' : (realDayOf(o.date) ? 'invoice' : ''),
       value: review.length
         ? review.reduce((t, it) => t + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor, 0)
         : est.reduce((t, p) => t + p.value, 0),

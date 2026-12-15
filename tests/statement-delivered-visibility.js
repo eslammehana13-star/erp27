@@ -263,6 +263,21 @@ const seed = (opts = {}) => {
   });
   ok(exitFlag.status === 'confirmed' && exitFlag.noAuto === false && exitFlag.hasDate === false, 'الخروج من «مسلَّم» بيشيل علامة التراجع والتاريخ', exitFlag);
 
+  // ٧ط) تراجع على سطر وارث تاريخ تسليم الطلبية: يفضل في القايمة (مايتخباش) ومحدش يلمس تعديل المستخدم
+  const undoInherit = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    all[0].date = '2026-12-10'; all[0].createdAt = ''; all[0].status = 'delivered'; all[0].deliveredAt = '2026-12-09';
+    all[0].items = [{ productId: 'p1', qty: 1, unitPrice: 11400, status: 'delivered' }];
+    localStorage.setItem('erp_sales_orders', JSON.stringify(all));
+    m.repairDeliveredDates();
+    const r = m.undoDeliveredDatesRepair();
+    const it = JSON.parse(localStorage.getItem('erp_sales_orders'))[0].items[0];
+    const l = m.getAutoFilledDeliveredDates()[0] || {};
+    return { reverted: r.reverted, own: it.deliveredAt || '', noAuto: !!it.deliveredAtNoAuto, listed: !!l.id, undone: !!l.undone, used: l.usedDay || '' };
+  });
+  ok(undoInherit.reverted === 1 && undoInherit.own === '' && undoInherit.listed && undoInherit.undone && undoInherit.used === '2026-12-09', 'التراجع على سطر وارث تاريخ تسليم: السطر بيفضل ظاهر في القايمة باليوم الصح', undoInherit);
+
   // ٧ح) مزامنة الساب لما تغيّر حالة صنف لمسلَّم: بتاخد تاريخ التسليم اللي في شاشة المزامنة
   const sap = await p.evaluate(async () => {
     const m = await import('./erp-data-layer.js');

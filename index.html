@@ -445,7 +445,7 @@ import { findDataWarnings, esc } from './erp-data-layer.js?v=rz1';
           ? `مفيش تاريخ للطلبيه — الرصيد بيحسبها على <span dir="ltr">${esc(o.usedDay || '-')}</span>`
           : o.undone
             ? `تاريخها اتشال بالتراجع عن الإصلاح — الرصيد بيحسبها على <span dir="ltr">${esc(o.usedDay || '-')}</span>`
-            : `تاريخ التسليم المحطوط أوتوماتيك <span dir="ltr">${esc(o.deliveredAt || '-')}</span> — راجعه`;
+            : `تاريخ التسليم المحطوط أوتوماتيك <span dir="ltr">${esc(o.deliveredAt || '-')}</span> — من ${o.source === 'order' ? 'تاريخ التسليم على الطلبية' : o.source === 'invoice' ? 'تاريخ الفاتورة' : 'تاريخ بديل'}، راجعه`;
         return rowHtml(`invoices.html?o=${encodeURIComponent(o.id)}`, `فاتورة ${o.invoiceNo || o.orderNumber || o.id}${o.customerName ? ' — ' + o.customerName : ''}`, `${esc(o.count)} سطر · ${why}${amount}`);
       }).join('')
     : '';
