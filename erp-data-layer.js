@@ -589,7 +589,7 @@ function deliveredPartsOf(o) {
       ? items.reduce((t, it) => t + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor, 0)
       : (o.status && o.status !== 'delivered' ? 0 : (Number(o.total) || 0));
     if (!(total > 0.004)) return [];
-    const real = realDayOf(o.deliveredAt || o.date);
+    const real = realDayOf(o.deliveredAt) || realDayOf(o.date);
     return [{ value: total, day: real || orderFallbackDay(o), estimated: !real }];
   }
   const byDay = new Map();
@@ -599,7 +599,7 @@ function deliveredPartsOf(o) {
   items.filter((it) => it.status === 'delivered').forEach((it) => {
     const value = (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor;
     if (!(value > 0.004)) return;
-    const real = realDayOf(it.deliveredAt || o.deliveredAt || o.date);
+    const real = realDayOf(it.deliveredAt) || realDayOf(o.deliveredAt) || realDayOf(o.date);
     const day = real || fallbackDay;
     const prev = byDay.get(day);
     byDay.set(day, { value: (prev ? prev.value : 0) + value, estimated: (prev ? prev.estimated : false) || !real });
@@ -1941,7 +1941,7 @@ function applyDeliveryStamp(it, status, deliveredAt) {
     if (given) { delete rest.deliveredAtAuto; delete rest.deliveredAtNoAuto; }
     return { ...rest, status, deliveredAt: day };
   }
-  const { deliveredAt: _dropped, deliveredAtAuto: _auto2, ...rest } = it;
+  const { deliveredAt: _dropped, deliveredAtAuto: _auto2, deliveredAtNoAuto: _noAuto3, ...rest } = it;
   return { ...rest, status };
 }
 
@@ -5942,6 +5942,9 @@ function getAutoFilledDeliveredDates() {
     const need = rows.filter((it) => !realDayOf(it.deliveredAt));   // السطر نفسه مالوش تاريخ تسليم حقيقي
     const undoneRows = need.filter((it) => it.deliveredAtNoAuto);
     if (!est.length && !autoRows.length && !undoneRows.length) return;   // مفيش حاجة محتاجة مراجعة
+    // السطور المحتاجة مراجعة: الناقصة + اللي اتعبّى تاريخها أوتوماتيك (من غير تكرار)
+    const review = [...new Set([...need, ...autoRows])];
+    const shown = autoRows[0] || need[0] || null;
     const usedDays = [...new Set(est.map((p) => p.day))];
     out.push({
       id: o.id,
@@ -5949,12 +5952,14 @@ function getAutoFilledDeliveredDates() {
       orderNumber: String(o.orderNumber || ''),
       customerId: String(o.customerId || ''),
       date: String(o.date || ''),
-      count: need.length || rows.length || 1,
-      deliveredAt: String((rows[0] && rows[0].deliveredAt) || ''),
+      count: review.length || 1,
+      deliveredAt: String((shown && shown.deliveredAt) || ''),
       missing: !orderHasDate,
       undone: undoneRows.length > 0,
       usedDay: usedDays.length ? usedDays.join(' / ') : String((autoRows[0] && autoRows[0].deliveredAt) || orderFallbackDay(o)),
-      value: est.length ? est.reduce((t, p) => t + p.value, 0) : need.reduce((t, it) => t + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor, 0),
+      value: review.length
+        ? review.reduce((t, it) => t + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor, 0)
+        : est.reduce((t, p) => t + p.value, 0),
     });
   });
   return out;

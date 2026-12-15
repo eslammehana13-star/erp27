@@ -166,10 +166,11 @@ const seed = (opts = {}) => {
     const list = m.getAutoFilledDeliveredDates();
     const det = m.getCustomerStatementDetailed('c1', {});
     const line = (det.rows || []).find((r) => Math.abs((r.debit || 0) - 11400) < 0.01 || Math.abs((r.value || 0) - 11400) < 0.01);
-    return { n: list.length, isMissing: !!(list[0] && list[0].missing), used: (list[0] && list[0].usedDay) || '', today: m.localToday(), lineDay: (line && (line.date || line.day)) || '', closing: det.closing };
+    return { n: list.length, isMissing: !!(list[0] && list[0].missing), used: (list[0] && list[0].usedDay) || '', today: m.localToday(), lineDay: (line && (line.date || line.day)) || '', closing: det.closing, balance: m.getCustomerBalance('c1') };
   });
   ok(old.n === 1 && old.isMissing && old.used === old.today, 'فاتورة قديمة من غير حالات أصناف ومن غير تاريخ بتظهر في القايمة بالتاريخ البديل', old);
-  ok(!old.lineDay || old.lineDay === old.used, 'اليوم اللي القايمة بتقوله هو نفسه اللي الكشف بيحسب بيه السطر', old);
+  ok(!!old.lineDay && old.lineDay === old.used, 'اليوم اللي القايمة بتقوله هو نفسه اللي الكشف بيحسب بيه السطر', old);
+  ok(Math.abs(old.closing - old.balance) < 0.01, 'وفي نفس الحالة رصيد الكشف = رصيد العميل', old);
 
   // ٧ج) إعادة اختيار «تم التسليم» من غير تاريخ: العلامة تفضل (مفيش حد راجع التاريخ)
   const restamp = await p.evaluate(async () => {
