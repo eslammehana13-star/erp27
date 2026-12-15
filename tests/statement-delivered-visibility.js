@@ -1,0 +1,126 @@
+// كشف الحساب وتواريخ التسليم — الحالات اللي اتشخصت من شكوى «سجلت طلبية ديلفرد وما سمعتش إن عليها فلوس»:
+//   ١) سطر مسلَّم من غير تاريخ تسليم  → الإصلاح: ياخد تاريخ الفاتورة، ويظهر في «مسلَّم من غير تاريخ تسليم».
+//   ٢) الكشف ما يخفيش أي سطر مسلَّم    → لو التاريخ ناقص يظهر بعلامة «تاريخ ناقص» مش يختفي.
+//   ٣) «تم التسليم» من غير تاريخ       → يتعبّى تاريخ اليوم أوتوماتيك، ومستحيل يتخزن فاضي.
+//   ٤) حركة قبل تاريخ الرصيد الافتتاحي  → الرصيد شايلها، بس الكشف يقولها بدل ما يخبيها.
+//   ٥) طلبية «تم التسليم» وأصنافها لأ    → بادج في صف الفاتورة + في كارت «حاجات محتاجة مراجعة».
+const pp = require('/tmp/pp/node_modules/puppeteer-core');
+const BASE = process.env.BASE || 'http://127.0.0.1:8801';
+let pass = 0, fail = 0;
+const ok = (c, m, extra) => { if (c) { pass++; console.log('  ok  ', m); } else { fail++; console.log('  FAIL', m, extra === undefined ? '' : JSON.stringify(extra)); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const seed = (opts = {}) => {
+  localStorage.clear();
+  const now = new Date().toISOString();
+  localStorage.setItem('erp_customers', JSON.stringify([{
+    id: 'c1', name: 'المملوك', code: '8200100014', createdAt: '2026-11-01T10:00:00.000Z', category: 'تجارة', payType: 'credit',
+    creditLimit: 500000, discountRate: 0, checkDays: 30, openingBalance: 0, openingSource: 'sap', openingBalanceDate: '2026-11-30', changeLog: [] }]));
+  localStorage.setItem('erp_products', JSON.stringify([{ id: 'p1', createdAt: now, name: 'بوتاجاز 90', sku: 'HGV1F8Y52S', basePrice: 11400, category: 'MDA | بوتاجازات' }]));
+  const item = { productId: 'p1', qty: 1, unitPrice: 11400, status: opts.itemDelivered ? 'delivered' : 'unconfirmed', deliveredAt: opts.deliveredAt === undefined ? (opts.itemDelivered ? opts.deliveryDate : null) : opts.deliveredAt };
+  localStorage.setItem('erp_sales_orders', JSON.stringify([{ id: 'o1', createdAt: now, customerId: 'c1', date: opts.orderDate, invoiceNo: '900', orderNumber: '', status: opts.orderStatus, discountRate: 0, total: 11400, items: [item] }]));
+  localStorage.setItem('erp_balance_entries', JSON.stringify([{ id: 'b1', customerId: 'c1', amount: 50000, date: '2026-11-30', source: 'sap', createdAt: '2026-12-07T10:00:00.000Z' }]));
+  localStorage.setItem('erp_receipts', JSON.stringify(opts.noReceipt ? [] : [{ id: 'r1', customerId: 'c1', amount: 4000, method: 'cash', date: '2026-12-15T12:00:00' }]));
+  const settings = { tradeDealers: ['8200100014'] };
+  if (opts.skipRepair) settings.deliveredDatesRepairedV1 = { at: '2026-12-01T00:00:00.000Z', changed: 0 };
+  localStorage.setItem('erp_settings', JSON.stringify(settings));
+};
+
+(async () => {
+  const b = await pp.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
+  const p = await b.newPage();
+  await p.setViewport({ width: 1400, height: 950 });
+  p.on('dialog', async (d) => await d.accept());
+  const errs = [];
+  p.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message));
+
+  const open = async (opts, page = 'statement.html?c=c1') => {
+    await p.goto(BASE + '/index.html', { waitUntil: 'networkidle2' });
+    await p.evaluate(seed, opts);
+    await p.goto(BASE + '/' + page, { waitUntil: 'networkidle2' });
+    await sleep(1200);
+  };
+  const preview = async () => {
+    await p.evaluate(() => {
+      const s = document.getElementById('stSearch'); s.value = 'المملوك'; s.dispatchEvent(new Event('input'));
+      const box = document.querySelector('#stPick input[type=checkbox]'); if (box) box.click();
+      document.getElementById('st_from').value = ''; document.getElementById('st_to').value = '';
+      document.getElementById('stPreview').click();
+    });
+    await sleep(1000);
+    return p.evaluate(() => ({
+      rows: [...document.querySelectorAll('#stPrevBody tr')].map((tr) => tr.innerText.replace(/\s+/g, ' ').trim()),
+      sum: document.getElementById('stPrevSum').innerText.replace(/\s+/g, ' '),
+    }));
+  };
+
+  // ١) سطر مسلَّم بتاريخ تسليم سليم: يظهر عادي
+  await open({ orderDate: '2026-12-10', orderStatus: 'delivered', itemDelivered: true, deliveryDate: '2026-12-10' });
+  let r = await preview();
+  ok(r.rows.some((x) => x.includes('فاتورة بيع') && x.includes('11,400')), 'فاتورة مسلَّمة بتاريخ سليم بتظهر كمديونية', r.rows);
+
+  // ٢) سطر مسلَّم من غير تاريخ تسليم + الإصلاح متشغّل: ياخد تاريخ الفاتورة ويتعلّم للمراجعة
+  await open({ orderDate: '2026-12-10', orderStatus: 'delivered', itemDelivered: true, deliveredAt: '' });
+  const repaired = await p.evaluate(() => {
+    const o = JSON.parse(localStorage.getItem('erp_sales_orders'))[0];
+    return { deliveredAt: o.items[0].deliveredAt, auto: !!o.items[0].deliveredAtAuto };
+  });
+  ok(repaired.deliveredAt === '2026-12-10', 'السطر المسلَّم من غير تاريخ خد تاريخ الفاتورة', repaired);
+  ok(repaired.auto === true, 'واتعلّم إن تاريخه اتحط أوتوماتيك (للمراجعة)', repaired);
+  r = await preview();
+  ok(r.rows.some((x) => x.includes('فاتورة بيع')), 'وبعد الإصلاح الفاتورة بقت ظاهرة في الكشف', r.rows);
+  const review = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    return m.getAutoFilledDeliveredDates().map((x) => x.invoiceNo + '|' + x.deliveredAt);
+  }).catch(() => []);
+  ok(review.length === 1 && review[0] === '900|2026-12-10', 'قايمة «مسلَّم من غير تاريخ تسليم» فيها الفاتورة', review);
+
+  // ٣) الكشف ما يخفيش سطر مسلَّم حتى لو تاريخه ناقص (بعد ما نوقف الإصلاح)
+  await open({ orderDate: '', orderStatus: 'delivered', itemDelivered: true, deliveredAt: '', skipRepair: true });
+  r = await preview();
+  ok(r.rows.some((x) => x.includes('فاتورة بيع')), 'سطر مسلَّم من غير أي تاريخ لسه بيظهر في الكشف', r.rows);
+  ok(r.rows.some((x) => x.includes('تاريخ ناقص') || x.includes('تاريخ التسليم ناقص')), 'ومكتوب عليه «تاريخ ناقص»', r.rows);
+
+  // ٤) «تم التسليم» من غير تاريخ → يتعبّى تاريخ اليوم أوتوماتيك
+  await open({ orderDate: '2026-12-10', orderStatus: 'unconfirmed', itemDelivered: false });
+  const stamped = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    m.updateOrderStatus('o1', 'delivered', null);
+    const o = JSON.parse(localStorage.getItem('erp_sales_orders'))[0];
+    return { status: o.items[0].status, deliveredAt: o.items[0].deliveredAt };
+  });
+  const today = await p.evaluate(() => { const d = new Date(); const z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; });
+  ok(stamped.status === 'delivered' && stamped.deliveredAt === today, '«تم التسليم» من غير تاريخ بياخد تاريخ النهاردة', stamped);
+
+  // ٥) حركة قبل تاريخ الرصيد الافتتاحي: الكشف بيقولها بدل ما يخبيها
+  await open({ orderDate: '2026-11-20', orderStatus: 'delivered', itemDelivered: true, deliveryDate: '2026-11-20' });
+  r = await preview();
+  ok(!r.rows.some((x) => x.includes('فاتورة بيع')), 'فاتورة قبل تاريخ الرصيد مش بتتحسب كحركة (قاعدة الرصيد الافتتاحي)', r.rows);
+  ok(/قبل تاريخ الرصيد الافتتاحي/.test(r.sum), 'بس الكشف بيقول إن فيه حركة داخلة في الرصيد الافتتاحي', r.sum);
+
+  // ٦) طلبية «تم التسليم» وأصنافها لأ: بادج في صف الفاتورة + كارت المراجعة
+  await open({ orderDate: '2026-12-10', orderStatus: 'delivered', itemDelivered: false }, 'invoices.html');
+  const badge = await p.evaluate(() => {
+    const tr = [...document.querySelectorAll('#ordersTable tr')].find((x) => {
+      const inp = x.querySelector('.inv-number-input');
+      return inp && inp.value === '900';
+    });
+    return tr ? tr.innerText.replace(/\s+/g, ' ') : '';
+  });
+  ok(/مسلَّمة وأصنافها لأ/.test(badge), 'صف الفاتورة بيقول «مسلَّمة وأصنافها لأ»', badge);
+  await p.goto(BASE + '/index.html', { waitUntil: 'networkidle2' });
+  await sleep(1200);
+  const warn = await p.evaluate(() => {
+    const line = document.getElementById('dataWarnLine');
+    const btn = document.getElementById('dataWarnBtn');
+    if (btn) btn.click();
+    const body = document.getElementById('dataWarnBody');
+    return (line ? line.innerText : '') + ' || ' + (body ? body.innerText.replace(/\s+/g, ' ') : '');
+  });
+  ok(/مسلَّمة وأصنافها لأ/.test(warn), 'كارت «حاجات محتاجة مراجعة» في الرئيسية بيعدّها', warn.slice(0, 300));
+
+  ok(errs.length === 0, 'مفيش أخطاء JS', errs);
+  console.log(`\n${pass} passed, ${fail} failed`);
+  await b.close();
+  process.exit(fail ? 1 : 0);
+})();

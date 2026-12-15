@@ -417,7 +417,12 @@ import { findDataWarnings, esc } from './erp-data-layer.js?v=rz1';
   try { data = findDataWarnings(); } catch (e) { return; }
   if (!data.count) return;
   wrap.style.display = '';
-  line.textContent = `${fmtN(data.customers.length)} عميل نسبة خصمه برّه 0–100% · ${fmtN(data.orders.length)} فاتورة إجماليها بالسالب`;
+  line.textContent = [
+    `${fmtN(data.customers.length)} عميل نسبة خصمه برّه 0–100%`,
+    `${fmtN(data.orders.length)} فاتورة إجماليها بالسالب`,
+    `${fmtN((data.mismatch || []).length)} فاتورة مسلَّمة وأصنافها لأ`,
+    `${fmtN((data.autoDates || []).length)} مسلَّم من غير تاريخ تسليم`,
+  ].join(' · ');
   // subHtml: اللي بيتبني هنا آمن ومتهرّب عند مكان النداء (عشان الأرقام تتعرض LTR)
   const rowHtml = (href, title, subHtml) => `<a href="${href}" style="display:flex;gap:10px;align-items:center;text-decoration:none;color:inherit;border-bottom:1px solid var(--border);padding:9px 0;">
     <span style="flex:1;"><b style="font-size:15px;">${esc(title)}</b><br><span class="muted">${subHtml}</span></span>
@@ -428,7 +433,15 @@ import { findDataWarnings, esc } from './erp-data-layer.js?v=rz1';
   const ordHtml = data.orders.length
     ? `<h3 style="margin:14px 0 4px;">فواتير إجماليها بالسالب</h3>` + data.orders.map((o) => rowHtml(`invoices.html?o=${encodeURIComponent(o.id)}`, `فاتورة ${o.invoiceNo || o.orderNumber || o.id}${o.customerName ? ' — ' + o.customerName : ''}`, `${esc(o.date || '-')} · الإجمالي <span dir="ltr">${esc(fmtN(o.total))}</span>`)).join('')
     : '';
-  body.innerHTML = custHtml + ordHtml;
+  const misHtml = (data.mismatch || []).length
+    ? `<h3 style="margin:14px 0 4px;">فواتير «تم التسليم» وأصنافها لسه مش مسلَّمة</h3><p class="muted" style="margin:0 0 4px">الرصيد وكشف الحساب بيحسبوا الأصناف المسلَّمة بس، فالفواتير دي مش محسوبة كمديونية. افتح الفاتورة وظبط حالات الأصناف.</p>`
+      + data.mismatch.map((o) => rowHtml(`invoices.html?o=${encodeURIComponent(o.id)}`, `فاتورة ${o.invoiceNo || o.orderNumber || o.id}${o.customerName ? ' — ' + o.customerName : ''}`, `${esc(o.date || '-')} · الإجمالي <span dir="ltr">${esc(fmtN(o.total))}</span>`)).join('')
+    : '';
+  const autoHtml = (data.autoDates || []).length
+    ? `<h3 style="margin:14px 0 4px;">مسلَّم من غير تاريخ تسليم (اتحط تاريخ الفاتورة)</h3><p class="muted" style="margin:0 0 4px">السطور دي كانت معلَّمة «تم التسليم» من غير تاريخ، فاتحط لها تاريخ الفاتورة. راجعها وعدّل التاريخ لو مش صح.</p>`
+      + data.autoDates.map((o) => rowHtml(`invoices.html?o=${encodeURIComponent(o.id)}`, `فاتورة ${o.invoiceNo || o.orderNumber || o.id}${o.customerName ? ' — ' + o.customerName : ''}`, `${esc(o.count)} سطر · تاريخ الفاتورة ${esc(o.date || '-')} · تاريخ التسليم المحطوط <span dir="ltr">${esc(o.deliveredAt || '-')}</span>`)).join('')
+    : '';
+  body.innerHTML = custHtml + ordHtml + misHtml + autoHtml;
   const open = () => { modal.style.display = 'flex'; };
   const close = () => { modal.style.display = 'none'; };
   document.getElementById('dataWarnBtn').addEventListener('click', open);

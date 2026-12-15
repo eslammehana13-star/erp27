@@ -840,6 +840,9 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
   const orders = getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => o.customerId === customerId && !o.voided);
   const oMap = new Map(getAll(STORAGE_KEYS.SALES_ORDERS).map((o) => [o.id, o]));
   const mv = [];
+  // حركات تاريخها في/قبل تاريخ الرصيد الافتتاحي: مش بتتحسب كحركة (الرصيد شايلها)، بس بنعدّها ونقولها
+  // بدل ما تختفي في صمت — ده اللي كان بيخلي فاتورة مسلَّمة «متسمعش» في الكشف.
+  const hidden = { invoices: 0, invoiceValue: 0, receipts: 0, receiptValue: 0, returns: 0, returnValue: 0 };
   orders.forEach((o) => {
     const bits = [];
     if (o.orderNumber) bits.push(`طلبية الساب ${o.orderNumber}`);
@@ -848,10 +851,29 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
     if (o.deferred) bits.push('طلبية مؤجَّلة');
     if (o.historicalImport) bits.push('مستورد من الساب');
     if (o.cookerCredit) bits.push(`ائتمان بوتاجاز ${o.creditDays} يوم من تاريخ التسليم${o.creditSettled ? ' — مسدد' : ''}`);
-    deliveredPartsOf(o).filter((p) => afterOpen(customer, p.day)).forEach((p) => {
+    const parts = deliveredPartsOf(o);
+    const dayOk = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+    parts.forEach((p) => {
+      // تاريخ تسليم ناقص/مش مفهوم: السطر مسلَّم فعلاً، فبيظهر بعلامة «تاريخ ناقص» بدل ما يختفي
+      if (!dayOk(p.day)) {
+        mv.push({ date: dayOk(localDay(o.date)) ? localDay(o.date) : '', dateMissing: true, pr: 0, kind: 'invoice', orderId: o.id, type: o.cookerCredit ? 'ائتمان بوتاجاز' : 'فاتورة بيع', doc: String(o.invoiceNo || ''), orderNo: String(o.orderNumber || ''), debit: Math.round(p.value * 100) / 100, credit: 0, note: [...bits, 'تاريخ التسليم ناقص — خد تاريخ الفاتورة لحد ما يتظبط'].join(' — '), source: o.historicalImport ? 'ساب' : 'برنامج' });
+        return;
+      }
+      if (!afterOpen(customer, p.day)) { hidden.invoices += 1; hidden.invoiceValue += p.value; return; }
       mv.push({ date: p.day, pr: 0, kind: 'invoice', orderId: o.id, type: o.cookerCredit ? 'ائتمان بوتاجاز' : 'فاتورة بيع', doc: String(o.invoiceNo || ''), orderNo: String(o.orderNumber || ''), debit: Math.round(p.value * 100) / 100, credit: 0, note: bits.join(' — '), source: o.historicalImport ? 'ساب' : 'برنامج' });
     });
+    // فاتورة اتسلّمت وقيمتها صفر: مالهاش جزء بقيمة، فكانت بتختفي من الكشف خالص — بتظهر هنا كحركة صفر
+    if (!parts.length) {
+      const deliveredItems = (o.items || []).filter((it) => it && it.status === 'delivered');
+      if (deliveredItems.length) {
+        const day = deliveredItems.map((it) => localDay(it.deliveredAt || o.deliveredAt || o.date)).filter(Boolean).sort()[0] || localDay(o.date);
+        if (afterOpen(customer, day)) {
+          mv.push({ date: day, pr: 0, kind: 'invoice', orderId: o.id, type: o.cookerCredit ? 'ائتمان بوتاجاز' : 'فاتورة بيع', doc: String(o.invoiceNo || ''), orderNo: String(o.orderNumber || ''), debit: 0, credit: 0, note: [...bits, 'قيمة الفاتورة صفر'].join(' — '), source: o.historicalImport ? 'ساب' : 'برنامج' });
+        } else { hidden.invoices += 1; }
+      }
+    }
   });
+  validReturns().filter((r) => r.customerId === customerId && !afterOpen(customer, r.date)).forEach((r) => { hidden.returns += 1; hidden.returnValue += Number(r.totalValue) || 0; });
   validReturns().filter((r) => r.customerId === customerId && afterOpen(customer, r.date)).forEach((r) => {
     const o = oMap.get(r.orderId);
     mv.push({ date: r.date, pr: 1, kind: 'return', type: 'مرتجع', doc: o ? String(o.invoiceNo || '') : '', orderNo: o ? String(o.orderNumber || '') : '', debit: 0, credit: r.totalValue, note: `مرتجع من فاتورة رقم ${o ? o.invoiceNo || '-' : '-'} (${r.items.reduce((s, i) => s + i.qty, 0)} قطعة)`, source: 'برنامج' });
@@ -861,6 +883,7 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
     const label = METHOD[r.method] || r.method;
     const note = ck ? `شيك رقم ${ck.checkNumber || '-'} — بنك ${ck.bankName || '-'} — تاريخ التحصيل ${ck.dueDate || '-'} — ${CK[ck.status] || ck.status}` : r.autoCashOrderId ? `تحصيل نقدي تلقائي عند استلام فاتورة #${(oMap.get(r.autoCashOrderId) || {}).invoiceNo || '-'} (عميل كاش)` : `سند قبض ${label}`;
     const base = r.autoCashOrderId ? ((oMap.get(r.autoCashOrderId) || {}).date || r.date) : r.date, bd = (ck && ck.bouncedDate) || r.date;
+    if (!r.voided && !afterOpen(customer, base)) { hidden.receipts += 1; hidden.receiptValue += Number(r.amount) || 0; }
     if (afterOpen(customer, base)) mv.push({ date: r.date, pr: 2, kind: 'receipt', type: `تحصيل (${label})`, doc: ck ? String(ck.checkNumber || '') : (r.autoCashOrderId ? String((oMap.get(r.autoCashOrderId) || {}).invoiceNo || '') : ''), orderNo: '', debit: 0, credit: r.amount, note, auto: !!r.autoCashOrderId, source: 'برنامج' });
     if (r.voided && afterOpen(customer, bd)) {
       // سبب الخروج بيتكتب في الكشف: ارتد / اتلغى / مترجع / اتغطّى بإيداع اتسجل كسند لوحده
@@ -874,7 +897,7 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
   getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).filter((a) => a.customerId === customerId && afterOpen(customer, a.date, a)).forEach((a) => {
     mv.push({ date: a.date, pr: 3, kind: 'adjustment', type: a.docType || 'حركة', doc: String(a.docNumber || ''), orderNo: '', debit: a.amount > 0 ? a.amount : 0, credit: a.amount < 0 ? -a.amount : 0, note: a.note || '', source: (a.historicalImport || a.soaImport) ? 'ساب' : 'برنامج' });
   });
-  mv.sort((a, b) => (new Date(a.date) - new Date(b.date)) || a.pr - b.pr);
+  mv.sort((a, b) => ((a.date || '9999-99-99').localeCompare(b.date || '9999-99-99')) || a.pr - b.pr);
   let run = openingAmountOf(customer);
   const all = mv.map((m) => { run += m.debit - m.credit; return { ...m, date: day(m.date), balance: Math.round(run * 100) / 100 }; });
   const rows = all.filter((m) => (!from || m.date >= from) && (!to || m.date <= to));
@@ -885,6 +908,7 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
   const inR = (d) => (!from || day(d) >= from) && (!to || day(d) <= to);
   return {
     customer, from, to, opening, rows, closing: Math.round(closing * 100) / 100, totals: { debit: Math.round(debit * 100) / 100, credit: Math.round(credit * 100) / 100 },
+    hiddenBeforeOpen: { ...hidden, cut: localDay(openingDateOf(customer)) || '', count: hidden.invoices + hidden.receipts + hidden.returns },
     orders: orders.filter((o) => inR(o.date)).sort((a, b) => new Date(a.date) - new Date(b.date)),
     checks: checks.filter((c) => inR(c.receivedDate || c.createdAt)) };
 }
@@ -1891,7 +1915,7 @@ function applyDeliveryStamp(it, status, deliveredAt) {
     // تاريخ مستحيل (2026-02-31) أو شكل غلط ما يتخزّنش: بيوقف الحفظ برسالة واضحة بدل ما يدخل في الأرصدة
     const given = deliveredAt === null || deliveredAt === undefined || deliveredAt === '' ? null : String(deliveredAt).trim();
     if (given && !isRealDay(given)) throw new Error(`تاريخ التسليم غير صحيح: ${given} — اكتب تاريخ موجود في التقويم بالشكل 2026-11-24`);
-    return { ...it, status, deliveredAt: given || it.deliveredAt || new Date().toISOString() };
+    return { ...it, status, deliveredAt: given || localDay(it.deliveredAt) || localToday() };
   }
   const { deliveredAt: _dropped, ...rest } = it;
   return { ...rest, status };
@@ -2189,7 +2213,30 @@ function findDataWarnings() {
         date: String(o.date || ''),
         total: Number(o.total) };
     });
-  return { customers, orders, count: customers.length + orders.length };
+  // طلبية حالتها «تم التسليم» ومفيش فيها صنف واحد مسلَّم: الرصيد والكشف ما بيحسبوش مبيعاتها خالص
+  // (المبيعات بتتحسب من الأصناف المسلَّمة بس)، فبتقلل مديونية التاجر من غير ما حد ياخد باله.
+  const mismatch = getAll(STORAGE_KEYS.SALES_ORDERS)
+    .filter((o) => {
+      if (!o || o.voided) return false;
+      const items = Array.isArray(o.items) ? o.items.filter((it) => it && typeof it === 'object') : [];
+      if (!items.length) return false;                                   // فاتورة من غير أصناف: بتتحسب بإجماليها
+      if (!items.some((it) => it.status)) return false;                  // بيانات قديمة من غير حالات: بتتحسب كمسلَّمة
+      return (o.status || 'unconfirmed') === 'delivered' && !items.some((it) => it.status === 'delivered');
+    })
+    .map((o) => {
+      const cust = byId.get(o.customerId);
+      return {
+        id: o.id,
+        invoiceNo: String(o.invoiceNo || ''),
+        orderNumber: String(o.orderNumber || ''),
+        customerId: String(o.customerId || ''),
+        customerName: cust ? String(cust.name || '') : '',
+        date: String(o.date || ''),
+        total: Number(o.total) };
+    });
+  let autoDates = [];
+  try { autoDates = getAutoFilledDeliveredDates().map((o) => ({ ...o, customerName: String((byId.get(o.customerId) || {}).name || '') })); } catch (e) { autoDates = []; }
+  return { customers, orders, mismatch, autoDates, count: customers.length + orders.length + mismatch.length + autoDates.length };
 }
 
 function recordReturn({ orderId, items, date = new Date().toISOString() }) {
@@ -5773,6 +5820,47 @@ function normaliseStoredDatesOnce() {
   try { window.dispatchEvent(new CustomEvent('erp:dates-normalised', { detail: res })); } catch (e) { /* مش متصفح */ }
   return res;
 }
+/** إصلاح مرة واحدة: أي سطر معلَّم «تم التسليم» وتاريخ تسليمه فاضي/مش مفهوم بياخد تاريخ الفاتورة،
+ *  وبيتعلم deliveredAtAuto عشان يظهر في «مسلَّم من غير تاريخ تسليم» في كارت المراجعة ويعدّله لو حابب.
+ *  من غير كده السطر بيغيب عن الرصيد وكشف الحساب (أو يتحسب بتاريخ غلط). */
+function repairDeliveredDatesOnce() {
+  if (getSetting('deliveredDatesRepairedV1')) return { changed: 0, skipped: true };
+  const rows = getAll(STORAGE_KEYS.SALES_ORDERS);
+  let changed = 0;
+  const touchedOrders = [];
+  rows.forEach((o) => {
+    if (!o || o.voided || !Array.isArray(o.items)) return;
+    const orderDay = localDay(o.date);
+    let touched = false;
+    o.items.forEach((it) => {
+      if (!it || it.status !== 'delivered') return;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(localDay(it.deliveredAt) || ''))) return;
+      it.deliveredAt = /^\d{4}-\d{2}-\d{2}$/.test(String(orderDay || '')) ? orderDay : localToday();
+      it.deliveredAtAuto = true;
+      changed += 1;
+      touched = true;
+    });
+    if (touched) { touchedOrders.push(o.id); o.deliveredDatesRepairedAt = new Date().toISOString(); }
+  });
+  if (changed) saveAll(STORAGE_KEYS.SALES_ORDERS, rows);
+  setSetting('deliveredDatesRepairedV1', { at: new Date().toISOString(), changed });
+  if (changed) logAudit('', 'إصلاح تواريخ تسليم ناقصة', `${changed} سطر مسلَّم كان من غير تاريخ تسليم واتحط تاريخ فاتورته — راجعه من «حاجات محتاجة مراجعة»`);
+  return { changed, orders: touchedOrders.length, skipped: false };
+}
+repairDeliveredDatesOnce();
+
+/** سطور اتعبّى تاريخ تسليمها أوتوماتيك (للمراجعة): فاتورة + تاريخ الفاتورة + تاريخ التسليم اللي اتحط */
+function getAutoFilledDeliveredDates() {
+  const out = [];
+  getAll(STORAGE_KEYS.SALES_ORDERS).forEach((o) => {
+    if (!o || o.voided || !Array.isArray(o.items)) return;
+    const auto = o.items.filter((it) => it && it.status === 'delivered' && it.deliveredAtAuto);
+    if (!auto.length) return;
+    out.push({ id: o.id, invoiceNo: String(o.invoiceNo || ''), orderNumber: String(o.orderNumber || ''), customerId: String(o.customerId || ''), date: String(o.date || ''), count: auto.length, deliveredAt: String(auto[0].deliveredAt || '') });
+  });
+  return out;
+}
+
 normaliseStoredDatesOnce();
 
 export {
@@ -5780,7 +5868,7 @@ export {
   getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPriceInfo, getListPrice, previewPriceList, applyPriceList, getProductsNotInList,
   getCheckAuditLog,
   getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, getReturnDefaultPrice, findDataWarnings,
-  addBalanceEntry, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, normDealerCode, getMyDealerCodes, noDealerCodes, storageUsage,
+  addBalanceEntry, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, normDealerCode, getMyDealerCodes, noDealerCodes, storageUsage, openingDateOf, openingAmountOf, getAutoFilledDeliveredDates, repairDeliveredDatesOnce,
   initStorage, localDay, localToday, fmtNum, isRealDay, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
   // عام
   getAll, addRecord, updateRecord, deleteRecord, zeroPriceTag, getCorruptTables, isCorrupt, clearCorrupt, withCorruptBypass,

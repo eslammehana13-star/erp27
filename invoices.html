@@ -500,7 +500,7 @@
   previewSapSync, applySapSync, buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
   splitOrder, splitUnconfirmedItems, isItemSplittable, splitBlockedReason, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   localDay, customerPayType, getCustomerBalance, createCookerCreditOrder, settleCookerCredit, getCookerCreditOrders,
-  getReturnDefaultPrice, resetTabSyncBaseline, localToday, fmtNum } from './erp-data-layer.js?v=rz1';
+  getReturnDefaultPrice, resetTabSyncBaseline, localToday, fmtNum, openingDateOf } from './erp-data-layer.js?v=rz1';
 import { VAT_PCT, NET_DIV } from './erp-constants.js?v=r4';
 import { buildXlsx } from './xlsx-writer.js?v=r4';
 import { openReleaseEmail } from './release-email.js?v=r4';
@@ -538,6 +538,16 @@ const STATUS_META = {
   confirmed: 'مؤكد',
   release: 'صرف',
   delivered: 'تم التسليم' };
+
+/** تحذير: تاريخ تسليم في/قبل تاريخ الرصيد الافتتاحي — الفاتورة بتدخل جوّه الرصيد الافتتاحي ومش بتظهر كحركة في الكشف */
+function confirmInsideOpening(orderId, day) {
+  const o = getAll(STORAGE_KEYS.SALES_ORDERS).find((x) => x.id === orderId);
+  const c = o && getAll(STORAGE_KEYS.CUSTOMERS).find((x) => x.id === o.customerId);
+  if (!c || !day) return true;
+  const cut = localDay(openingDateOf(c) || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cut) || day > cut) return true;
+  return confirm(`تاريخ التسليم ${day} في/قبل تاريخ الرصيد الافتتاحي للتاجر (${cut}).\nالفاتورة هتتحسب جوّه الرصيد الافتتاحي ومش هتظهر كحركة في كشف الحساب.\n\nمتأكد إن تاريخ التسليم صح؟`);
+}
 
 function statusOptionsHtml(current) {
   return ORDER_STATUSES.map(s => `<option value="${s}" ${s === current ? 'selected' : ''}>${STATUS_META[s]}</option>`).join('');
@@ -1012,6 +1022,7 @@ function attachItemsPanelListeners(orderId) {
       if (d === null) { refresh(); openItemsModal(orderId); return; }
       if (!isRealDay(d.trim())) { alert('اكتب تاريخ موجود في التقويم بالشكل ده: 2026-11-24'); refresh(); openItemsModal(orderId); return; }
       when = d.trim();
+      if (!confirmInsideOpening(orderId, when)) { refresh(); openItemsModal(orderId); return; }
     }
     try { updateOrderItemStatus(sel.dataset.itemStatus, Number(sel.dataset.itemIdx), e.target.value, when); } catch (err) { alert(' ' + (err.message || err)); refresh(); openItemsModal(orderId); return; }
     refresh();
@@ -1020,6 +1031,7 @@ function attachItemsPanelListeners(orderId) {
   body.querySelectorAll('.edit-item-qty').forEach(inp => inp.addEventListener('input', () => refreshItemsAvail(orderId)));
   body.querySelectorAll('.item-delivered-at').forEach(inp => inp.addEventListener('change', () => {
     if (!inp.value) return;
+    if (!confirmInsideOpening(orderId, inp.value)) { refresh(); openItemsModal(orderId); return; }
     try { setOrderItemDeliveredAt(orderId, Number(inp.dataset.idx), inp.value); } catch (err) { alert(' ' + (err.message || err)); refresh(); openItemsModal(orderId); return; }
     refresh();
     openItemsModal(orderId);
@@ -1546,6 +1558,9 @@ function renderOrdersTable() {
     const cdLabel = done ? 'مكتمل <i class="ic" data-ic="check"></i>' : daysLeft <= 0 ? 'فات المعاد' : `${daysLeft} يوم`;
     const unconfirmedCount = o.items.filter(it => (it.status || 'unconfirmed') === 'unconfirmed').length;
     const unconfirmedBadge = unconfirmedCount > 0 ? ` <span class="offer-badge"><i class="ic" data-ic="warn"></i> ${unconfirmedCount} غير مؤكد</span>` : '';
+    // الطلبية «تم التسليم» ومفيش فيها سطر مسلَّم: الرصيد والكشف مش بيحسبوا لها مبيعات خالص
+    const noDeliveredLine = (o.status || 'unconfirmed') === 'delivered' && o.items.some(it => it.status) && !o.items.some(it => it.status === 'delivered');
+    const mismatchBadge = noDeliveredLine ? ` <span class="offer-badge" style="background:#FDE8EA;color:#C8102E" title="الطلبيه معلّمة تم التسليم بس مفيش سطر واحد مسلَّم — الرصيد وكشف الحساب مش بيحسبوا لها مبيعات"><i class="ic" data-ic="warn"></i> مسلَّمة وأصنافها لأ</span>` : '';
 
     return `
       <tr class="${o.cookerCredit ? 'cc-row' : ''}${filed ? ' filed-row' : ''}">
@@ -1561,7 +1576,7 @@ function renderOrdersTable() {
               ${customer?.code ? `<span class="inv-code" dir="ltr">${esc(customer.code)}</span><button type="button" class="copy-btn" data-copy-phone="${esc(customer.code)}" title="نسخ" aria-label="نسخ">${ICON_COPY}${ICON_DONE}</button>` : ''}
             </div>
             <div class="inv-meta">
-              <button class="toggle-items" data-toggle="${o.id}"><i class="ic" data-ic="clipboard"></i> الأصناف (${o.items.length})</button>${unconfirmedBadge}
+              <button class="toggle-items" data-toggle="${o.id}"><i class="ic" data-ic="clipboard"></i> الأصناف (${o.items.length})</button>${unconfirmedBadge}${mismatchBadge}
               ${o.cookerCredit ? `<span class="cc-badge"><i class="ic" data-ic="fire"></i>${o.creditDays ? ' ' + o.creditDays + 'ي' : ''}${o.creditSettled ? ' مسدد' : ''}</span>` : ''}${o.deferred ? `<span class="offer-badge">⏳ مؤجّل${o.deferredFromInvoice ? ' #' + esc(o.deferredFromInvoice) : ''}</span>` : ''}
             </div>
           </div>
@@ -1630,6 +1645,7 @@ function renderOrdersTable() {
       if (d === null) { refresh(); return; }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d.trim())) { alert('اكتب التاريخ بالشكل ده: 2026-11-24'); refresh(); return; }
       when = d.trim();
+      if (!confirmInsideOpening(sel.dataset.orderStatus, when)) { refresh(); return; }
     }
     updateOrderStatus(sel.dataset.orderStatus, newStatus, when);
     if (newStatus === 'confirmed' && ord) {

@@ -98,6 +98,15 @@ import { fmt2 as fmt } from './erp-constants.js?v=r4';
 const MON = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const eom = (y, m) => `${y}-${String(m + 1).padStart(2, '0')}-${String(new Date(Date.UTC(y, m + 1, 0)).getUTCDate()).padStart(2, '0')}`;
 const TYPE = { B: 'رصيد افتتاحي', I: 'فاتورة', C: 'تحصيل' };
+/** حركات تاريخها في/قبل تاريخ الرصيد الافتتاحي: الرصيد شايلها فمش بتتحسب كحركة — بنقولها بدل ما تختفي */
+const hiddenNote = (h) => {
+  if (!h || !h.count) return '';
+  const parts = [];
+  if (h.invoices) parts.push(`${h.invoices} فاتورة بإجمالي ${fmt(h.invoiceValue)}`);
+  if (h.receipts) parts.push(`${h.receipts} تحصيل بإجمالي ${fmt(h.receiptValue)}`);
+  if (h.returns) parts.push(`${h.returns} مرتجع بإجمالي ${fmt(h.returnValue)}`);
+  return `${h.count} حركة قبل تاريخ الرصيد الافتتاحي${h.cut ? ` (${h.cut})` : ''}: ${parts.join(' · ')} — داخلة في الرصيد الافتتاحي ومش بتتحسب كحركة لوحدها.`;
+};
 const typeLabel = (t) => { if (TYPE[t]) return TYPE[t]; const s = String(t || '').trim(); if (/collect|rcc|under coll/i.test(s)) return 'تحصيل'; if (/credit note/i.test(s)) return 'إشعار دائن'; if (/invoice/i.test(s)) return 'فاتورة'; if (/wht/i.test(s)) return 'ضريبة خصم وإضافة 3% — تسوية' + (s.replace(/3\s*%?\s*wht/i, '').trim() ? ' ' + s.replace(/3\s*%?\s*wht/i, '').trim() : ''); return s ? 'حركة ساب (' + s + ')' : '-'; };
 const stmts = getAll(STORAGE_KEYS.SAP_STATEMENTS);
 const names = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map((c) => [c.id, c.name]));
@@ -133,6 +142,8 @@ function build() {
   const s = stmts.find((x) => x.customerId === $('cust').value);
   if (!s) { $('sheet').innerHTML = '<p class="muted">افتح صفحة «حسابات الساب» وأكّد عملاء الأول.</p>'; cur = null; return; }
   const cust = getAll(STORAGE_KEYS.CUSTOMERS).find((c) => c.id === s.customerId);
+  let hiddenInfo = null;
+  try { const hi = getCustomerStatementDetailed(s.customerId, {}); hiddenInfo = hi ? hi.hiddenBeforeOpen : null; } catch (e) { hiddenInfo = null; }
   const cut = (cust && cust.openingSource === 'sap' && cust.openingBalanceDate ? String(cust.openingBalanceDate).slice(0, 10) : '') || '';
   const useCut = !!cut && cut <= s.asOf;
   const all = s.rows.map((r, i) => ({ ...r, dt: rowDate(r, s), und: isUndated(r), i })).sort((a, b) => a.dt.localeCompare(b.dt) || a.i - b.i);
@@ -151,7 +162,7 @@ function build() {
       let r0 = (!from || from <= cut) ? run : st.opening;
       if (from && from > isoNext(cut)) r0 = st.opening;
       run = r0;
-      st.rows.forEach((r) => { run = Math.round((run + r.debit - r.credit) * 100) / 100; lines.push({ dt: r.date, t: r.type, doc: r.doc, ref: '', a: r.debit - r.credit, run, src: 'erp', note: r.note || '' }); });
+      st.rows.forEach((r) => { run = Math.round((run + r.debit - r.credit) * 100) / 100; lines.push({ dt: r.date, t: r.type, doc: r.doc, ref: '', a: r.debit - r.credit, run, src: 'erp', note: r.note || '', dateMissing: !!r.dateMissing }); });
       erpNote = `حركات بعد ${cut} من البرنامج`;
     }
   }
@@ -164,16 +175,17 @@ function build() {
   const firstDt = from || (firstReal ? (firstReal.dt.startsWith('0000') ? firstReal.d : firstReal.dt) : '');
   const toLbl = to === '9999-12-31' ? 'اليوم' : to;
   const source = `المصدر: كشف حسابات الساب لحد ${s.asOf}` + (useCut ? `. تاريخ القطع ${cut}: الرصيد الافتتاحي من الساب، وبعده حركات البرنامج.` : '.');
-  cur = { name, cust, from: firstDt, to: toLbl, opening, debit, credit, closing: run, lines, source, skipNote: skipped.length ? `تنبيه: ${skipped.length} حركة من غير تاريخ (مجموعها ${fmt(skipSum)}) مش داخلة في الفترة دي.` : '' };
+  cur = { name, cust, from: firstDt, to: toLbl, opening, debit, credit, closing: run, lines, hiddenBeforeOpen: hiddenInfo, source, skipNote: skipped.length ? `تنبيه: ${skipped.length} حركة من غير تاريخ (مجموعها ${fmt(skipSum)}) مش داخلة في الفترة دي.` : '' };
   $('note').textContent = source + ' الموجب = مدين على التاجر، السالب = دائن.';
   let divider = false;
   $('sheet').innerHTML = `<div class="head"><b>كشف حساب — ${esc(name)}</b><span class="muted">الفترة: ${esc(firstDt)} إلى ${esc(toLbl)}</span></div><p class="muted" style="margin:0 0 6px">${esc(source)}</p>
   <table><thead><tr><th>التاريخ</th><th>البيان</th><th>رقم المستند</th><th>المرجع</th><th>الاستحقاق</th><th>ملاحظات</th><th class="n">مدين</th><th class="n">دائن</th><th class="n">الرصيد</th></tr></thead><tbody>
   <tr class="sum"><td></td><td>رصيد أول الفترة</td><td></td><td></td><td></td><td></td><td class="n"></td><td class="n"></td><td class="n">${fmt(opening)}</td></tr>
-  ${lines.map((r) => { let d = ''; if (r.src === 'erp' && !divider) { divider = true; d = `<tr class="sum"><td colspan="9">— من هنا حركات البرنامج بعد تاريخ القطع ${esc(cut)} —</td></tr>`; } const tr = termOf(r, cust); const note = r.src === 'erp' ? (r.note || '') : (r.x || ''); return d + `<tr><td>${esc(r.und ? '(بدون تاريخ)' : r.dt.startsWith('0000') ? (r.d || '') : r.dt === '9999-12-31' ? '' : r.dt)}</td><td>${esc(r.src === 'erp' ? r.t : typeLabel(r.t))}${r.adj ? ' <span class="muted">(تسوية)</span>' : ''}</td><td>${esc(r.doc)}</td><td>${esc(r.ref)}</td><td>${tr ? esc(tr.text) : ''}</td><td style="white-space:normal;min-width:180px">${esc(note)}</td><td class="n">${r.a > 0 ? fmt(r.a) : ''}</td><td class="n">${r.a < 0 ? fmt(-r.a) : ''}</td><td class="n">${fmt(r.run)}</td></tr>`; }).join('')}
+  ${lines.map((r) => { let d = ''; if (r.src === 'erp' && !divider) { divider = true; d = `<tr class="sum"><td colspan="9">— من هنا حركات البرنامج بعد تاريخ القطع ${esc(cut)} —</td></tr>`; } const tr = termOf(r, cust); const note = r.src === 'erp' ? (r.note || '') : (r.x || ''); return d + `<tr><td>${esc(r.und ? '(بدون تاريخ)' : r.dt.startsWith('0000') ? (r.d || '') : r.dt === '9999-12-31' ? '' : r.dt)}${r.dateMissing ? ' <span class="bad" style="white-space:nowrap">تاريخ ناقص</span>' : ''}</td><td>${esc(r.src === 'erp' ? r.t : typeLabel(r.t))}${r.adj ? ' <span class="muted">(تسوية)</span>' : ''}</td><td>${esc(r.doc)}</td><td>${esc(r.ref)}</td><td>${tr ? esc(tr.text) : ''}</td><td style="white-space:normal;min-width:180px">${esc(note)}</td><td class="n">${r.a > 0 ? fmt(r.a) : ''}</td><td class="n">${r.a < 0 ? fmt(-r.a) : ''}</td><td class="n">${fmt(r.run)}</td></tr>`; }).join('')}
   <tr class="sum"><td></td><td>إجمالي الحركة</td><td></td><td></td><td></td><td></td><td class="n">${fmt(debit)}</td><td class="n">${fmt(credit)}</td><td class="n"></td></tr>
   <tr class="sum"><td></td><td>رصيد آخر الفترة</td><td></td><td></td><td></td><td></td><td class="n"></td><td class="n"></td><td class="n">${fmt(run)}</td></tr></tbody></table>
   ${skipHtml}
+  ${hiddenInfo && hiddenInfo.count ? `<p class="muted" style="margin:6px 0 0;white-space:normal"><i class="ic" data-ic="warn"></i> ${esc(hiddenNote(hiddenInfo))}</p>` : ''}
   <p class="muted" style="margin-top:8px">${esc(CAVEAT)}</p>`;
 }
 ['cust', 'from', 'to'].forEach((id) => $(id).addEventListener('change', build));
@@ -183,7 +195,7 @@ $('bCopy').addEventListener('click', async () => {
   if (!cur) return;
   const L = [`كشف حساب: ${cur.name}`, cur.source, `الفترة: ${cur.from} إلى ${cur.to}`, `رصيد أول الفترة: ${fmt(cur.opening)}`, ''];
   cur.lines.forEach((r) => { const tr = termOf(r, cur.cust); const note = r.src === 'erp' ? (r.note || '') : (r.x || ''); L.push(`${r.und ? '(بدون تاريخ)' : r.dt.startsWith('0000') ? (r.d || '') : r.dt === '9999-12-31' ? '' : r.dt} | ${r.src === 'erp' ? r.t : typeLabel(r.t)}${r.doc ? ' ' + r.doc : ''} | ${r.a > 0 ? 'مدين ' + fmt(r.a) : 'دائن ' + fmt(-r.a)} | الرصيد ${fmt(r.run)}${tr ? ' | استحقاق ' + tr.text : ''}${note ? ' | ' + note : ''}`); });
-  L.push('', `إجمالي مدين: ${fmt(cur.debit)}`, `إجمالي دائن: ${fmt(cur.credit)}`, `رصيد آخر الفترة: ${fmt(cur.closing)}`); if (cur.skipNote) L.push(cur.skipNote); L.push('', CAVEAT);
+  L.push('', `إجمالي مدين: ${fmt(cur.debit)}`, `إجمالي دائن: ${fmt(cur.credit)}`, `رصيد آخر الفترة: ${fmt(cur.closing)}`); if (cur.skipNote) L.push(cur.skipNote); const hn = hiddenNote(cur.hiddenBeforeOpen); if (hn) L.push(hn); L.push('', CAVEAT);
   try { await navigator.clipboard.writeText(L.join('\n')); alert('تم النسخ '); } catch { alert('تعذّر النسخ التلقائي'); }
 });
 
@@ -218,14 +230,17 @@ function showPreview() {
   if (!d) return;
   $('stPrevCard').style.display = '';
   $('stPrevTitle').textContent = `كشف حساب: ${d.customer.name} (${d.customer.code || '-'})`;
-  $('stPrevSum').textContent = `رصيد أول المدة ${fmt(d.opening)} — مدين ${fmt(d.totals.debit)} — دائن ${fmt(d.totals.credit)} — رصيد آخر المدة ${fmt(d.closing)} ${mdLabel(d.closing)}` + (d.closing < -0.004 ? ` — يعني ${fmt(-d.closing)} عند التاجر (سلفة/رصيد داين له)` : '');
-  $('stPrevBody').innerHTML = d.rows.map((r) => `<tr><td>${esc(r.date)}</td><td>${esc(r.type)}</td><td dir="ltr">${esc(r.doc)}</td><td>${r.debit ? fmt(r.debit) : '-'}</td><td>${r.credit ? fmt(r.credit) : '-'}</td><td class="${r.balance > 0 ? 'debt' : r.balance < 0 ? 'credit' : ''}">${fmt(r.balance)}</td><td>${esc(r.source)}</td><td style="white-space:normal;min-width:220px;">${esc(r.note)}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">لا توجد حركات في المدة دي</td></tr>';
+  const prevNote = hiddenNote(d.hiddenBeforeOpen);
+  $('stPrevSum').innerHTML = esc(`رصيد أول المدة ${fmt(d.opening)} — مدين ${fmt(d.totals.debit)} — دائن ${fmt(d.totals.credit)} — رصيد آخر المدة ${fmt(d.closing)} ${mdLabel(d.closing)}` + (d.closing < -0.004 ? ` — يعني ${fmt(-d.closing)} عند التاجر (سلفة/رصيد داين له)` : ''))
+    + (prevNote ? `<br><span class="bad" style="white-space:normal">${esc(prevNote)}</span>` : '');
+  $('stPrevBody').innerHTML = d.rows.map((r) => `<tr><td>${esc(r.date)}${r.dateMissing ? ' <span class="bad" style="white-space:nowrap">تاريخ ناقص</span>' : ''}</td><td>${esc(r.type)}</td><td dir="ltr">${esc(r.doc)}</td><td>${r.debit ? fmt(r.debit) : '-'}</td><td>${r.credit ? fmt(r.credit) : '-'}</td><td class="${r.balance > 0 ? 'debt' : r.balance < 0 ? 'credit' : ''}">${fmt(r.balance)}</td><td>${esc(r.source)}</td><td style="white-space:normal;min-width:220px;">${esc(r.note)}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">لا توجد حركات في المدة دي</td></tr>';
 }
 $('stPreview').addEventListener('click', showPreview);
 
 function titleBlock(d, extra) {
   const c = d.customer;
-  return [['كشف حساب', c.name], ['كود العميل', c.code || ''], ['نوع العميل', PAY_LABEL[customerPayType(c)]], ['الفترة', `${d.from || 'من البداية'} - ${d.to || today()}`], ['أساس الأرقام', 'شامل الضريبة (زي الفاتورة)'], ...(c.openingBalanceDate ? [['تاريخ الرصيد الافتتاحي', `${localDay(c.openingBalanceDate)} (الحركات لحد اليوم ده داخلة في الرصيد الافتتاحي)`]] : []), ...(extra || []), []];
+  const hidden = hiddenNote(d.hiddenBeforeOpen);
+  return [['كشف حساب', c.name], ['كود العميل', c.code || ''], ['نوع العميل', PAY_LABEL[customerPayType(c)]], ['الفترة', `${d.from || 'من البداية'} - ${d.to || today()}`], ['أساس الأرقام', 'شامل الضريبة (زي الفاتورة)'], ...(c.openingBalanceDate ? [['تاريخ الرصيد الافتتاحي', `${localDay(c.openingBalanceDate)} (الحركات لحد اليوم ده داخلة في الرصيد الافتتاحي)`]] : []), ...(hidden ? [['حركات قبل الرصيد الافتتاحي', hidden]] : []), ...(extra || []), []];
 }
 function statementSheet(d, { company = false } = {}) {
   const head = titleBlock(d, company ? [['نسخة للمراجعة مع الشركة', 'برقم طلبية الساب ورقم الفاتورة']] : []);
