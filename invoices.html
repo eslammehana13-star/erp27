@@ -67,7 +67,7 @@
   /* ===== صف الفاتورة: مضغوط — التتبع سطرين بدل تلاتة، والأزرار أيقونات رقيقة ===== */
   #ordersTbl { table-layout: fixed; }
   #ordersTable td { padding: 10px 6px !important; vertical-align: middle; overflow: hidden; }
-  #ordersTbl th:nth-child(1), #ordersTbl td:nth-child(1) { width: 210px; }
+  #ordersTbl th:nth-child(1), #ordersTbl td:nth-child(1) { width: 198px; }
   #ordersTbl th:nth-child(2), #ordersTbl td:nth-child(2) { width: 58px; }
   #ordersTbl th:nth-child(3), #ordersTbl td:nth-child(3) { width: 140px; }
   #ordersTbl th:nth-child(4), #ordersTbl td:nth-child(4) { width: 190px; }
@@ -76,9 +76,10 @@
   #ordersTbl th:nth-child(7), #ordersTbl td:nth-child(7) { width: 46px; padding-inline: 0 !important; text-align: center; }
   #ordersTable td input[type=checkbox] { width: 15px; height: 15px; min-width: 0; min-height: 0; margin: 0; display: inline-block; vertical-align: middle; accent-color: var(--primary); }
   #ordersTbl th:nth-child(8), #ordersTbl td:nth-child(8) { width: 96px; }
-  #ordersTbl th:nth-child(9), #ordersTbl td:nth-child(9) { width: 104px; }
+  #ordersTbl th:nth-child(9), #ordersTbl td:nth-child(9) { width: 116px; }
   #ordersTable .inv-cust { gap: 3px; }
-  #ordersTable .inv-cust .inv-line { gap: 4px; }
+  #ordersTable .inv-cust .inv-line { gap: 4px; max-width: 100%; min-width: 0; }
+  #ordersTable .inv-name { min-width: 0; }
   #ordersTable .inv-lbl { font-size: 10.5px; color: var(--muted); }
   #ordersTable .inv-number-input { width: 58px; height: 22px; min-height: 0; font-size: 11.5px; padding: 0 5px; text-align: center; border-radius: 6px !important; }
   #ordersTable .inv-name { font-size: 13px; max-width: 100%; }
@@ -99,6 +100,8 @@
   #ordersTable .status-select { font-size: 11.5px; padding: 3px 5px; }
   /* أزرار الصف: أيقونات 16px رقيقة، رمادي باهت وبتبقى بنفسجي عند الهوفر */
   #ordersTable td.row-actions { gap: 3px; }
+  #ordersTable td.row-actions .act-btn { margin-inline-start: 2px; }
+  #ordersTable td.row-actions .act-btn:first-child { margin-inline-start: 0; }
   #ordersTable .copy-btn, #ordersTable td.row-actions .act-btn { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; min-height: 0; padding: 0; border: none; background: transparent; box-shadow: none !important; color: #9AA0A6; border-radius: 6px; cursor: pointer; flex: none; font-size: 13px; line-height: 1; }
   #ordersTable .copy-btn svg, #ordersTable td.row-actions .act-btn svg { width: 16px; height: 16px; display: block; }
   #ordersTable .copy-btn:hover, #ordersTable td.row-actions .act-btn:hover { background: #F1ECFF; color: #6C4DE6; }
@@ -107,6 +110,15 @@
   #ordersTable .copy-btn.copied, #ordersTable td.row-actions .act-btn.copied { color: var(--ok); background: #E8F6EF; }
   #ordersTable .copy-btn.copied .ic-copy, #ordersTable td.row-actions .act-btn.copied .ic-copy { display: none; }
   #ordersTable .copy-btn.copied .ic-done, #ordersTable td.row-actions .act-btn.copied .ic-done { display: block; }
+  /* قسم «اتسلّم»: فاصل في آخر الجدول والفواتير اللي اتنقلت تحت */
+  #ordersTable tr.filed-sep td { padding: 5px 8px !important; background: #F4F6F8; border-top: 2px solid #E1E5EA; }
+  #ordersTable tr.filed-sep .filed-btn { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 0; padding: 2px 0; background: transparent; border: none; box-shadow: none; color: #5B6270; font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: start; }
+  #ordersTable tr.filed-sep .filed-btn:hover { color: var(--primary); }
+  #ordersTable tr.filed-sep .filed-btn svg { width: 15px; height: 15px; flex: none; }
+  #ordersTable tr.filed-sep .filed-hint { font-size: 11px; font-weight: 400; color: var(--muted); }
+  #ordersTable tr.filed-row td { background: #FAFBFC; }
+  #ordersTable tr.filed-row .inv-name, #ordersTable tr.filed-row .inv-lbl { color: #6B7280; }
+  #ordersTable td.row-actions .act-btn.act-file:hover { background: #E8F6EF; color: #1B8A5A; }
   .order-number-cell { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
   .row-actions button { padding: 4px 8px; font-size: 12px; }
   .line-items { display: flex; flex-direction: column; gap: 6px; width: 100%; }
@@ -1447,6 +1459,28 @@ document.getElementById('ordFilters').addEventListener('click', (e) => {
 });
 document.getElementById('orderSearch').addEventListener('input', renderOrdersTable);
 
+/** الفاتورة اللي اتقفلت بـ«اتسلّم» بتتنقل لقسم تحت خالص — علامة عرض بس، مش بتغيّر حالة الطلبية ولا أرقامها */
+const isFiledDelivered = (o) => !!o.filedDeliveredAt;
+let filedOpen = false;   // قسم «اتسلّم» مقفول افتراضياً عشان الصفحة تفضل هادية
+
+/** نقل الفاتورة لقسم «اتسلّم»: لو حالتها لسه مش «تم التسليم» بنسأل قبل ما نخبيها، عشان ما يبقاش فيه فاتورة مختفية وهو فاكرها اتسجلت */
+function fileDeliveredOrder(orderId) {
+  const o = getAll(STORAGE_KEYS.SALES_ORDERS).find(x => x.id === orderId);
+  if (!o) return;
+  if ((o.status || 'unconfirmed') !== 'delivered') {
+    const name = o.invoiceNo ? `الفاتورة #${o.invoiceNo}` : 'الفاتورة دي';
+    if (!confirm(`${name} حالتها لسه «${STATUS_META[o.status || 'unconfirmed']}» مش «تم التسليم».\nهتنقل لقسم اتسلّم من غير ما تتسجل مسلَّمة (الأرقام والتارجت مش هيتأثروا).\nلو هي فعلاً اتسلّمت، الأفضل تغيّر حالتها الأول.\n\nأنقلها زي ما هي؟`)) return;
+  }
+  if (!updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, { filedDeliveredAt: new Date().toISOString() })) { alert('مقدرتش أحفظ — جرّب تاني'); return; }
+  refresh();
+}
+
+/** رجوع الفاتورة من قسم «اتسلّم» لقايمة اللي لسه عليه */
+function unfiledDeliveredOrder(orderId) {
+  if (!updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, { filedDeliveredAt: null })) { alert('مقدرتش أحفظ — جرّب تاني'); return; }
+  refresh();
+}
+
 function renderOrdersTable() {
   const query = (document.getElementById('orderSearch').value || '').trim().toLowerCase();
   const allCustomers = getAll(STORAGE_KEYS.CUSTOMERS);
@@ -1467,11 +1501,16 @@ function renderOrdersTable() {
     cooker: o => !!o.cookerCredit,
     onway: o => !o.deferred && !o.cookerCredit && (o.status === 'confirmed' || o.status === 'release') };
   const FLABEL = { all: 'الكل', unconfirmed: '<i class="ic" data-ic="warn"></i> غير مؤكد', renewal: '⏳ محتاج تجديد', deferred: '⏳ مؤجّل', cooker: '<i class="ic" data-ic="fire"></i> ائتمان بوتاجاز', onway: '<i class="ic" data-ic="truck"></i> في الطريق' };
-  document.getElementById('ordFilters').innerHTML = Object.keys(FILTERS).map(k => `<button type="button" class="secondary fbtn ${ordFilter === k ? 'on' : ''}" data-f="${k}">${FLABEL[k]} (${orders.filter(FILTERS[k]).length})</button>`).join('');
-  orders = orders.filter(FILTERS[ordFilter]);
-  if (!query) orders = orders.slice(0, 60);
+  // عدادات الفلاتر بتحسب اللي فوق بس (اللي لسه عليه)، عشان الرقم يطابق اللي شايفه
+  const notFiled = orders.filter(o => !isFiledDelivered(o));
+  document.getElementById('ordFilters').innerHTML = Object.keys(FILTERS).map(k => `<button type="button" class="secondary fbtn ${ordFilter === k ? 'on' : ''}" data-f="${k}">${FLABEL[k]} (${notFiled.filter(FILTERS[k]).length})</button>`).join('');
+  const matched = orders.filter(FILTERS[ordFilter]);
+  const openOrders = matched.filter(o => !isFiledDelivered(o));
+  const filedOrders = matched.filter(isFiledDelivered);
+  const shownOpen = query ? openOrders : openOrders.slice(0, 60);
+  const shownFiled = query ? filedOrders : filedOrders.slice(0, 60);
   const tbody = document.getElementById('ordersTable');
-  document.getElementById('ordersEmpty').style.display = orders.length ? 'none' : 'block';
+  document.getElementById('ordersEmpty').style.display = (shownOpen.length || shownFiled.length) ? 'none' : 'block';
   const customers = getAll(STORAGE_KEYS.CUSTOMERS);
   const products = getAll(STORAGE_KEYS.PRODUCTS);
 
@@ -1482,7 +1521,7 @@ function renderOrdersTable() {
   const ICON_DONE = '<svg class="ic-done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 12.6 9.6 17.4 19.2 6.6"/></svg>';
   const ICON_DUP = '<svg class="ic-dup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11.5" height="11.5" rx="2.4"/><path d="M15.4 5.7A2.6 2.6 0 0 0 12.9 3.1H6.6A2.6 2.6 0 0 0 4 5.7v6.3a2.6 2.6 0 0 0 2.6 2.6"/><path d="M14.75 11.9v5.2M12.15 14.5h5.2"/></svg>';
 
-  tbody.innerHTML = orders.map(o => {
+  const rowHtml = (o, filed) => {
     const customer = customers.find(c => c.id === o.customerId);
     const daysLeft = getRenewalDaysLeft(o);
     const done = ['delivered', 'release'].includes(o.status);
@@ -1492,7 +1531,7 @@ function renderOrdersTable() {
     const unconfirmedBadge = unconfirmedCount > 0 ? ` <span class="offer-badge"><i class="ic" data-ic="warn"></i> ${unconfirmedCount} غير مؤكد</span>` : '';
 
     return `
-      <tr class="${o.cookerCredit ? 'cc-row' : ''}">
+      <tr class="${o.cookerCredit ? 'cc-row' : ''}${filed ? ' filed-row' : ''}">
         <td>
           <div class="inv-cust">
             <div class="inv-line">
@@ -1525,16 +1564,35 @@ function renderOrdersTable() {
         <td><select class="status-select ${o.status || 'unconfirmed'}" data-order-status="${o.id}">${statusOptions(o.status || 'unconfirmed')}</select></td>
         <td style="text-align:center;"><input type="checkbox" data-email-sent="${o.id}" ${o.sentByEmail ? 'checked' : ''} title="تم الإرسال بالإيميل"></td>
         <td>${o.total.toLocaleString()}${o.discountRate > 0 ? ` <span class="muted">(خصم ${o.discountRate}%)</span>` : ''}${cashPaid.has(o.id) ? ' <span class="muted" title="عميل كاش: اتخصم رصيده تلقائي عند الاستلام"><i class="ic" data-ic="bill"></i> اتسدد عند الاستلام</span>' : ''}</td>
-        <td class="row-actions">
-          <button type="button" class="act-btn" data-wa="${o.id}" title="نسخ واتساب / إكسل — يتلصق في A1" aria-label="نسخ واتساب أو إكسل">${ICON_COPY}${ICON_DONE}</button>
-          <button type="button" class="act-btn" data-sap="${o.id}" title="نسخ للساب" aria-label="نسخ للساب"><i class="ic" data-ic="receipt"></i></button>
-          <button type="button" class="act-btn" data-dup="${o.id}" title="تكرار: فاتورة جديدة بنفس العميل والأصناف" aria-label="تكرار الطلبية">${ICON_DUP}</button>
-          <button type="button" class="act-btn act-danger" data-void="${o.id}" title="إلغاء الطلبية" aria-label="إلغاء الطلبية"><i class="ic" data-ic="trash"></i></button>
-        </td>
+        <td class="row-actions">${[
+          filed
+            ? `<button type="button" class="act-btn" data-unfile-delivered="${o.id}" title="رجّعها فوق للقايمة" aria-label="رجّعها فوق"><i class="ic" data-ic="up"></i></button>`
+            : `<button type="button" class="act-btn act-file" data-file-delivered="${o.id}" title="اتسلّم — انقلها لقسم اتسلّم تحت" aria-label="اتسلّم"><i class="ic" data-ic="check"></i></button>`,
+          `<button type="button" class="act-btn" data-wa="${o.id}" title="نسخ واتساب / إكسل — يتلصق في A1" aria-label="نسخ واتساب أو إكسل">${ICON_COPY}${ICON_DONE}</button>`,
+          `<button type="button" class="act-btn" data-sap="${o.id}" title="نسخ للساب" aria-label="نسخ للساب"><i class="ic" data-ic="receipt"></i></button>`,
+          `<button type="button" class="act-btn" data-dup="${o.id}" title="تكرار: فاتورة جديدة بنفس العميل والأصناف" aria-label="تكرار الطلبية">${ICON_DUP}</button>`,
+          `<button type="button" class="act-btn act-danger" data-void="${o.id}" title="إلغاء الطلبية" aria-label="إلغاء الطلبية"><i class="ic" data-ic="trash"></i></button>`,
+        ].join('')}</td>
       </tr>`;
-  }).join('');
+  };
+
+  // فاصل قسم «اتسلّم» في آخر الجدول: بيقول فيه كام فاتورة، وبيفتحهم لما تدوس عليه
+  const filedSection = shownFiled.length ? `
+      <tr class="filed-sep"><td colspan="9">
+        <button type="button" class="filed-btn" id="filedToggle">
+          <i class="ic" data-ic="${filedOpen ? 'up' : 'down'}"></i>
+          <span>اتسلّم (${filedOrders.length})</span>
+          <span class="filed-hint">${filedOpen ? 'اضغط تقفل القسم' : 'اضغط تشوف اللي اتسلّم'}</span>
+        </button>
+      </td></tr>` + (filedOpen ? shownFiled.map(o => rowHtml(o, true)).join('') : '') : '';
+
+  tbody.innerHTML = shownOpen.map(o => rowHtml(o, false)).join('') + filedSection;
   tbody.querySelectorAll('[data-trk]').forEach(inp => inp.addEventListener('change', () => { updateRecord(STORAGE_KEYS.SALES_ORDERS, inp.dataset.id, { [inp.dataset.trk]: inp.value.trim() }); if (inp.dataset.trk === 'etd') renderOrdersTable(); }));
   tbody.querySelectorAll('[data-toggle]').forEach(btn => btn.addEventListener('click', () => openItemsModal(btn.dataset.toggle)));
+  tbody.querySelectorAll('[data-file-delivered]').forEach(btn => btn.addEventListener('click', () => fileDeliveredOrder(btn.dataset.fileDelivered)));
+  tbody.querySelectorAll('[data-unfile-delivered]').forEach(btn => btn.addEventListener('click', () => unfiledDeliveredOrder(btn.dataset.unfileDelivered)));
+  const filedToggle = tbody.querySelector('#filedToggle');
+  if (filedToggle) filedToggle.addEventListener('click', () => { filedOpen = !filedOpen; renderOrdersTable(); });
   tbody.querySelectorAll('[data-order-status]').forEach(sel => sel.addEventListener('change', (e) => {
     const ord = getAll(STORAGE_KEYS.SALES_ORDERS).find(x => x.id === sel.dataset.orderStatus);
     const newStatus = e.target.value;
