@@ -1935,7 +1935,10 @@ function applyDeliveryStamp(it, status, deliveredAt) {
     const kept = localDay(it.deliveredAt);
     // مستحيل يتحفظ «تم التسليم» بتاريخ فاضي: الافتراضي تاريخ النهاردة، وأي تاريخ قديم متخزّن بيتحافظ عليه
     const day = given || (isRealDay(kept) ? kept : localToday());
-    const { deliveredAtAuto: _auto, deliveredAtNoAuto: _noAuto, ...rest } = it;   // التاريخ بقى محدد صراحةً، فالعلامة بتتشال
+    // العلامات بتتشال بس لما التاريخ يتحدد صراحةً من المستخدم (given).
+    // لو بنحافظ على تاريخ محطوط أوتوماتيك، السطر يفضل في قايمة المراجعة لحد ما حد يراجعه.
+    const rest = { ...it };
+    if (given) { delete rest.deliveredAtAuto; delete rest.deliveredAtNoAuto; }
     return { ...rest, status, deliveredAt: day };
   }
   const { deliveredAt: _dropped, deliveredAtAuto: _auto2, ...rest } = it;
@@ -5932,10 +5935,13 @@ function getAutoFilledDeliveredDates() {
   getAll(STORAGE_KEYS.SALES_ORDERS).forEach((o) => {
     if (!o || o.voided || !Array.isArray(o.items)) return;
     const est = deliveredPartsOf(o).filter((p) => p.estimated);
-    const rows = o.items.filter((it) => it && it.status === 'delivered');
+    const factor = 1 - (Number(o.discountRate) || 0) / 100;
+    const rows = o.items.filter((it) => it && it.status === 'delivered' && (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor > 0.004);
     const autoRows = rows.filter((it) => it.deliveredAtAuto);
-    if (!est.length && !autoRows.length) return;   // مفيش حاجة محتاجة مراجعة
-    const need = rows.filter((it) => !realDayOf(it.deliveredAt || o.deliveredAt || o.date));
+    const orderHasDate = !!(realDayOf(o.deliveredAt) || realDayOf(o.date));   // الطلبية نفسها ليها تاريخ حقيقي؟
+    const need = rows.filter((it) => !realDayOf(it.deliveredAt));   // السطر نفسه مالوش تاريخ تسليم حقيقي
+    const undoneRows = need.filter((it) => it.deliveredAtNoAuto);
+    if (!est.length && !autoRows.length && !undoneRows.length) return;   // مفيش حاجة محتاجة مراجعة
     const usedDays = [...new Set(est.map((p) => p.day))];
     out.push({
       id: o.id,
@@ -5945,9 +5951,10 @@ function getAutoFilledDeliveredDates() {
       date: String(o.date || ''),
       count: need.length || rows.length || 1,
       deliveredAt: String((rows[0] && rows[0].deliveredAt) || ''),
-      missing: need.some((it) => !it.deliveredAtAuto) || (!rows.length && est.length > 0),
-      usedDay: usedDays.length ? usedDays.join(' / ') : String((autoRows[0] && autoRows[0].deliveredAt) || ''),
-      value: est.reduce((t, p) => t + p.value, 0),
+      missing: !orderHasDate,
+      undone: undoneRows.length > 0,
+      usedDay: usedDays.length ? usedDays.join(' / ') : String((autoRows[0] && autoRows[0].deliveredAt) || orderFallbackDay(o)),
+      value: est.length ? est.reduce((t, p) => t + p.value, 0) : need.reduce((t, it) => t + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor, 0),
     });
   });
   return out;

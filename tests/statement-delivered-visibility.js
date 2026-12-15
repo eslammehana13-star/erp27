@@ -134,12 +134,14 @@ const seed = (opts = {}) => {
     const items = JSON.parse(localStorage.getItem('erp_sales_orders'))[0].items;
     const rep2 = m.repairDeliveredDates();              // تحميل جديد بعد التراجع
     const items2 = JSON.parse(localStorage.getItem('erp_sales_orders'))[0].items;
-    return { rep: rep.changed, afterRepair, reverted: r.reverted, first: items[0].deliveredAt || '', second: items[1].deliveredAt || '', rep2: rep2.changed, firstReload: items2[0].deliveredAt || '' };
+    const list = m.getAutoFilledDeliveredDates();
+    return { rep: rep.changed, afterRepair, reverted: r.reverted, first: items[0].deliveredAt || '', second: items[1].deliveredAt || '', rep2: rep2.changed, firstReload: items2[0].deliveredAt || '', flags: list[0] ? { missing: !!list[0].missing, undone: !!list[0].undone } : null };
   });
   ok(undo.rep === 2 && undo.afterRepair[0] === '2026-12-10', 'الإصلاح بياخد تاريخ الفاتورة للسطر الناقص', undo);
   ok(undo.reverted === 1 && undo.first === '', 'التراجع بيرجّع السطر التلقائي ناقص زي ما كان', undo);
   ok(undo.second === '2026-12-20', 'التراجع ما بيمسحش تاريخ عدّله المستخدم بإيده', undo);
   ok(undo.rep2 === 0 && undo.firstReload === '', 'بعد التراجع الإصلاح ما بيرجعش يكتب السطر تاني', undo);
+  ok(undo.flags && undo.flags.missing === false && undo.flags.undone === true, 'الطلبيه اللي ليها تاريخ: السطر بيقول «اتشال بالتراجع» مش «مفيش تاريخ»', undo);
 
   // ٧) طلبية مسلَّمة من غير أي تاريخ خالص: تظهر في قايمة المراجعة بدل ما تفضل مخفية
   const missing = await p.evaluate(async () => {
@@ -162,9 +164,31 @@ const seed = (opts = {}) => {
     all[0].items = [{ productId: 'p1', qty: 1, unitPrice: 11400 }];
     localStorage.setItem('erp_sales_orders', JSON.stringify(all));
     const list = m.getAutoFilledDeliveredDates();
-    return { n: list.length, isMissing: !!(list[0] && list[0].missing), used: (list[0] && list[0].usedDay) || '' };
+    const det = m.getCustomerStatementDetailed('c1', {});
+    const line = (det.rows || []).find((r) => Math.abs((r.debit || 0) - 11400) < 0.01 || Math.abs((r.value || 0) - 11400) < 0.01);
+    return { n: list.length, isMissing: !!(list[0] && list[0].missing), used: (list[0] && list[0].usedDay) || '', today: m.localToday(), lineDay: (line && (line.date || line.day)) || '', closing: det.closing };
   });
-  ok(old.n === 1 && old.isMissing && /^\d{4}-\d{2}-\d{2}$/.test(old.used), 'فاتورة قديمة من غير حالات أصناف ومن غير تاريخ بتظهر في القايمة بالتاريخ البديل', old);
+  ok(old.n === 1 && old.isMissing && old.used === old.today, 'فاتورة قديمة من غير حالات أصناف ومن غير تاريخ بتظهر في القايمة بالتاريخ البديل', old);
+  ok(!old.lineDay || old.lineDay === old.used, 'اليوم اللي القايمة بتقوله هو نفسه اللي الكشف بيحسب بيه السطر', old);
+
+  // ٧ج) إعادة اختيار «تم التسليم» من غير تاريخ: العلامة تفضل (مفيش حد راجع التاريخ)
+  const restamp = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    all[0].date = '2026-12-10'; all[0].createdAt = '';
+    all[0].status = 'delivered';
+    all[0].items = [{ productId: 'p1', qty: 1, unitPrice: 11400, status: 'delivered', deliveredAt: '2026-12-10', deliveredAtAuto: true }];
+    localStorage.setItem('erp_sales_orders', JSON.stringify(all));
+    m.updateOrderItemStatus('o1', 0, 'delivered');           // من غير تاريخ
+    const it = JSON.parse(localStorage.getItem('erp_sales_orders'))[0].items[0];
+    const stillListed = m.getAutoFilledDeliveredDates().length === 1;
+    m.updateOrderItemStatus('o1', 0, 'delivered', '2026-12-11');   // بتاريخ صريح
+    const it2 = JSON.parse(localStorage.getItem('erp_sales_orders'))[0].items[0];
+    const listedAfter = m.getAutoFilledDeliveredDates().length;
+    return { keptDate: it.deliveredAt, keptFlag: !!it.deliveredAtAuto, stillListed, explicit: it2.deliveredAt, flagAfter: !!it2.deliveredAtAuto, listedAfter };
+  });
+  ok(restamp.keptDate === '2026-12-10' && restamp.keptFlag && restamp.stillListed, 'إعادة الختم من غير تاريخ ما بتشيلش علامة المراجعة', restamp);
+  ok(restamp.explicit === '2026-12-11' && !restamp.flagAfter && restamp.listedAfter === 0, 'الختم بتاريخ صريح بيخرج السطر من قايمة المراجعة', restamp);
 
   // ٨) جدول طلبيات متعلَّم كتالف: الإصلاح ما يكتبش فوقه
   const corrupt = await p.evaluate(async () => {

@@ -439,9 +439,15 @@ import { findDataWarnings, esc } from './erp-data-layer.js?v=rz1';
     : '';
   const autoHtml = (data.autoDates || []).length
     ? `<h3 style="margin:14px 0 4px;">مسلَّم من غير تاريخ تسليم</h3><p class="muted" style="margin:0 0 4px">السطور دي معلَّمة «تم التسليم» وتاريخ تسليمها مش متسجل. اللي الطلبية ليها تاريخ، اتحط لها تاريخ الفاتورة أوتوماتيك. واللي مالهاش أي تاريخ، الرصيد بيحسبها بالتاريخ البديل المكتوب تحت. راجعها وعدّل التاريخ لو مش صح.</p>`
-      + data.autoDates.map((o) => rowHtml(`invoices.html?o=${encodeURIComponent(o.id)}`, `فاتورة ${o.invoiceNo || o.orderNumber || o.id}${o.customerName ? ' — ' + o.customerName : ''}`, o.missing
-        ? `${esc(o.count)} سطر · مفيش تاريخ للطلبيه — الرصيد بيحسبها على <span dir="ltr">${esc(o.usedDay || '-')}</span>`
-        : `${esc(o.count)} سطر · تاريخ الفاتورة ${esc(o.date || '-')} · تاريخ التسليم المحطوط <span dir="ltr">${esc(o.deliveredAt || '-')}</span>`)).join('')
+      + data.autoDates.map((o) => {
+        const amount = o.value ? ` · بقيمة <span dir="ltr">${esc(fmtN(o.value))}</span>` : '';
+        const why = o.missing
+          ? `مفيش تاريخ للطلبيه — الرصيد بيحسبها على <span dir="ltr">${esc(o.usedDay || '-')}</span>`
+          : o.undone
+            ? `تاريخها اتشال بالتراجع عن الإصلاح — الرصيد بيحسبها على <span dir="ltr">${esc(o.usedDay || '-')}</span>`
+            : `تاريخ الفاتورة ${esc(o.date || '-')} · تاريخ التسليم المحطوط <span dir="ltr">${esc(o.deliveredAt || '-')}</span>`;
+        return rowHtml(`invoices.html?o=${encodeURIComponent(o.id)}`, `فاتورة ${o.invoiceNo || o.orderNumber || o.id}${o.customerName ? ' — ' + o.customerName : ''}`, `${esc(o.count)} سطر · ${why}${amount}`);
+      }).join('')
     : '';
   body.innerHTML = custHtml + ordHtml + misHtml + autoHtml;
   const open = () => { modal.style.display = 'flex'; };
