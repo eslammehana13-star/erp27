@@ -571,26 +571,35 @@ function deliveredSaleOf(o) {
  * أوردر من غير أي حالة تسليم (بيانات قديمة) بيرجع جزء واحد بإجماليه على تاريخ الأوردر.
  * الأرقام هنا غير مقرّبة — التقريب عند العرض، عشان المجاميع تفضل زي ما هي.
  */
+/** يوم حقيقي 'YYYY-MM-DD' من أي قيمة مخزّنة (بيطبّع ISO بوقت)، أو '' لو مش مفهومة */
+const realDayOf = (v) => { const d = localDay(v); return isRealDay(d) ? d : ''; };
+
+/** اليوم البديل لطلبية مسلَّمة من غير تاريخ: تاريخ التسليم على الطلبية ← تاريخ الفاتورة ← تاريخ الإنشاء ← النهاردة */
+function orderFallbackDay(o) {
+  return [realDayOf(o.deliveredAt), realDayOf(o.date), realDayOf(o.createdAt)].find(Boolean) || localToday();
+}
+
 function deliveredPartsOf(o) {
   const items = Array.isArray(o.items) ? o.items.filter((it) => it && typeof it === 'object') : [];
   const factor = 1 - (Number(o.discountRate) || 0) / 100;
   const info = items.some((it) => it.status);
   if (!info) {
+    // طلبية قديمة أصنافها من غير حالات: نفس تاريخ البدل، وإلا اليوم يفضل فاضي بدل ما يختفي
     const total = items.length
       ? items.reduce((t, it) => t + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor, 0)
       : (o.status && o.status !== 'delivered' ? 0 : (Number(o.total) || 0));
-    return total > 0.004 ? [{ value: total, day: localDay(o.date) }] : [];
+    if (!(total > 0.004)) return [];
+    const real = realDayOf(o.deliveredAt || o.date);
+    return [{ value: total, day: real || orderFallbackDay(o), estimated: !real }];
   }
   const byDay = new Map();
   // تاريخ بديل لما تاريخ التسليم يكون ناقص/مش مفهوم: تاريخ الطلبية، وإلا تاريخ الإنشاء، وإلا النهاردة.
   // مهم إن الرصيد والكشف يستخدموا نفس اليوم ده، وإلا سطر يتحسب في واحد ويغيب في التاني.
-  const dayOf = (v) => { const d = localDay(v); return isRealDay(d) ? d : ''; };   // ISO بوقت بيتقبل، والنص التالف لأ
-  const fallbackDay = [dayOf(o.deliveredAt), dayOf(o.date), dayOf(o.createdAt)].find(Boolean) || localToday();
+  const fallbackDay = orderFallbackDay(o);
   items.filter((it) => it.status === 'delivered').forEach((it) => {
     const value = (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor;
     if (!(value > 0.004)) return;
-    const raw = it.deliveredAt || o.deliveredAt || o.date;
-    const real = dayOf(raw);
+    const real = realDayOf(it.deliveredAt || o.deliveredAt || o.date);
     const day = real || fallbackDay;
     const prev = byDay.get(day);
     byDay.set(day, { value: (prev ? prev.value : 0) + value, estimated: (prev ? prev.estimated : false) || !real });
@@ -5842,25 +5851,33 @@ function normaliseStoredDatesOnce() {
  *  بيتشغّل مع كل تحميل (مش مرة واحدة) عشان أي استيراد/استعادة/مزامنة بعد كده ما تدخّلش سطور من غير تاريخ،
  *  ومش بيكتب حاجة لو مفيش سطر محتاج إصلاح. */
 function repairDeliveredDates() {
-  // جدول الطلبيات التالف مايتلمسش: بنستنى معالجة الفساد الأول بدل ما نكتب فوقه
+  // جدول الطلبيات التالف أو اللي مش مقروء مايتلمسش: بنستنى معالجة الفساد الأول بدل ما نكتب فوقه
   if (isCorrupt(STORAGE_KEYS.SALES_ORDERS)) return { changed: 0, orders: 0, skipped: 'corrupt' };
-  const rows = getAll(STORAGE_KEYS.SALES_ORDERS);
-  const dayOf = (v) => { const d = localDay(v); return isRealDay(d) ? d : ''; };
+  let rows;
+  try { rows = getAll(STORAGE_KEYS.SALES_ORDERS); } catch (e) { return { changed: 0, orders: 0, skipped: 'unreadable' }; }
+  if (!Array.isArray(rows)) return { changed: 0, orders: 0, skipped: 'unreadable' };
+  // قراية فاشلة بتسجّل الجدول كتالف — ما نكتبش فوقه في نفس التحميل
+  if (isCorrupt(STORAGE_KEYS.SALES_ORDERS)) return { changed: 0, orders: 0, skipped: 'corrupt' };
   const changes = [];
+  const valueByOrder = new Map();
   rows.forEach((o) => {
     if (!o || o.voided || !Array.isArray(o.items)) return;
     // بنكتب تاريخ من عندنا بس لما يكون فيه تاريخ حقيقي على الطلبية نفسها.
-    // لو مفيش، ما بنخترعش تاريخ (تاريخ النهاردة ممكن يبقى غلط): الكشف هيعرضه بعلامة «تاريخ ناقص» للمراجعة.
-    const day = [dayOf(o.deliveredAt), dayOf(o.date)].find(Boolean) || '';
+    // لو مفيش، ما بنخترعش تاريخ (تاريخ النهاردة ممكن يبقى غلط): الكشف هيعرضه بعلامة «تاريخ ناقص» وقايمة المراجعة بتبيّنه.
+    const day = [realDayOf(o.deliveredAt), realDayOf(o.date)].find(Boolean) || '';
     if (!day) return;
+    const factor = 1 - (Number(o.discountRate) || 0) / 100;
     let touched = false;
     o.items.forEach((it, idx) => {
       if (!it || it.status !== 'delivered') return;
-      if (dayOf(it.deliveredAt)) return;
-      changes.push({ orderId: o.id, invoiceNo: String(o.invoiceNo || ''), idx, productId: String(it.productId || ''), was: String(it.deliveredAt || ''), to: day });
+      if (realDayOf(it.deliveredAt)) return;
+      if (it.deliveredAtNoAuto) return;   // إسلام تراجع عن الإصلاح للسطر ده — ما نرجعش نكتبه كل تحميل
+      changes.push({ orderId: o.id, customerId: String(o.customerId || ''), invoiceNo: String(o.invoiceNo || ''), idx, productId: String(it.productId || ''), was: String(it.deliveredAt || ''), to: day });
       it.deliveredAt = day;
       it.deliveredAtAuto = true;
+      delete it.deliveredAtNoAuto;
       touched = true;
+      valueByOrder.set(o.id, (valueByOrder.get(o.id) || 0) + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor);
     });
     if (touched) o.deliveredDatesRepairedAt = new Date().toISOString();
   });
@@ -5868,7 +5885,10 @@ function repairDeliveredDates() {
   saveAll(STORAGE_KEYS.SALES_ORDERS, rows);
   const byOrder = new Map();
   changes.forEach((c) => { const k = c.orderId; if (!byOrder.has(k)) byOrder.set(k, { invoiceNo: c.invoiceNo, n: 0, to: c.to }); const e = byOrder.get(k); e.n += 1; });
-  byOrder.forEach((e, orderId) => logAudit(orderId, 'إصلاح تاريخ تسليم', `${e.n} سطر مسلَّم كان من غير تاريخ تسليم — اتحط ${e.to} (تاريخ الطلبية/الفاتورة) — راجعه وعدّله لو مش صح`));
+  byOrder.forEach((e, orderId) => {
+    const v = valueByOrder.get(orderId) || 0;
+    logAudit(orderId, 'إصلاح تاريخ تسليم', `${e.n} سطر مسلَّم كان من غير تاريخ تسليم — اتحط ${e.to} (تاريخ الطلبية/الفاتورة) بقيمة ${fmtNum(v)} — راجعه وعدّله لو مش صح`);
+  });
   // سجل التراجع تراكمي (مش بيستبدل اللي قبله)، ومحتفظ بأحدث 2000 سطر — الأقدم بيتشال
   const prev = getSetting('deliveredDatesRepairUndo', null);
   const kept = prev && Array.isArray(prev.changes) ? prev.changes : [];
@@ -5884,7 +5904,9 @@ function undoDeliveredDatesRepair() {
   let reverted = 0;
   undo.changes.forEach((c) => {
     const o = rows.find((x) => x && x.id === c.orderId);
-    const items = o && Array.isArray(o.items) ? o.items : [];
+    if (!o) return;
+    if (c.customerId && String(o.customerId || '') !== String(c.customerId)) return;   // طلبية نفس الرقم لعميل تاني؟ ما نلمسهاش
+    const items = Array.isArray(o.items) ? o.items : [];
     // السطر ممكن يكون اتحرك (فصل أصناف/حذف سطر): بنطابق الصنف الأول، وبعدها رقم السطر
     const byIdx = items[c.idx];
     const it = byIdx && (!c.productId || String(byIdx.productId || '') === c.productId) ? byIdx : items.find((x) => x && c.productId && String(x.productId || '') === c.productId && x.deliveredAt === c.to);
@@ -5892,6 +5914,7 @@ function undoDeliveredDatesRepair() {
     if (!it || !it.deliveredAtAuto || it.deliveredAt !== c.to) return;
     if (c.was) it.deliveredAt = c.was; else delete it.deliveredAt;
     delete it.deliveredAtAuto;
+    it.deliveredAtNoAuto = true;   // عشان الإصلاح ما يرجعش يكتبه في التحميل الجاي
     reverted += 1;
   });
   if (reverted) saveAll(STORAGE_KEYS.SALES_ORDERS, rows);
@@ -5902,12 +5925,25 @@ function undoDeliveredDatesRepair() {
 
 /** سطور اتعبّى تاريخ تسليمها أوتوماتيك (للمراجعة): فاتورة + تاريخ الفاتورة + تاريخ التسليم اللي اتحط */
 function getAutoFilledDeliveredDates() {
+  // قايمة المراجعة: كل سطر مسلَّم تاريخه مش حقيقي — سواء الإصلاح كتبه (deliveredAtAuto)
+  // أو الإصلاح ما قدرش يكتبه لأن الطلبية نفسها من غير تاريخ (missing)، فبيتحسب بتاريخ بديل.
   const out = [];
   getAll(STORAGE_KEYS.SALES_ORDERS).forEach((o) => {
     if (!o || o.voided || !Array.isArray(o.items)) return;
-    const auto = o.items.filter((it) => it && it.status === 'delivered' && it.deliveredAtAuto);
-    if (!auto.length) return;
-    out.push({ id: o.id, invoiceNo: String(o.invoiceNo || ''), orderNumber: String(o.orderNumber || ''), customerId: String(o.customerId || ''), date: String(o.date || ''), count: auto.length, deliveredAt: String(auto[0].deliveredAt || '') });
+    const rows = o.items.filter((it) => it && it.status === 'delivered'
+      && (it.deliveredAtAuto || !realDayOf(it.deliveredAt || o.deliveredAt || o.date)));
+    if (!rows.length) return;
+    out.push({
+      id: o.id,
+      invoiceNo: String(o.invoiceNo || ''),
+      orderNumber: String(o.orderNumber || ''),
+      customerId: String(o.customerId || ''),
+      date: String(o.date || ''),
+      count: rows.length,
+      deliveredAt: String(rows[0].deliveredAt || ''),
+      missing: rows.some((it) => !it.deliveredAtAuto),
+      usedDay: String(rows[0].deliveredAt || o.deliveredAt || o.date || ''),
+    });
   });
   return out;
 }

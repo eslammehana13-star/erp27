@@ -4,7 +4,9 @@
 //   ٣) «تم التسليم» من غير تاريخ       → يتعبّى تاريخ اليوم أوتوماتيك، ومستحيل يتخزن فاضي.
 //   ٤) حركة قبل تاريخ الرصيد الافتتاحي  → الرصيد شايلها، بس الكشف يقولها بدل ما يخبيها.
 //   ٥) طلبية «تم التسليم» وأصنافها لأ    → بادج في صف الفاتورة + في كارت «حاجات محتاجة مراجعة».
-const pp = require('/tmp/pp/node_modules/puppeteer-core');
+const PP = process.env.PP_DIR || '/tmp/pp';
+const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
+const pp = require(PP + '/node_modules/puppeteer-core');
 const BASE = process.env.BASE || 'http://127.0.0.1:8801';
 let pass = 0, fail = 0;
 const ok = (c, m, extra) => { if (c) { pass++; console.log('  ok  ', m); } else { fail++; console.log('  FAIL', m, extra === undefined ? '' : JSON.stringify(extra)); } };
@@ -27,7 +29,7 @@ const seed = (opts = {}) => {
 };
 
 (async () => {
-  const b = await pp.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
+  const b = await pp.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox'] });
   const p = await b.newPage();
   await p.setViewport({ width: 1400, height: 950 });
   p.on('dialog', async (d) => await d.accept());
@@ -115,21 +117,58 @@ const seed = (opts = {}) => {
   });
   ok(manual.deliveredAt === '2026-12-13' && manual.auto === false && manual.list === 0, 'تعديل التاريخ بإيد المستخدم بيشيل علامة المراجعة', manual);
 
-  // ٦) التراجع بيرجّع السطور التلقائية بس، ومايمسحش تعديل المستخدم
+  // ٦) التراجع: سطر كان ناقص فعلًا يتصلّح، والتراجع يرجّعه ناقص، ومايتصلّحش تاني لوحده
   const undo = await p.evaluate(async () => {
     const m = await import('./erp-data-layer.js');
     const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    all[0].date = '2026-12-10';
     all[0].items = [
-      { productId: 'p1', qty: 1, unitPrice: 11400, status: 'delivered', deliveredAt: '2026-12-10', deliveredAtAuto: true },
+      { productId: 'p1', qty: 1, unitPrice: 11400, status: 'delivered', deliveredAt: '' },
+      { productId: 'p2', qty: 1, unitPrice: 5000, status: 'delivered', deliveredAt: '' },
     ];
     localStorage.setItem('erp_sales_orders', JSON.stringify(all));
-    m.repairDeliveredDates();                      // بيسجل تراجع للسطر التلقائي
-    m.setOrderItemDeliveredAt('o1', 0, '2026-12-20');   // المستخدم عدّل بإيده بعدها
+    const rep = m.repairDeliveredDates();
+    const afterRepair = JSON.parse(localStorage.getItem('erp_sales_orders'))[0].items.map((x) => x.deliveredAt);
+    m.setOrderItemDeliveredAt('o1', 1, '2026-12-20');   // المستخدم عدّل التاني بإيده
     const r = m.undoDeliveredDatesRepair();
-    const it = JSON.parse(localStorage.getItem('erp_sales_orders'))[0].items[0];
-    return { reverted: r.reverted, deliveredAt: it.deliveredAt };
+    const items = JSON.parse(localStorage.getItem('erp_sales_orders'))[0].items;
+    const rep2 = m.repairDeliveredDates();              // تحميل جديد بعد التراجع
+    const items2 = JSON.parse(localStorage.getItem('erp_sales_orders'))[0].items;
+    return { rep: rep.changed, afterRepair, reverted: r.reverted, first: items[0].deliveredAt || '', second: items[1].deliveredAt || '', rep2: rep2.changed, firstReload: items2[0].deliveredAt || '' };
   });
-  ok(undo.deliveredAt === '2026-12-20', 'التراجع ما بيمسحش تاريخ عدّله المستخدم بإيده', undo);
+  ok(undo.rep === 2 && undo.afterRepair[0] === '2026-12-10', 'الإصلاح بياخد تاريخ الفاتورة للسطر الناقص', undo);
+  ok(undo.reverted === 1 && undo.first === '', 'التراجع بيرجّع السطر التلقائي ناقص زي ما كان', undo);
+  ok(undo.second === '2026-12-20', 'التراجع ما بيمسحش تاريخ عدّله المستخدم بإيده', undo);
+  ok(undo.rep2 === 0 && undo.firstReload === '', 'بعد التراجع الإصلاح ما بيرجعش يكتب السطر تاني', undo);
+
+  // ٧) طلبية مسلَّمة من غير أي تاريخ خالص: تظهر في قايمة المراجعة بدل ما تفضل مخفية
+  const missing = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    all[0].date = ''; all[0].createdAt = ''; all[0].deliveredAt = '';
+    all[0].items = [{ productId: 'p1', qty: 1, unitPrice: 11400, status: 'delivered' }];
+    localStorage.setItem('erp_sales_orders', JSON.stringify(all));
+    const rep = m.repairDeliveredDates();
+    const list = m.getAutoFilledDeliveredDates();
+    return { changed: rep.changed, n: list.length, count: list[0] && list[0].count, isMissing: !!(list[0] && list[0].missing) };
+  });
+  ok(missing.changed === 0 && missing.n === 1 && missing.count === 1 && missing.isMissing, 'السطر اللي مالهوش أي تاريخ بيظهر في قايمة المراجعة', missing);
+
+  // ٨) جدول طلبيات متعلَّم كتالف: الإصلاح ما يكتبش فوقه
+  const corrupt = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    all[0].date = '2026-12-10';
+    all[0].items = [{ productId: 'p1', qty: 1, unitPrice: 11400, status: 'delivered', deliveredAt: '' }];
+    localStorage.setItem('erp_sales_orders', JSON.stringify(all));
+    const before = localStorage.getItem('erp_sales_orders');
+    localStorage.setItem('__corrupt__registry', JSON.stringify([{ key: 'erp_sales_orders' }]));
+    const r = m.repairDeliveredDates();
+    const same = localStorage.getItem('erp_sales_orders') === before;
+    localStorage.removeItem('__corrupt__registry');
+    return { skipped: r.skipped || '', changed: r.changed, same };
+  });
+  ok(corrupt.changed === 0 && corrupt.skipped === 'corrupt' && corrupt.same, 'الإصلاح ما بيكتبش على جدول طلبيات متعلَّم كتالف', corrupt);
 
   // ٤) «تم التسليم» من غير تاريخ → يتعبّى تاريخ اليوم أوتوماتيك
   await open({ orderDate: '2026-12-10', orderStatus: 'unconfirmed', itemDelivered: false });
