@@ -4226,7 +4226,9 @@ function applySapSync(diffs, { deliveryDate = null, vatRate = VAT_PCT, confirmZe
       const target = d.kind === 'status' ? d.newState : (d.kind === 'item_add' && d.state !== 'pending') ? (d.state === 'delivered' ? 'delivered' : 'release') : null;
       if (!target) return;
       const pid = d.kind === 'status' ? d.productId : pidByKey.get(d.key);
-      (fresh(orderId).items || []).forEach((it, idx) => { if (it.productId === pid && it.status !== target) updateOrderItemStatus(orderId, idx, target, target === 'delivered' ? dDate : null); });
+      // تاريخ التسليم في مزامنة الساب = تاريخ مستند الساب، وإلا تاريخ الفاتورة — مش تاريخ النهاردة
+      const stampDay = localDay(d.sapDate) || localDay(order.date) || null;
+      (fresh(orderId).items || []).forEach((it, idx) => { if (it.productId === pid && it.status !== target) updateOrderItemStatus(orderId, idx, target, target === 'delivered' ? stampDay : null); });
     });
     const link = list.find((d) => d.kind === 'link');
     if (link) { updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, { orderNumber: link.doc, orderNumberUpdatedAt: `${link.sapDate}T12:00:00`, deferred: false }); res.linked++; }
@@ -5872,11 +5874,14 @@ function repairDeliveredDates() {
     // لو مفيش، ما بنخترعش تاريخ (تاريخ النهاردة ممكن يبقى غلط): الكشف هيعرضه بعلامة «تاريخ ناقص» وقايمة المراجعة بتبيّنه.
     const day = [realDayOf(o.deliveredAt), realDayOf(o.date)].find(Boolean) || '';
     if (!day) return;
+    // الطلبيه نفسها ليها تاريخ تسليم حقيقي: السطر بيورثه في الحساب والكشف، فمش محتاج كتابة ولا مراجعة
+    const orderDelivered = realDayOf(o.deliveredAt);
     const factor = 1 - (Number(o.discountRate) || 0) / 100;
     let touched = false;
     o.items.forEach((it, idx) => {
       if (!it || it.status !== 'delivered') return;
       if (realDayOf(it.deliveredAt)) return;
+      if (orderDelivered) return;         // وارث تاريخ تسليم حقيقي من الطلبية
       if (it.deliveredAtNoAuto) return;   // إسلام تراجع عن الإصلاح للسطر ده — ما نرجعش نكتبه كل تحميل
       changes.push({ orderId: o.id, customerId: String(o.customerId || ''), invoiceNo: String(o.invoiceNo || ''), idx, productId: String(it.productId || ''), was: String(it.deliveredAt || ''), to: day });
       it.deliveredAt = day;

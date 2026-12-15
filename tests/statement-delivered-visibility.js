@@ -191,6 +191,19 @@ const seed = (opts = {}) => {
   ok(restamp.keptDate === '2026-12-10' && restamp.keptFlag && restamp.stillListed, 'إعادة الختم من غير تاريخ ما بتشيلش علامة المراجعة', restamp);
   ok(restamp.explicit === '2026-12-11' && !restamp.flagAfter && restamp.listedAfter === 0, 'الختم بتاريخ صريح بيخرج السطر من قايمة المراجعة', restamp);
 
+  // ٧ج٢) إعادة الختم على سطر عليه علامة تراجع وتاريخه فاضي: العلامة تتشال ويتحط النهاردة
+  const restamp2 = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    all[0].deliveredAt = '';
+    all[0].items = [{ productId: 'p1', qty: 1, unitPrice: 11400, status: 'delivered', deliveredAtNoAuto: true }];
+    localStorage.setItem('erp_sales_orders', JSON.stringify(all));
+    m.updateOrderItemStatus('o1', 0, 'delivered');   // من غير تاريخ ومافيش تاريخ محفوظ
+    const it = JSON.parse(localStorage.getItem('erp_sales_orders'))[0].items[0];
+    return { date: it.deliveredAt || '', noAuto: !!it.deliveredAtNoAuto, auto: !!it.deliveredAtAuto, today: m.localToday() };
+  });
+  ok(restamp2.date === restamp2.today && restamp2.noAuto === false, 'إعادة الختم من غير تاريخ على سطر تاريخه فاضي: النهاردة والعلامة اتشالت', restamp2);
+
   // ٧د) فاتورة ٣ أصناف: واحد أوتوماتيك بس → العدد والقيمة والتاريخ بتاع السطر ده
   const multi = await p.evaluate(async () => {
     const m = await import('./erp-data-layer.js');
@@ -216,9 +229,27 @@ const seed = (opts = {}) => {
     localStorage.setItem('erp_sales_orders', JSON.stringify(all));
     const det = m.getCustomerStatementDetailed('c1', {});
     const line = (det.rows || []).find((r) => Math.abs((r.debit || 0) - 11400) < 0.01 || Math.abs((r.value || 0) - 11400) < 0.01);
-    return { listed: m.getAutoFilledDeliveredDates().length, day: (line && (line.date || line.day)) || '', marked: !!(line && line.missing) };
+    const listedBefore = m.getAutoFilledDeliveredDates().length;
+    const rep = m.repairDeliveredDates();          // تحميل جديد: الإصلاح بيكتب تاريخ الفاتورة ويعلّمه للمراجعة
+    const listedAfter = m.getAutoFilledDeliveredDates().length;
+    const it = JSON.parse(localStorage.getItem('erp_sales_orders'))[0].items[0];
+    return { listedBefore, day: (line && (line.date || line.day)) || '', marked: !!(line && line.missing), repChanged: rep.changed, listedAfter, afterDate: it.deliveredAt || '', afterFlag: !!it.deliveredAtAuto };
   });
-  ok(badRow.listed === 0 && badRow.day === '2026-12-10' && !badRow.marked, 'تاريخ تالف + تاريخ طلبيه سليم = تاريخ الطلبية من غير علامة «ناقص»', badRow);
+  ok(badRow.listedBefore === 0 && badRow.day === '2026-12-10' && !badRow.marked, 'تاريخ تالف + تاريخ طلبيه سليم = تاريخ الطلبية من غير علامة «ناقص»', badRow);
+  ok(badRow.repChanged === 1 && badRow.listedAfter === 1 && badRow.afterDate === '2026-12-10' && badRow.afterFlag, 'وبعد التحميل التالي: الإصلاح بيكتب تاريخ الفاتورة ويعلّمه للمراجعة', badRow);
+
+  // ٧ز) سطر وارث تاريخ تسليم حقيقي من الطلبية: الإصلاح ما بيكتبش عليه ولا بيدخله القايمة
+  const inherit = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    all[0].date = '2026-12-10'; all[0].createdAt = ''; all[0].status = 'delivered'; all[0].deliveredAt = '2026-12-09';
+    all[0].items = [{ productId: 'p1', qty: 1, unitPrice: 11400, status: 'delivered' }];
+    localStorage.setItem('erp_sales_orders', JSON.stringify(all));
+    const rep = m.repairDeliveredDates();
+    const it = JSON.parse(localStorage.getItem('erp_sales_orders'))[0].items[0];
+    return { changed: rep.changed, hasOwnDate: !!it.deliveredAt, flag: !!it.deliveredAtAuto, listed: m.getAutoFilledDeliveredDates().length };
+  });
+  ok(inherit.changed === 0 && inherit.hasOwnDate === false && inherit.listed === 0, 'السطر الوارث تاريخ تسليم حقيقي: الإصلاح ما بيكتبش عليه ومش في القايمة', inherit);
 
   // ٧و) خروج السطر من «مسلَّم» بيشيل علامة التراجع كمان
   const exitFlag = await p.evaluate(async () => {
