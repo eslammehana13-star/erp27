@@ -154,6 +154,18 @@ const seed = (opts = {}) => {
   });
   ok(missing.changed === 0 && missing.n === 1 && missing.count === 1 && missing.isMissing, 'السطر اللي مالهوش أي تاريخ بيظهر في قايمة المراجعة', missing);
 
+  // ٧ب) فاتورة قديمة أصنافها من غير حالات وتاريخها فاضي: برضه في القايمة (نفس حساب الرصيد)
+  const old = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    all[0].date = ''; all[0].createdAt = ''; all[0].status = '';
+    all[0].items = [{ productId: 'p1', qty: 1, unitPrice: 11400 }];
+    localStorage.setItem('erp_sales_orders', JSON.stringify(all));
+    const list = m.getAutoFilledDeliveredDates();
+    return { n: list.length, isMissing: !!(list[0] && list[0].missing), used: (list[0] && list[0].usedDay) || '' };
+  });
+  ok(old.n === 1 && old.isMissing && /^\d{4}-\d{2}-\d{2}$/.test(old.used), 'فاتورة قديمة من غير حالات أصناف ومن غير تاريخ بتظهر في القايمة بالتاريخ البديل', old);
+
   // ٨) جدول طلبيات متعلَّم كتالف: الإصلاح ما يكتبش فوقه
   const corrupt = await p.evaluate(async () => {
     const m = await import('./erp-data-layer.js');

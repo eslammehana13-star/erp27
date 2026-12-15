@@ -565,12 +565,6 @@ function deliveredSaleOf(o) {
   return { value, day: parts[parts.length - 1].day };
 }
 
-/**
- * نفس حساب deliveredSaleOf بس مقسوم على أيام التسليم: كل سطر مسلَّم بتاريخ تسليمه هو.
- * فاتورة سطورها اتسلّمت في شهرين بترجع جزئين بتاريخين، ومجموعهم = رقم getSalesLines.
- * أوردر من غير أي حالة تسليم (بيانات قديمة) بيرجع جزء واحد بإجماليه على تاريخ الأوردر.
- * الأرقام هنا غير مقرّبة — التقريب عند العرض، عشان المجاميع تفضل زي ما هي.
- */
 /** يوم حقيقي 'YYYY-MM-DD' من أي قيمة مخزّنة (بيطبّع ISO بوقت)، أو '' لو مش مفهومة */
 const realDayOf = (v) => { const d = localDay(v); return isRealDay(d) ? d : ''; };
 
@@ -579,6 +573,12 @@ function orderFallbackDay(o) {
   return [realDayOf(o.deliveredAt), realDayOf(o.date), realDayOf(o.createdAt)].find(Boolean) || localToday();
 }
 
+/**
+ * نفس حساب deliveredSaleOf بس مقسوم على أيام التسليم: كل سطر مسلَّم بتاريخ تسليمه هو.
+ * فاتورة سطورها اتسلّمت في شهرين بترجع جزئين بتاريخين، ومجموعهم = رقم getSalesLines.
+ * أوردر من غير أي حالة تسليم (بيانات قديمة) بيرجع جزء واحد بإجماليه على تاريخ الأوردر.
+ * الأرقام هنا غير مقرّبة — التقريب عند العرض، عشان المجاميع تفضل زي ما هي.
+ */
 function deliveredPartsOf(o) {
   const items = Array.isArray(o.items) ? o.items.filter((it) => it && typeof it === 'object') : [];
   const factor = 1 - (Number(o.discountRate) || 0) / 100;
@@ -1935,7 +1935,7 @@ function applyDeliveryStamp(it, status, deliveredAt) {
     const kept = localDay(it.deliveredAt);
     // مستحيل يتحفظ «تم التسليم» بتاريخ فاضي: الافتراضي تاريخ النهاردة، وأي تاريخ قديم متخزّن بيتحافظ عليه
     const day = given || (isRealDay(kept) ? kept : localToday());
-    const { deliveredAtAuto: _auto, ...rest } = it;   // التاريخ بقى محدد صراحةً، فالعلامة بتتشال
+    const { deliveredAtAuto: _auto, deliveredAtNoAuto: _noAuto, ...rest } = it;   // التاريخ بقى محدد صراحةً، فالعلامة بتتشال
     return { ...rest, status, deliveredAt: day };
   }
   const { deliveredAt: _dropped, deliveredAtAuto: _auto2, ...rest } = it;
@@ -1994,7 +1994,8 @@ function setOrderItemDeliveredAt(orderId, itemIndex, dateStr) {
   if (!isRealDay(String(dateStr).trim())) throw new Error(`تاريخ التسليم غير صحيح: ${dateStr} — اكتب تاريخ موجود في التقويم بالشكل 2026-11-24`);
   const items = order.items.map((it, idx) => {
     if (idx !== itemIndex || it.status !== 'delivered') return it;
-    const { deliveredAtAuto: _auto, ...rest } = it;   // اتعدّل بإيد المستخدم: مش محتاج مراجعة تاني
+    // اتعدّل بإيد المستخدم: مش محتاج مراجعة تاني، ولو كان اتراجع عن إصلاحه قبل كده يبقى خلاص اتظبط
+    const { deliveredAtAuto: _auto, deliveredAtNoAuto: _noAuto, ...rest } = it;
     return { ...rest, deliveredAt: dateStr };
   });
   const r = updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, { items });
@@ -5875,7 +5876,6 @@ function repairDeliveredDates() {
       changes.push({ orderId: o.id, customerId: String(o.customerId || ''), invoiceNo: String(o.invoiceNo || ''), idx, productId: String(it.productId || ''), was: String(it.deliveredAt || ''), to: day });
       it.deliveredAt = day;
       it.deliveredAtAuto = true;
-      delete it.deliveredAtNoAuto;
       touched = true;
       valueByOrder.set(o.id, (valueByOrder.get(o.id) || 0) + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor);
     });
@@ -5925,24 +5925,29 @@ function undoDeliveredDatesRepair() {
 
 /** سطور اتعبّى تاريخ تسليمها أوتوماتيك (للمراجعة): فاتورة + تاريخ الفاتورة + تاريخ التسليم اللي اتحط */
 function getAutoFilledDeliveredDates() {
-  // قايمة المراجعة: كل سطر مسلَّم تاريخه مش حقيقي — سواء الإصلاح كتبه (deliveredAtAuto)
-  // أو الإصلاح ما قدرش يكتبه لأن الطلبية نفسها من غير تاريخ (missing)، فبيتحسب بتاريخ بديل.
+  // قايمة المراجعة بتبني على نفس حساب الرصيد (deliveredPartsOf): أي طلبية فيها جزء مسلَّم
+  // تاريخه مش حقيقي (estimated) — سواء الإصلاح كتب لها تاريخ (deliveredAtAuto) أو ما قدرش
+  // لأن الطلبية نفسها من غير أي تاريخ (missing)، وكمان الفواتير القديمة اللي أصنافها من غير حالات.
   const out = [];
   getAll(STORAGE_KEYS.SALES_ORDERS).forEach((o) => {
     if (!o || o.voided || !Array.isArray(o.items)) return;
-    const rows = o.items.filter((it) => it && it.status === 'delivered'
-      && (it.deliveredAtAuto || !realDayOf(it.deliveredAt || o.deliveredAt || o.date)));
-    if (!rows.length) return;
+    const est = deliveredPartsOf(o).filter((p) => p.estimated);
+    const rows = o.items.filter((it) => it && it.status === 'delivered');
+    const autoRows = rows.filter((it) => it.deliveredAtAuto);
+    if (!est.length && !autoRows.length) return;   // مفيش حاجة محتاجة مراجعة
+    const need = rows.filter((it) => !realDayOf(it.deliveredAt || o.deliveredAt || o.date));
+    const usedDays = [...new Set(est.map((p) => p.day))];
     out.push({
       id: o.id,
       invoiceNo: String(o.invoiceNo || ''),
       orderNumber: String(o.orderNumber || ''),
       customerId: String(o.customerId || ''),
       date: String(o.date || ''),
-      count: rows.length,
-      deliveredAt: String(rows[0].deliveredAt || ''),
-      missing: rows.some((it) => !it.deliveredAtAuto),
-      usedDay: String(rows[0].deliveredAt || o.deliveredAt || o.date || ''),
+      count: need.length || rows.length || 1,
+      deliveredAt: String((rows[0] && rows[0].deliveredAt) || ''),
+      missing: need.some((it) => !it.deliveredAtAuto) || (!rows.length && est.length > 0),
+      usedDay: usedDays.length ? usedDays.join(' / ') : String((autoRows[0] && autoRows[0].deliveredAt) || ''),
+      value: est.reduce((t, p) => t + p.value, 0),
     });
   });
   return out;
