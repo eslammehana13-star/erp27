@@ -1462,14 +1462,20 @@ document.getElementById('orderSearch').addEventListener('input', renderOrdersTab
 const isFiledDelivered = (o) => !!o.filedDeliveredAt;
 let filedOpen = false;   // قسم «اتسلّم» مقفول افتراضياً عشان الصفحة تفضل هادية
 
-/** إيه اللي لسه على الفاتورة ومخليها مش «خلصت»: حالة مش مسلَّمة، كميات مؤجلة، أو ائتمان بوتاجاز ما اتحصّلش */
-function orderStillIssues(o) {
+/** شغل لسه مفتوح على الفاتورة: كميات مؤجلة مستنية الساب أو ائتمان بوتاجاز ما اتحصّلش
+ *  (ده اللي بيتعد في بادج قسم اتسلّم — «صرف» مش شغل مفتوح، وبنسأل عليه وقت النقل بس) */
+function orderOpenWork(o) {
   const out = [];
-  const st = o.status || 'unconfirmed';
-  if (st !== 'delivered') out.push(`حالتها «${STATUS_META[st]}» مش «تم التسليم» — مش هتتسجل مسلَّمة والأرقام والتارجت مش هيتأثروا`);
   if (o.deferred) out.push('فيها كميات مؤجلة مستنية الساب');
   if (o.cookerCredit && !o.creditSettled) out.push('ائتمان بوتاجاز لسه ما اتحصّلش');
   return out;
+}
+
+/** إيه اللي لسه على الفاتورة ومخليها مش «خلصت»: حالة مش مسلَّمة + أي شغل مفتوح */
+function orderStillIssues(o) {
+  const st = o.status || 'unconfirmed';
+  const status = st !== 'delivered' ? [`حالتها «${STATUS_META[st]}» مش «تم التسليم» — مش هتتسجل مسلَّمة والأرقام والتارجت مش هيتأثروا`] : [];
+  return status.concat(orderOpenWork(o));
 }
 
 /** نقل الفاتورة لقسم «اتسلّم»: عرض بس. لو لسه عليها حاجة بنسأل الأول عشان ما يبقاش فيه فاتورة مختفية وهو فاكرها خلصت */
@@ -1591,7 +1597,7 @@ function renderOrdersTable() {
   // البحث بيفتح القسم لوحده عشان النتيجة ما تختفيش — وفي الحالة دي الفاصل ثابت من غير زرار
   // (زرار في نص البحث كان بيقلب حالة القسم في الخلفية من غير ما المستخدم يشوف حاجة)
   const filedExpanded = filedOpen || !!query;
-  const filedIssues = filedOrders.filter(o => orderStillIssues(o).length).length;
+  const filedIssues = filedOrders.filter(o => orderOpenWork(o).length).length;
   const filedHead = `<i class="ic" data-ic="${filedExpanded ? 'up' : 'down'}"></i><span>اتسلّم (${filedOrders.length})</span>`
     + (filedIssues ? `<span class="filed-warn"><i class="ic" data-ic="warn"></i> ${filedIssues} عليها حاجة</span>` : '')
     + (shownFiled.length < filedOrders.length ? `<span class="filed-hint">بيتعرض ${shownFiled.length} من ${filedOrders.length} — استخدم البحث للباقي</span>` : '');

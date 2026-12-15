@@ -199,6 +199,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   s = await state();
   ok(s.sep && /عليها حاجة/.test(s.sep), 'الفاصل بيقول فيه فواتير عليها حاجة', s.sep);
 
+  // 11ب) البادج بيعدّ الشغل المفتوح بس (مؤجل/ائتمان) — فاتورة حالتها مش مسلَّمة ما بتزوّدش الرقم
+  const badgeBefore = (s.sep.match(/(\d+) عليها حاجة/) || [])[1];
+  await clickFile('o1');   // o1 حالتها confirmed → هيسأل، بنقبل
+  await sleep(500);
+  s = await state();
+  const badgeAfter = (s.sep.match(/(\d+) عليها حاجة/) || [])[1];
+  ok(badgeBefore === badgeAfter, 'البادج ما زادش بفاتورة حالتها مش مسلَّمة بس', { badgeBefore, badgeAfter, sep: s.sep });
+  await p.evaluate(() => {
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    const o = all.find((x) => x.id === 'o1');
+    o.filedDeliveredAt = null; localStorage.setItem('erp_sales_orders', JSON.stringify(all));
+  });
+  await p.reload({ waitUntil: 'networkidle2' });
+  await sleep(900);
+
   // 12) القسم مرتب بالأحدث نقلًا
   await clickFile('o1');
   await sleep(400);
