@@ -5898,7 +5898,9 @@ function repairDeliveredDates() {
   // سجل التراجع تراكمي (مش بيستبدل اللي قبله)، ومحتفظ بأحدث 2000 سطر — الأقدم بيتشال
   const prev = getSetting('deliveredDatesRepairUndo', null);
   const kept = prev && Array.isArray(prev.changes) ? prev.changes : [];
-  setSetting('deliveredDatesRepairUndo', { at: new Date().toISOString(), changes: [...kept, ...changes].slice(-2000) });
+  const all = [...kept, ...changes];
+  if (all.length > 2000) logAudit('', 'سجل تراجع تواريخ التسليم', `السجل وصل ${all.length} سطر، فاتشال ${all.length - 2000} سطر أقدم (الحد 2000)`);
+  setSetting('deliveredDatesRepairUndo', { at: new Date().toISOString(), changes: all.slice(-2000) });
   return { changed: changes.length, orders: byOrder.size };
 }
 
@@ -5942,7 +5944,6 @@ function getAutoFilledDeliveredDates() {
     const rows = o.items.filter((it) => it && it.status === 'delivered' && (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor > 0.004);
     const autoRows = rows.filter((it) => it.deliveredAtAuto);
     const orderHasDate = !!(realDayOf(o.deliveredAt) || realDayOf(o.date));   // الطلبية نفسها ليها تاريخ حقيقي؟
-    // السطر محتاج مراجعة لو مالوش تاريخ حقيقي بنفسه، والطلبيه نفسها كمان مالهاش تاريخ تسليم حقيقي تتوارثه
     // السطر محتاج مراجعة لو مالوش تاريخ تسليم مكتوب بنفسه. (قبل ما الإصلاح يشتغل، أو لو الجدول تالف،
     // السطور اللي بتورث تاريخ تسليم الطلبية بتظهر هنا كمان — بعد الإصلاح بتبقى autoRows.)
     const need = rows.filter((it) => !realDayOf(it.deliveredAt));
@@ -5963,8 +5964,14 @@ function getAutoFilledDeliveredDates() {
       missing: !orderHasDate,
       undone: undoneRows.length > 0,
       usedDay: usedDays.length ? usedDays.join(' / ') : String((autoRows[0] && autoRows[0].deliveredAt) || orderFallbackDay(o)),
-      // مصدر التاريخ اللي اتحط أوتوماتيك: تسليم الطلبية ولا تاريخ الفاتورة — المراجعة بتختلف
-      source: realDayOf(o.deliveredAt) ? 'order' : (realDayOf(o.date) ? 'invoice' : ''),
+      // مصدر التاريخ اللي اتحط فعلًا على السطر (مش حالة الطلبية دلوقتي): تسليم الطلبية ولا تاريخ الفاتورة
+      source: (() => {
+        const d = realDayOf(shown && shown.deliveredAt);
+        if (!d) return '';
+        if (d === realDayOf(o.deliveredAt)) return 'order';
+        if (d === realDayOf(o.date)) return 'invoice';
+        return '';
+      })(),
       value: review.length
         ? review.reduce((t, it) => t + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor, 0)
         : est.reduce((t, p) => t + p.value, 0),
