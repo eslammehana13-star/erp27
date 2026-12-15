@@ -599,6 +599,7 @@ function deliveredPartsOf(o) {
   items.filter((it) => it.status === 'delivered').forEach((it) => {
     const value = (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor;
     if (!(value > 0.004)) return;
+    // تاريخ الطلبية نفسها تاريخ حقيقي كتبه المستخدم، فالسطر اللي بيورثه مش «ناقص»
     const real = realDayOf(it.deliveredAt) || realDayOf(o.deliveredAt) || realDayOf(o.date);
     const day = real || fallbackDay;
     const prev = byDay.get(day);
@@ -1939,6 +1940,7 @@ function applyDeliveryStamp(it, status, deliveredAt) {
     // لو بنحافظ على تاريخ محطوط أوتوماتيك، السطر يفضل في قايمة المراجعة لحد ما حد يراجعه.
     const rest = { ...it };
     if (given) { delete rest.deliveredAtAuto; delete rest.deliveredAtNoAuto; }
+    else if (!isRealDay(kept)) delete rest.deliveredAtNoAuto;   // مفيش تاريخ محفوظ فحطينا النهاردة: العلامة القديمة مالها لازمة
     return { ...rest, status, deliveredAt: day };
   }
   const { deliveredAt: _dropped, deliveredAtAuto: _auto2, deliveredAtNoAuto: _noAuto3, ...rest } = it;
@@ -5939,7 +5941,9 @@ function getAutoFilledDeliveredDates() {
     const rows = o.items.filter((it) => it && it.status === 'delivered' && (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor > 0.004);
     const autoRows = rows.filter((it) => it.deliveredAtAuto);
     const orderHasDate = !!(realDayOf(o.deliveredAt) || realDayOf(o.date));   // الطلبية نفسها ليها تاريخ حقيقي؟
-    const need = rows.filter((it) => !realDayOf(it.deliveredAt));   // السطر نفسه مالوش تاريخ تسليم حقيقي
+    // السطر محتاج مراجعة لو مالوش تاريخ حقيقي بنفسه، والطلبيه نفسها كمان مالهاش تاريخ تسليم حقيقي تتوارثه
+    const orderDelivered = realDayOf(o.deliveredAt);
+    const need = rows.filter((it) => !realDayOf(it.deliveredAt) && !orderDelivered);
     const undoneRows = need.filter((it) => it.deliveredAtNoAuto);
     if (!est.length && !autoRows.length && !undoneRows.length) return;   // مفيش حاجة محتاجة مراجعة
     // السطور المحتاجة مراجعة: الناقصة + اللي اتعبّى تاريخها أوتوماتيك (من غير تكرار)

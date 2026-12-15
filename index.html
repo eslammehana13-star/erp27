@@ -438,7 +438,7 @@ import { findDataWarnings, esc } from './erp-data-layer.js?v=rz1';
       + data.mismatch.map((o) => rowHtml(`invoices.html?o=${encodeURIComponent(o.id)}`, `فاتورة ${o.invoiceNo || o.orderNumber || o.id}${o.customerName ? ' — ' + o.customerName : ''}`, `${esc(o.date || '-')} · الإجمالي <span dir="ltr">${esc(fmtN(o.total))}</span>`)).join('')
     : '';
   const autoHtml = (data.autoDates || []).length
-    ? `<h3 style="margin:14px 0 4px;">مسلَّم من غير تاريخ تسليم</h3><p class="muted" style="margin:0 0 4px">السطور دي معلَّمة «تم التسليم» وتاريخ تسليمها مش متسجل. اللي الطلبية ليها تاريخ، اتحط لها تاريخ الفاتورة أوتوماتيك. واللي مالهاش أي تاريخ، الرصيد بيحسبها بالتاريخ البديل المكتوب تحت. واللي اتشال تاريخه بالتراجع عن الإصلاح بيظهر كده برضه. السطر بيخرج من الكارت أول ما تعدّل تاريخه من الفاتورة (حتى لو كتبت نفس التاريخ).</p>`
+    ? `<h3 style="margin:14px 0 4px;">مسلَّم من غير تاريخ تسليم</h3><p class="muted" style="margin:0 0 4px">السطور دي معلَّمة «تم التسليم» وتاريخ تسليمها مش متسجل. اللي الطلبية ليها تاريخ، اتحط لها تاريخ الفاتورة أوتوماتيك. واللي مالهاش أي تاريخ، الرصيد بيحسبها بالتاريخ البديل المكتوب تحت. واللي اتشال تاريخه بالتراجع عن الإصلاح بيظهر كده برضه. السطر بيخرج من الكارت أول ما تعدّل تاريخ التسليم من الفاتورة.</p>`
       + data.autoDates.map((o) => {
         const amount = o.value ? ` · بقيمة <span dir="ltr">${esc(fmtN(o.value))}</span>` : '';
         const why = o.missing

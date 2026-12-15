@@ -191,6 +191,47 @@ const seed = (opts = {}) => {
   ok(restamp.keptDate === '2026-12-10' && restamp.keptFlag && restamp.stillListed, 'إعادة الختم من غير تاريخ ما بتشيلش علامة المراجعة', restamp);
   ok(restamp.explicit === '2026-12-11' && !restamp.flagAfter && restamp.listedAfter === 0, 'الختم بتاريخ صريح بيخرج السطر من قايمة المراجعة', restamp);
 
+  // ٧د) فاتورة ٣ أصناف: واحد أوتوماتيك بس → العدد والقيمة والتاريخ بتاع السطر ده
+  const multi = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    all[0].date = '2026-12-10'; all[0].createdAt = ''; all[0].status = 'delivered'; all[0].deliveredAt = '';
+    all[0].items = [
+      { productId: 'p1', qty: 1, unitPrice: 1000, status: 'delivered', deliveredAt: '2026-12-05' },
+      { productId: 'p2', qty: 1, unitPrice: 2000, status: 'delivered', deliveredAt: '2026-12-06' },
+      { productId: 'p3', qty: 1, unitPrice: 3000, status: 'delivered', deliveredAt: '2026-12-07', deliveredAtAuto: true },
+    ];
+    localStorage.setItem('erp_sales_orders', JSON.stringify(all));
+    const l = m.getAutoFilledDeliveredDates()[0] || {};
+    return { count: l.count, value: l.value, deliveredAt: l.deliveredAt };
+  });
+  ok(multi.count === 1 && multi.value === 3000 && multi.deliveredAt === '2026-12-07', 'فاتورة ٣ أصناف: العدد والقيمة وتاريخ السطر الأوتوماتيك بس', multi);
+
+  // ٧هـ) سطر تاريخه تالف والطلبيه تاريخها سليم: بيتحسب بتاريخ الطلبية، ومش «ناقص»، ومش في القايمة
+  const badRow = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    all[0].date = '2026-12-10'; all[0].createdAt = ''; all[0].status = 'delivered'; all[0].deliveredAt = '';
+    all[0].items = [{ productId: 'p1', qty: 1, unitPrice: 11400, status: 'delivered', deliveredAt: 'xx/yy/zz' }];
+    localStorage.setItem('erp_sales_orders', JSON.stringify(all));
+    const det = m.getCustomerStatementDetailed('c1', {});
+    const line = (det.rows || []).find((r) => Math.abs((r.debit || 0) - 11400) < 0.01 || Math.abs((r.value || 0) - 11400) < 0.01);
+    return { listed: m.getAutoFilledDeliveredDates().length, day: (line && (line.date || line.day)) || '', marked: !!(line && line.missing) };
+  });
+  ok(badRow.listed === 0 && badRow.day === '2026-12-10' && !badRow.marked, 'تاريخ تالف + تاريخ طلبيه سليم = تاريخ الطلبية من غير علامة «ناقص»', badRow);
+
+  // ٧و) خروج السطر من «مسلَّم» بيشيل علامة التراجع كمان
+  const exitFlag = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    all[0].items = [{ productId: 'p1', qty: 1, unitPrice: 11400, status: 'delivered', deliveredAtNoAuto: true }];
+    localStorage.setItem('erp_sales_orders', JSON.stringify(all));
+    m.updateOrderItemStatus('o1', 0, 'confirmed');
+    const it = JSON.parse(localStorage.getItem('erp_sales_orders'))[0].items[0];
+    return { status: it.status, noAuto: !!it.deliveredAtNoAuto, hasDate: !!it.deliveredAt };
+  });
+  ok(exitFlag.status === 'confirmed' && exitFlag.noAuto === false && exitFlag.hasDate === false, 'الخروج من «مسلَّم» بيشيل علامة التراجع والتاريخ', exitFlag);
+
   // ٨) جدول طلبيات متعلَّم كتالف: الإصلاح ما يكتبش فوقه
   const corrupt = await p.evaluate(async () => {
     const m = await import('./erp-data-layer.js');
