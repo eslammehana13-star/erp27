@@ -75,11 +75,29 @@ const seed = (opts = {}) => {
   }).catch(() => []);
   ok(review.length === 1 && review[0] === '900|2026-12-10', 'قايمة «مسلَّم من غير تاريخ تسليم» فيها الفاتورة', review);
 
-  // ٣) الكشف ما يخفيش سطر مسلَّم حتى لو تاريخه ناقص (بعد ما نوقف الإصلاح)
-  await open({ orderDate: '', orderStatus: 'delivered', itemDelivered: true, deliveredAt: '', skipRepair: true });
-  r = await preview();
-  ok(r.rows.some((x) => x.includes('فاتورة بيع')), 'سطر مسلَّم من غير أي تاريخ لسه بيظهر في الكشف', r.rows);
-  ok(r.rows.some((x) => x.includes('تاريخ ناقص') || x.includes('تاريخ التسليم ناقص')), 'ومكتوب عليه «تاريخ ناقص»', r.rows);
+  // ٣) الكشف ما يخفيش سطر مسلَّم حتى لو تاريخه ناقص (شبكة أمان: بيانات تدخل بعد التحميل)
+  await open({ orderDate: '2026-12-10', orderStatus: 'delivered', itemDelivered: true, deliveryDate: '2026-12-10' });
+  const safety = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    all[0].items[0].deliveredAt = '';
+    all[0].date = '';
+    localStorage.setItem('erp_sales_orders', JSON.stringify(all));
+    const d = m.getCustomerStatementDetailed('c1', {});
+    return {
+      rows: d.rows.map((x) => x.type + '|' + (x.dateMissing ? 'ناقص' : 'سليم') + '|' + x.debit),
+      closing: d.closing, balance: m.getCustomerBalance('c1'),
+    };
+  });
+  ok(safety.rows.some((x) => x.startsWith('فاتورة بيع') && x.includes('ناقص')), 'سطر مسلَّم من غير أي تاريخ بيظهر بعلامة «تاريخ ناقص»', safety.rows);
+
+  // ٤) رصيد الكشف = رصيد العميل (مفيش سطر بيتحسب في واحد وبيتجاهل في التاني)
+  const consistent = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const d = m.getCustomerStatementDetailed('c1', {});
+    return { closing: d.closing, balance: m.getCustomerBalance('c1') };
+  });
+  ok(Math.abs(consistent.closing - consistent.balance) < 0.01, 'رصيد آخر الكشف = رصيد العميل في «العملاء»', consistent);
 
   // ٤) «تم التسليم» من غير تاريخ → يتعبّى تاريخ اليوم أوتوماتيك
   await open({ orderDate: '2026-12-10', orderStatus: 'unconfirmed', itemDelivered: false });

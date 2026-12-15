@@ -1559,7 +1559,8 @@ function renderOrdersTable() {
     const unconfirmedCount = o.items.filter(it => (it.status || 'unconfirmed') === 'unconfirmed').length;
     const unconfirmedBadge = unconfirmedCount > 0 ? ` <span class="offer-badge"><i class="ic" data-ic="warn"></i> ${unconfirmedCount} غير مؤكد</span>` : '';
     // الطلبية «تم التسليم» ومفيش فيها سطر مسلَّم: الرصيد والكشف مش بيحسبوا لها مبيعات خالص
-    const noDeliveredLine = (o.status || 'unconfirmed') === 'delivered' && o.items.some(it => it.status) && !o.items.some(it => it.status === 'delivered');
+    const lines = o.items.filter(it => it && typeof it === 'object');
+    const noDeliveredLine = (o.status || 'unconfirmed') === 'delivered' && lines.length > 0 && lines.some(it => it.status) && !lines.some(it => it.status === 'delivered');
     const mismatchBadge = noDeliveredLine ? ` <span class="offer-badge" style="background:#FDE8EA;color:#C8102E" title="الطلبيه معلّمة تم التسليم بس مفيش سطر واحد مسلَّم — الرصيد وكشف الحساب مش بيحسبوا لها مبيعات"><i class="ic" data-ic="warn"></i> مسلَّمة وأصنافها لأ</span>` : '';
 
     return `

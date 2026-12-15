@@ -142,10 +142,13 @@ function build() {
   const s = stmts.find((x) => x.customerId === $('cust').value);
   if (!s) { $('sheet').innerHTML = '<p class="muted">افتح صفحة «حسابات الساب» وأكّد عملاء الأول.</p>'; cur = null; return; }
   const cust = getAll(STORAGE_KEYS.CUSTOMERS).find((c) => c.id === s.customerId);
-  let hiddenInfo = null;
-  try { const hi = getCustomerStatementDetailed(s.customerId, {}); hiddenInfo = hi ? hi.hiddenBeforeOpen : null; } catch (e) { hiddenInfo = null; }
   const cut = (cust && cust.openingSource === 'sap' && cust.openingBalanceDate ? String(cust.openingBalanceDate).slice(0, 10) : '') || '';
   const useCut = !!cut && cut <= s.asOf;
+  // التنبيه بيتحسب بس لما القطع فعلًا مطبّق على الكشف ده — غير كده الرسالة تبقى غلط
+  let hiddenInfo = null;
+  if (useCut) {
+    try { const hi = getCustomerStatementDetailed(s.customerId, {}); hiddenInfo = hi ? hi.hiddenBeforeOpen : null; } catch (e) { hiddenInfo = null; }
+  }
   const all = s.rows.map((r, i) => ({ ...r, dt: rowDate(r, s), und: isUndated(r), i })).sort((a, b) => a.dt.localeCompare(b.dt) || a.i - b.i);
   const from = $('from').value || '';
   const to = $('to').value || (useCut ? '9999-12-31' : (s.asOf || '9999-12-31'));

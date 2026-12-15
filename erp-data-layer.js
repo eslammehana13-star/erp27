@@ -582,14 +582,19 @@ function deliveredPartsOf(o) {
     return total > 0.004 ? [{ value: total, day: localDay(o.date) }] : [];
   }
   const byDay = new Map();
+  // تاريخ بديل لما تاريخ التسليم يكون ناقص/مش مفهوم: تاريخ الطلبية، وإلا تاريخ الإنشاء، وإلا النهاردة.
+  // مهم إن الرصيد والكشف يستخدموا نفس اليوم ده، وإلا سطر يتحسب في واحد ويغيب في التاني.
+  const fallbackDay = [localDay(o.deliveredAt), localDay(o.date), localDay(o.createdAt)].find((d) => isRealDay(String(d || ''))) || localToday();
   items.filter((it) => it.status === 'delivered').forEach((it) => {
     const value = (Number(it.qty) || 0) * (Number(it.unitPrice) || 0) * factor;
     if (!(value > 0.004)) return;
-    const raw = it.deliveredAt || o.deliveredAt || o.date; // تاريخ مستحيل قديم ما يتحسبش كتاريخ تسليم
-    const day = localDay(isRealDay(String(raw || '').trim()) ? raw : o.date);
-    byDay.set(day, (byDay.get(day) || 0) + value);
+    const raw = it.deliveredAt || o.deliveredAt || o.date;
+    const real = isRealDay(String(raw || '').trim());
+    const day = localDay(real ? raw : fallbackDay);
+    const prev = byDay.get(day);
+    byDay.set(day, { value: (prev ? prev.value : 0) + value, estimated: (prev ? prev.estimated : false) || !real });
   });
-  return [...byDay.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([day, value]) => ({ value, day }));
+  return [...byDay.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([day, v]) => ({ value: v.value, day, estimated: v.estimated }));
 }
 
 /**
@@ -842,7 +847,8 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
   const mv = [];
   // حركات تاريخها في/قبل تاريخ الرصيد الافتتاحي: مش بتتحسب كحركة (الرصيد شايلها)، بس بنعدّها ونقولها
   // بدل ما تختفي في صمت — ده اللي كان بيخلي فاتورة مسلَّمة «متسمعش» في الكشف.
-  const hidden = { invoices: 0, invoiceValue: 0, receipts: 0, receiptValue: 0, returns: 0, returnValue: 0 };
+  const hidden = { invoices: 0, invoiceValue: 0, receipts: 0, receiptValue: 0, returns: 0, returnValue: 0, adjustments: 0, adjustmentValue: 0 };
+  const dayOk = (d) => isRealDay(String(d || ''));
   orders.forEach((o) => {
     const bits = [];
     if (o.orderNumber) bits.push(`طلبية الساب ${o.orderNumber}`);
@@ -852,29 +858,28 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
     if (o.historicalImport) bits.push('مستورد من الساب');
     if (o.cookerCredit) bits.push(`ائتمان بوتاجاز ${o.creditDays} يوم من تاريخ التسليم${o.creditSettled ? ' — مسدد' : ''}`);
     const parts = deliveredPartsOf(o);
-    const dayOk = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+    const orderDay = [localDay(o.deliveredAt), localDay(o.date)].find(dayOk) || '';
     parts.forEach((p) => {
-      // تاريخ تسليم ناقص/مش مفهوم: السطر مسلَّم فعلاً، فبيظهر بعلامة «تاريخ ناقص» بدل ما يختفي
-      if (!dayOk(p.day)) {
-        mv.push({ date: dayOk(localDay(o.date)) ? localDay(o.date) : '', dateMissing: true, pr: 0, kind: 'invoice', orderId: o.id, type: o.cookerCredit ? 'ائتمان بوتاجاز' : 'فاتورة بيع', doc: String(o.invoiceNo || ''), orderNo: String(o.orderNumber || ''), debit: Math.round(p.value * 100) / 100, credit: 0, note: [...bits, 'تاريخ التسليم ناقص — خد تاريخ الفاتورة لحد ما يتظبط'].join(' — '), source: o.historicalImport ? 'ساب' : 'برنامج' });
-        return;
-      }
-      if (!afterOpen(customer, p.day)) { hidden.invoices += 1; hidden.invoiceValue += p.value; return; }
-      mv.push({ date: p.day, pr: 0, kind: 'invoice', orderId: o.id, type: o.cookerCredit ? 'ائتمان بوتاجاز' : 'فاتورة بيع', doc: String(o.invoiceNo || ''), orderNo: String(o.orderNumber || ''), debit: Math.round(p.value * 100) / 100, credit: 0, note: bits.join(' — '), source: o.historicalImport ? 'ساب' : 'برنامج' });
+      // تاريخ تسليم ناقص/مش مفهوم: السطر مسلَّم فعلاً فبيظهر بعلامة «تاريخ ناقص» بدل ما يختفي،
+      // لكنه لسه بيعدّي على قاعدة الرصيد الافتتاحي بتاريخ الفاتورة عشان مايتعدّش مرتين
+      const missing = !!p.estimated || !dayOk(p.day);
+      const day = dayOk(p.day) ? p.day : orderDay;
+      if (day && !afterOpen(customer, day)) { hidden.invoices += 1; hidden.invoiceValue += p.value; return; }
+      mv.push({ date: day, dateMissing: missing, pr: 0, kind: 'invoice', orderId: o.id, type: o.cookerCredit ? 'ائتمان بوتاجاز' : 'فاتورة بيع', doc: String(o.invoiceNo || ''), orderNo: String(o.orderNumber || ''), debit: Math.round(p.value * 100) / 100, credit: 0, note: missing ? [...bits, 'تاريخ التسليم ناقص — خد تاريخ الفاتورة لحد ما يتظبط'].join(' — ') : bits.join(' — '), source: o.historicalImport ? 'ساب' : 'برنامج' });
     });
     // فاتورة اتسلّمت وقيمتها صفر: مالهاش جزء بقيمة، فكانت بتختفي من الكشف خالص — بتظهر هنا كحركة صفر
     if (!parts.length) {
       const deliveredItems = (o.items || []).filter((it) => it && it.status === 'delivered');
       if (deliveredItems.length) {
-        const day = deliveredItems.map((it) => localDay(it.deliveredAt || o.deliveredAt || o.date)).filter(Boolean).sort()[0] || localDay(o.date);
-        if (afterOpen(customer, day)) {
-          mv.push({ date: day, pr: 0, kind: 'invoice', orderId: o.id, type: o.cookerCredit ? 'ائتمان بوتاجاز' : 'فاتورة بيع', doc: String(o.invoiceNo || ''), orderNo: String(o.orderNumber || ''), debit: 0, credit: 0, note: [...bits, 'قيمة الفاتورة صفر'].join(' — '), source: o.historicalImport ? 'ساب' : 'برنامج' });
-        } else { hidden.invoices += 1; }
+        const firstDay = deliveredItems.map((it) => [localDay(it.deliveredAt), localDay(o.deliveredAt), localDay(o.date)].find(dayOk)).filter(Boolean).sort()[0] || '';
+        if (firstDay && !afterOpen(customer, firstDay)) { hidden.invoices += 1; return; }
+        mv.push({ date: firstDay, dateMissing: !firstDay, pr: 0, kind: 'invoice', orderId: o.id, type: o.cookerCredit ? 'ائتمان بوتاجاز' : 'فاتورة بيع', doc: String(o.invoiceNo || ''), orderNo: String(o.orderNumber || ''), debit: 0, credit: 0, note: [...bits, 'قيمة الفاتورة صفر'].join(' — '), source: o.historicalImport ? 'ساب' : 'برنامج' });
       }
     }
   });
-  validReturns().filter((r) => r.customerId === customerId && !afterOpen(customer, r.date)).forEach((r) => { hidden.returns += 1; hidden.returnValue += Number(r.totalValue) || 0; });
-  validReturns().filter((r) => r.customerId === customerId && afterOpen(customer, r.date)).forEach((r) => {
+  const myReturns = validReturns().filter((r) => r.customerId === customerId);
+  myReturns.filter((r) => !afterOpen(customer, r.date)).forEach((r) => { hidden.returns += 1; hidden.returnValue += Number(r.totalValue) || 0; });
+  myReturns.filter((r) => afterOpen(customer, r.date)).forEach((r) => {
     const o = oMap.get(r.orderId);
     mv.push({ date: r.date, pr: 1, kind: 'return', type: 'مرتجع', doc: o ? String(o.invoiceNo || '') : '', orderNo: o ? String(o.orderNumber || '') : '', debit: 0, credit: r.totalValue, note: `مرتجع من فاتورة رقم ${o ? o.invoiceNo || '-' : '-'} (${r.items.reduce((s, i) => s + i.qty, 0)} قطعة)`, source: 'برنامج' });
   });
@@ -894,21 +899,23 @@ function getCustomerStatementDetailed(customerId, { from = '', to = '' } = {}) {
       mv.push({ date: bd, pr: 2, kind: 'bounce', type: why.t, doc: ck ? String(ck.checkNumber || '') : '', orderNo: '', debit: r.amount, credit: 0, note: `${why.n}${ck ? ' — شيك رقم ' + (ck.checkNumber || '-') : ''}`, source: 'برنامج' });
     }
   });
+  getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).filter((a) => a.customerId === customerId && !afterOpen(customer, a.date, a)).forEach((a) => { hidden.adjustments += 1; hidden.adjustmentValue += Math.abs(Number(a.amount) || 0); });
   getAll(STORAGE_KEYS.LEDGER_ADJUSTMENTS).filter((a) => a.customerId === customerId && afterOpen(customer, a.date, a)).forEach((a) => {
     mv.push({ date: a.date, pr: 3, kind: 'adjustment', type: a.docType || 'حركة', doc: String(a.docNumber || ''), orderNo: '', debit: a.amount > 0 ? a.amount : 0, credit: a.amount < 0 ? -a.amount : 0, note: a.note || '', source: (a.historicalImport || a.soaImport) ? 'ساب' : 'برنامج' });
   });
-  mv.sort((a, b) => ((a.date || '9999-99-99').localeCompare(b.date || '9999-99-99')) || a.pr - b.pr);
+  mv.sort((a, b) => { const x = a.date || '9999-99-99', y = b.date || '9999-99-99'; return x < y ? -1 : x > y ? 1 : a.pr - b.pr; });
   let run = openingAmountOf(customer);
   const all = mv.map((m) => { run += m.debit - m.credit; return { ...m, date: day(m.date), balance: Math.round(run * 100) / 100 }; });
-  const rows = all.filter((m) => (!from || m.date >= from) && (!to || m.date <= to));
-  const prior = from ? all.filter((m) => m.date < from) : [];
+  // السطر اللي مالهاش تاريخ مايتحطّش في «رصيد أول المدة» ولا يختفي لما from/to مضبوطين
+  const rows = all.filter((m) => (!from || !m.date || m.date >= from) && (!to || !m.date || m.date <= to));
+  const prior = from ? all.filter((m) => m.date && m.date < from) : [];
   const opening = Math.round((prior.length ? prior[prior.length - 1].balance : openingAmountOf(customer)) * 100) / 100;
   const debit = rows.reduce((s, m) => s + m.debit, 0), credit = rows.reduce((s, m) => s + m.credit, 0);
   const closing = rows.length ? rows[rows.length - 1].balance : opening;
   const inR = (d) => (!from || day(d) >= from) && (!to || day(d) <= to);
   return {
     customer, from, to, opening, rows, closing: Math.round(closing * 100) / 100, totals: { debit: Math.round(debit * 100) / 100, credit: Math.round(credit * 100) / 100 },
-    hiddenBeforeOpen: { ...hidden, cut: localDay(openingDateOf(customer)) || '', count: hidden.invoices + hidden.receipts + hidden.returns },
+    hiddenBeforeOpen: { ...hidden, cut: localDay(openingDateOf(customer)) || '', count: hidden.invoices + hidden.receipts + hidden.returns + hidden.adjustments },
     orders: orders.filter((o) => inR(o.date)).sort((a, b) => new Date(a.date) - new Date(b.date)),
     checks: checks.filter((c) => inR(c.receivedDate || c.createdAt)) };
 }
@@ -1915,9 +1922,13 @@ function applyDeliveryStamp(it, status, deliveredAt) {
     // تاريخ مستحيل (2026-02-31) أو شكل غلط ما يتخزّنش: بيوقف الحفظ برسالة واضحة بدل ما يدخل في الأرصدة
     const given = deliveredAt === null || deliveredAt === undefined || deliveredAt === '' ? null : String(deliveredAt).trim();
     if (given && !isRealDay(given)) throw new Error(`تاريخ التسليم غير صحيح: ${given} — اكتب تاريخ موجود في التقويم بالشكل 2026-11-24`);
-    return { ...it, status, deliveredAt: given || localDay(it.deliveredAt) || localToday() };
+    const kept = localDay(it.deliveredAt);
+    // مستحيل يتحفظ «تم التسليم» بتاريخ فاضي: الافتراضي تاريخ النهاردة، وأي تاريخ قديم متخزّن بيتحافظ عليه
+    const day = given || (isRealDay(kept) ? kept : localToday());
+    const { deliveredAtAuto: _auto, ...rest } = it;   // التاريخ بقى محدد صراحةً، فالعلامة بتتشال
+    return { ...rest, status, deliveredAt: day };
   }
-  const { deliveredAt: _dropped, ...rest } = it;
+  const { deliveredAt: _dropped, deliveredAtAuto: _auto2, ...rest } = it;
   return { ...rest, status };
 }
 
@@ -1971,7 +1982,11 @@ function setOrderItemDeliveredAt(orderId, itemIndex, dateStr) {
   const order = getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === orderId);
   if (!order || !dateStr) return null;
   if (!isRealDay(String(dateStr).trim())) throw new Error(`تاريخ التسليم غير صحيح: ${dateStr} — اكتب تاريخ موجود في التقويم بالشكل 2026-11-24`);
-  const items = order.items.map((it, idx) => (idx === itemIndex && it.status === 'delivered' ? { ...it, deliveredAt: dateStr } : it));
+  const items = order.items.map((it, idx) => {
+    if (idx !== itemIndex || it.status !== 'delivered') return it;
+    const { deliveredAtAuto: _auto, ...rest } = it;   // اتعدّل بإيد المستخدم: مش محتاج مراجعة تاني
+    return { ...rest, deliveredAt: dateStr };
+  });
   const r = updateRecord(STORAGE_KEYS.SALES_ORDERS, orderId, { items });
   if (r) syncCashSettlement(orderId);
   return r;
@@ -5820,34 +5835,58 @@ function normaliseStoredDatesOnce() {
   try { window.dispatchEvent(new CustomEvent('erp:dates-normalised', { detail: res })); } catch (e) { /* مش متصفح */ }
   return res;
 }
-/** إصلاح مرة واحدة: أي سطر معلَّم «تم التسليم» وتاريخ تسليمه فاضي/مش مفهوم بياخد تاريخ الفاتورة،
- *  وبيتعلم deliveredAtAuto عشان يظهر في «مسلَّم من غير تاريخ تسليم» في كارت المراجعة ويعدّله لو حابب.
- *  من غير كده السطر بيغيب عن الرصيد وكشف الحساب (أو يتحسب بتاريخ غلط). */
-function repairDeliveredDatesOnce() {
-  if (getSetting('deliveredDatesRepairedV1')) return { changed: 0, skipped: true };
+/** أي سطر معلَّم «تم التسليم» وتاريخ تسليمه فاضي/مش مفهوم بياخد أقرب تاريخ معروف:
+ *  تاريخ التسليم على الطلبية، وإلا تاريخ الفاتورة، وإلا تاريخ إنشائها، وإلا النهاردة. بيتعلم deliveredAtAuto
+ *  عشان يظهر في «مسلَّم من غير تاريخ تسليم» ويعدّله لو حابب، والعلامة بتتشال أول ما يتعدّل بإيده.
+ *  بيتشغّل مع كل تحميل (مش مرة واحدة) عشان أي استيراد/استعادة/مزامنة بعد كده ما تدخّلش سطور من غير تاريخ،
+ *  ومش بيكتب حاجة لو مفيش سطر محتاج إصلاح. */
+function repairDeliveredDates() {
   const rows = getAll(STORAGE_KEYS.SALES_ORDERS);
-  let changed = 0;
-  const touchedOrders = [];
+  const changes = [];
   rows.forEach((o) => {
     if (!o || o.voided || !Array.isArray(o.items)) return;
-    const orderDay = localDay(o.date);
+    const fallbacks = [localDay(o.deliveredAt), localDay(o.date), localDay(o.createdAt)].filter((d) => isRealDay(String(d || '')));
+    const day = fallbacks[0] || localToday();
     let touched = false;
-    o.items.forEach((it) => {
+    o.items.forEach((it, idx) => {
       if (!it || it.status !== 'delivered') return;
-      if (/^\d{4}-\d{2}-\d{2}$/.test(String(localDay(it.deliveredAt) || ''))) return;
-      it.deliveredAt = /^\d{4}-\d{2}-\d{2}$/.test(String(orderDay || '')) ? orderDay : localToday();
+      const kept = localDay(it.deliveredAt);
+      if (isRealDay(String(kept || ''))) return;
+      changes.push({ orderId: o.id, invoiceNo: String(o.invoiceNo || ''), idx, was: String(it.deliveredAt || ''), to: day });
+      it.deliveredAt = day;
       it.deliveredAtAuto = true;
-      changed += 1;
       touched = true;
     });
-    if (touched) { touchedOrders.push(o.id); o.deliveredDatesRepairedAt = new Date().toISOString(); }
+    if (touched) o.deliveredDatesRepairedAt = new Date().toISOString();
   });
-  if (changed) saveAll(STORAGE_KEYS.SALES_ORDERS, rows);
-  setSetting('deliveredDatesRepairedV1', { at: new Date().toISOString(), changed });
-  if (changed) logAudit('', 'إصلاح تواريخ تسليم ناقصة', `${changed} سطر مسلَّم كان من غير تاريخ تسليم واتحط تاريخ فاتورته — راجعه من «حاجات محتاجة مراجعة»`);
-  return { changed, orders: touchedOrders.length, skipped: false };
+  if (!changes.length) return { changed: 0, orders: 0 };
+  saveAll(STORAGE_KEYS.SALES_ORDERS, rows);
+  const byOrder = new Map();
+  changes.forEach((c) => { const k = c.orderId; if (!byOrder.has(k)) byOrder.set(k, { invoiceNo: c.invoiceNo, n: 0, to: c.to }); const e = byOrder.get(k); e.n += 1; });
+  byOrder.forEach((e, orderId) => logAudit(orderId, 'إصلاح تاريخ تسليم', `${e.n} سطر مسلَّم كان من غير تاريخ تسليم — اتحط ${e.to} (تاريخ الطلبية/الفاتورة) — راجعه وعدّله لو مش صح`));
+  setSetting('deliveredDatesRepairUndo', { at: new Date().toISOString(), changes: changes.slice(-2000) });
+  return { changed: changes.length, orders: byOrder.size };
 }
-repairDeliveredDatesOnce();
+
+/** تراجع عن إصلاح تواريخ التسليم اللي اتعمل أوتوماتيك (بيرجّع القيم القديمة زي ما كانت) */
+function undoDeliveredDatesRepair() {
+  const undo = getSetting('deliveredDatesRepairUndo', null);
+  if (!undo || !Array.isArray(undo.changes) || !undo.changes.length) return { reverted: 0 };
+  const rows = getAll(STORAGE_KEYS.SALES_ORDERS);
+  let reverted = 0;
+  undo.changes.forEach((c) => {
+    const o = rows.find((x) => x && x.id === c.orderId);
+    const it = o && Array.isArray(o.items) ? o.items[c.idx] : null;
+    if (!it) return;
+    if (c.was) it.deliveredAt = c.was; else delete it.deliveredAt;
+    delete it.deliveredAtAuto;
+    reverted += 1;
+  });
+  if (reverted) saveAll(STORAGE_KEYS.SALES_ORDERS, rows);
+  setSetting('deliveredDatesRepairUndo', null);
+  logAudit('', 'تراجع عن إصلاح تواريخ التسليم', `${reverted} سطر رجع زي ما كان`);
+  return { reverted };
+}
 
 /** سطور اتعبّى تاريخ تسليمها أوتوماتيك (للمراجعة): فاتورة + تاريخ الفاتورة + تاريخ التسليم اللي اتحط */
 function getAutoFilledDeliveredDates() {
@@ -5862,13 +5901,14 @@ function getAutoFilledDeliveredDates() {
 }
 
 normaliseStoredDatesOnce();
+repairDeliveredDates();
 
 export {
   STORAGE_KEYS,
   getPriceListInfo, getPriceListPrecedence, setPriceListPrecedence, getPriceHistory, getListPriceAt, getListPriceInfo, getListPrice, previewPriceList, applyPriceList, getProductsNotInList,
   getCheckAuditLog,
   getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, getReturnDefaultPrice, findDataWarnings,
-  addBalanceEntry, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, normDealerCode, getMyDealerCodes, noDealerCodes, storageUsage, openingDateOf, openingAmountOf, getAutoFilledDeliveredDates, repairDeliveredDatesOnce,
+  addBalanceEntry, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, normDealerCode, getMyDealerCodes, noDealerCodes, storageUsage, openingDateOf, openingAmountOf, getAutoFilledDeliveredDates, repairDeliveredDates, undoDeliveredDatesRepair,
   initStorage, localDay, localToday, fmtNum, isRealDay, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
   // عام
   getAll, addRecord, updateRecord, deleteRecord, zeroPriceTag, getCorruptTables, isCorrupt, clearCorrupt, withCorruptBypass,
