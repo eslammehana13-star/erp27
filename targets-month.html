@@ -62,7 +62,7 @@
     <button type="button" class="secondary" id="dash_prev" title="الشهر اللي قبله">›</button>
     <input type="month" id="dash_period" style="max-width:170px;">
     <button type="button" class="secondary" id="dash_next" title="الشهر اللي بعده">‹</button>
-    <label class="muted" style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="dash_cap" style="width:auto;"> حد أقصى 100% لكل KPI في السكور</label>
+    <label class="muted" style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="dash_cap" style="width:auto;"> حد أقصى 100% بدل 150% في السكور</label>
   </div>
 </div>
 
@@ -204,7 +204,7 @@ function renderFunnel(period) {
   const rows = f.rows.map(row).join('');
   const totalRow = `<tr class="fn-total">${td('')}${td('<b>الإجمالي (المعلَّم)</b>')}${td('')}${td('')}${td('')}</tr>`;
   $('statusFunnel').innerHTML = `<table><thead><tr><th><span class="sr-only">تعليم</span></th><th>الحالة</th><th>القيمة (صافي)</th><th>% من هدف الشهر</th><th>القطع</th></tr></thead><tbody>${rows}${totalRow}</tbody></table>
-    <p class="muted" style="margin-top:6px">${f.target ? `هدف الشهر ${fmtNum(f.target)} (${esc(f.targetSource.join(' + '))}).` : 'مفيش مؤشر قيمة محفوظ للشهر، فالنسبة مش محسوبة.'} علّم على الحالات اللي تهمك والإجمالي بيتحسب من المعلَّم بس (عرض بس — مفيش أي تغيير في البيانات). كل حالة لوحدها (السطر له حالة واحدة بس، مش متراكبة). المسلَّم بتاريخ التسليم ناقص المرتجعات، والباقي بتاريخ الطلبية. النسبة بتتقصّ عند ${f.cap}%، والرقم الخام بيظهر جنبها لو عدّاها.</p>${f.score ? `<p style="margin:2px 0 0;font-size:14px;">السكور الموزون للشهر (وزن كل مؤشر × نسبة تحقيقه): <b>${esc(f.score.label)}</b></p>` : ''}`;
+    <p class="muted" style="margin-top:6px">${f.target ? `هدف الشهر ${fmtNum(f.target)} (${esc(f.targetSource.join(' + '))}).` : 'مفيش مؤشر قيمة محفوظ للشهر، فالنسبة مش محسوبة.'} علّم على الحالات اللي تهمك والإجمالي بيتحسب من المعلَّم بس (عرض بس — مفيش أي تغيير في البيانات). كل حالة لوحدها (السطر له حالة واحدة بس، مش متراكبة). المسلَّم بتاريخ التسليم ناقص المرتجعات، والباقي بتاريخ الطلبية. النسبة بتتقصّ عند ${f.cap}%، والرقم الخام بيظهر جنبها لو عدّاها.</p>${f.score ? `<p style="margin:2px 0 0;font-size:14px;">السكور الموزون للشهر (وزن كل مؤشر × نسبة تحقيقه، بحد أقصى ${esc(f.scoreCap)}%): <b>${esc(f.score.label)}</b></p>` : ''}`;
   document.querySelectorAll('#statusFunnel .fn-chk').forEach((x) => x.addEventListener('change', updateFunnelTotal));
   updateFunnelTotal();
 }

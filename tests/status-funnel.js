@@ -149,6 +149,31 @@ const seed = () => {
   });
   ok(sameAsTotal.value === sameAsTotal.total && sameAsTotal.pct === sameAsTotal.totalPct, 'إجمالي المعلَّم = total الدالة (نفس الحساب والسقف)', sameAsTotal);
 
+  // قاعدة إسلام: مفيش حاجة بتتحسب أكتر من 150% — السكور الموزون كمان بيتقصّ عند 150
+  const capTest = await p.evaluate(async () => {
+    const raw = JSON.parse(localStorage.getItem('erp_monthly_kpis'));
+    const saved = JSON.parse(JSON.stringify(raw));
+    const settings = localStorage.getItem('erp_settings');
+    const base = settings ? JSON.parse(settings) : {};
+    const m = await import('./erp-data-layer.js');
+    const idx = raw.findIndex((k) => k.period === '2026-12');
+    raw[idx].targetValue = 5000; localStorage.setItem('erp_monthly_kpis', JSON.stringify(raw));
+    const pick = (sc) => sc.kpis.find((k) => k.targetValue === 5000);
+    const sc = m.getMonthlyScorecard('2026-12'); const k = pick(sc);
+    const open = { percentage: k.percentage, weight: k.weight, weighted: k.weightedScore, overall: sc.overallScore, maxOverall: 1.5 * sc.totalWeight };
+    // مع خيار «حد أقصى 100%» مفعّل، السقف يبقى 100
+    localStorage.setItem('erp_settings', JSON.stringify({ ...base, targetCap100: true }));
+    const sc100 = m.getMonthlyScorecard('2026-12'); const k100 = pick(sc100);
+    const capped = { weighted: k100.weightedScore, weight: k100.weight, overall: sc100.overallScore, maxOverall: 1 * sc100.totalWeight };
+    localStorage.setItem('erp_monthly_kpis', JSON.stringify(saved));
+    if (settings === null) localStorage.removeItem('erp_settings'); else localStorage.setItem('erp_settings', settings);
+    return { open, capped };
+  });
+  ok(capTest.open.percentage > 150 && capTest.open.weighted === Math.round(1.5 * capTest.open.weight * 100) / 100, `السكور بيتقصّ عند 150% لما الإنجاز يعدّيها (الإنجاز ${capTest.open.percentage}%)`, capTest.open);
+  ok(capTest.capped.weighted === Math.round(1 * capTest.capped.weight * 100) / 100, 'خيار «حد أقصى 100%» بيسقّف السكور عند 100%', capTest.capped);
+  const capText = await p.evaluate(() => { const t = document.getElementById('statusFunnel').parentElement.innerText; const m = t.match(/بحد أقصى (\d+)%/); return { cap: m ? m[1] : null, scoreCap: (window.__fscoreCap === undefined ? null : window.__fscoreCap) }; });
+  ok(capText.cap === '150', 'نص الكارت بيقول السقف الفعلي (150% لما الخيار مقفول)', capText);
+
   // رجّع تعليم الكل قبل اللقطة عشان الصورة تعكس الحالة الطبيعية مش حالة الصفر
   await p.evaluate(() => { [...document.querySelectorAll('#statusFunnel .fn-chk')].forEach((b) => { b.checked = true; b.dispatchEvent(new Event('change', { bubbles: true })); }); });
   ok(!errs.length, 'مفيش أخطاء JS', errs);

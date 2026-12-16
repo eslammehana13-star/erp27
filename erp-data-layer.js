@@ -3229,7 +3229,8 @@ function getKpiDetailsFor(kpi) {
  *  - القيم صافي بعد استخراج الضريبة، زي باقي الشاشة.
  *  - النسبة من هدف الشهر (مجموع أهداف مؤشرات القيمة)، وبتتقصّ عند السقف 150% للحساب والعرض،
  *    والرقم الخام (قبل القص) بيرجع في rawPct عشان يبان لو تعدى السقف فعلاً. */
-const FUNNEL_PCT_CAP = 150;
+const PCT_CAP = 150; // قاعدة إسلام: مفيش حاجة بتتحسب أكتر من 150%
+const FUNNEL_PCT_CAP = PCT_CAP;
 function getMonthStatusFunnel(period, { vatRate = VAT_PCT, cap = FUNNEL_PCT_CAP } = {}) {
   const inMonth = (d) => String(d || '').slice(0, 7) === String(period || '');
   const sum = (arr) => arr.reduce((t, l) => t + (l.kind === 'return' ? -l.net : l.net), 0);
@@ -3278,7 +3279,7 @@ function getMonthStatusFunnel(period, { vatRate = VAT_PCT, cap = FUNNEL_PCT_CAP 
   let score = null;
   try { const sc = getMonthlyScorecard(period); score = { overall: sc.overallScore, weight: sc.totalWeight, normalized: sc.overallScoreNormalized, label: sc.scoreLabel }; } catch (e) { score = null; }
   return {
-    period, target, cap, targetSource: valueKpis.map((k) => k.name), score,
+    period, target, cap, scoreCap: getTargetCap() ? 100 : PCT_CAP, targetSource: valueKpis.map((k) => k.name), score,
     parts, counts, rows, totalOfStatuses,
     total: { label: 'الإجمالي', ...measured(allValue, allQty) },
   };
@@ -3674,7 +3675,9 @@ function getKpiProgress(kpiId) {
   if (!kpi) return null;
   const achieved = computeKpiAchieved(kpi);
   const percentage = kpi.targetValue > 0 ? (achieved / kpi.targetValue) * 100 : 0;
-  const scoredPct = getTargetCap() ? Math.min(percentage, 100) : percentage; // السكور بيتحسب على الإنجاز بعد الحد الأقصى (لو مفعّل)
+  // السكور بيتقصّ عند 150% دايمًا (أو 100% لو خيار «حد أقصى 100%» مفعّل) — مفيش حاجة بتتحسب فوق 150%
+  const scoreCap = getTargetCap() ? 100 : PCT_CAP;
+  const scoredPct = Math.min(percentage, scoreCap);
   const weightedScore = (scoredPct / 100) * kpi.weight;
   const whiteSpaceCustomers = kpi.metricType === 'white_space_dealers' ? getWhiteSpaceDetail(kpi) : null;
   return { ...kpi, achieved, percentage: Math.round(percentage * 100) / 100, weightedScore: Math.round(weightedScore * 100) / 100, whiteSpaceCustomers };
