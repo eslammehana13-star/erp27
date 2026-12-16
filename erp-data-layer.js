@@ -3249,7 +3249,11 @@ function getMonthStatusFunnel(period, { vatRate = VAT_PCT, cap = FUNNEL_PCT_CAP 
     release: qty(byStatus('release')),
     delivered: qty(delLines),
   };
-  const valueKpis = getAll(STORAGE_KEYS.KPIS).filter((k) => k && k.period === period && (k.metricType === 'total_value' || k.metricType === 'category_value'));
+  // هدف الشهر للقيمة: لو فيه مؤشر «إجمالي القيمة» بناخده لوحده (هو إجمالي الشهر)،
+  // وإلا بنجمع مؤشرات الفئات. الجمع بين الاتنين كان بيعدّ الهدف مرتين والنسبة تطلع أقل من الحقيقة.
+  const allKpis = getAll(STORAGE_KEYS.KPIS).filter((k) => k && k.period === period);
+  const totalKpis = allKpis.filter((k) => k.metricType === 'total_value');
+  const valueKpis = totalKpis.length ? totalKpis : allKpis.filter((k) => k.metricType === 'category_value');
   const target = valueKpis.reduce((t, k) => t + (Number(k.targetValue) || 0), 0);
   const measured = (value, count) => {
     const raw = target > 0 ? (value / target) * 100 : null;

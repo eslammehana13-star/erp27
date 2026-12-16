@@ -71,6 +71,17 @@ const seed = () => {
     return { target: f.target, pct: f.total.pct, raw: f.total.rawPct, capped: f.total.capped };
   });
   ok(noTarget.target === 0 && noTarget.pct === null && noTarget.raw === null && !noTarget.capped, 'شهر من غير هدف: النسبة «—» مش رقم', noTarget);
+
+  // مؤشر إجمالي + مؤشر فئة في نفس الشهر: الهدف مايتعدّش مرتين
+  const noDouble = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const k = JSON.parse(localStorage.getItem('erp_monthly_kpis'));
+    k.push({ id: 'k2', period: '2026-12', name: 'MDA', metricType: 'category_value', category: 'MDA', weight: 50, targetValue: 60000, deductionPercent: 0, onlyDelivered: true, minFamilies: 4, vatRate: 14, manualPercent: null });
+    localStorage.setItem('erp_monthly_kpis', JSON.stringify(k));
+    const f = m.getMonthStatusFunnel('2026-12', { vatRate: 14 });
+    return { target: f.target, source: f.targetSource };
+  });
+  ok(noDouble.target === 40000 && noDouble.source.length === 1, 'وجود مؤشر فئة مع مؤشر الإجمالي ما بيعدّش الهدف مرتين', noDouble);
   ok(!errs.length, 'مفيش أخطاء JS', errs);
   await p.evaluate(() => { const el = document.getElementById('statusFunnel'); el.closest('.card').scrollIntoView(); });
   await new Promise((r) => setTimeout(r, 400));
