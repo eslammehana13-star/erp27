@@ -45,6 +45,7 @@ const STORAGE_KEYS = {
   PRICE_LIST: 'erp_price_list', // قايمة الأسعار السارية + الموديلات
   PRICE_HISTORY: 'erp_price_history', // تاريخ سعر كل موديل
   SALES_HISTORY: 'erp_sales_history', // تاريخ المبيعات المجمّع (عميل/موديل/شهر)
+  TARGET_2027: 'erp_target_2027', // خطة 2027 (فاميلي × شهر) + توزيعها على التجار
   SETTINGS: 'erp_settings',
   META: 'erp_meta', // آخر تحديث، رقم النسخة، إلخ
 };
@@ -286,7 +287,7 @@ function deleteRecord(key, id) {
 }
 
 /** المفاتيح اللي شكلها كائن مش جدول — مش بنعملها صفوف فاضية، بتفضل غير موجودة لحد ما تتكتب فعلاً */
-const OBJECT_KEYS = new Set([STORAGE_KEYS.SETTINGS, STORAGE_KEYS.META, STORAGE_KEYS.SAP_SELLOUT, STORAGE_KEYS.PRICE_LIST, STORAGE_KEYS.PRICE_HISTORY, STORAGE_KEYS.SALES_HISTORY]);
+const OBJECT_KEYS = new Set([STORAGE_KEYS.SETTINGS, STORAGE_KEYS.META, STORAGE_KEYS.SAP_SELLOUT, STORAGE_KEYS.PRICE_LIST, STORAGE_KEYS.PRICE_HISTORY, STORAGE_KEYS.SALES_HISTORY, STORAGE_KEYS.TARGET_2027]);
 /** مفاتيح مالهاش وجود لوحدها في localStorage — بياناتها جوه erp_settings (قايمة الأسعار/تاريخها/تاريخ المبيعات) */
 const VIRTUAL_KEYS = new Set([STORAGE_KEYS.PRICE_LIST, STORAGE_KEYS.PRICE_HISTORY, STORAGE_KEYS.SALES_HISTORY]);
 /** المفاتيح اللي بتتصدّر وتترجّع في النسخة الاحتياطية */
@@ -5122,7 +5123,7 @@ const BACKUP_LABELS = {
   erp_receipts: 'التحصيلات', erp_checks: 'الشيكات', erp_dealer_stock: 'مخزون التجار', erp_stock_status_log: 'ملفات ATP',
   erp_sap_statements: 'كشوف الساب', erp_followups: 'سجل المتابعة', erp_visit_notes: 'ملاحظات الزيارات',
   erp_dealer_targets: 'تارجتات التجار', erp_sellout: 'سيل أوت', erp_sap_sellout: 'سيل أوت الساب',
-  erp_balance_entries: 'أرصدة البداية', erp_ledger_adjustments: 'تسويات الحساب', erp_monthly_kpis: 'مؤشرات الشهر',
+  erp_target_2027: 'خطة 2027', erp_balance_entries: 'أرصدة البداية', erp_ledger_adjustments: 'تسويات الحساب', erp_monthly_kpis: 'مؤشرات الشهر',
   erp_inventory_transactions: 'حركات المخزون', erp_audit_log: 'سجل التدقيق', erp_settings: 'الإعدادات', erp_meta: 'بيانات النسخة' };
 const labelOfKey = (k) => BACKUP_LABELS[k] || k;
 /** الجداول اللي من غيرها الملف مش نسخة كاملة، ومينفعش نستعيده */

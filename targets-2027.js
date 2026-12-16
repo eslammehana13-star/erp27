@@ -5,7 +5,7 @@ import { esc, getAll, STORAGE_KEYS, getModelFamily, getFamilies, isTradeDealer, 
 import { deliveredFamilyMatrix } from './dealer-targets.js?v=r5';
 import { MONTHS } from './erp-constants.js?v=r4';
 
-const KEY = 'erp_target_2027';
+const KEY = STORAGE_KEYS.TARGET_2027;   // نفس مفتاح النسخة الاحتياطية (خطة 2027 بقت بتترجّع مع الباك أب)
 const FAM = ['FS90', 'PCG', 'PLC', 'PRF', 'PDC', 'PCP/SDA'];
 const FAM_AR = { FS90: 'بوتاجازات 90 (FS90)', PCG: 'طبخ مدمج (PCG) — بدون FS90', PLC: 'غسالات (PLC)', PRF: 'ثلاجات (PRF)', PDC: 'غسالات أطباق (PDC)', 'PCP/SDA': 'أجهزة صغيرة (PCP/SDA)' };
 const FT = [1537, 388, 340, 499, 978, 1348];
