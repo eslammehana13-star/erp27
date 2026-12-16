@@ -180,19 +180,13 @@ function funnelPctCell(x, cap) {
   const raw = x.capped ? ` <span class="muted" style="font-size:12px;">(خام ${Math.round(x.rawPct * 10) / 10}% — السقف ${cap}%)</span>` : '';
   return `${shown}${raw}`;
 }
-function funnelTotalOf(keys) {
-  const f = FUNNEL;
-  if (!f) return { value: 0, qty: 0, pct: null, rawPct: null, capped: false };
-  const value = f.rows.filter((r) => keys.includes(r.key)).reduce((t, r) => t + r.value, 0);
-  const qty = f.rows.filter((r) => keys.includes(r.key)).reduce((t, r) => t + r.qty, 0);
-  const raw = f.target > 0 ? (value / f.target) * 100 : null;
-  return { value, qty, rawPct: raw, pct: raw === null ? null : Math.min(raw, f.cap), capped: raw !== null && raw > f.cap };
-}
+let FUNNEL_SEL = null;   // الحالات المعلَّم عليها — بتفضل زي ما هي لو اللوحة اترسمت تاني
 function updateFunnelTotal() {
   const f = FUNNEL;
   if (!f) return;
   const keys = [...document.querySelectorAll('#statusFunnel .fn-chk')].filter((x) => x.checked).map((x) => x.dataset.key);
-  const t = funnelTotalOf(keys);
+  FUNNEL_SEL = keys;
+  const t = f.totalOfStatuses(f, keys);
   const cells = document.querySelectorAll('#statusFunnel .fn-total td');
   if (cells.length < 5) return;
   cells[1].innerHTML = `<b>الإجمالي (المعلَّم: ${keys.length} من ${f.rows.length})</b>`;
@@ -204,11 +198,12 @@ function renderFunnel(period) {
   const f = getMonthStatusFunnel(period, { vatRate: VAT });
   FUNNEL = f;
   const td = (html) => `<td style="border-top:2px solid var(--border);padding-top:6px;">${html}</td>`;
-  const row = (x) => `<tr><td style="width:34px;text-align:center;"><input type="checkbox" class="fn-chk" data-key="${esc(x.key)}" checked title="علّم/شيل الحالة من الإجمالي"></td><td>${esc(x.label)}</td><td>${fmtNum(x.value)}</td><td>${funnelPctCell(x, f.cap)}</td><td>${Math.round(x.qty).toLocaleString('en-US')}</td></tr>`;
+  const sel = Array.isArray(FUNNEL_SEL) ? FUNNEL_SEL : f.rows.map((r) => r.key);
+  const row = (x) => `<tr><td style="width:34px;text-align:center;"><input type="checkbox" class="fn-chk" data-key="${esc(x.key)}" ${sel.includes(x.key) ? 'checked' : ''} title="علّم/شيل الحالة من الإجمالي" aria-label="تعليم حالة ${esc(x.label)} في الإجمالي"></td><td>${esc(x.label)}</td><td>${fmtNum(x.value)}</td><td>${funnelPctCell(x, f.cap)}</td><td>${Math.round(x.qty).toLocaleString('en-US')}</td></tr>`;
   const rows = f.rows.map(row).join('');
   const totalRow = `<tr class="fn-total">${td('')}${td('<b>الإجمالي (المعلَّم)</b>')}${td('')}${td('')}${td('')}</tr>`;
-  $('statusFunnel').innerHTML = `<table><thead><tr><th></th><th>الحالة</th><th>القيمة (صافي)</th><th>% من هدف الشهر</th><th>القطع</th></tr></thead><tbody>${rows}${totalRow}</tbody></table>
-    <p class="muted" style="margin-top:6px">${f.target ? `هدف الشهر ${fmtNum(f.target)} (${esc(f.targetSource.join(' + '))}).` : 'مفيش مؤشر قيمة محفوظ للشهر، فالنسبة مش محسوبة.'} علّم على الحالات اللي تهمك والإجمالي بيتحسب من المعلَّم بس (عرض بس — مفيش أي تغيير في البيانات). كل حالة لوحدها (السطر له حالة واحدة بس، مش متراكبة). المسلَّم بتاريخ التسليم ناقص المرتجعات، والباقي بتاريخ الطلبية. النسبة بتتقصّ عند ${f.cap}%، والرقم الخام بيظهر جنبها لو عدّاها.${f.score ? ` السكور الموزون للشهر (وزن كل مؤشر × نسبة تحقيقه): <b>${esc(f.score.label)}</b>.` : ''}</p>`;
+  $('statusFunnel').innerHTML = `<table><thead><tr><th aria-label="تعليم"></th><th>الحالة</th><th>القيمة (صافي)</th><th>% من هدف الشهر</th><th>القطع</th></tr></thead><tbody>${rows}${totalRow}</tbody></table>
+    <p class="muted" style="margin-top:6px">${f.target ? `هدف الشهر ${fmtNum(f.target)} (${esc(f.targetSource.join(' + '))}).` : 'مفيش مؤشر قيمة محفوظ للشهر، فالنسبة مش محسوبة.'} علّم على الحالات اللي تهمك والإجمالي بيتحسب من المعلَّم بس (عرض بس — مفيش أي تغيير في البيانات). كل حالة لوحدها (السطر له حالة واحدة بس، مش متراكبة). المسلَّم بتاريخ التسليم ناقص المرتجعات، والباقي بتاريخ الطلبية. النسبة بتتقصّ عند ${f.cap}%، والرقم الخام بيظهر جنبها لو عدّاها.</p>${f.score ? `<p style="margin:2px 0 0;font-size:14px;">السكور الموزون للشهر (وزن كل مؤشر × نسبة تحقيقه): <b>${esc(f.score.label)}</b></p>` : ''}`;
   document.querySelectorAll('#statusFunnel .fn-chk').forEach((x) => x.addEventListener('change', updateFunnelTotal));
   updateFunnelTotal();
 }

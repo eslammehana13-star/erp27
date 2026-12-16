@@ -3265,6 +3265,12 @@ function getMonthStatusFunnel(period, { vatRate = VAT_PCT, cap = FUNNEL_PCT_CAP 
     { key: 'release', label: 'ريليزد', ...measured(parts.release, counts.release) },
     { key: 'delivered', label: 'مسلَّم', ...measured(parts.delivered, counts.delivered) },
   ];
+  // إجمالي أي مجموعة حالات (المعلَّم عليها في الشاشة) — نفس دالة السقف والنسبة، مصدر واحد للحساب
+  const totalOfStatuses = (f, keys) => {
+    const want = Array.isArray(keys) ? keys : f.rows.map((r) => r.key);
+    const picked = f.rows.filter((r) => want.includes(r.key));
+    return measured(picked.reduce((t, r) => t + r.value, 0), picked.reduce((t, r) => t + r.qty, 0));
+  };
   const allValue = parts.unconfirmed + parts.confirmed + parts.release + parts.delivered;
   const allQty = counts.unconfirmed + counts.confirmed + counts.release + counts.delivered;
   // قاعدة إسلام: كل مؤشر بيتقاس على تارجته هو، ومساهمته في الإجمالي = وزنه × نسبة تحقيقه.
@@ -3273,7 +3279,7 @@ function getMonthStatusFunnel(period, { vatRate = VAT_PCT, cap = FUNNEL_PCT_CAP 
   try { const sc = getMonthlyScorecard(period); score = { overall: sc.overallScore, weight: sc.totalWeight, normalized: sc.overallScoreNormalized, label: sc.scoreLabel }; } catch (e) { score = null; }
   return {
     period, target, cap, targetSource: valueKpis.map((k) => k.name), score,
-    parts, counts, rows,
+    parts, counts, rows, totalOfStatuses,
     total: { label: 'الإجمالي', ...measured(allValue, allQty) },
   };
 }

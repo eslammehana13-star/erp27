@@ -131,6 +131,24 @@ const seed = () => {
   ok(checks.before !== checks.after && checks.after.includes(`${checks.expectPct}%`) && checks.after.includes('2 من 4'), 'الإجمالي بيتغير حسب المعلَّم (إنكونفيرمد + كونفيرمد = نسبتهما)', checks);
   ok(checks.back === checks.before, 'لما نعلّم الكل الإجمالي بيرجع زي الأول', checks);
 
+  // صفر معلَّم: الإجمالي صفر ونسبته 0% والنص يقول 0 من 4
+  const noneSel = await p.evaluate(() => {
+    [...document.querySelectorAll('#statusFunnel .fn-chk')].forEach((b) => { b.checked = false; b.dispatchEvent(new Event('change', { bubbles: true })); });
+    const rows = [...document.querySelectorAll('#statusFunnel tbody tr')];
+    const cells = rows[rows.length - 1].querySelectorAll('td');
+    return { text: rows[rows.length - 1].innerText.replace(/\s+/g, ' '), pct: cells[3].innerText.trim(), val: cells[2].innerText.trim() };
+  });
+  ok(noneSel.text.includes('0 من 4') && /^0%$/.test(noneSel.pct) && /^0$/.test(noneSel.val.replace(/,/g, '')), 'مفيش حاجة معلَّمة: الإجمالي صفر و0%', noneSel);
+
+  // الإجمالي المعلَّم (كل الحالات) = total اللي راجع من الدالة — مصدر حساب واحد
+  const sameAsTotal = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const f = m.getMonthStatusFunnel('2026-12', { vatRate: 14 });
+    const t = f.totalOfStatuses(f, f.rows.map((r) => r.key));
+    return { value: t.value, total: f.total.value, pct: t.pct, totalPct: f.total.pct };
+  });
+  ok(sameAsTotal.value === sameAsTotal.total && sameAsTotal.pct === sameAsTotal.totalPct, 'إجمالي المعلَّم = total الدالة (نفس الحساب والسقف)', sameAsTotal);
+
   ok(!errs.length, 'مفيش أخطاء JS', errs);
   await p.evaluate(() => { const el = document.getElementById('statusFunnel'); el.closest('.card').scrollIntoView(); });
   await new Promise((r) => setTimeout(r, 400));
