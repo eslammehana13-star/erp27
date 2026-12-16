@@ -3266,9 +3266,9 @@ function getMonthStatusFunnel(period, { vatRate = VAT_PCT, cap = FUNNEL_PCT_CAP 
     { key: 'delivered', label: 'مسلَّم', ...measured(parts.delivered, counts.delivered) },
   ];
   // إجمالي أي مجموعة حالات (المعلَّم عليها في الشاشة) — نفس دالة السقف والنسبة، مصدر واحد للحساب
-  const totalOfStatuses = (f, keys) => {
-    const want = Array.isArray(keys) ? keys : f.rows.map((r) => r.key);
-    const picked = f.rows.filter((r) => want.includes(r.key));
+  const totalOfStatuses = (keys) => {
+    const want = Array.isArray(keys) ? keys : rows.map((r) => r.key);
+    const picked = rows.filter((r) => want.includes(r.key));
     return measured(picked.reduce((t, r) => t + r.value, 0), picked.reduce((t, r) => t + r.qty, 0));
   };
   const allValue = parts.unconfirmed + parts.confirmed + parts.release + parts.delivered;

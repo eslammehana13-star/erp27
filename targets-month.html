@@ -34,6 +34,7 @@
   .chips input { width: auto; }
   nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } nav a { text-decoration: none; padding: 7px 14px; font-size: 13px; }
   @media (max-width: 720px) { .gauge-card { width: 46%; } }
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 </style>
 <link rel="stylesheet" href="theme.css?v=r4">
 <link rel="stylesheet" href="dash.css?v=r4">
@@ -186,7 +187,7 @@ function updateFunnelTotal() {
   if (!f) return;
   const keys = [...document.querySelectorAll('#statusFunnel .fn-chk')].filter((x) => x.checked).map((x) => x.dataset.key);
   FUNNEL_SEL = keys;
-  const t = f.totalOfStatuses(f, keys);
+  const t = f.totalOfStatuses(keys);
   const cells = document.querySelectorAll('#statusFunnel .fn-total td');
   if (cells.length < 5) return;
   cells[1].innerHTML = `<b>الإجمالي (المعلَّم: ${keys.length} من ${f.rows.length})</b>`;
@@ -202,7 +203,7 @@ function renderFunnel(period) {
   const row = (x) => `<tr><td style="width:34px;text-align:center;"><input type="checkbox" class="fn-chk" data-key="${esc(x.key)}" ${sel.includes(x.key) ? 'checked' : ''} title="علّم/شيل الحالة من الإجمالي" aria-label="تعليم حالة ${esc(x.label)} في الإجمالي"></td><td>${esc(x.label)}</td><td>${fmtNum(x.value)}</td><td>${funnelPctCell(x, f.cap)}</td><td>${Math.round(x.qty).toLocaleString('en-US')}</td></tr>`;
   const rows = f.rows.map(row).join('');
   const totalRow = `<tr class="fn-total">${td('')}${td('<b>الإجمالي (المعلَّم)</b>')}${td('')}${td('')}${td('')}</tr>`;
-  $('statusFunnel').innerHTML = `<table><thead><tr><th aria-label="تعليم"></th><th>الحالة</th><th>القيمة (صافي)</th><th>% من هدف الشهر</th><th>القطع</th></tr></thead><tbody>${rows}${totalRow}</tbody></table>
+  $('statusFunnel').innerHTML = `<table><thead><tr><th><span class="sr-only">تعليم</span></th><th>الحالة</th><th>القيمة (صافي)</th><th>% من هدف الشهر</th><th>القطع</th></tr></thead><tbody>${rows}${totalRow}</tbody></table>
     <p class="muted" style="margin-top:6px">${f.target ? `هدف الشهر ${fmtNum(f.target)} (${esc(f.targetSource.join(' + '))}).` : 'مفيش مؤشر قيمة محفوظ للشهر، فالنسبة مش محسوبة.'} علّم على الحالات اللي تهمك والإجمالي بيتحسب من المعلَّم بس (عرض بس — مفيش أي تغيير في البيانات). كل حالة لوحدها (السطر له حالة واحدة بس، مش متراكبة). المسلَّم بتاريخ التسليم ناقص المرتجعات، والباقي بتاريخ الطلبية. النسبة بتتقصّ عند ${f.cap}%، والرقم الخام بيظهر جنبها لو عدّاها.</p>${f.score ? `<p style="margin:2px 0 0;font-size:14px;">السكور الموزون للشهر (وزن كل مؤشر × نسبة تحقيقه): <b>${esc(f.score.label)}</b></p>` : ''}`;
   document.querySelectorAll('#statusFunnel .fn-chk').forEach((x) => x.addEventListener('change', updateFunnelTotal));
   updateFunnelTotal();

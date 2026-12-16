@@ -144,11 +144,13 @@ const seed = () => {
   const sameAsTotal = await p.evaluate(async () => {
     const m = await import('./erp-data-layer.js');
     const f = m.getMonthStatusFunnel('2026-12', { vatRate: 14 });
-    const t = f.totalOfStatuses(f, f.rows.map((r) => r.key));
+    const t = f.totalOfStatuses(f.rows.map((r) => r.key));
     return { value: t.value, total: f.total.value, pct: t.pct, totalPct: f.total.pct };
   });
   ok(sameAsTotal.value === sameAsTotal.total && sameAsTotal.pct === sameAsTotal.totalPct, 'إجمالي المعلَّم = total الدالة (نفس الحساب والسقف)', sameAsTotal);
 
+  // رجّع تعليم الكل قبل اللقطة عشان الصورة تعكس الحالة الطبيعية مش حالة الصفر
+  await p.evaluate(() => { [...document.querySelectorAll('#statusFunnel .fn-chk')].forEach((b) => { b.checked = true; b.dispatchEvent(new Event('change', { bubbles: true })); }); });
   ok(!errs.length, 'مفيش أخطاء JS', errs);
   await p.evaluate(() => { const el = document.getElementById('statusFunnel'); el.closest('.card').scrollIntoView(); });
   await new Promise((r) => setTimeout(r, 400));
