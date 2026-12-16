@@ -57,6 +57,20 @@ const seed = () => {
   ok(cap.delivered.pct === 150 && cap.delivered.capped && Math.round(cap.delivered.rawPct) === 300, 'النسبة بتتقصّ عند 150% والرقم الخام بيرجع 300%', cap.delivered);
   ok(cap.total.pct === 150 && cap.total.capped, 'نفس السقف على الإجمالي', cap.total);
   ok(data.box.includes('كونفيرمد') && data.box.includes('25%') && data.box.includes('100%'), 'الكارت ظاهر في اللوحة بالأرقام', data.box.slice(0, 200));
+
+  // عرض السقف جوه الصفحة: بعد تكبير المسلَّم، النص لازم يقول 150% وخام 300%
+  await p.evaluate(() => { const el = document.getElementById('dash_period'); el.value = '2026-12'; el.dispatchEvent(new Event('change', { bubbles: true })); });
+  await new Promise((r) => setTimeout(r, 700));
+  const capBox = await p.evaluate(() => (document.getElementById('statusFunnel') || {}).innerText || '');
+  ok(capBox.includes('150%') && capBox.includes('خام') && capBox.includes('السقف'), 'الكارت بيعرض السقف والرقم الخام', capBox.slice(0, 300));
+
+  // شهر من غير هدف: النسبة تظهر «—» مش رقم وهمي
+  const noTarget = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const f = m.getMonthStatusFunnel('2026-11', { vatRate: 14 });
+    return { target: f.target, pct: f.total.pct, raw: f.total.rawPct, capped: f.total.capped };
+  });
+  ok(noTarget.target === 0 && noTarget.pct === null && noTarget.raw === null && !noTarget.capped, 'شهر من غير هدف: النسبة «—» مش رقم', noTarget);
   ok(!errs.length, 'مفيش أخطاء JS', errs);
   await p.evaluate(() => { const el = document.getElementById('statusFunnel'); el.closest('.card').scrollIntoView(); });
   await new Promise((r) => setTimeout(r, 400));
