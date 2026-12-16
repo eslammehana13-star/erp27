@@ -175,10 +175,16 @@ function renderAchievedOnly(period) {
 }
 function renderFunnel(period) {
   const f = getMonthStatusFunnel(period, { vatRate: VAT });
-  const pct = (x) => (x === null ? '—' : `${Math.round(x * 10) / 10}%`);
-  const rows = f.stages.map((st) => `<tr><td>${esc(st.label)}</td><td><b>${fmtNum(st.value)}</b></td><td>${pct(st.pct)}</td><td>${Math.round(st.qty).toLocaleString('en-US')}</td></tr>`).join('');
-  $('statusFunnel').innerHTML = `<table><thead><tr><th>المرحلة</th><th>القيمة (صافي)</th><th>% من هدف الشهر</th><th>القطع</th></tr></thead><tbody>${rows}</tbody></table>
-    <p class="muted" style="margin-top:6px">تفصيل الحالات: مسلَّم <b>${fmtNum(f.parts.delivered)}</b> · كونفيرمد <b>${fmtNum(f.parts.confirmed)}</b> · إنكونفيرمد <b>${fmtNum(f.parts.unconfirmed)}</b> · ريليزد <b>${fmtNum(f.parts.release)}</b>. ${f.target ? `هدف الشهر ${fmtNum(f.target)} (${esc(f.targetSource.join(' + '))}).` : 'مفيش مؤشر قيمة محفوظ للشهر، فالنسبة مش محسوبة.'} المسلَّم بتاريخ التسليم ناقص المرتجعات، والباقي بتاريخ الطلبية.</p>`;
+  const pctCell = (x) => {
+    if (x.pct === null) return '—';
+    const shown = `${Math.round(x.pct * 10) / 10}%`;
+    const raw = x.capped ? ` <span class="muted" style="font-size:12px;">(خام ${Math.round(x.rawPct * 10) / 10}% — السقف ${f.cap}%)</span>` : '';
+    return `${shown}${raw}`;
+  };
+  const row = (x, strong) => `<tr${strong ? ' style="border-top:2px solid var(--border);"' : ''}><td>${strong ? `<b>${esc(x.label)}</b>` : esc(x.label)}</td><td>${strong ? `<b>${fmtNum(x.value)}</b>` : fmtNum(x.value)}</td><td>${pctCell(x)}</td><td>${Math.round(x.qty).toLocaleString('en-US')}</td></tr>`;
+  const rows = f.rows.map((x) => row(x, false)).join('') + row(f.total, true);
+  $('statusFunnel').innerHTML = `<table><thead><tr><th>الحالة</th><th>القيمة (صافي)</th><th>% من هدف الشهر</th><th>القطع</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="muted" style="margin-top:6px">${f.target ? `هدف الشهر ${fmtNum(f.target)} (${esc(f.targetSource.join(' + '))}).` : 'مفيش مؤشر قيمة محفوظ للشهر، فالنسبة مش محسوبة.'} كل حالة لوحدها (السطر له حالة واحدة بس، مش متراكبة). المسلَّم بتاريخ التسليم ناقص المرتجعات، والباقي بتاريخ الطلبية. النسبة بتتقصّ عند ${f.cap}%، والرقم الخام بيظهر جنبها لو عدّاها.</p>`;
 }
 function renderDashboard() {
   const period = dashPeriod();

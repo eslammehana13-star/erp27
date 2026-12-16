@@ -38,14 +38,25 @@ const seed = () => {
   const data = await p.evaluate(async () => {
     const m = await import('./erp-data-layer.js');
     const f = m.getMonthStatusFunnel('2026-12', { vatRate: 14 });
-    return { parts: f.parts, target: f.target, stages: f.stages.map((s) => ({ value: Math.round(s.value), pct: s.pct === null ? null : Math.round(s.pct), qty: s.qty })), box: (document.getElementById('statusFunnel') || {}).innerText || '' };
+    return { parts: f.parts, target: f.target, rows: f.rows.map((r) => ({ key: r.key, value: Math.round(r.value), pct: r.pct === null ? null : Math.round(r.pct), qty: r.qty })), total: { value: Math.round(f.total.value), pct: Math.round(f.total.pct), capped: f.total.capped }, box: (document.getElementById('statusFunnel') || {}).innerText || '' };
   });
   ok(Math.round(data.parts.delivered) === 10000 && Math.round(data.parts.confirmed) === 10000 && Math.round(data.parts.unconfirmed) === 10000 && Math.round(data.parts.release) === 10000, 'كل حالة بتتحسب لوحدها (صافي بعد الضريبة، والشهر التاني مش داخل)', data.parts);
   ok(data.target === 40000, 'هدف الشهر = مجموع أهداف مؤشرات القيمة', data.target);
-  ok(data.stages[0].value === 20000 && data.stages[0].pct === 50, 'كونفيرمد + مسلَّم = 20,000 (50%)', data.stages[0]);
-  ok(data.stages[1].value === 30000 && data.stages[1].pct === 75, '+ إنكونفيرمد = 30,000 (75%)', data.stages[1]);
-  ok(data.stages[2].value === 40000 && data.stages[2].pct === 100, '+ ريليزد = 40,000 (100%)', data.stages[2]);
-  ok(data.box.includes('كونفيرمد') && data.box.includes('50%') && data.box.includes('100%'), 'الكارت ظاهر في اللوحة بالأرقام', data.box.slice(0, 200));
+  ok(data.rows.map((r) => r.key).join(',') === 'unconfirmed,confirmed,release,delivered', 'الترتيب: إنكونفيرمد ← كونفيرمد ← ريليزد ← مسلَّم', data.rows.map((r) => r.key));
+  ok(data.rows.every((r) => r.value === 10000 && r.pct === 25), 'كل صف بنسبته من الهدف (25%)', data.rows);
+  ok(data.total.value === 40000 && data.total.pct === 100 && !data.total.capped, 'الإجمالي = كل الشهر (100%)', data.total);
+  // السقف 150%: نكبّر قيمة المسلَّم لـ 3 أضعاف الهدف
+  const cap = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    all.find((o) => o.id === 'o1').items[0].qty = 12;   // 12 × 11400 ≈ 120,000 صافي
+    localStorage.setItem('erp_sales_orders', JSON.stringify(all));
+    const f = m.getMonthStatusFunnel('2026-12', { vatRate: 14 });
+    return { delivered: f.rows.find((r) => r.key === 'delivered'), total: f.total, cap: f.cap };
+  });
+  ok(cap.delivered.pct === 150 && cap.delivered.capped && Math.round(cap.delivered.rawPct) === 300, 'النسبة بتتقصّ عند 150% والرقم الخام بيرجع 300%', cap.delivered);
+  ok(cap.total.pct === 150 && cap.total.capped, 'نفس السقف على الإجمالي', cap.total);
+  ok(data.box.includes('كونفيرمد') && data.box.includes('25%') && data.box.includes('100%'), 'الكارت ظاهر في اللوحة بالأرقام', data.box.slice(0, 200));
   ok(!errs.length, 'مفيش أخطاء JS', errs);
   await p.evaluate(() => { const el = document.getElementById('statusFunnel'); el.closest('.card').scrollIntoView(); });
   await new Promise((r) => setTimeout(r, 400));
