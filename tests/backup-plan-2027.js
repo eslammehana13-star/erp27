@@ -55,6 +55,55 @@ const plan = (pct) => ({
   ok(res.keys && res.inDump && res.inDump.year === 2027 && res.inDump.guard.maxGrowthPct === 40, 'خطة 2027 داخلة في النسخة الاحتياطية', res);
   ok(res.restored === true && res.guardAfter === 40, 'الاستعادة بترجّع خطة 2027 زي ما كانت في الملف', res);
   ok(/المفروض كائن/.test(res.badErr), 'نسخة فيها الخطة كجدول بدل كائن بتترفض', res);
+  // نسخة قديمة من غير خطة 2027: لازم تسأل صراحةً قبل ما تشيلها، ولو رفض المستخدم مفيش حاجة تتغيّر
+  const legacy = await p.evaluate(async (mk) => {
+    const m = await import('./erp-data-layer.js');
+    const plan = eval('(' + mk + ')');
+    localStorage.setItem('erp_target_2027', JSON.stringify(plan(40)));
+    const dump = m.exportAllData();
+    delete dump.erp_target_2027;
+    const msgs = [];
+    window.confirm = (msg) => { msgs.push(String(msg)); return true; };
+    const ok1 = m.importBackup(dump);
+    const gone = localStorage.getItem('erp_target_2027') === null;
+    // ولو رفض المستخدم في السؤال التاني: مفيش أي تغيير
+    localStorage.setItem('erp_target_2027', JSON.stringify(plan(40)));
+    let asked = 0;
+    window.confirm = (msg) => { asked += 1; msgs.push(String(msg)); return asked === 1; };
+    const ok2 = m.importBackup(dump);
+    const kept = JSON.parse(localStorage.getItem('erp_target_2027') || 'null');
+    return { ok1, gone, warned: msgs.some((x) => x.includes('خطة 2027')), ok2, kept: kept && kept.guard && kept.guard.maxGrowthPct };
+  }, plan.toString());
+  ok(legacy.ok1 === true && legacy.gone && legacy.warned, 'نسخة من غير خطة 2027: بتسأل صراحةً قبل شيلها', legacy);
+  ok(legacy.ok2 === false && legacy.kept === 40, 'ولو المستخدم رفض: الخطة الحالية زي ما هي', legacy);
+
+  // الرفض ذرّي: نسخة غير صالحة ما تسيبش الداتا نصها جديد ونصها قديم
+  const atomic = await p.evaluate(async (mk) => {
+    const m = await import('./erp-data-layer.js');
+    const plan = eval('(' + mk + ')');
+    localStorage.setItem('erp_target_2027', JSON.stringify(plan(40)));
+    localStorage.setItem('erp_customers', JSON.stringify([{ id: 'c9', name: 'قبل', code: '1', createdAt: '2026-11-01T10:00:00.000Z' }]));
+    const before = localStorage.getItem('erp_customers');
+    const dump = m.exportAllData();
+    dump.erp_target_2027 = [1, 2, 3];
+    dump.erp_customers = JSON.stringify([{ id: 'c8', name: 'بعد', code: '2', createdAt: '2026-11-01T10:00:00.000Z' }]);
+    window.confirm = () => true;
+    let err = '';
+    try { m.importBackup(dump); } catch (e) { err = String(e.message || e); }
+    const after = localStorage.getItem('erp_customers');
+    const g = JSON.parse(localStorage.getItem('erp_target_2027') || '{}');
+    return { err, sameCustomers: after === before, guard: g.guard && g.guard.maxGrowthPct };
+  }, plan.toString());
+  ok(atomic.err && atomic.sameCustomers && atomic.guard === 40, 'الرفض ذرّي: مفيش أي كتابة قبل التحقق', atomic);
+
+  // خطة ناقصة/غريبة في التخزين: صفحة التارجت ما تقعش وترجع للقيم الافتراضية
+  await p.evaluate(() => { localStorage.setItem('erp_target_2027', JSON.stringify({ v: 2, year: 2027 })); });
+  errs.length = 0;
+  await p.goto(BASE + '/targets.html', { waitUntil: 'networkidle2' });
+  await new Promise((r) => setTimeout(r, 800));
+  const page = await p.evaluate(() => ({ hasPlan: document.body.innerText.includes('خطة 2027'), len: document.body.innerText.length }));
+  ok(page.hasPlan && page.len > 500 && !errs.length, 'خطة ناقصة في التخزين: الصفحة بترجع للقيم الافتراضية من غير أخطاء', { page, errs });
+
   ok(!errs.length, 'مفيش أخطاء JS', errs);
   await b.close();
   console.log((fail ? 'FAILURES' : 'ALL PASS') + ` — ${pass} passed, ${fail} failed`);
