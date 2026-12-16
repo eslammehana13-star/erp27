@@ -3267,8 +3267,12 @@ function getMonthStatusFunnel(period, { vatRate = VAT_PCT, cap = FUNNEL_PCT_CAP 
   ];
   const allValue = parts.unconfirmed + parts.confirmed + parts.release + parts.delivered;
   const allQty = counts.unconfirmed + counts.confirmed + counts.release + counts.delivered;
+  // قاعدة إسلام: كل مؤشر بيتقاس على تارجته هو، ومساهمته في الإجمالي = وزنه × نسبة تحقيقه.
+  // السكور الموزون بيتحسب من نفس دالة السكور الشهرية، وبيتعرض جنب الكارت للمقارنة.
+  let score = null;
+  try { const sc = getMonthlyScorecard(period); score = { overall: sc.overallScore, weight: sc.totalWeight, normalized: sc.overallScoreNormalized, label: sc.scoreLabel }; } catch (e) { score = null; }
   return {
-    period, target, cap, targetSource: valueKpis.map((k) => k.name),
+    period, target, cap, targetSource: valueKpis.map((k) => k.name), score,
     parts, counts, rows,
     total: { label: 'الإجمالي', ...measured(allValue, allQty) },
   };

@@ -188,7 +188,7 @@ function renderFunnel(period) {
     : `<tr><td>${esc(x.label)}</td><td>${fmtNum(x.value)}</td><td>${pctCell(x)}</td><td>${Math.round(x.qty).toLocaleString('en-US')}</td></tr>`);
   const rows = f.rows.map((x) => row(x, false)).join('') + row(f.total, true);
   $('statusFunnel').innerHTML = `<table><thead><tr><th>الحالة</th><th>القيمة (صافي)</th><th>% من هدف الشهر</th><th>القطع</th></tr></thead><tbody>${rows}</tbody></table>
-    <p class="muted" style="margin-top:6px">${f.target ? `هدف الشهر ${fmtNum(f.target)} (${esc(f.targetSource.join(' + '))}).` : 'مفيش مؤشر قيمة محفوظ للشهر، فالنسبة مش محسوبة.'} كل حالة لوحدها (السطر له حالة واحدة بس، مش متراكبة). المسلَّم بتاريخ التسليم ناقص المرتجعات، والباقي بتاريخ الطلبية. النسبة بتتقصّ عند ${f.cap}%، والرقم الخام بيظهر جنبها لو عدّاها.</p>`;
+    <p class="muted" style="margin-top:6px">${f.target ? `هدف الشهر ${fmtNum(f.target)} (${esc(f.targetSource.join(' + '))}).` : 'مفيش مؤشر قيمة محفوظ للشهر، فالنسبة مش محسوبة.'} كل حالة لوحدها (السطر له حالة واحدة بس، مش متراكبة). المسلَّم بتاريخ التسليم ناقص المرتجعات، والباقي بتاريخ الطلبية. النسبة بتتقصّ عند ${f.cap}%، والرقم الخام بيظهر جنبها لو عدّاها.${f.score ? ` السكور الموزون للشهر (وزن كل مؤشر × نسبة تحقيقه): <b>${esc(f.score.label)}</b>.` : ''}</p>`;
 }
 function renderDashboard() {
   const period = dashPeriod();

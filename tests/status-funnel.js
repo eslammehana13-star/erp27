@@ -93,6 +93,18 @@ const seed = () => {
     return { target: f.target, sources: f.targetSource.length };
   });
   ok(catOnly.target === 80000 && catOnly.sources === 2, 'مؤشرات فئات بس: الهدف = مجموعها', catOnly);
+
+  // قاعدة الوزن: السكور الموزون بيظهر في الكارت ومصدره نفس دالة السكور الشهرية
+  const weighted = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const k = JSON.parse(localStorage.getItem('erp_monthly_kpis'));
+    k.push({ id: 'k4', period: '2026-12', name: 'بوتاجاز قطع', metricType: 'category_count', category: 'بوتاجازات', weight: 20, targetValue: 190, deductionPercent: 0, onlyDelivered: false, minFamilies: 4, vatRate: 14, manualPercent: null });
+    localStorage.setItem('erp_monthly_kpis', JSON.stringify(k));
+    const f = m.getMonthStatusFunnel('2026-12', { vatRate: 14 });
+    const sc = m.getMonthlyScorecard('2026-12');
+    return { score: f.score, overall: sc.overallScore, weight: sc.totalWeight };
+  });
+  ok(weighted.score && weighted.score.overall === weighted.overall && weighted.score.weight === weighted.weight, 'السكور الموزون في الكارت = سكور الشهر (وزن × تحقيق)', weighted);
   ok(!errs.length, 'مفيش أخطاء JS', errs);
   await p.evaluate(() => { const el = document.getElementById('statusFunnel'); el.closest('.card').scrollIntoView(); });
   await new Promise((r) => setTimeout(r, 400));
