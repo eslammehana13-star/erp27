@@ -101,8 +101,13 @@ const plan = (pct) => ({
   errs.length = 0;
   await p.goto(BASE + '/targets.html', { waitUntil: 'networkidle2' });
   await new Promise((r) => setTimeout(r, 800));
-  const page = await p.evaluate(() => ({ hasPlan: document.body.innerText.includes('خطة 2027'), len: document.body.innerText.length }));
-  ok(page.hasPlan && page.len > 500 && !errs.length, 'خطة ناقصة في التخزين: الصفحة بترجع للقيم الافتراضية من غير أخطاء', { page, errs });
+  const page = await p.evaluate(() => ({
+    // 1537 = إجمالي بوتاجازات 90 في الخطة الافتراضية — رقم فعلي من الخطة مش عنوان
+    showsDefault: document.body.innerText.replace(/,/g, '').includes('1537'),
+    storedStillJunk: (localStorage.getItem('erp_target_2027') || '').includes('"v":2') && !(localStorage.getItem('erp_target_2027') || '').includes('matrix'),
+    len: document.body.innerText.length,
+  }));
+  ok(page.showsDefault && page.storedStillJunk && !errs.length, 'خطة ناقصة في التخزين: الصفحة بتعرض أرقام الخطة الافتراضية وما بتكتبش فوق التخزين', { page, errs });
 
   ok(!errs.length, 'مفيش أخطاء JS', errs);
   await b.close();
