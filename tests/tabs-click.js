@@ -5,7 +5,7 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8801';
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ok  ', m); } else { fail++; console.log('  FAIL', m); } };
 
-const PAGES = ['customers.html', 'dealer-stock.html', 'prices.html', 'reports.html', 'manager.html', 'targets.html', 'inventory.html', 'promos.html', 'sap-accounts.html', 'sellout.html', 'visit.html'];
+const PAGES = ['customers.html', 'dealer-stock.html', 'prices.html', 'reports.html', 'manager.html', 'targets.html', 'targets-month.html', 'inventory.html', 'promos.html', 'sap-accounts.html', 'sellout.html', 'visit.html'];
 
 (async () => {
   const b = await pp.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'], headless: 'new' });

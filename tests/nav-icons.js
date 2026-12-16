@@ -6,7 +6,7 @@ const SHOTS = process.env.SHOTS || '';
 let fails = 0;
 const ok = (c, label, extra) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + label + (extra !== undefined ? ' :: ' + JSON.stringify(extra) : '')); };
 const PAGES = ['index.html', 'customers.html', 'checks.html', 'sap-accounts.html', 'sap-orders.html', 'history.html',
-  'statement.html', 'present.html', 'inventory.html', 'prices.html', 'targets.html', 'sellout.html'];
+  'statement.html', 'present.html', 'inventory.html', 'prices.html', 'targets.html', 'targets-month.html', 'sellout.html'];
 
 (async () => {
   const b = await pp.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'], headless: 'new' });

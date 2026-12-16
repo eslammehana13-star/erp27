@@ -58,7 +58,7 @@ const MT = [764, 305, 713, 305, 255, 458, 407, 407, 458, 254, 560, 204];
     matrix: window.erpTarget2027.plan().matrix,
     marginsOk: window.erpTarget2027.marginsOk(),
   }));
-  ok(/2027/.test(head.title) && /تارجت التجار 2027/.test(head.h1), 'الصفحة بقت «تارجت التجار 2027»', { t: head.title, h: head.h1 });
+  ok(/تارجت 2027/.test(head.title) && /تارجت 2027/.test(head.h1), 'الصفحة بقت «تارجت 2027»', { t: head.title, h: head.h1 });
   ok(/on/.test(head.planPanelOn || ''), 'تبويب خطة 2027 هو المفتوح أول ما الصفحة تفتح', head.planPanelOn);
   ok(!head.overflow, 'مفيش سكرول أفقي على 1366', head.overflow);
   const rows = head.matrix.map((r) => r.reduce((a, c) => a + c, 0));

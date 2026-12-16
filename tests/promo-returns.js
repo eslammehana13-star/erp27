@@ -67,7 +67,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(run.total.kind === 'lines' && Math.abs(run.total.detail - run.total.card) < 0.02, 'وتفاصيل Total Value = الكارت كمان', { card: run.total.card, detail: run.total.detail });
 
   // الشاشة اللي بيفتحها بنفسه: كارت البرومو على اللوحة، نفتح «التفاصيل» ونقرا اللي مكتوب
-  await p.goto(BASE + '/targets.html', { waitUntil: 'domcontentloaded' }); await sleep(900);
+  await p.goto(BASE + '/targets-month.html', { waitUntil: 'domcontentloaded' }); await sleep(900);
   const screen = await p.evaluate(() => {
     const el = document.getElementById('dash_period');
     el.value = '2026-03'; el.dispatchEvent(new Event('change'));

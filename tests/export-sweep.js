@@ -6,7 +6,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok  ', m); } else { fail+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const PAGES = ['index.html', 'customers.html', 'statement.html', 'checks.html', 'invoices.html', 'inventory.html', 'dealer-stock.html',
-  'prices.html', 'promos.html', 'reports.html', 'manager.html', 'targets.html', 'sellout.html', 'sap-accounts.html', 'visit.html', 'backup.html'];
+  'prices.html', 'promos.html', 'reports.html', 'manager.html', 'targets.html', 'targets-month.html', 'sellout.html', 'sap-accounts.html', 'visit.html', 'backup.html'];
 
 const SEED = `(() => {
   const now = new Date().toISOString();

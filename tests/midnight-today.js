@@ -41,7 +41,7 @@ const FIXED = Date.parse('2026-12-10T22:30:00Z'); // 00:30 يوم 11 ديسمب�
   ok(ck.every((v) => v !== '2026-12-10'), 'checks.html: مفيش خانة تاريخ متعبّية بـ2026-12-10', ck);
 
   // صفحة التقادم/الكشف بتقرا النهاردة من نفس المساعد
-  for (const page of ['statement.html', 'targets.html', 'dealer-stock.html', 'promos.html', 'sap-accounts.html', 'reports.html', 'inventory.html', 'manager.html']) {
+  for (const page of ['statement.html', 'targets.html', 'targets-month.html', 'dealer-stock.html', 'promos.html', 'sap-accounts.html', 'reports.html', 'inventory.html', 'manager.html']) {
     await p.goto(BASE + '/' + page, { waitUntil: 'domcontentloaded' }); await sleep(700);
     const r = await p.evaluate(async () => {
       const m = await import('/erp-data-layer.js?v=rz1');

@@ -9,7 +9,7 @@ if (location.protocol === 'file:') {
 
 (function () {
   // ===== إعداد شريط التنقل: الصفحات اللي تفضل ظاهرة، والباقي تحت "المزيد" =====
-  const PINNED = ['index.html', 'invoices.html', 'customers.html', 'inventory.html', 'targets.html'];
+  const PINNED = ['index.html', 'invoices.html', 'customers.html', 'inventory.html', 'targets-month.html', 'targets.html'];
 
   // ===== إشعارات صغيرة بدل نوافذ alert =====
   const nativeAlert = window.alert.bind(window);
@@ -131,7 +131,8 @@ if (location.protocol === 'file:') {
         ['manager.html', ' لوحة المدير'],
         ['reports.html', ' التقارير'],
         ['sellout.html', ' سيل أوت'],
-        ['targets.html', ' التارجت'],
+        ['targets-month.html', ' تارجت الشهر'],
+        ['targets.html', ' تارجت 2027'],
       ]],
       ['إعدادات', [
         ['backup.html', ' نسخة احتياطية'],
@@ -163,6 +164,7 @@ if (location.protocol === 'file:') {
       'sellout.html': '<path d="M12 16V4"/><path d="M8 8l4-4 4 4"/><path d="M4 15v5h16v-5"/>',
       'backup.html': '<ellipse cx="12" cy="6.5" rx="7.5" ry="3"/><path d="M4.5 6.5v11c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-11"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>',
       'targets.html': '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
+      'targets-month.html': '<path d="M4 19h16"/><path d="M7 19v-6M12 19V8M17 19v-4"/>',
       'manager.html': '<path d="M4 16l5-5 3 3 7-7"/><path d="M15 7h4v4"/>',
       _default: '<circle cx="12" cy="12" r="3"/>' };
     const svgIcon = (href) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (SVG_PATHS[href] || SVG_PATHS._default) + '</svg>';

@@ -36,7 +36,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   });
 
   // ---------- 1) الحالة اللي فيها KPIs محفوظة ----------
-  await p.goto(BASE + '/targets.html', { waitUntil: 'domcontentloaded' }); await sleep(1200);
+  await p.goto(BASE + '/targets-month.html', { waitUntil: 'domcontentloaded' }); await sleep(1200);
   await p.evaluate(() => { const el = document.getElementById('dash_period'); el.value = '2026-03'; el.dispatchEvent(new Event('change')); }); await sleep(700);
   const k = await read();
   ok(k.blocks.length === 5, 'كل كارت له بلوك تفاصيل في حالة الـKPIs (5 كروت)', k.blocks.map((x) => x.title));
@@ -47,7 +47,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ---------- 2) الحالة «المحقق بس» (من غير KPIs) ----------
   await p.evaluate(() => localStorage.setItem('erp_monthly_kpis', JSON.stringify([])));
-  await p.goto(BASE + '/targets.html', { waitUntil: 'domcontentloaded' }); await sleep(1200);
+  await p.goto(BASE + '/targets-month.html', { waitUntil: 'domcontentloaded' }); await sleep(1200);
   await p.evaluate(() => { const el = document.getElementById('dash_period'); el.value = '2026-03'; el.dispatchEvent(new Event('change')); }); await sleep(700);
   const a = await p.evaluate(() => {
     const box = document.getElementById('dashAchieved');

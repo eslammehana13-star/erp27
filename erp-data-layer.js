@@ -3222,6 +3222,48 @@ function getKpiDetailsFor(kpi) {
 }
 
 /** إجمالي القيمة المسلَّمة صافي بعد الضريبة في شهر معيّن (للشريط العلوي) */
+/** توزيع الشهر على حالات الأصناف — للعرض التراكمي في «تارجت الشهر».
+ *  الحالات متبادلة (كل سطر له حالة واحدة بس): Unconfirmed → Confirmed → Release → Delivered.
+ *  - المسلَّم بيتحسب بتاريخ التسليم (نفس قاعدة التارجت)، والمرتجعات بتتخصم منه.
+ *  - التلاتة التانية (مش مسلَّمة) مالهاش تاريخ تسليم، فبتتحسب بتاريخ الطلبية.
+ *  - القيم صافي بعد استخراج الضريبة، زي باقي الشاشة. */
+function getMonthStatusFunnel(period, { vatRate = VAT_PCT } = {}) {
+  const inMonth = (d) => String(d || '').slice(0, 7) === String(period || '');
+  const sum = (arr) => arr.reduce((t, l) => t + (l.kind === 'return' ? -l.net : l.net), 0);
+  const qty = (arr) => arr.reduce((t, l) => t + (l.kind === 'return' ? -l.qty : l.qty), 0);
+  const delLines = getSalesLines({ basis: 'delivery', includeReturns: true, vatRate }).filter((l) => inMonth(l.date));
+  const ordLines = getSalesLines({ basis: 'order', includeReturns: false, vatRate }).filter((l) => inMonth(l.date));
+  const byStatus = (st) => ordLines.filter((l) => l.itemStatus === st);
+  const parts = {
+    delivered: sum(delLines),
+    confirmed: sum(byStatus('confirmed')),
+    unconfirmed: sum(byStatus('unconfirmed')),
+    release: sum(byStatus('release')),
+  };
+  const counts = {
+    delivered: qty(delLines),
+    confirmed: qty(byStatus('confirmed')),
+    unconfirmed: qty(byStatus('unconfirmed')),
+    release: qty(byStatus('release')),
+  };
+  const valueKpis = getAll(STORAGE_KEYS.KPIS).filter((k) => k && k.period === period && (k.metricType === 'total_value' || k.metricType === 'category_value'));
+  const target = valueKpis.reduce((t, k) => t + (Number(k.targetValue) || 0), 0);
+  const stage = (label, keys) => {
+    const value = keys.reduce((t, k) => t + parts[k], 0);
+    return { label, value, qty: keys.reduce((t, k) => t + counts[k], 0), pct: target > 0 ? (value / target) * 100 : null };
+  };
+  return {
+    period, target,
+    targetSource: valueKpis.map((k) => k.name),
+    parts, counts,
+    stages: [
+      stage('كونفيرمد + مسلَّم', ['confirmed', 'delivered']),
+      stage('+ إنكونفيرمد (كل اللي لسه ما اتسلّمش غير الريليزد)', ['confirmed', 'delivered', 'unconfirmed']),
+      stage('+ ريليزد (كل الشهر)', ['confirmed', 'delivered', 'unconfirmed', 'release']),
+    ],
+  };
+}
+
 function getPeriodTotalValue(period, vatRate = VAT_PCT) {
   return Math.round(computeKpiAchieved({ period, metricType: 'total_value', vatRate }) * 100) / 100;
 }
@@ -6022,7 +6064,7 @@ export {
   // التارجت الشهري (KPIs)
   addKpi, getKpiProgress, getMonthlyScorecard, productFamily,
   getFamilies, isProductHidden, getActiveProducts, syncCatalogToList,
-  getSetting, setSetting, getWhiteSpaceGroups, setWhiteSpaceGroups, getTargetCap, setTargetCap, getSalesLines, getDeliveredLines, getDeliveredReturns, getPeriodTotalValue, setOrderItemDeliveredAt,
+  getSetting, setSetting, getWhiteSpaceGroups, setWhiteSpaceGroups, getTargetCap, setTargetCap, getSalesLines, getDeliveredLines, getDeliveredReturns, getPeriodTotalValue, getMonthStatusFunnel, setOrderItemDeliveredAt,
   DIVISIONS, productDivision, productPath, productSubPath, isClassified, setProductClassification, getCategoryTree, applyAutoClassification, archiveOrDeleteCatalog,
   getSalesYears, getSalesOverview, getSalesTimeBreakdown, clearHistoricalImports,
   getCustomerAnalysisRows, getFamilyAnalysisRows, getProductAnalysisRows, getCustomerFamilyMatrix,
