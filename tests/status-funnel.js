@@ -82,6 +82,17 @@ const seed = () => {
     return { target: f.target, source: f.targetSource };
   });
   ok(noDouble.target === 40000 && noDouble.source.length === 1, 'وجود مؤشر فئة مع مؤشر الإجمالي ما بيعدّش الهدف مرتين', noDouble);
+
+  // فئات بس (من غير مؤشر إجمالي): الهدف يفضل مجموعها — السلوك القديم ما اتكسرش
+  const catOnly = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const k = JSON.parse(localStorage.getItem('erp_monthly_kpis')).filter((x) => x.metricType !== 'total_value');
+    k.push({ id: 'k3', period: '2026-12', name: 'بوتاجازات', metricType: 'category_value', category: 'بوتاجازات', weight: 50, targetValue: 20000, deductionPercent: 0, onlyDelivered: true, minFamilies: 4, vatRate: 14, manualPercent: null });
+    localStorage.setItem('erp_monthly_kpis', JSON.stringify(k));
+    const f = m.getMonthStatusFunnel('2026-12', { vatRate: 14 });
+    return { target: f.target, sources: f.targetSource.length };
+  });
+  ok(catOnly.target === 80000 && catOnly.sources === 2, 'مؤشرات فئات بس: الهدف = مجموعها', catOnly);
   ok(!errs.length, 'مفيش أخطاء JS', errs);
   await p.evaluate(() => { const el = document.getElementById('statusFunnel'); el.closest('.card').scrollIntoView(); });
   await new Promise((r) => setTimeout(r, 400));
