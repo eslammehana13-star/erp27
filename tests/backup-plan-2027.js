@@ -86,7 +86,7 @@ const plan = (pct) => ({
     const before = localStorage.getItem('erp_customers');
     const dump = m.exportAllData();
     dump.erp_target_2027 = [1, 2, 3];
-    dump.erp_customers = JSON.stringify([{ id: 'c8', name: 'بعد', code: '2', createdAt: '2026-11-01T10:00:00.000Z' }]);
+    dump.erp_customers = [{ id: 'c8', name: 'بعد', code: '2', createdAt: '2026-11-01T10:00:00.000Z' }];   // مصفوفة سليمة: الرفض لازم يكون بسبب الخطة بس
     window.confirm = () => true;
     let err = '';
     try { m.importBackup(dump); } catch (e) { err = String(e.message || e); }
@@ -94,7 +94,7 @@ const plan = (pct) => ({
     const g = JSON.parse(localStorage.getItem('erp_target_2027') || '{}');
     return { err, sameCustomers: after === before, guard: g.guard && g.guard.maxGrowthPct };
   }, plan.toString());
-  ok(atomic.err && atomic.sameCustomers && atomic.guard === 40, 'الرفض ذرّي: مفيش أي كتابة قبل التحقق', atomic);
+  ok(/خطة 2027/.test(atomic.err) && atomic.sameCustomers && atomic.guard === 40, 'الرفض بسبب الخطة بس، وذرّي: مفيش أي كتابة قبل التحقق', atomic);
 
   // خطة ناقصة/غريبة في التخزين: صفحة التارجت ما تقعش وترجع للقيم الافتراضية
   await p.evaluate(() => { localStorage.setItem('erp_target_2027', JSON.stringify({ v: 2, year: 2027 })); });
