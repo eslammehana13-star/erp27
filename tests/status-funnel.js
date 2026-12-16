@@ -105,6 +105,32 @@ const seed = () => {
     return { score: f.score, overall: sc.overallScore, weight: sc.totalWeight };
   });
   ok(weighted.score && weighted.score.overall === weighted.overall && weighted.score.weight === weighted.weight, 'السكور الموزون في الكارت = سكور الشهر (وزن × تحقيق)', weighted);
+  // التعليم على الحالات: الإجمالي بيتحسب من المعلَّم بس (عرض بس)
+  // نعيد تحميل الصفحة الأول عشان الكارت يترسم على نفس حالة البيانات اللي هنقارن بيها
+  await p.goto(BASE + '/targets-month.html', { waitUntil: 'networkidle2' });
+  await p.evaluate(() => { const el = document.getElementById('dash_period'); if (el) { el.value = '2026-12'; el.dispatchEvent(new Event('change', { bubbles: true })); } });
+  await new Promise((r) => setTimeout(r, 800));
+  const checks = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const f = m.getMonthStatusFunnel('2026-12', { vatRate: 14 });
+    const totalText = () => { const rows = [...document.querySelectorAll('#statusFunnel tbody tr')]; return rows[rows.length - 1].innerText.replace(/\s+/g, ' '); };
+    const before = totalText();
+    const boxes = [...document.querySelectorAll('#statusFunnel .fn-chk')];
+    const allChecked = boxes.length === 4 && boxes.every((b) => b.checked);
+    // نشيل ريليزد ومسلَّم
+    ['release', 'delivered'].forEach((k) => { const b = document.querySelector(`#statusFunnel .fn-chk[data-key="${k}"]`); b.checked = false; b.dispatchEvent(new Event('change', { bubbles: true })); });
+    const after = totalText();
+    // نرجّع الكل ونشوف إن الإجمالي رجع زي الأول
+    boxes.forEach((b) => { b.checked = true; b.dispatchEvent(new Event('change', { bubbles: true })); });
+    const back = totalText();
+    const keep = f.parts.unconfirmed + f.parts.confirmed;
+    const expectPct = Math.min((keep / f.target) * 100, f.cap);
+    return { before, after, back, allChecked, expectPct: Math.round(expectPct * 10) / 10, count: boxes.length };
+  });
+  ok(checks.count === 4 && checks.allChecked, 'كل حالة جنبها مربع تعليم ومعلّم افتراضيًا', checks);
+  ok(checks.before !== checks.after && checks.after.includes(`${checks.expectPct}%`) && checks.after.includes('2 من 4'), 'الإجمالي بيتغير حسب المعلَّم (إنكونفيرمد + كونفيرمد = نسبتهما)', checks);
+  ok(checks.back === checks.before, 'لما نعلّم الكل الإجمالي بيرجع زي الأول', checks);
+
   ok(!errs.length, 'مفيش أخطاء JS', errs);
   await p.evaluate(() => { const el = document.getElementById('statusFunnel'); el.closest('.card').scrollIntoView(); });
   await new Promise((r) => setTimeout(r, 400));
