@@ -222,8 +222,15 @@ function saveAll(key, data) {
   // مفتاح القفل نفسه بيتفحص الأول: تلفه كان بيسمح بأول كتابة قبل ما يتكتشف (رخيصة: مقارنة نص خام)
   getYearLocks();
   if (!_corruptBypass && hasAnyCorrupt()) {
-    if (isCorrupt(STORAGE_KEYS.YEAR_LOCK)) _lastYearLockBlock = { year: null, key, id: null, corruptLock: true };
     console.error(`كتابة ممنوعة: فيه جدول تالف (${key})`);
+    if (isCorrupt(STORAGE_KEYS.YEAR_LOCK)) {
+      _lastYearLockBlock = { year: null, key, id: null, corruptLock: true };
+      const now = Date.now();
+      if (now - _lastYearLockAlertAt > 8000 && typeof alert === 'function') {
+        _lastYearLockAlertAt = now;
+        alert('ملف قفل السنوات نفسه مش مقروء — الكتابة متوقفة لحد ما تستعيد نسخة احتياطية فيها القفل.');
+      }
+    }
     return false;
   }
   if (!_yearLockBypass) {
