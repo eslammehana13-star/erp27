@@ -783,7 +783,7 @@ function renderYearStart() {
   const pv = yearStartPreview({ year: y });
   const rows = pv.rows.filter((r) => r.movements || r.closing);
   const head = ysNote(`الزرار ده بيقفل سنة <b>${y}</b> للقراءة ويسيب <b>${y + 1}</b> شغّالة. مفيش أي صف بيتكتب على حساب أي تاجر — الأرصدة بتمشي زي ما هي (قاعدة إسلام: مفيش فصل في حساب العميل). اللي بيحصل: نسخة احتياطية إجبارية ← فحص ← لقطة أرصدة ختامية للسجل ← قفل ${y} للقراءة.`);
-  const table = `<div style="overflow-x:auto;"><table><thead><tr><th>التاجر</th><th>الكود</th><th>رصيده آخر ${y}</th><th>حركات</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.code)}</td><td class="num">${fmt(r.closing)}</td><td class="num">${r.movements}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">مفيش تجار عليهم حركة</td></tr>'}<tr><td><b>الإجمالي (${pv.totals.customers} تاجر${pv.totals.tradeCodes ? ` من ${pv.totals.tradeCodes} كود مسجل` : ''})</b></td><td></td><td class="num"><b>${fmt(pv.totals.closing)}</b></td><td class="num"><b>${pv.totals.movements}</b></td></tr></tbody></table></div>
+  const table = `<div style="overflow-x:auto;"><table><thead><tr><th>التاجر</th><th>الكود</th><th>رصيده آخر ${y}</th><th>يبدأ ${y + 1} بـ</th><th>الفرق</th><th>حركات</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.code)}</td><td class="num">${fmt(r.closing)}</td><td class="num">${fmt(r.closing)}</td><td class="num" style="color:#027a48;">0.00</td><td class="num">${r.movements}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">مفيش تجار عليهم حركة</td></tr>'}<tr><td><b>الإجمالي (${pv.totals.customers} تاجر${pv.totals.tradeCodes ? ` من ${pv.totals.tradeCodes} كود مسجل` : ''})</b></td><td></td><td class="num"><b>${fmt(pv.totals.closing)}</b></td><td class="num"><b>${fmt(pv.totals.closing)}</b></td><td class="num" style="color:#027a48;"><b>0.00</b></td><td class="num"><b>${pv.totals.movements}</b></td></tr></tbody></table></div>
     ${pv.totals.missingCodes && pv.totals.missingCodes.length ? `<div class="hint" style="white-space:normal;font-size:12.5px;">${pv.totals.missingCodes.length} كود تاجر مسجل في الإعدادات ومالوش حساب في البرنامج: <span dir="ltr">${pv.totals.missingCodes.map(esc).join('، ')}</span> — ضيفه من صفحة التجار عشان يبقى في الحساب.</div>` : ''}`;
 
   if (lock) {
@@ -821,7 +821,7 @@ function renderYearStart() {
   box.innerHTML = `${selHtml}${head}
     ${warnHtml}
     ${pre.ok ? `<div class="hint" style="white-space:normal;">الفحص عدّى: كل حركات ${y} ليها تاريخ، وكل أوردرات ${y} مقفولة.</div>` : blockHtml}
-    <div style="margin:8px 0;"><b>معاينة الأرصدة الختامية (آخر يوم في ${y})</b>${table}</div>
+    <div style="margin:8px 0;"><b>معاينة الأرصدة الختامية (آخر يوم في ${y})</b> <span class="muted" style="font-size:12.5px;">— مفيش أي صف بيتكتب، فالفرق دايمًا صفر: الرصيد بيمشي زي ما هو</span>${table}</div>
     <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;">
       <label class="muted">للتأكيد اكتب <b>${y + 1}</b>: <input type="text" id="ysConfirm" placeholder="${y + 1}" style="width:150px;${pre.ok ? '' : 'opacity:.45;'}" ${pre.ok ? '' : 'disabled'}></label>
       ${notFinished ? `<label class="muted" style="white-space:normal;"><input type="checkbox" id="ysEarly"> أنا متأكد إني مش هسجّل أي حركة تانية في ${y} (أي حركة بتاريخ باقي الشهر هتترفض)</label>` : ''}

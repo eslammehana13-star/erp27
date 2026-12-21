@@ -60,6 +60,8 @@
   <button type="button" class="secondary fbtn" data-hometab="map">خريطة البرنامج</button>
 </div>
 
+<div id="yearStartStrip" style="display:none;margin:0 0 10px;"></div>
+
 <section id="progMap" style="display:none;">
   <div class="dash-card" style="padding:14px 16px;">
     <h2 style="margin:0 0 4px;">خريطة البرنامج</h2>
@@ -538,7 +540,7 @@ import { findDataWarnings, esc } from './erp-data-layer.js?v=rz1';
 </script>
 <script type="module">
 // ===== أول الشاشة: بحث التاجر + كروت النهاردة (المتاح، تارجت الشهر، الشيكات، التاجر) =====
-import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, getDealerTargetProgress, getFactRows, getDealerStockLive, getStockReconcilePending, getDealerSapDiff, isCookerProduct, getYearStatement, localToday } from './erp-data-layer.js?v=rz2';
+import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, getDealerTargetProgress, getFactRows, getDealerStockLive, getStockReconcilePending, getDealerSapDiff, isCookerProduct, getYearStatement, latestMovementYear, yearLockOf, localToday } from './erp-data-layer.js?v=rz2';
 const $ = (id) => document.getElementById(id);
 const money = (n) => fmtNum(n, { mode: 'fixed2' });
 const period = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -843,6 +845,21 @@ renderCards();
   }
   document.querySelectorAll('[data-hometab]').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.hometab)));
   if ((location.hash || '') === '#map') setTab('map');
+})();
+</script>
+<script>
+/* زرار «ابدأ سنة جديدة» في الشاشة الأولى — بيوديه على نفس الكارت في صفحة حسابات الساب */
+(function yearStartStrip() {
+  const box = document.getElementById('yearStartStrip');
+  if (!box) return;
+  try {
+    const y = latestMovementYear();
+    if (!y || yearLockOf(y)) return;
+    box.style.display = 'block';
+    box.innerHTML = `<div class="alert" style="font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+      <span>سنة ${y} لسه مفتوحة — لو خلصت شغلها تقدر تقفلها للقراءة وتبدأ ${y + 1}.</span>
+      <a class="btn secondary" href="sap-accounts.html#balancesSection" style="text-decoration:none;">ابدأ سنة ${y + 1} ›</a></div>`;
+  } catch (e) { /* لو حصل خطأ منعرضش حاجة */ }
 })();
 </script>
 </body>
