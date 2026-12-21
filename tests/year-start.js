@@ -216,6 +216,23 @@ const seed = ({ openOrder = true } = {}) => {
   });
   ok(ui3.locked === true && /مقفولة للقراءة/.test(ui3.body), 'الضغط من الواجهة بيقفل السنة ويورّي حالتها', ui3);
 
+  // ٨هـ) قايمة السنوات: مستندات 2025 و2026 من غير قفل → القايمة فيها 2025 و2026، والافتراضي 2025
+  const yearList = await p.evaluate(async () => {
+    localStorage.removeItem('erp_year_lock');
+    const rows = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    rows.push({ id: 'o24', createdAt: new Date().toISOString(), customerId: 'c1', date: '2024-05-05', invoiceNo: 'o24', status: 'delivered', total: 100, items: [{ productId: 'p1', qty: 1, unitPrice: 100, status: 'delivered', deliveredAt: '2024-05-05' }] });
+    localStorage.setItem('erp_sales_orders', JSON.stringify(rows));
+    return true;
+  });
+  await p.reload({ waitUntil: 'networkidle2' });
+  await new Promise((r) => setTimeout(r, 700));
+  const list = await p.evaluate(() => {
+    const sel = document.getElementById('ysYear');
+    const opts = sel ? [...sel.options].map((o) => o.value) : [];
+    return { opts, chosen: sel ? sel.value : null, runText: (document.getElementById('ysRun') || {}).textContent || '' };
+  });
+  ok(yearList && list.opts.includes('2025') && list.opts.includes('2024') && list.chosen === '2024', 'القايمة فيها كل سنة منتهية، والافتراضي أقدم سنة مفتوحة', list);
+
   ok(!errs.length, 'مفيش أخطاء JS', errs);
   await b.close();
   console.log((fail ? 'FAILURES' : 'ALL PASS') + ` — ${pass} passed, ${fail} failed`);

@@ -635,7 +635,7 @@ $('file_m').addEventListener('change', async (e) => {
 </script>
 
 <script type="module">
-import { esc, initStorage, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup, backupIsFresh, soaDefaultFrom, localToday, getMyDealerCodes, normDealerCode, yearStartPrecheck, yearStartPreview, startNewYear, undoNewYear, yearLockOf, lockedYears, latestMovementYear, firstDocumentInYear } from './erp-data-layer.js?v=rz2';
+import { esc, initStorage, getAll, STORAGE_KEYS, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup, backupIsFresh, soaDefaultFrom, localToday, getMyDealerCodes, normDealerCode, yearStartPrecheck, yearStartPreview, startNewYear, undoNewYear, yearLockOf, lockedYears, latestMovementYear, firstDocumentInYear } from './erp-data-layer.js?v=rz2';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 initStorage();
@@ -740,11 +740,22 @@ function renderSoa() {
 // الكارت بيترسم مع تحميل الصفحة (قسم أرصدة البداية) — النداء بعد التعريف في آخر الملف
 function ysNote(html, cls = '') { return `<div class="hint ${cls}" style="margin:6px 0;white-space:normal;">${html}</div>`; }
 let ysYear = null;
-function ysCandidateYears() { return [...new Set([...lockedYears(), latestMovementYear()])].sort((a, b) => b - a); }
+function ysCandidateYears() {
+  // كل سنوات المستندات الأقدم من السنة الحالية + المقفولة (السنة الحالية ما بتتقفلش قبل ما تخلص)
+  const cur = new Date().getFullYear();
+  const docs = [STORAGE_KEYS.SALES_ORDERS, STORAGE_KEYS.RETURNS, STORAGE_KEYS.RECEIPTS, STORAGE_KEYS.CHECKS, STORAGE_KEYS.LEDGER_ADJUSTMENTS, STORAGE_KEYS.BALANCE_ENTRIES];
+  const set = new Set(lockedYears());
+  docs.forEach((k) => getAll(k).forEach((r) => {
+    const d = String((r && (r.receivedDate || r.date)) || '').slice(0, 4);
+    const y = Number(d);
+    if (Number.isFinite(y) && y > 2000 && y < cur) set.add(y);
+  }));
+  return [...set].sort((a, b) => b - a);
+}
 function renderYearStart() {
   const box = $('ysBody'); if (!box) return;
   const years = ysCandidateYears();
-  const y = ysYear && years.includes(ysYear) ? ysYear : years[0];
+  const y = ysYear && years.includes(ysYear) ? ysYear : ([...years].reverse().find((v) => !yearLockOf(v)) ?? years[0]);
   const selHtml = years.length > 1 ? `<div class="row" style="margin:0 0 6px;"><label class="muted">السنة: <select id="ysYear">${years.map((v) => `<option value="${v}" ${v === y ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>` : '';
   const lock = yearLockOf(y);
   const pre = yearStartPrecheck({ year: y });
@@ -789,8 +800,8 @@ function renderYearStart() {
     ${pre.ok ? `<div class="hint" style="white-space:normal;">الفحص عدّى: كل حركات ${y} ليها تاريخ، وكل أوردرات ${y} مقفولة.</div>` : blockHtml}
     <div style="margin:8px 0;"><b>معاينة الأرصدة الختامية (آخر يوم في ${y})</b>${table}</div>
     <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;">
-      <label class="muted">للتأكيد اكتب <b>سنة جديدة</b>: <input type="text" id="ysConfirm" style="width:150px;" ${pre.ok ? '' : 'disabled'}></label>
-      <button type="button" id="ysRun" ${pre.ok ? '' : 'disabled'}>ابدأ سنة ${y + 1}</button>
+      <label class="muted">للتأكيد اكتب <b>سنة جديدة</b>: <input type="text" id="ysConfirm" style="width:150px;${pre.ok ? '' : 'opacity:.45;'}" ${pre.ok ? '' : 'disabled'}></label>
+      <button type="button" id="ysRun" ${pre.ok ? '' : 'disabled style="opacity:.45;cursor:not-allowed;"'}>ابدأ سنة ${y + 1}</button>
     </div>`;
   const ysel = $('ysYear');
   if (ysel) ysel.addEventListener('change', (e) => { ysYear = Number(e.target.value); renderYearStart(); });

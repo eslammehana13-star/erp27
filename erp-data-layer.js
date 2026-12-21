@@ -5108,12 +5108,15 @@ function getDealerSellThrough(customerId, { from = '', to = '' } = {}) {
 // اللي بيعمله: نسخة احتياطية إجبارية ← فحص ← معاينة أرصدة ختامية لكل تاجر ← تأكيد مكتوب
 // ← لقطة أرصدة ختامية للسجل + قفل السنة القديمة للقراءة. والتراجع متاح لحد أول مستند في السنة الجديدة.
 // ------------------------------------------------------------
+let _yearLocksCache = { raw: null, val: {} };
 function getYearLocks() {
   const raw = localStorage.getItem(STORAGE_KEYS.YEAR_LOCK);
-  if (!raw) return {};
+  if (!raw) { _yearLocksCache = { raw: null, val: {} }; return {}; }
+  if (_yearLocksCache.raw === raw) return _yearLocksCache.val;
   try {
     const o = JSON.parse(raw);
     if (!o || typeof o !== 'object' || Array.isArray(o)) { noteCorrupt(STORAGE_KEYS.YEAR_LOCK, raw); return {}; }
+    _yearLocksCache = { raw, val: o };
     return o;
   } catch (e) { noteCorrupt(STORAGE_KEYS.YEAR_LOCK, raw); return {}; }
 }
@@ -5126,7 +5129,7 @@ const YEAR_SCOPED = new Map([
   [STORAGE_KEYS.SALES_ORDERS, (r) => localDay(r.date)],
   [STORAGE_KEYS.RETURNS, (r) => localDay(r.date)],
   [STORAGE_KEYS.RECEIPTS, (r) => localDay(r.date)],
-  [STORAGE_KEYS.CHECKS, (r) => localDay(r.receivedDate || r.date)],
+  [STORAGE_KEYS.CHECKS, (r) => localDay(r.receivedDate || r.date || r.createdAt)],
   [STORAGE_KEYS.LEDGER_ADJUSTMENTS, (r) => localDay(r.date)],
   [STORAGE_KEYS.BALANCE_ENTRIES, (r) => localDay(r.date)],
   [STORAGE_KEYS.KPIS, (r) => (r.period ? String(r.period) : '')],
@@ -5162,9 +5165,14 @@ function yearLockViolation(key, next) {
   let prev = [];
   try { prev = raw ? JSON.parse(raw) : []; } catch (e) { return null; }
   if (!Array.isArray(prev)) return null;
-  const hit = (r) => {
+  const anyLocked = Object.keys(locks).filter((y) => locks[y] && locks[y].locked).sort();
+  const hit = (r, isNew = false) => {
     const y = recordYearOf(key, r);
-    return (y !== null && locks[y] && locks[y].locked) ? { year: y, key, id: r && r.id } : null;
+    if (y === null) {
+      // صف جديد أو معدَّل من غير تاريخ مفهوم: بعد القفل مفيش حركة تتضاف بلا تاريخ (الفحص بيمنعها قبل القفل)
+      return isNew && anyLocked.length ? { year: Number(anyLocked[anyLocked.length - 1]), key, id: r && r.id, undated: true } : null;
+    }
+    return (locks[y] && locks[y].locked) ? { year: y, key, id: r && r.id } : null;
   };
   const prevById = new Map(), nextById = new Map();
   prev.forEach((r) => { if (r && r.id != null) prevById.set(r.id, r); });
@@ -5173,7 +5181,7 @@ function yearLockViolation(key, next) {
     const p = prevById.get(id);
     if (p && JSON.stringify(p) === JSON.stringify(r)) continue;
     // الصف الجديد والمعدَّل: الاتنين بيتفحصوا، عشان تغيير تاريخ من سنة مقفولة لسنة مفتوحة ما يهرّبش الصف
-    const v = hit(r) || (p ? hit(p) : null);
+    const v = hit(r, !p) || (p ? hit(p) : null);
     if (v) return v;
   }
   for (const [id, r] of prevById) if (!nextById.has(id)) { const v = hit(r); if (v) return v; }
@@ -6163,8 +6171,9 @@ function normaliseStoredDatesOnce() {
     });
     if (touched && !saveAll(key, rows)) res.blocked = (res.blocked || 0) + 1;
   });
-  setSetting('storedDatesNormalisedV1', true);
-  setSetting('storedDatesNormalisedReport', { changed: res.changed, unreadable: res.unreadable, at: new Date().toISOString() });
+  // لو أي جدول اترفض (سنة مقفولة/تالف) ما بنعلّمش العملية كخلاص — تتحاول تاني بعد ما القفل يتفك
+  if (!res.blocked) setSetting('storedDatesNormalisedV1', true);
+  setSetting('storedDatesNormalisedReport', { changed: res.changed, unreadable: res.unreadable, blocked: res.blocked || 0, at: new Date().toISOString() });
   if (res.changed) logAudit('', 'تطبيع تواريخ قديمة', `${res.changed} تاريخ اتطبّع${res.unreadable ? `، و${res.unreadable} تاريخ مش مقروء اتساب زي ما هو` : ''}`);
   try { window.dispatchEvent(new CustomEvent('erp:dates-normalised', { detail: res })); } catch (e) { /* مش متصفح */ }
   return res;
