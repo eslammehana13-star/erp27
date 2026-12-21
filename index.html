@@ -485,7 +485,7 @@ function renderCards() {
   // المتاح
   let atp = { qty: 0, incoming: 0, missing: 0, at: '' };
   try {
-    const rows = getLatestAtpPerProduct();
+    const rows = getLatestAtpPerProduct() || new Map();
     rows.forEach((r) => { atp.qty += Number(r.atp) || 0; atp.incoming += Number(r.incoming) || 0; if ((Number(r.atp) || 0) <= 0) atp.missing += 1; if (r.date && r.date > atp.at) atp.at = String(r.date).slice(0, 10); });
   } catch (e) { /* */ }
   // تارجت الشهر

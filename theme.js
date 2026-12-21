@@ -127,6 +127,7 @@ if (location.protocol === 'file:') {
         ['targets.html', ' تارجت 2027'],
       ]],
       ['إعدادات', [
+        ['sap-accounts.html#balancesSection', ' أرصدة البداية'],
         ['backup.html', ' إعدادات'],
       ]],
     ];

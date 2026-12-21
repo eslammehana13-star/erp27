@@ -504,6 +504,7 @@
 import { VAT_PCT, NET_DIV } from './erp-constants.js?v=r4';
 import { buildXlsx } from './xlsx-writer.js?v=r4';
 import { openReleaseEmail } from './release-email.js?v=r4';
+import { printInvoice } from './invoice-print.js?v=r1';
 document.getElementById('btnReleaseEmail').addEventListener('click', () => openReleaseEmail({ getBalance: getCustomerBalance, setRelease: (id) => updateOrderStatus(id, 'release', null), onDone: () => refresh() }));
 
 /** نص المنتج في القايمة: كود — وصف — سعر (الكود بيتضاف لو الاسم مش بادئ بيه) */
@@ -703,6 +704,7 @@ function buildItemsPanelHtml(order) {
         <div class="inv-actions">
           <button type="button" class="inv-save" data-save-items="${order.id}">حفظ</button>
           <button type="button" class="secondary" data-save-print="${order.id}">حفظ وطباعة</button>
+          <button type="button" class="secondary" data-print-invoice="${order.id}">طباعة (نموذج ٤)</button>
           <button type="button" class="secondary" data-inv-cancel="1">إلغاء</button>
         </div>
       </div>
@@ -832,15 +834,20 @@ function closeItemsModal() {
 /** بحث سريع: Enter بيضيف أول منتج مطابق (كود أو اسم) للطلبية */
 function addFromSearch(orderId, q) {
   if (!q) return;
-  const needle = q.trim().toLowerCase();
+  // كود + كمية في نفس الخانة: «HGV1F8Y52S 6» أو «HGV1F8Y52S×6» أو «HGV1F8Y52S * 6»
+  let qty = 1;
+  let text = String(q).trim();
+  const m = text.match(/^(.*?)\s*(?:[x×*]|\s)\s*(\d{1,4})$/i);
+  if (m && m[1].trim()) { text = m[1].trim(); qty = Math.max(1, Number(m[2]) || 1); }
+  const needle = text.toLowerCase();
   const products = getAll(STORAGE_KEYS.PRODUCTS).filter((p) => !isProductHidden(p));
   const hit = products.find((p) => (p.sku || '').trim().toLowerCase() === needle)
     || products.find((p) => (p.sku || '').toLowerCase().includes(needle) || (p.name || '').toLowerCase().includes(needle));
-  if (!hit) { alert(`مفيش صنف بالكود أو الاسم ده: ${q}`); return; }
+  if (!hit) { alert(`مفيش صنف بالكود أو الاسم ده: ${text}`); return; }
   const items = readCurrentItems(orderId);
   const existing = items.find((it) => it.productId === hit.id);
-  if (existing) existing.qty = Number(existing.qty) + 1;
-  else items.push({ productId: hit.id, qty: 1, unitPrice: getEffectivePrice(hit.id) || 0 });
+  if (existing) existing.qty = Number(existing.qty) + qty;
+  else items.push({ productId: hit.id, qty, unitPrice: getEffectivePrice(hit.id) || 0 });
   const dv = document.getElementById(`editDisc-${orderId}`).value;
   try { updateOrderItems(orderId, items, { discountRate: dv === '' ? null : Number(dv) }); } catch (err) { alert(' ' + err.message); return; }
   refresh();
@@ -986,6 +993,11 @@ function attachItemsPanelListeners(orderId) {
     }
   });
 
+  body.querySelectorAll('[data-print-invoice]').forEach((btn) => btn.addEventListener('click', () => {
+    const saveBtn = body.querySelector('[data-save-items]');
+    if (saveBtn) saveBtn.click();
+    setTimeout(() => { try { printInvoice(btn.dataset.printInvoice); } catch (e) { alert(e.message || e); } }, 300);
+  }));
   body.querySelectorAll('[data-save-print]').forEach((btn) => btn.addEventListener('click', () => {
     const saveBtn = body.querySelector('[data-save-items]');
     if (saveBtn) saveBtn.click();
