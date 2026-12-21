@@ -187,7 +187,8 @@
     <h2 style="margin:0;"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M8 8l4-4 4 4"/><path d="M4 15v5h16v-5"/></svg> سيل أوت: كل تاجر باع كام، وكل صنف كام</h2>
     <a href="sellout.html" class="muted" style="font-weight:700;">فتح صفحة سيل أوت الكاملة (يومي وعمليات) <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6"/><path d="M9 6h9v9"/></svg></a>
   </div>
-  <p class="muted">من شيت البروموتر، بتاريخ تسجيل البروموتر. القيمة تقديرية بسعر اللست ÷ قيمة الضريبة. اضغط على تاجر لتفاصيل أصنافه.</p>
+  <p class="muted">من شيت البروموتر، بتاريخ تسجيل البروموتر. القيمة تقديرية بسعر اللست ÷ قيمة الضريبة. اضغط على تاجر لتفاصيل أصنافه.
+  <br><span id="soMonthNote">—</span></p>
   <div class="row">
     <select id="so_scope"><option value="month">الشهر المختار</option><option value="year">من أول السنة لحد النهارده</option></select>
     <select id="so_dealer" style="min-width:220px;"></select>
@@ -276,6 +277,12 @@ $('tiles').addEventListener('click', (e) => { const b = e.target.closest('[data-
 // ---------- سيل أوت: تاجر تاجر وصنف صنف ----------
 const soKpi = (l, v) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div></div>`;
 function renderSellout() {
+  const note = document.getElementById('soMonthNote');
+  if (note) {
+    const m = document.getElementById('f_month') ? document.getElementById('f_month').value : '';
+    const sc = document.getElementById('so_scope') ? document.getElementById('so_scope').value : 'month';
+    note.textContent = `شهر السيل أوت: ${sc === 'year' ? 'من أول السنة لحد النهارده' : (m || '—')} — السيل أوت بيتقفل على الشهر للتقارير والمقارنة، ومخزون التاجر بيفضل تراكمي ومش بيتصفّر.`;
+  }
   const period = $('f_month').value, scope = $('so_scope').value, S = loadSellout(period, scope), T = S.totals;
   $('so_kpis').innerHTML = soKpi('قطع سيل أوت', fmt(T.units)) + soKpi('قيمة تقديرية', fmt(T.value)) + soKpi('تجار', T.dealers) + soKpi('أصناف', T.skus) + soKpi('بروموترز', T.promoters);
   $('so_warn').innerHTML = (S.unknown.dealers.length ? `<p class="bad"><i class="ic" data-ic="warn"></i> أكواد تجار مش مسجلين في العملاء: ${S.unknown.dealers.map(esc).join('، ')}</p>` : '') + (S.unknown.skus.length ? `<p class="bad"><i class="ic" data-ic="warn"></i> أكواد أصناف مش في المخزون (قيمتها صفر): ${S.unknown.skus.slice(0, 12).map(esc).join('، ')}</p>` : '');
