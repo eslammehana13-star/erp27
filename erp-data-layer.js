@@ -3691,10 +3691,16 @@ function computeKpiAchieved(kpi) {
   const scoped = (x) => promoType ? (!!x.promo === (kpi.metricType === 'promo_value')) : kpiCatMatch(kpi, x.category);
   const sumValue = (arr) => arr.filter(scoped).reduce((s, x) => s + x.value, 0);
   const sumQty = (arr) => arr.filter(scoped).reduce((s, x) => s + x.qty, 0);
-  const vatDiv = 1 + (kpi.vatRate || 0) / 100;
   const deduction = 1 - (kpi.deductionPercent || 0) / 100;
 
-  if (kpi.metricType === 'total_value' || kpi.metricType === 'category_value' || promoType) return ((sumValue(lines) - sumValue(rets)) / vatDiv) * deduction;
+  // مؤشرات الفلوس بتتحسب بنفس أساس «مبيعات الشهر» بالحرف: المسلَّم فعلاً بتاريخ التسليم
+  // ناقص المرتجعات بتاريخها، صافي بعد خصم التاجر ÷ (1+الضريبة). مفيش أساس تاني.
+  if (kpi.metricType === 'total_value' || kpi.metricType === 'category_value') {
+    const facts = getFactRows({ basis: 'delivery', vatRate: VAT_PCT }).filter((r) => inPeriod(r.date, kpi.period) && kpiCatMatch(kpi, r.category));
+    return Math.round(facts.reduce((s, r) => s + r.net, 0) * deduction * 100) / 100;
+  }
+  const vatDiv = 1 + (kpi.vatRate || 0) / 100;
+  if (promoType) return ((sumValue(lines) - sumValue(rets)) / vatDiv) * deduction;
   if (kpi.metricType === 'category_count') return sumQty(lines) - sumQty(rets);
   return 0;
 }
