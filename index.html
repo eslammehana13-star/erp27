@@ -529,9 +529,9 @@ function dealerRow(c) {
   const bal = getCustomerBalance(c.id);
   const nm = dealerName(c);
   return `<button type="button" data-pick="${esc(c.id)}" style="cursor:pointer;text-align:right;border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:7px 10px;font-size:13px;background:var(--card,#fff);font-family:inherit;display:flex;align-items:baseline;gap:10px;width:100%;">
-    <b style="font-size:14px;flex:1;">${nm ? esc(nm) : '<span class="muted" style="font-weight:600;">بدون اسم</span>'}</b>
+    <b style="font-size:14px;flex:1;color:var(--text,#111);">${nm ? esc(nm) : '<span class="muted" style="font-weight:600;">بدون اسم</span>'}</b>
     <span class="muted" dir="ltr" style="font-size:12.5px;">${esc(c.code || '')}</span>
-    <b class="${bal > 0 ? '' : 'muted'}" style="white-space:nowrap;">${money(bal)}</b></button>`;
+    <b class="${bal > 0 ? '' : 'muted'}" style="white-space:nowrap;color:var(--text,#111);">${money(bal)}</b></button>`;
 }
 function paintDealers(list, emptyText) {
   const out = $('hqResults'); if (!out) return;
