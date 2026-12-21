@@ -471,7 +471,7 @@ import { findDataWarnings, esc } from './erp-data-layer.js?v=rz1';
 </script>
 <script type="module">
 // ===== أول الشاشة: بحث التاجر + كروت النهاردة (المتاح، تارجت الشهر، الشيكات، التاجر) =====
-import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, localToday } from './erp-data-layer.js?v=rz2';
+import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, getDealerTargetProgress, localToday } from './erp-data-layer.js?v=rz2';
 const $ = (id) => document.getElementById(id);
 const money = (n) => fmtNum(n, { mode: 'fixed2' });
 const period = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -519,8 +519,36 @@ function renderSearch(q) {
   if (!list.length) { out.innerHTML = '<div class="muted" style="font-size:13px;">مفيش تاجر بالاسم أو الكود ده.</div>'; return; }
   out.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;">${list.map((c) => {
     const bal = getCustomerBalance(c.id);
-    return `<a href="customers.html?c=${encodeURIComponent(c.id)}" style="text-decoration:none;border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:6px 10px;font-size:13px;">${esc(c.name)} <span class="muted" dir="ltr">${esc(c.code || '')}</span> <b class="${bal > 0 ? '' : 'muted'}">${money(bal)}</b></a>`;
+    return `<button type="button" data-pick="${esc(c.id)}" style="cursor:pointer;border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:6px 10px;font-size:13px;background:var(--card,#fff);font-family:inherit;">${esc(c.name)} <span class="muted" dir="ltr">${esc(c.code || '')}</span> <b class="${bal > 0 ? '' : 'muted'}">${money(bal)}</b></button>`;
   }).join('')}</div>`;
+  out.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => showDealer(b.dataset.pick)));
+}
+
+function showDealer(id) {
+  const out = $('hqResults'); if (!out) return;
+  const c = getAll(STORAGE_KEYS.CUSTOMERS).find((x) => x.id === id);
+  if (!c) return;
+  const bal = getCustomerBalance(c.id);
+  let tgt = null;
+  try { tgt = getDealerTargetProgress(c.id, new Date().getFullYear()); } catch (e) { tgt = null; }
+  const slab = tgt && tgt.focus && tgt.focus.slab ? tgt.focus.slab : null;
+  const ach = tgt && tgt.achieved ? Math.round(tgt.achieved.total) : null;
+  out.innerHTML = `<div style="border:1px solid var(--border,#E4E7EA);border-radius:12px;padding:10px 12px;margin-top:6px;background:var(--card,#fff);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div><b>${esc(c.name)}</b> <span class="muted" dir="ltr">${esc(c.code || '')}</span></div>
+      <div style="display:flex;gap:6px;">
+        <a class="btn secondary" href="visit.html?c=${encodeURIComponent(c.id)}" style="text-decoration:none;white-space:nowrap;">تسجيل زيارة</a>
+        <a class="btn secondary" href="statement.html?c=${encodeURIComponent(c.id)}" style="text-decoration:none;white-space:nowrap;">كشف الحساب</a>
+        <a class="btn secondary" href="customers.html?c=${encodeURIComponent(c.id)}" style="text-decoration:none;white-space:nowrap;">كارت التاجر</a>
+      </div>
+    </div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:13px;">
+      <div><span class="muted">الرصيد</span><br><b class="${bal > 0 ? '' : 'muted'}">${money(bal)}</b></div>
+      <div><span class="muted">العامل السنة دي</span><br><b>${ach === null ? '—' : money(ach)}</b></div>
+      <div><span class="muted">سلاب العقد</span><br><b>${slab ? esc(slab.name || '') : '—'}</b></div>
+      <div><span class="muted">النوع</span><br>${esc(c.category || '—')}</div>
+    </div>
+  </div>`;
 }
 
 $('hqSearch').addEventListener('input', (e) => renderSearch(e.target.value));

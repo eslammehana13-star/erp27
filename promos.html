@@ -54,6 +54,7 @@
   <button type="button" class="secondary fbtn" data-tab="t_add"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> إضافة عروض</button>
   <button type="button" class="secondary fbtn" data-tab="t_perf"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18l5-5 3.5 3 7-8"/><path d="M15 8h4.5v4.5"/></svg> أداء العروض</button>
   <button type="button" class="secondary fbtn" data-tab="t_apply"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7h17v10h-17z"/><path d="M7 11.5h6M7 14h4"/><path d="M15.5 13.5l1.5 1.5 3-3"/></svg> تطبيق على أوردرات الشهر</button>
+  <button type="button" class="secondary fbtn" data-tab="t_comp"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10"/><path d="M8 10.5 12 14.5l4-4"/><path d="M4.5 17.5h15"/></svg> تعويض العروض</button>
   <button type="button" class="secondary fbtn" data-tab="t_promo"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 9h6M9 12.5h6M9 16h4"/></svg> مراجعة البرومو</button>
 </div>
 
@@ -103,6 +104,15 @@
 
 
 <!-- ============ مراجعة مبيعات البرومو ============ -->
+<div class="panel" id="t_comp">
+  <div class="card">
+    <h2>تعويض العروض</h2>
+    <p class="muted" style="margin-top:0;">سجّل مخزون كل تاجر من صنف العرض قبل ما العرض يبدأ، والتعويض بيتحسب: (اللي اتباع خلال العرض × فرق السعر)، وبسقف مخزون بداية العرض. الاعتماد بيقفل الأرقام في السجل.</p>
+    <div class="row"><label class="f" style="max-width:320px;">العرض<select id="cpPromo"></select></label><span class="muted" id="cpInfo"></span></div>
+    <div id="cpOut"></div>
+  </div>
+</div>
+
 <div class="panel" id="t_promo">
   <div class="card">
     <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 9h6M9 12.5h6M9 16h4"/></svg> مراجعة مبيعات البرومو</h2>
@@ -158,7 +168,15 @@
 </section>
 </div>
 <script type="module">
-import { esc, initStorage, importPromos, deletePromo, downloadBackup, applyPromoPrices, getListPriceInfo, isTradeDealer, getTradeDealers, getPromos, localToday, fmtNum } from './erp-data-layer.js?v=rz1';
+import { esc, initStorage, importPromos, deletePromo, downloadBackup, applyPromoPrices, getListPriceInfo, isTradeDealer, getTradeDealers, getPromos, localToday, fmtNum } from './erp-data-layer.js?v=rz2';
+import { renderComp } from './promo-comp.js?v=r1';
+// ===== تعويض العروض: بيترسم لما التاب يتفتح =====
+const cpBox = document.getElementById('cpOut'), cpSel = document.getElementById('cpPromo'), cpInfo = document.getElementById('cpInfo');
+const drawComp = () => { if (cpBox && document.getElementById('t_comp').classList.contains('on')) renderComp(cpBox, cpSel, cpInfo, cpSel.value); };
+if (cpSel) cpSel.addEventListener('change', () => renderComp(cpBox, cpSel, cpInfo, cpSel.value));
+document.querySelectorAll('#tabs [data-tab]').forEach((b) => b.addEventListener('click', () => setTimeout(drawComp, 0)));
+renderComp(cpBox, cpSel, cpInfo, '');
+
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { parseSapOrders } from './sap-orders-parse.js?v=r4';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
