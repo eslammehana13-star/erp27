@@ -481,7 +481,7 @@ import { findDataWarnings, esc } from './erp-data-layer.js?v=rz1';
 </script>
 <script type="module">
 // ===== أول الشاشة: بحث التاجر + كروت النهاردة (المتاح، تارجت الشهر، الشيكات، التاجر) =====
-import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, getDealerTargetProgress, getFactRows, getDealerStockLive, getStockReconcilePending, getDealerSapDiff, localToday } from './erp-data-layer.js?v=rz2';
+import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, getDealerTargetProgress, getFactRows, getDealerStockLive, getStockReconcilePending, getDealerSapDiff, isCookerProduct, localToday } from './erp-data-layer.js?v=rz2';
 const $ = (id) => document.getElementById(id);
 const money = (n) => fmtNum(n, { mode: 'fixed2' });
 const period = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -686,6 +686,7 @@ function renderDetail(customerId, mode) {
     box.innerHTML = `<div style="border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:8px 10px;">
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;"><b>تفاصيل اللي استلمه منك ${year}</b><span class="muted">${fmtNum(Math.round(totQ))} قطعة · منها بوتاجازات ${fmtNum(Math.round(cookQ))}</span></div>
       ${famRows.length ? `<table style="width:100%;font-size:12.5px;margin-bottom:8px;"><thead><tr><th style="text-align:right;">الفاميلي</th><th>القطع</th></tr></thead><tbody>${famRows.map(([k, v]) => `<tr><td>${esc(k)}</td><td dir="ltr">${fmtNum(Math.round(v))}</td></tr>`).join('')}</tbody></table>` : '<div class="muted" style="font-size:13px;">مفيش استلام مسجّل.</div>'}
+      ${(() => { const ck = new Map(); rows.filter((r) => isCookerProduct({ category: r.category })).forEach((r) => ck.set(r.sku || r.productId, (ck.get(r.sku || r.productId) || 0) + (Number(r.qty) || 0))); return ck.size ? `<div class="muted" style="font-size:11.5px;margin-bottom:6px;">أكواد البوتاجازات المستخدمة في العدّ (${ck.size} كود): ${[...ck.entries()].map(([k, v]) => `<span dir="ltr">${esc(k)}</span> (${fmtNum(v)})`).join(' · ')}</div>` : ''; })()}
       ${rows.length ? `<table style="width:100%;font-size:12.5px;border-collapse:collapse;"><thead><tr><th style="text-align:right;">التاريخ</th><th style="text-align:right;">المستند</th><th>النوع</th><th>الصنف</th><th>الكمية</th></tr></thead><tbody>${rows.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).map((r) => `<tr><td dir="ltr">${esc(r.date || '')}</td><td dir="ltr">${esc(r.invoiceNo || r.orderNumber || '—')}</td><td>${r.kind === 'مرتجع' ? 'مرتجع' : 'فاتورة'}</td><td>${esc(r.product || '')}</td><td dir="ltr">${fmtNum(r.qty)}</td></tr>`).join('')}</tbody></table>` : ''}
     </div>`;
     return;

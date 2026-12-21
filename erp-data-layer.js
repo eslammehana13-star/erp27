@@ -1571,6 +1571,15 @@ function getDealerStock(customerId) {
 }
 
 /**
+ * مصدر واحد لتعريف «بوتاجاز»: قسم التصنيف في ملف الأصناف = «بوتاجازات».
+ * مفيش اعتماد على اسم الفاميلي ولا كلمة في الوصف — صنف اسمه Free Standing
+ * ومش قسمه بوتاجازات مش بيتعدّ.
+ */
+const COOKER_DIVISION = 'بوتاجازات';
+function isCookerProduct(p) { return !!p && hasCat(p.category, COOKER_DIVISION); }
+function getCookerSkuList() { return getAll(STORAGE_KEYS.PRODUCTS).filter(isCookerProduct).map((p) => p.sku).filter(Boolean); }
+
+/**
  * مخزون التاجر الحالي = آخر عدّ لكل صنف + اللي استلمه من الفواتير المسلَّمة بعده
  * − المرتجعات بعده − السيل أوت المسجل بعده. لو مفيش عدّ للصنف، البداية صفر.
  * العدّ نفسه (getDealerStock) بيفضل زي ما هو لأنه أساس «مخزون قبل العرض».
@@ -6548,7 +6557,7 @@ export {
   // منتجات ومخزون
   addProduct, isProductUsed,
   clearAllManualOffers, getEffectivePrice, setProductOffer,
-  importStockStatus, getDealerStock, getDealerStockLive, getStockReconcile, saveStockReconcileDecision, getDealerSapDiff, getStockReconcileLog, getStockReconcilePending,
+  importStockStatus, getDealerStock, getDealerStockLive, getStockReconcile, saveStockReconcileDecision, getDealerSapDiff, getStockReconcileLog, getStockReconcilePending, isCookerProduct, getCookerSkuList,
   // عمليات مركّبة
   recordSale, recordReceipt,
   // حالات الطلبية والأصناف
