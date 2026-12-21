@@ -1,5 +1,5 @@
 // تعويض العروض: مخزون التاجر قبل العرض ← اللي اتباع خلال العرض ← التعويض = الفرق × الكمية، بسقف مخزون بداية العرض
-import { esc, fmtNum, getAll, STORAGE_KEYS, getSetting, setSetting, getPromos, getDeliveredLines, getTradeDealers, isTradeDealer } from './erp-data-layer.js?v=rz2';
+import { esc, fmtNum, getAll, STORAGE_KEYS, getSetting, setSetting, getPromos, getSelloutEffective, getTradeDealers, isTradeDealer } from './erp-data-layer.js?v=rz2';
 
 const money = (n) => fmtNum(Number(n) || 0, { mode: 'fixed2' });
 const day = (v) => String(v || '').slice(0, 10);
@@ -21,15 +21,23 @@ export function setOpening(promoId, customerId, qty) {
 export function approvedOf(promoId) { return getSetting(approvedKey(promoId), null); }
 export function approveComp(promoId, payload) { setSetting(approvedKey(promoId), payload); }
 
-/** الكمية المسلَّمة لصنف العرض لكل تاجر خلال فترة العرض */
+/**
+ * الكمية اللي التاجر باعها من صنف العرض خلال فترة العرض (سيل أوت — مبيعاته هو للمستهلك).
+ * التعويض عن بضاعة اشتراها بالسعر القديم وباعها بسعر العرض، فالمصدر هو سيل أوت التاجر مش تسليماتنا له.
+ * لو مفيش سيل أوت مسجّل للفترة، بيرجّع خريطة فاضية والشاشة بتقول إن التعويض محتاج ملف السيل أوت.
+ */
 export function soldDuring(promo) {
   const from = day(promo.from), to = day(promo.to) || '9999-12-31';
+  const sku = String(promo.sku || '').trim().toLowerCase();
+  const custByCode = new Map(getAll(STORAGE_KEYS.CUSTOMERS).filter((c) => c.code).map((c) => [String(c.code).trim().toLowerCase(), c.id]));
   const byCustomer = new Map();
-  getDeliveredLines().forEach((l) => {
-    if (!l || l.productId !== promo.productId) return;
-    const d = day(l.date);
+  getSelloutEffective().forEach((o) => {
+    if (!o || String(o.sku || '').trim().toLowerCase() !== sku) return;
+    const d = day(o.date);
     if (!d || d < from || d > to) return;
-    byCustomer.set(l.customerId, (byCustomer.get(l.customerId) || 0) + (Number(l.qty) || 0));
+    const cid = custByCode.get(String(o.cc || '').trim().toLowerCase());
+    if (!cid) return;
+    byCustomer.set(cid, (byCustomer.get(cid) || 0) + (Number(o.qty) || 0));
   });
   return byCustomer;
 }
@@ -85,7 +93,7 @@ export function renderComp(box, selectEl, infoEl, promoId) {
       <td class="num"><b>${r.comp === null ? '<span class="muted">—</span>' : money(r.comp)}</b></td>
     </tr>`).join('');
   box.innerHTML = `
-    <div style="overflow-x:auto;"><table><thead><tr><th>التاجر</th><th>الكود</th><th>مخزون قبل العرض</th><th>اتباع خلال العرض</th><th>المحتسب</th><th>التعويض</th></tr></thead><tbody>${body || '<tr><td colspan="6" class="muted">مفيش تجار</td></tr>'}</tbody>
+    <div style="overflow-x:auto;"><table><thead><tr><th>التاجر</th><th>الكود</th><th>مخزون قبل العرض</th><th>اتباع من التاجر خلال العرض</th><th>المحتسب</th><th>التعويض</th></tr></thead><tbody>${body || '<tr><td colspan="6" class="muted">مفيش تجار</td></tr>'}</tbody>
       <tfoot><tr><td colspan="3"><b>الإجمالي (${totals.dealers} تاجر)</b></td><td class="num"><b>${totals.sold}</b></td><td></td><td class="num"><b>${money(totals.comp)}</b></td></tr></tfoot></table></div>
     ${totals.missing ? `<p class="muted" style="font-size:12.5px;">${totals.missing} تاجر لسه مخزونه قبل العرض مش مسجّل — التعويض بتاعه مش محسوب.</p>` : ''}
     <div class="row" style="margin-top:8px;">

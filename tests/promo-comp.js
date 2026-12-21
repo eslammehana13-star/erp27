@@ -15,6 +15,12 @@ const seed = () => {
   ]));
   localStorage.setItem('erp_products', JSON.stringify([{ id: 'p1', sku: 'HGV1F8Y52S', name: 'بوتاجاز', basePrice: 52900, createdAt: now, category: 'MDA | بوتاجازات' }]));
   localStorage.setItem('erp_settings', JSON.stringify({ tradeDealers: ['8200100014', '8200100015'], promos: [{ id: 'pr1', sku: 'HGV1F8Y52S', rrp: 52900, promo: 47900, from: '2026-12-01', to: '2026-12-20', label: 'عرض' }] }));
+  // سيل أوت التاجر (مبيعاته للمستهلك) هو مصدر «اللي اتباع» — مش تسليماتنا له
+  localStorage.setItem('erp_sellout', JSON.stringify([
+    { id: 's1', type: 'add', cc: '8200100014', sku: 'HGV1F8Y52S', qty: 4, date: '2026-12-05' },
+    { id: 's2', type: 'add', cc: '8200100015', sku: 'HGV1F8Y52S', qty: 9, date: '2026-12-10' },
+    { id: 's3', type: 'add', cc: '8200100014', sku: 'HGV1F8Y52S', qty: 7, date: '2026-12-25' },
+  ]));
   localStorage.setItem('erp_sales_orders', JSON.stringify([
     { id: 'o1', createdAt: now, customerId: 'c1', date: '2026-12-05', invoiceNo: '1', status: 'delivered', discountRate: 0, total: 0, items: [{ productId: 'p1', qty: 4, unitPrice: 47900, status: 'delivered', deliveredAt: '2026-12-05' }] },
     { id: 'o2', createdAt: now, customerId: 'c2', date: '2026-12-10', invoiceNo: '2', status: 'delivered', discountRate: 0, total: 0, items: [{ productId: 'p1', qty: 9, unitPrice: 47900, status: 'delivered', deliveredAt: '2026-12-10' }] },

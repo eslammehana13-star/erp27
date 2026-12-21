@@ -124,8 +124,8 @@ export function buildInvoiceHtml(orderId) {
 }
 
 const PRINT_CSS = `
-#invPrintRoot{position:fixed;left:0;top:0;z-index:9999;box-sizing:border-box;background:#fff;overflow:auto;padding:18px 22px;font-family:'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif;color:#1B1F23;}
-#invPrintRoot .ip-doc{width:1000px;max-width:100%;margin:0 auto;box-sizing:border-box;direction:rtl;}
+#invPrintRoot{position:fixed;left:0;top:0;z-index:9999;box-sizing:border-box;background:#fff;overflow:auto;padding:18px 22px;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:'Cairo','Dubai','Segoe UI',Tahoma,Arial,sans-serif;color:#1B1F23;}
+#invPrintRoot .ip-doc{width:1000px;max-width:100%;margin:0 auto;box-sizing:border-box;direction:rtl;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 #invPrintRoot .ip-top{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;border-bottom:3px solid #1B1F23;padding-bottom:10px;}
 #invPrintRoot .ip-brand{display:flex;gap:10px;align-items:flex-start;}
 #invPrintRoot .ip-logo{width:46px;height:46px;border-radius:10px;background:#C8102E;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;}
