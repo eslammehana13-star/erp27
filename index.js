@@ -182,6 +182,25 @@ export function buildSelloutReport(period, scope, customerId) {
     per.push({ name: d.name, rows, headerRow: h.length, totalRow: rows.length - 1, moneyCols: [5, 6], widths: [16, 40, 16, 10, 12, 12, 14, 12, 12, 12] });
   });
   const sheets = [{ name: 'ملخص التجار', rows: sum, headerRow: hr, moneyCols: [3], widths: [28, 24, 14, 16, 14, 16] }];
+  // تقرير الإرسال: كود الصنف + الكمية المباعة + الإجمالي بس (من غير وصف ولا تواريخ) — للمسؤولين عن البروموتر
+  const sendRows = [...hAll, ['كود الصنف', 'الكمية المباعة', 'الإجمالي']];
+  const sendBySku = new Map();
+  dealers.forEach((d) => {
+    if (!d.customerId) return;
+    const det = loadSelloutDealer(d.customerId, period, scope);
+    if (!det) return;
+    det.items.filter((i) => i.qty > 0).forEach((i) => {
+      const k = String(i.sku).trim().toLowerCase();
+      const x = sendBySku.get(k) || { sku: i.sku, qty: 0, value: 0 };
+      x.qty += i.qty; x.value += i.value; sendBySku.set(k, x);
+    });
+  });
+  const sendList = [...sendBySku.values()].sort((a, b) => b.qty - a.qty);
+  sendList.forEach((x) => sendRows.push([x.sku, x.qty, Math.round(x.value * 100) / 100]));
+  sendRows.push(['الإجمالي', sendList.reduce((t, x) => t + x.qty, 0), Math.round(sendList.reduce((t, x) => t + x.value, 0) * 100) / 100]);
+  sendRows.push([]);
+  sendRows.push(['التاجر', customerId ? dealers[0].name : 'كل التجار']);
+  const sendSheet = { name: 'تقرير الإرسال', rows: sendRows, headerRow: hr, moneyCols: [2], widths: [18, 16, 16] };
   if (!customerId) sheets.push({ name: 'كل التجار والأصناف', rows: flat, headerRow: hr, moneyCols: [5, 6], widths: [28, 16, 40, 16, 12, 12, 14] });
-  return { sheets: [...sheets, ...per], fileName: `سيل-أوت-${customerId ? dealers[0].name : 'كل-التجار'}-${rg.from}-${rg.to}.xlsx` };
+  return { sheets: [...sheets, sendSheet, ...per], fileName: `سيل-أوت-${customerId ? dealers[0].name : 'كل-التجار'}-${rg.from}-${rg.to}.xlsx` };
 }

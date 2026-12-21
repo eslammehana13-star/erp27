@@ -1604,6 +1604,63 @@ function getDealerStockLive(customerId) {
 }
 
 /** ملخص كل التجار: عدد الأصناف المسجلة، إجمالي القطع، القيمة التقديرية، آخر تحديث */
+/**
+ * تسوية عدّ المحاسب مع السيل أوت: بتقارن مخزوننا المحسوب (عدّ + مستلم − مرتجع − سيل أوت)
+ * مع آخر عدّ سجّله المحاسب، صنف صنف، وبتقول الفرق جاي من إيه. مفيش أي تعديل تلقائي —
+ * القرار بيتسجل بس لما حد يعتمد، وبيتحفظ في سجل التسويات.
+ */
+function getStockReconcile(customerId) {
+  const live = new Map(getDealerStockLive(customerId).map((r) => [r.productId, r]));
+  const counted = new Map(getDealerStock(customerId).map((r) => [r.productId, r]));
+  const ids = new Set([...live.keys(), ...counted.keys()]);
+  const decided = new Map((getSetting('stockReconcile', []) || []).filter((x) => x.customerId === customerId).map((x) => [x.productId, x]));
+  const rows = [];
+  ids.forEach((pid) => {
+    const l = live.get(pid) || { qty: 0, baseQty: 0, received: 0, returned: 0, sold: 0, sku: '', name: '', baseDate: '' };
+    const c = counted.get(pid);
+    if (!c && !l.qty) return;
+    const countQty = c ? Number(c.qty) || 0 : null;
+    const ourQty = Number(l.qty) || 0;
+    const diff = countQty === null ? ourQty : ourQty - countQty;
+    const reasons = [];
+    if (l.sold) reasons.push(`سيل أوت ${l.sold}`);
+    if (l.received) reasons.push(`استلم ${l.received}`);
+    if (l.returned) reasons.push(`مرتجع ${l.returned}`);
+    rows.push({ productId: pid, sku: l.sku || '', name: l.name || '', countQty, ourQty, diff,
+      sold: l.sold || 0, received: l.received || 0, returned: l.returned || 0,
+      reason: reasons.join(' · ') || (diff ? 'فرق مش مفسّر' : ''), decision: decided.get(pid) || null });
+  });
+  return rows.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+}
+
+/** تسجيل قرار تسوية لصنف واحد (اعتماد المحاسب أو اعتماد الرجالة) — سجل فقط، مفيش تعديل تلقائي */
+function saveStockReconcileDecision({ customerId, productId, choice, note = '' }) {
+  const list = getSetting('stockReconcile', []) || [];
+  const row = getStockReconcile(customerId).find((r) => r.productId === productId);
+  if (!row) throw new Error('الصنف مش موجود في التسوية');
+  const rec = { id: 'rc' + Date.now() + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), customerId, productId,
+    sku: row.sku, name: row.name, countQty: row.countQty, ourQty: row.ourQty, diff: row.diff,
+    choice: choice === 'accountant' ? 'accountant' : 'promoters', note };
+  setSetting('stockReconcile', [...list, rec]);
+  return rec;
+}
+
+/** كل التسويات المسجلة (اختياري: تاجر واحد) */
+function getStockReconcileLog(customerId) {
+  const list = getSetting('stockReconcile', []) || [];
+  return customerId ? list.filter((x) => x.customerId === customerId) : list;
+}
+
+/** عدد الفروق المستنية قرار — للتنبيه في الشاشة الأولى */
+function getStockReconcilePending() {
+  let n = 0, dealers = 0;
+  getAll(STORAGE_KEYS.CUSTOMERS).forEach((c) => {
+    const rows = getStockReconcile(c.id).filter((r) => r.countQty !== null && r.diff !== 0 && !r.decision);
+    if (rows.length) { n += rows.length; dealers += 1; }
+  });
+  return { rows: n, dealers };
+}
+
 function getDealersStockOverview() {
   const products = getAll(STORAGE_KEYS.PRODUCTS);
   const pMap = new Map(products.map((p) => [p.id, p]));
@@ -6415,7 +6472,7 @@ export {
   // منتجات ومخزون
   addProduct, isProductUsed,
   clearAllManualOffers, getEffectivePrice, setProductOffer,
-  importStockStatus, getDealerStock, getDealerStockLive,
+  importStockStatus, getDealerStock, getDealerStockLive, getStockReconcile, saveStockReconcileDecision, getStockReconcileLog, getStockReconcilePending,
   // عمليات مركّبة
   recordSale, recordReceipt,
   // حالات الطلبية والأصناف

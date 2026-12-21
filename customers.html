@@ -149,6 +149,17 @@
       <button type="button" id="btnZeroDealerUndo" class="secondary"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a6.5 6.5 0 0 1 0 13H8"/></svg> تراجع عن تصفير المخزون</button>
     </div>
   </div>
+  <div class="card" id="recCard">
+    <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/></svg> تسوية عدّ المحاسب مع السيل أوت</h2>
+    <p class="muted">بتقارن مخزوننا المحسوب (آخر عدّ + اللي استلمه بعد العدّ − المرتجعات − السيل أوت المسجل) مع عدّ المحاسب صنف صنف. مفيش أي تعديل تلقائي — إنت اللي بتعتمد مين، والقرار بيتسجل في السجل.</p>
+    <div class="row">
+      <span class="muted">التاجر</span>
+      <select id="recDealer" style="min-width:220px;"></select>
+      <button type="button" id="btnRecLoad" class="secondary">اعرض الفروق</button>
+    </div>
+    <div id="recBody" style="margin-top:8px;"></div>
+    <div id="recLog" style="margin-top:10px;"></div>
+  </div>
   <div class="card">
     <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M8 12l4 4 4-4"/><path d="M4 15v5h16v-5"/></svg> استيراد تجار من إكسل</h2>
     <p class="muted">انسخ من إكسل (سطر لكل تاجر) والصق. الأعمدة بالترتيب: الاسم <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"/><path d="M11 6 5 12l6 6"/></svg> الكود <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"/><path d="M11 6 5 12l6 6"/></svg> التصنيف <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"/><path d="M11 6 5 12l6 6"/></svg> الهاتف (سيبه فاضي) <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"/><path d="M11 6 5 12l6 6"/></svg> الرصيد الافتتاحي <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"/><path d="M11 6 5 12l6 6"/></svg> حد الائتمان <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"/><path d="M11 6 5 12l6 6"/></svg> نسبة الخصم %. المكرر بيتخطى.</p>
@@ -170,7 +181,8 @@ import {
   recordReceipt, updateCheckDelivery, markCheckCleared, markCheckBounced, getChecksDueSoon, getChecksOverdue, getCookerCreditOrders,
   getCustomerStatementDetailed, productCodeAndDesc, localDay, getCashLegacyPreview, applyCashSettlement, deleteRecord, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup,
   zeroCustomerBalances, undoCustomerZero, getCustomerZeroInfo,
-  resetDealerStock, undoDealerStockReset, getDealerStockResetInfo } from './erp-data-layer.js?v=rz1';
+  resetDealerStock, undoDealerStockReset, getDealerStockResetInfo,
+  getStockReconcile, saveStockReconcileDecision, getStockReconcileLog } from './erp-data-layer.js?v=rz2';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { openFollowupDialog, summaryMap, summaryLine } from './followups.js?v=r4';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
@@ -223,12 +235,44 @@ $('btnZeroDealerUndo').addEventListener('click', () => {
   refresh();
   alert(r ? `تم الرجوع \nرجّعنا ${r.rows} سطر لـ ${r.dealers} تاجر.` : 'مفيش تصفير ترجعه.');
 });
+// تسوية عدّ المحاسب مع السيل أوت
+function recDealerOptions() {
+  const sel = $('recDealer'); if (!sel) return;
+  const cur = sel.value;
+  const cs = getAll(STORAGE_KEYS.CUSTOMERS).filter((c) => !c.deleted);
+  sel.innerHTML = cs.map((c) => `<option value="${esc(c.id)}">${esc(c.name || 'بدون اسم')} — ${esc(c.code || '')}</option>`).join('');
+  if (cur && cs.some((c) => c.id === cur)) sel.value = cur;
+}
+function paintRecLog(customerId) {
+  const box = $('recLog'); if (!box) return;
+  const list = getStockReconcileLog(customerId).slice(-20).reverse();
+  box.innerHTML = list.length
+    ? `<h3 style="margin:0 0 6px;font-size:14px;">آخر القرارات</h3><table><thead><tr><th>التاريخ</th><th>الصنف</th><th>عدّ المحاسب</th><th>المحسوب</th><th>الفرق</th><th>القرار</th></tr></thead><tbody>${list.map((x) => `<tr><td dir="ltr">${esc(String(x.at).slice(0, 10))}</td><td>${esc(x.name || x.sku || '')}</td><td dir="ltr">${fmt(x.countQty === null ? 0 : x.countQty)}</td><td dir="ltr">${fmt(x.ourQty)}</td><td dir="ltr">${fmt(x.diff)}</td><td>${x.choice === 'accountant' ? 'اعتمد المحاسب' : 'اعتمد الرجالة'}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="muted" style="font-size:13px;">مفيش قرارات تسوية مسجلة للتاجر ده.</div>';
+}
+function paintRec(customerId) {
+  const box = $('recBody'); if (!box) return;
+  const rows = getStockReconcile(customerId);
+  const pending = rows.filter((r) => r.countQty !== null && r.diff !== 0);
+  if (!pending.length) { box.innerHTML = '<div class="muted" style="font-size:13px;">مفيش فروق بين عدّ المحاسب والمحسوب — كل حاجة متطابقة.</div>'; paintRecLog(customerId); return; }
+  box.innerHTML = `<div class="muted" style="font-size:13px;margin-bottom:6px;">${pending.length} صنف فيه فرق — اختر لكل صنف مين اللي تاعتمده.</div>
+  <table><thead><tr><th>كود الصنف</th><th>الصنف</th><th>عدّ المحاسب</th><th>المحسوب عندنا</th><th>الفرق</th><th>الفرق جاي من</th><th>القرار</th></tr></thead><tbody>${pending.map((r) => `<tr><td dir="ltr">${esc(r.sku)}</td><td style="white-space:normal;min-width:160px;">${esc(r.name)}</td><td dir="ltr">${fmt(r.countQty)}</td><td dir="ltr">${fmt(r.ourQty)}</td><td dir="ltr"><b>${fmt(r.diff)}</b></td><td class="muted">${esc(r.reason || '—')}</td><td>${r.decision ? `<span class="muted">${r.decision.choice === 'accountant' ? 'اعتمد المحاسب' : 'اعتمد الرجالة'} · ${esc(String(r.decision.at).slice(0, 10))}</span>` : `<button type="button" class="secondary" data-rec="accountant" data-pid="${esc(r.productId)}">المحاسب</button> <button type="button" class="secondary" data-rec="promoters" data-pid="${esc(r.productId)}">الرجالة</button>`}</td></tr>`).join('')}</tbody></table>`;
+  box.querySelectorAll('[data-rec]').forEach((b) => b.addEventListener('click', () => {
+    const choice = b.dataset.rec;
+    if (!confirm(choice === 'accountant' ? 'تعتمد عدّ المحاسب للصنف ده؟' : 'تعتمد المحسوب عندنا (الرجالة) للصنف ده؟')) return;
+    try { saveStockReconcileDecision({ customerId, productId: b.dataset.pid, choice }); paintRec(customerId); } catch (e) { alert('مش هينفع: ' + (e && e.message ? e.message : e)); }
+  }));
+  paintRecLog(customerId);
+}
 $('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   document.querySelectorAll('#tabs .fbtn').forEach((x) => x.classList.toggle('on', x === b));
   window.erpSwitchTab(b);
 });
 function openTab(id) { return window.erpOpenTab(id); }
+$('btnRecLoad').addEventListener('click', () => paintRec($('recDealer').value));
+$('recDealer').addEventListener('change', () => paintRec($('recDealer').value));
+recDealerOptions();
 
 function paintDealerZero() {
   const i = getDealerStockResetInfo();

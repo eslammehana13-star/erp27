@@ -292,7 +292,10 @@ function renderSoDetail(period, scope) {
   const d = loadSelloutDealer(soSel, period, scope);
   if (!d) { box.innerHTML = ''; return; }
   const rows = d.items.filter((i) => i.qty > 0);
-  box.innerHTML = `<h2><i class="ic" data-ic="search"></i> ${esc(d.customer.name)} <span class="muted">${esc(d.customer.code || '')}</span></h2><table><thead><tr><th>كود الصنف</th><th>الصنف</th><th>الفاميلي</th><th>قطع اتباعت</th><th>سعر الوحدة</th><th>الإجمالي</th><th>عمليات</th><th>أول بيع</th><th>آخر بيع</th></tr></thead><tbody>${rows.map((i) => `<tr><td dir="ltr">${esc(i.sku)}</td><td style="white-space:normal;min-width:180px;">${esc(String(i.name).split(' — ').pop())}</td><td>${esc(i.family)}</td><td><b>${fmt(i.qty)}</b></td><td dir="ltr">${fmt(i.qty ? Math.round((i.value / i.qty) * 100) / 100 : 0)}</td><td>${fmt(i.value)}</td><td>${i.ops}</td><td>${esc(i.first || '-')}</td><td>${esc(i.last || '-')}</td></tr>`).join('') || '<tr><td colspan="9" class="muted">مفيش أصناف اتباعت.</td></tr>'}</tbody><tfoot><tr><td colspan="3"><b>الإجمالي</b></td><td><b>${fmt(d.totals.qty)}</b></td><td></td><td><b>${fmt(d.totals.value)}</b></td><td><b>${d.totals.ops}</b></td><td colspan="2"></td></tr></tfoot></table>`;
+  box.innerHTML = `<h2><i class="ic" data-ic="search"></i> ${esc(d.customer.name)} <span class="muted">${esc(d.customer.code || '')}</span></h2><table><thead><tr><th>كود الصنف</th><th>الصنف</th><th>الفاميلي</th><th>قطع اتباعت</th><th>سعر الوحدة</th><th>الإجمالي</th><th>عمليات</th><th>أول بيع</th><th>آخر بيع</th></tr></thead><tbody>${rows.map((i) => `<tr><td dir="ltr">${esc(i.sku)}</td><td style="white-space:normal;min-width:180px;">${esc(String(i.name).split(' — ').pop())}</td><td>${esc(i.family)}</td><td><b>${fmt(i.qty)}</b></td><td dir="ltr">${fmt(i.qty ? Math.round((i.value / i.qty) * 100) / 100 : 0)}</td><td>${fmt(i.value)}</td><td>${i.ops}</td><td>${esc(i.first || '-')}</td><td>${esc(i.last || '-')}</td></tr>`).join('') || '<tr><td colspan="9" class="muted">مفيش أصناف اتباعت.</td></tr>'}</tbody><tfoot><tr><td colspan="3"><b>الإجمالي</b></td><td><b>${fmt(d.totals.qty)}</b></td><td></td><td><b>${fmt(d.totals.value)}</b></td><td><b>${d.totals.ops}</b></td><td colspan="2"></td></tr></tfoot></table>
+  <h3 style="margin:14px 0 6px;font-size:15px;">تقرير الإرسال</h3>
+  <table><thead><tr><th>كود الصنف</th><th>الكمية المباعة</th><th>الإجمالي</th></tr></thead><tbody>${rows.map((i) => `<tr><td dir="ltr">${esc(i.sku)}</td><td><b>${fmt(i.qty)}</b></td><td>${fmt(i.value)}</td></tr>`).join('')}</tbody><tfoot><tr><td><b>الإجمالي</b></td><td><b>${fmt(d.totals.qty)}</b></td><td><b>${fmt(d.totals.value)}</b></td></tr></tfoot></table>
+  <div class="muted" style="font-size:13px;margin-top:6px;">التاجر: <b>${esc(d.customer.name)}</b> <span dir="ltr">${esc(d.customer.code || '')}</span></div>`;
 }
 $('so_body').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (!tr || !tr.dataset.id) return; soSel = soSel === tr.dataset.id ? null : tr.dataset.id; $('so_dealer').value = soSel || ''; renderSellout(); });
 $('so_dealer').addEventListener('change', (e) => { soSel = e.target.value || null; renderSellout(); });
@@ -471,7 +474,7 @@ import { findDataWarnings, esc } from './erp-data-layer.js?v=rz1';
 </script>
 <script type="module">
 // ===== أول الشاشة: بحث التاجر + كروت النهاردة (المتاح، تارجت الشهر، الشيكات، التاجر) =====
-import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, getDealerTargetProgress, getFactRows, getDealerStockLive, localToday } from './erp-data-layer.js?v=rz2';
+import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, getDealerTargetProgress, getFactRows, getDealerStockLive, getStockReconcilePending, localToday } from './erp-data-layer.js?v=rz2';
 const $ = (id) => document.getElementById(id);
 const money = (n) => fmtNum(n, { mode: 'fixed2' });
 const period = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -509,7 +512,10 @@ function renderCards() {
     <div class="muted" style="font-size:12.5px;">${chq.length} شيك مستحق قريب</div>
     <div class="muted" style="font-size:12px;">${chq[0] ? esc((chq[0].customerName || '') + ' · ' + (chq[0].dueDate || '')) : 'مفيش شيكات قريبة'}</div>`;
 
-  box.innerHTML = card('الشيكات', chqBody, 'checks.html') + card('تارجت الشهر', tgtBody, 'targets-month.html');
+  let rec = { rows: 0, dealers: 0 };
+  try { rec = getStockReconcilePending() || rec; } catch (e) { rec = { rows: 0, dealers: 0 }; }
+  const recNote = rec.rows > 0 ? `<div class="alert" style="margin-bottom:8px;font-size:13px;">فيه <b>${rec.rows}</b> صنف عند <b>${rec.dealers}</b> تاجر فيها فرق بين عدّ المحاسب والسيل أوت مستني قرارك — <a href="customers.html#t_tools">افتح التسوية ›</a></div>` : '';
+  box.innerHTML = recNote + card('الشيكات', chqBody, 'checks.html') + card('تارجت الشهر', tgtBody, 'targets-month.html');
 }
 
 /** توحيد الحروف العربي عشان البحث يلاقي «الزيادي» مهما كتبها بألف أو ياء أو تشكيل */
