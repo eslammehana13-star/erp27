@@ -1610,27 +1610,50 @@ function getDealerStockLive(customerId) {
  * القرار بيتسجل بس لما حد يعتمد، وبيتحفظ في سجل التسويات.
  */
 function getStockReconcile(customerId) {
-  const live = new Map(getDealerStockLive(customerId).map((r) => [r.productId, r]));
-  const counted = new Map(getDealerStock(customerId).map((r) => [r.productId, r]));
-  const ids = new Set([...live.keys(), ...counted.keys()]);
-  const decided = new Map((getSetting('stockReconcile', []) || []).filter((x) => x.customerId === customerId).map((x) => [x.productId, x]));
+  // المقارنة الصح: عدّ المحاسب الجديد (بتاريخه) مقابل رصيد الدفاتر محسوب لحد تاريخ العدّ ده
+  // (العدّ اللي قبله + اللي استلمه بينهم − المرتجعات − السيل أوت). مش مقابل الرصيد الحالي،
+  // وإلا أي بيع بعد العدّ هيظهر «فرق» غلط.
+  const cleared = getDealerStockClearedAt();
+  const customer = getAll(STORAGE_KEYS.CUSTOMERS).find((c) => c.id === customerId);
+  const pById = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
+  const pBySku = new Map(getAll(STORAGE_KEYS.PRODUCTS).filter((p) => p.sku).map((p) => [String(p.sku).trim().toLowerCase(), p]));
+  const counts = getAll(STORAGE_KEYS.DEALER_STOCK).filter((r) => r.customerId === customerId && (!cleared || (r.createdAt || r.date) > cleared));
+  const byProduct = new Map();
+  counts.forEach((r) => { const a = byProduct.get(r.productId) || []; a.push(r); byProduct.set(r.productId, a); });
+  byProduct.forEach((a) => a.sort((x, y) => String(x.date).localeCompare(String(y.date))));
+  const moves = []; // {productId, date, delta}
+  getDeliveredLines().filter((l) => l.customerId === customerId).forEach((l) => moves.push({ productId: l.productId, date: String(l.date || ''), delta: Number(l.qty) || 0 }));
+  getDeliveredReturns().filter((l) => l.customerId === customerId).forEach((l) => moves.push({ productId: l.productId, date: String(l.date || ''), delta: -(Number(l.qty) || 0) }));
+  if (customer && customer.code) {
+    const code = String(customer.code).trim().toLowerCase();
+    getSelloutEffective().filter((o) => String(o.cc || '').trim().toLowerCase() === code).forEach((o) => {
+      const pr = pBySku.get(String(o.sku || '').trim().toLowerCase()); if (!pr) return;
+      moves.push({ productId: pr.id, date: String(o.date || ''), delta: -(Number(o.qty) || 0), sold: true });
+    });
+  }
+  const decisions = (getSetting('stockReconcile', []) || []).filter((x) => x.customerId === customerId);
   const rows = [];
-  ids.forEach((pid) => {
-    const l = live.get(pid) || { qty: 0, baseQty: 0, received: 0, returned: 0, sold: 0, sku: '', name: '', baseDate: '' };
-    const c = counted.get(pid);
-    if (!c && !l.qty) return;
-    const countQty = c ? Number(c.qty) || 0 : null;
-    const ourQty = Number(l.qty) || 0;
-    const diff = countQty === null ? ourQty : ourQty - countQty;
+  byProduct.forEach((list, pid) => {
+    const last = list[list.length - 1], prev = list.length > 1 ? list[list.length - 2] : null;
+    const d = String(last.date || ''), d0 = prev ? String(prev.date || '') : '';
+    const inRange = (x) => x.productId === pid && x.date > d0 && x.date <= d;
+    const received = moves.filter((m) => inRange(m) && m.delta > 0).reduce((t, m) => t + m.delta, 0);
+    const returned = -moves.filter((m) => inRange(m) && m.delta < 0 && !m.sold).reduce((t, m) => t + m.delta, 0);
+    const sold = -moves.filter((m) => inRange(m) && m.sold).reduce((t, m) => t + m.delta, 0);
+    const book = (prev ? Number(prev.qty) || 0 : 0) + received - returned - sold;
+    const countQty = Number(last.qty) || 0;
+    const diff = book - countQty;
     const reasons = [];
-    if (l.sold) reasons.push(`سيل أوت ${l.sold}`);
-    if (l.received) reasons.push(`استلم ${l.received}`);
-    if (l.returned) reasons.push(`مرتجع ${l.returned}`);
-    rows.push({ productId: pid, sku: l.sku || '', name: l.name || '', countQty, ourQty, diff,
-      sold: l.sold || 0, received: l.received || 0, returned: l.returned || 0,
-      reason: reasons.join(' · ') || (diff ? 'فرق مش مفسّر' : ''), decision: decided.get(pid) || null });
+    if (received) reasons.push(`استلم ${received}`);
+    if (returned) reasons.push(`مرتجع ${returned}`);
+    if (sold) reasons.push(`سيل أوت ${sold}`);
+    const decision = decisions.find((x) => x.productId === pid && String(x.countDate) === d) || null;
+    const p = pById.get(pid) || {};
+    rows.push({ productId: pid, sku: p.sku || '', name: p.name || '', countDate: d, prevDate: d0,
+      countQty, bookQty: book, ourQty: book, diff, received, returned, sold,
+      reason: reasons.join(' · ') || (diff ? 'فرق مش مفسّر' : ''), decision });
   });
-  return rows.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+  return rows.filter((r) => r.diff !== 0 || r.decision).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
 }
 
 /** تسجيل قرار تسوية لصنف واحد (اعتماد المحاسب أو اعتماد الرجالة) — سجل فقط، مفيش تعديل تلقائي */
@@ -1639,7 +1662,7 @@ function saveStockReconcileDecision({ customerId, productId, choice, note = '' }
   const row = getStockReconcile(customerId).find((r) => r.productId === productId);
   if (!row) throw new Error('الصنف مش موجود في التسوية');
   const rec = { id: 'rc' + Date.now() + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), customerId, productId,
-    sku: row.sku, name: row.name, countQty: row.countQty, ourQty: row.ourQty, diff: row.diff,
+    sku: row.sku, name: row.name, countDate: row.countDate || '', countQty: row.countQty, bookQty: row.bookQty, ourQty: row.bookQty, diff: row.diff,
     choice: choice === 'accountant' ? 'accountant' : 'promoters', note };
   setSetting('stockReconcile', [...list, rec]);
   return rec;
@@ -1654,8 +1677,8 @@ function getStockReconcileLog(customerId) {
 /** عدد الفروق المستنية قرار — للتنبيه في الشاشة الأولى */
 function getStockReconcilePending() {
   let n = 0, dealers = 0;
-  getAll(STORAGE_KEYS.CUSTOMERS).forEach((c) => {
-    const rows = getStockReconcile(c.id).filter((r) => r.countQty !== null && r.diff !== 0 && !r.decision);
+  getAll(STORAGE_KEYS.CUSTOMERS).filter((c) => !c.deleted).forEach((c) => {
+    const rows = getStockReconcile(c.id).filter((r) => r.diff !== 0 && !r.decision);
     if (rows.length) { n += rows.length; dealers += 1; }
   });
   return { rows: n, dealers };
