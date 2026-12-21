@@ -586,7 +586,8 @@ function showDealer(id) {
   const slab = tgt && tgt.focus && tgt.focus.slab ? tgt.focus.slab : null;
   // «استلم منك» = قطع الفواتير المسلَّمة ناقص المرتجعات (مش سيل أوت)
   const recvQty = rows.reduce((s2, r) => s2 + (Number(r.qty) || 0), 0);
-  const isCooker = (r) => /بوتاجاز|بوتجاز/.test(String(r.family || '') + ' ' + String(r.category || ''));
+  // البوتاجاز بقسم التصنيف «بوتاجازات» (نفس قاعدة ائتمان البوتاجاز والـ KPI) — مش بنص الاسم
+  const isCooker = (r) => String(r.category || '').split('|').map((x) => x.trim()).includes('بوتاجازات');
   const cookerQty = rows.filter(isCooker).reduce((s2, r) => s2 + (Number(r.qty) || 0), 0);
   let stockQty = 0, stockRows = [], hasCount = false;
   try {
@@ -680,7 +681,7 @@ function renderDetail(customerId, mode) {
     const fam = new Map();
     rows.forEach((r) => { const k = r.family || r.category || 'بدون تصنيف'; fam.set(k, (fam.get(k) || 0) + (Number(r.qty) || 0)); });
     const totQ = rows.reduce((s2, r) => s2 + (Number(r.qty) || 0), 0);
-    const cookQ = rows.filter((r) => /بوتاجاز|بوتجاز/.test(String(r.family || '') + ' ' + String(r.category || ''))).reduce((s2, r) => s2 + (Number(r.qty) || 0), 0);
+    const cookQ = rows.filter((r) => String(r.category || '').split('|').map((x) => x.trim()).includes('بوتاجازات')).reduce((s2, r) => s2 + (Number(r.qty) || 0), 0);
     const famRows = [...fam.entries()].sort((a, b) => b[1] - a[1]);
     box.innerHTML = `<div style="border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:8px 10px;">
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;"><b>تفاصيل اللي استلمه منك ${year}</b><span class="muted">${fmtNum(Math.round(totQ))} قطعة · منها بوتاجازات ${fmtNum(Math.round(cookQ))}</span></div>
