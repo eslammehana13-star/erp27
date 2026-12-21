@@ -1570,12 +1570,45 @@ function getDealerStock(customerId) {
   return [...latest.values()];
 }
 
+/**
+ * مخزون التاجر الحالي = آخر عدّ لكل صنف + اللي استلمه من الفواتير المسلَّمة بعده
+ * − المرتجعات بعده − السيل أوت المسجل بعده. لو مفيش عدّ للصنف، البداية صفر.
+ * العدّ نفسه (getDealerStock) بيفضل زي ما هو لأنه أساس «مخزون قبل العرض».
+ */
+function getDealerStockLive(customerId) {
+  const cleared = getDealerStockClearedAt();
+  const pById = new Map(getAll(STORAGE_KEYS.PRODUCTS).map((p) => [p.id, p]));
+  const pBySku = new Map(getAll(STORAGE_KEYS.PRODUCTS).filter((p) => p.sku).map((p) => [String(p.sku).trim().toLowerCase(), p]));
+  const customer = getAll(STORAGE_KEYS.CUSTOMERS).find((c) => c.id === customerId);
+  const rows = new Map();
+  const get = (pid) => { if (!rows.has(pid)) rows.set(pid, { productId: pid, baseQty: 0, baseDate: '', received: 0, returned: 0, sold: 0, lastMove: '' }); return rows.get(pid); };
+  getDealerStock(customerId).forEach((r) => { const x = get(r.productId); x.baseQty = Number(r.qty) || 0; x.baseDate = r.date || ''; });
+  const after = (x, d) => !x.baseDate || String(d || '') > x.baseDate;
+  getDeliveredLines().filter((l) => l.customerId === customerId).forEach((l) => {
+    const x = get(l.productId); if (!after(x, l.date)) return;
+    x.received += Number(l.qty) || 0; if (String(l.date) > x.lastMove) x.lastMove = String(l.date);
+  });
+  getDeliveredReturns().filter((l) => l.customerId === customerId).forEach((l) => {
+    const x = get(l.productId); if (!after(x, l.date)) return;
+    x.returned += Number(l.qty) || 0; if (String(l.date) > x.lastMove) x.lastMove = String(l.date);
+  });
+  if (customer && customer.code) {
+    const code = String(customer.code).trim().toLowerCase();
+    getSelloutEffective().filter((o) => String(o.cc || '').trim().toLowerCase() === code).forEach((o) => {
+      const p = pBySku.get(String(o.sku || '').trim().toLowerCase()); if (!p) return;
+      const x = get(p.id); if (!after(x, o.date)) return;
+      x.sold += Number(o.qty) || 0; if (String(o.date) > x.lastMove) x.lastMove = String(o.date);
+    });
+  }
+  return [...rows.values()].map((x) => ({ ...x, qty: x.baseQty + x.received - x.returned - x.sold, sku: (pById.get(x.productId) || {}).sku || '', name: (pById.get(x.productId) || {}).name || '' }));
+}
+
 /** ملخص كل التجار: عدد الأصناف المسجلة، إجمالي القطع، القيمة التقديرية، آخر تحديث */
 function getDealersStockOverview() {
   const products = getAll(STORAGE_KEYS.PRODUCTS);
   const pMap = new Map(products.map((p) => [p.id, p]));
   return getAll(STORAGE_KEYS.CUSTOMERS).map((c) => {
-    const stock = getDealerStock(c.id);
+    const stock = getDealerStockLive(c.id).filter((r) => r.qty !== 0);
     const totalUnits = stock.reduce((s, r) => s + r.qty, 0);
     const totalValue = stock.reduce((s, r) => s + r.qty * (pMap.get(r.productId)?.basePrice || 0), 0);
     const lastDate = stock.reduce((m, r) => (!m || r.date > m ? r.date : m), null);
@@ -6382,7 +6415,7 @@ export {
   // منتجات ومخزون
   addProduct, isProductUsed,
   clearAllManualOffers, getEffectivePrice, setProductOffer,
-  importStockStatus, getDealerStock,
+  importStockStatus, getDealerStock, getDealerStockLive,
   // عمليات مركّبة
   recordSale, recordReceipt,
   // حالات الطلبية والأصناف

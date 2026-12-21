@@ -471,7 +471,7 @@ import { findDataWarnings, esc } from './erp-data-layer.js?v=rz1';
 </script>
 <script type="module">
 // ===== أول الشاشة: بحث التاجر + كروت النهاردة (المتاح، تارجت الشهر، الشيكات، التاجر) =====
-import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, getDealerTargetProgress, getFactRows, getDealerStock, localToday } from './erp-data-layer.js?v=rz2';
+import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, getDealerTargetProgress, getFactRows, getDealerStockLive, localToday } from './erp-data-layer.js?v=rz2';
 const $ = (id) => document.getElementById(id);
 const money = (n) => fmtNum(n, { mode: 'fixed2' });
 const period = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -572,8 +572,8 @@ function showDealer(id) {
   const recvQty = rows.reduce((s2, r) => s2 + (Number(r.qty) || 0), 0);
   const isCooker = (r) => /بوتاجاز|بوتجاز/.test(String(r.family || '') + ' ' + String(r.category || ''));
   const cookerQty = rows.filter(isCooker).reduce((s2, r) => s2 + (Number(r.qty) || 0), 0);
-  let stockQty = 0;
-  try { getDealerStock(c.id).forEach((r) => { stockQty += Number(r.qty) || 0; }); } catch (e) { stockQty = 0; }
+  let stockQty = 0, stockRows = [];
+  try { stockRows = getDealerStockLive(c.id).filter((r) => r.qty !== 0); stockQty = stockRows.reduce((s2, r) => s2 + (Number(r.qty) || 0), 0); } catch (e) { stockQty = 0; stockRows = []; }
   let chq = [];
   try { chq = (getChecksDueSoon(60) || []).filter((x) => x.customerId === c.id); } catch (e) { chq = []; }
   const chqSum = chq.reduce((s2, x) => s2 + (Number(x.amount) || 0), 0);
@@ -606,7 +606,7 @@ function showDealer(id) {
       ${cell('آخر تحصيل', lastPay ? `${money(lastPay.amount)} · ${esc(lastPay.date || '')}` : 'مفيش')}
       ${cell('العقد', slab ? esc(slab.name || '—') : '—')}
       ${cell('منها بوتاجازات', fmtNum(Math.round(cookerQty)) + ' قطعة')}
-      ${cell('مخزونه المسجل', fmtNum(Math.round(stockQty)) + ' قطعة')}
+      ${cellBtn('stock', 'مخزونه الحالي', fmtNum(Math.round(stockQty)) + ' قطعة')}
       ${cell('شيكات مستحقة', chq.length ? `${money(chqSum)} · ${chq.length}` : 'مفيش')}
       ${cell('آخر زيارة', lastVisit ? esc(lastVisit.date || '—') : 'مفيش')}
     </div>
@@ -632,6 +632,18 @@ function renderDetail(customerId, mode) {
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;"><b>تفاصيل اللي استلمه منك ${year}</b><span class="muted">${fmtNum(Math.round(totQ))} قطعة · منها بوتاجازات ${fmtNum(Math.round(cookQ))}</span></div>
       ${famRows.length ? `<table style="width:100%;font-size:12.5px;margin-bottom:8px;"><thead><tr><th style="text-align:right;">الفاميلي</th><th>القطع</th></tr></thead><tbody>${famRows.map(([k, v]) => `<tr><td>${esc(k)}</td><td dir="ltr">${fmtNum(Math.round(v))}</td></tr>`).join('')}</tbody></table>` : '<div class="muted" style="font-size:13px;">مفيش استلام مسجّل.</div>'}
       ${rows.length ? `<table style="width:100%;font-size:12.5px;border-collapse:collapse;"><thead><tr><th style="text-align:right;">التاريخ</th><th style="text-align:right;">المستند</th><th>النوع</th><th>الصنف</th><th>الكمية</th></tr></thead><tbody>${rows.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).map((r) => `<tr><td dir="ltr">${esc(r.date || '')}</td><td dir="ltr">${esc(r.invoiceNo || r.orderNumber || '—')}</td><td>${r.kind === 'مرتجع' ? 'مرتجع' : 'فاتورة'}</td><td>${esc(r.product || '')}</td><td dir="ltr">${fmtNum(r.qty)}</td></tr>`).join('')}</tbody></table>` : ''}
+    </div>`;
+    return;
+  }
+  if (mode === 'stock') {
+    let srows = [];
+    try { srows = getDealerStockLive(customerId).filter((r) => r.qty !== 0 || r.baseQty !== 0 || r.received || r.sold); } catch (e) { srows = []; }
+    srows.sort((a, b) => b.qty - a.qty);
+    const totQ = srows.reduce((s2, r) => s2 + (Number(r.qty) || 0), 0);
+    box.innerHTML = `<div style="border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:8px 10px;">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;"><b>تفاصيل مخزون التاجر</b><span class="muted">${fmtNum(Math.round(totQ))} قطعة</span></div>
+      <div class="muted" style="font-size:11.5px;margin-bottom:6px;">المعادلة: آخر عدّ + اللي استلمه بعد العدّ − المرتجعات − السيل أوت المسجل</div>
+      ${srows.length ? `<table style="width:100%;font-size:12.5px;border-collapse:collapse;"><thead><tr><th style="text-align:right;">الكود</th><th style="text-align:right;">الصنف</th><th>آخر عدّ</th><th>استلم</th><th>مرتجع</th><th>سيل أوت</th><th>الحالي</th></tr></thead><tbody>${srows.map((r) => `<tr><td dir="ltr">${esc(r.sku || '')}</td><td>${esc(r.name || '')}</td><td dir="ltr">${fmtNum(r.baseQty)}</td><td dir="ltr">${fmtNum(r.received)}</td><td dir="ltr">${fmtNum(r.returned)}</td><td dir="ltr">${fmtNum(r.sold)}</td><td dir="ltr"><b>${fmtNum(r.qty)}</b></td></tr>`).join('')}</tbody></table>` : '<div class="muted" style="font-size:13px;">مفيش مخزون مسجّل للتاجر.</div>'}
     </div>`;
     return;
   }

@@ -164,23 +164,24 @@ export function buildSelloutReport(period, scope, customerId) {
   const head = (t, name) => [[t, name], ['الفترة', `${rg.from} <i class="ic" data-ic="left"></i> ${rg.to}`], ['أساس القيمة', 'تقديرية بسعر اللست الحالي ÷1.14'], []];
   const hAll = head('سيل أوت', customerId ? dealers[0].name : 'كل التجار'), hr = hAll.length;
   const sum = [...hAll, ['التاجر', 'البروموتر', 'قطع سيل أوت', 'قيمة تقديرية', 'سيل إن (مسلَّم)', 'سيل إن − سيل أوت']];
-  const flat = [...hAll, ['التاجر', 'كود الصنف', 'الصنف', 'الفاميلي', 'كمية سيل أوت', 'قيمة تقديرية']];
+  const flat = [...hAll, ['التاجر', 'كود الصنف', 'الصنف', 'الفاميلي', 'كمية سيل أوت', 'سعر الوحدة', 'الإجمالي']];
   const per = [];
   dealers.forEach((d) => {
     sum.push([d.name, d.promoters.join('، '), d.units, Math.round(d.value), d.sellIn === null ? '' : d.sellIn, d.diff === null ? '' : d.diff]);
     if (!d.customerId) return; // كود تاجر مش مسجل: ملوش تفاصيل أصناف
     const det = loadSelloutDealer(d.customerId, period, scope);
     if (!det) return;
-    const h = head('سيل أوت: أصناف التاجر', d.name), rows = [...h, ['كود الصنف', 'الصنف', 'الفاميلي', 'عدد العمليات', 'كمية سيل أوت', 'قيمة تقديرية', 'أول بيع', 'آخر بيع', 'سيل إن (مسلَّم)']];
+    const h = head('سيل أوت: أصناف التاجر', d.name), rows = [...h, ['كود الصنف', 'الصنف', 'الفاميلي', 'عدد العمليات', 'كمية سيل أوت', 'سعر الوحدة', 'الإجمالي', 'أول بيع', 'آخر بيع', 'سيل إن (مسلَّم)']];
     det.items.filter((i) => i.qty > 0).forEach((i) => {
       const nm = String(i.name).split(' — ').pop();
-      rows.push([i.sku, nm, i.family, i.ops, i.qty, i.value, i.first, i.last, i.sellIn]);
-      flat.push([d.name, i.sku, nm, i.family, i.qty, i.value]);
+      const price = i.qty ? Math.round((i.value / i.qty) * 100) / 100 : 0;
+      rows.push([i.sku, nm, i.family, i.ops, i.qty, price, Math.round(i.value * 100) / 100, i.first, i.last, i.sellIn]);
+      flat.push([d.name, i.sku, nm, i.family, i.qty, price, Math.round(i.value * 100) / 100]);
     });
-    rows.push(['الإجمالي', '', '', det.totals.ops, det.totals.qty, det.totals.value, '', '', '']);
-    per.push({ name: d.name, rows, headerRow: h.length, totalRow: rows.length - 1, moneyCols: [5], widths: [16, 40, 16, 10, 12, 14, 12, 12, 12] });
+    rows.push(['الإجمالي', '', '', det.totals.ops, det.totals.qty, '', Math.round(det.totals.value * 100) / 100, '', '', '']);
+    per.push({ name: d.name, rows, headerRow: h.length, totalRow: rows.length - 1, moneyCols: [5, 6], widths: [16, 40, 16, 10, 12, 12, 14, 12, 12, 12] });
   });
   const sheets = [{ name: 'ملخص التجار', rows: sum, headerRow: hr, moneyCols: [3], widths: [28, 24, 14, 16, 14, 16] }];
-  if (!customerId) sheets.push({ name: 'كل التجار والأصناف', rows: flat, headerRow: hr, moneyCols: [5], widths: [28, 16, 40, 16, 12, 14] });
+  if (!customerId) sheets.push({ name: 'كل التجار والأصناف', rows: flat, headerRow: hr, moneyCols: [5, 6], widths: [28, 16, 40, 16, 12, 12, 14] });
   return { sheets: [...sheets, ...per], fileName: `سيل-أوت-${customerId ? dealers[0].name : 'كل-التجار'}-${rg.from}-${rg.to}.xlsx` };
 }
