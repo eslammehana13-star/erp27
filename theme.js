@@ -113,31 +113,41 @@ if (location.protocol === 'file:') {
     const NAV_GROUPS = [
       ['الشغل اليومي', [
         ['index.html', ' الرئيسية'],
-        ['invoices.html', ' الفواتير'],
-        ['customers.html', ' العملاء'],
-        ['contracts.html', ' عقود التجار'],
-        ['checks.html', ' الشيكات'],
+        ['invoices.html', ' الفواتير والأوردرات'],
+        ['customers.html', ' التجار'],
         ['statement.html', ' كشف الحساب'],
-        ['sap-accounts.html', ' حسابات الساب'],
-        ['visit.html', ' زيارة تاجر'],
+        ['checks.html', ' الشيكات'],
       ]],
-      ['المخزون والعروض', [
-        ['inventory.html', ' المخزون'],
+      ['المخزون', [
+        ['inventory.html', ' مخزون الشركة'],
         ['dealer-stock.html', ' مخزون التجار'],
-        ['promos.html', ' العروض'],
-        ['prices.html', ' قايمة الأسعار'],
       ]],
-      ['التحليل', [
+      ['التحليل والتارجت', [
         ['manager.html', ' لوحة المدير'],
-        ['reports.html', ' التقارير'],
-        ['sellout.html', ' سيل أوت'],
-        ['targets-month.html', ' تارجت الشهر'],
         ['targets.html', ' تارجت 2027'],
       ]],
       ['إعدادات', [
-        ['backup.html', ' نسخة احتياطية'],
+        ['backup.html', ' إعدادات'],
       ]],
     ];
+
+    // ===== تابات جوه الشاشة: الصفحات اللي اندمجت بتفضل صفحاتها زي ما هي،
+    // وبتتفتح من شريط تابات فوق الشاشة الأم بدل ما تاخد سطر في القايمة =====
+    const SUB_TABS = {
+      'index.html': [['index.html', 'الرئيسية']],
+      'customers.html': [['customers.html', 'التجار'], ['contracts.html', 'عقود التجار'], ['visit.html', 'زيارة تاجر']],
+      'statement.html': [['statement.html', 'كشف الحساب'], ['sap-accounts.html', 'حسابات الساب']],
+      'sap-accounts.html': [['statement.html', 'كشف الحساب'], ['sap-accounts.html', 'حسابات الساب']],
+      'inventory.html': [['inventory.html', 'مخزون الشركة'], ['promos.html', 'العروض'], ['prices.html', 'قايمة الأسعار']],
+      'promos.html': [['inventory.html', 'مخزون الشركة'], ['promos.html', 'العروض'], ['prices.html', 'قايمة الأسعار']],
+      'prices.html': [['inventory.html', 'مخزون الشركة'], ['promos.html', 'العروض'], ['prices.html', 'قايمة الأسعار']],
+      'dealer-stock.html': [['dealer-stock.html', 'مخزون التجار'], ['sellout.html', 'سيل أوت']],
+      'sellout.html': [['dealer-stock.html', 'مخزون التجار'], ['sellout.html', 'سيل أوت']],
+      'manager.html': [['manager.html', 'لوحة المدير'], ['reports.html', 'التقارير'], ['targets-month.html', 'تارجت الشهر']],
+      'reports.html': [['manager.html', 'لوحة المدير'], ['reports.html', 'التقارير'], ['targets-month.html', 'تارجت الشهر']],
+      'targets-month.html': [['manager.html', 'لوحة المدير'], ['reports.html', 'التقارير'], ['targets-month.html', 'تارجت الشهر']],
+      'backup.html': [['backup.html', 'الإعدادات']],
+    };
     const NAV = NAV_GROUPS.flatMap(([, items]) => items).filter(([h]) => !HIDDEN.includes(h));
 
     const here = (
@@ -199,6 +209,30 @@ if (location.protocol === 'file:') {
         nav.appendChild(a);
       });
     });
+
+    // ===== شريط تابات الصفحة (للصفحات اللي اندمجت) =====
+    const subs = SUB_TABS[here];
+    if (subs && subs.length > 1) {
+      if (!document.getElementById('erpSubtabsCss')) {
+        const st = document.createElement('style');
+        st.id = 'erpSubtabsCss';
+        st.textContent = '.erp-subtabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 14px;padding:0 2px}.erp-subtabs a{padding:6px 13px;border:1px solid var(--border,#E4E7EA);border-radius:10px;background:var(--card,#fff);font-size:13px;font-weight:600;text-decoration:none;color:inherit;line-height:1.4}.erp-subtabs a:hover{border-color:#B9A9F5}.erp-subtabs a.on{background:#6C4CF1;border-color:#6C4CF1;color:#fff}';
+        document.head.appendChild(st);
+      }
+      const strip = document.createElement('div');
+      strip.className = 'erp-subtabs';
+      strip.setAttribute('role', 'tablist');
+      subs.forEach(([h, label]) => {
+        const a = document.createElement('a');
+        a.href = h;
+        a.textContent = label;
+        if (h === here) { a.className = 'on'; a.setAttribute('aria-current', 'page'); }
+        strip.appendChild(a);
+      });
+      const h1 = document.querySelector('h1');
+      if (h1 && h1.parentNode) h1.parentNode.insertBefore(strip, h1.nextSibling);
+      else document.body.insertBefore(strip, document.body.children[1] || null);
+    }
 
     const cur = (
       location.pathname.split('/').pop() || 'index.html'

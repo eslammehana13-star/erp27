@@ -55,6 +55,18 @@
   </div>
 </header>
 
+<section class="dash-card col-12" id="homeQuick" style="margin-bottom:10px;">
+  <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:0;">
+    <input type="search" id="hqSearch" placeholder="ابحث باسم التاجر أو الكود…" autocomplete="off" style="flex:1;min-width:220px;">
+    <a class="btn" href="invoices.html" style="text-decoration:none;white-space:nowrap;">أوردر جديد</a>
+    <a class="btn secondary" href="visit.html" style="text-decoration:none;white-space:nowrap;">تسجيل زيارة</a>
+    <a class="btn secondary" href="inventory.html" style="text-decoration:none;white-space:nowrap;">رفع ملف ATP</a>
+  </div>
+  <div id="hqResults" style="margin-top:8px;"></div>
+</section>
+
+<div id="homeCards" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;"></div>
+
 <section class="dash-hero" id="myNumbersCard">
   <div class="dash-hero-head">
     <div>
@@ -456,6 +468,63 @@ import { findDataWarnings, esc } from './erp-data-layer.js?v=rz1';
   document.getElementById('dataWarnClose').addEventListener('click', close);
   modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
 })();
+</script>
+<script type="module">
+// ===== أول الشاشة: بحث التاجر + كروت النهاردة (المتاح، تارجت الشهر، الشيكات، التاجر) =====
+import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, localToday } from './erp-data-layer.js?v=rz2';
+const $ = (id) => document.getElementById(id);
+const money = (n) => fmtNum(n, { mode: 'fixed2' });
+const period = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+
+function card(title, body, link) {
+  return `<section class="dash-card" style="flex:1 1 220px;min-width:220px;padding:12px 14px;"><div class="dash-card-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><h2 style="margin:0;font-size:15px;">${esc(title)}</h2>${link ? `<a href="${link}" class="muted" style="font-size:12px;text-decoration:none;white-space:nowrap;">تفاصيل ›</a>` : ''}</div>${body}</section>`;
+}
+
+function renderCards() {
+  const box = $('homeCards'); if (!box) return;
+  // المتاح
+  let atp = { qty: 0, incoming: 0, missing: 0, at: '' };
+  try {
+    const rows = getLatestAtpPerProduct();
+    rows.forEach((r) => { atp.qty += Number(r.atp) || 0; atp.incoming += Number(r.incoming) || 0; if ((Number(r.atp) || 0) <= 0) atp.missing += 1; if (r.date && r.date > atp.at) atp.at = String(r.date).slice(0, 10); });
+  } catch (e) { /* */ }
+  // تارجت الشهر
+  let tgt = null;
+  try { tgt = getMonthStatusFunnel(period(), { vatRate: 14 }); } catch (e) { tgt = null; }
+  // الشيكات
+  let chq = [];
+  try { chq = getChecksDueSoon() || []; } catch (e) { chq = []; }
+  const chqVal = chq.reduce((s, c) => s + (Number(c.amount) || 0), 0);
+
+  const atpBody = `<div style="font-size:22px;font-weight:800;">${Math.round(atp.qty).toLocaleString('en-US')}</div>
+    <div class="muted" style="font-size:12.5px;">جاي: ${Math.round(atp.incoming).toLocaleString('en-US')} · أصناف خلصت: ${atp.missing}</div>
+    <div class="muted" style="font-size:12px;">آخر ملف: ${esc(atp.at || '—')}</div>`;
+  const tgtBody = tgt ? `<div style="font-size:22px;font-weight:800;">${money(tgt.total.value)}</div>
+    <div class="muted" style="font-size:12.5px;">من هدف ${money(tgt.target)} — ${tgt.total.pct === null ? '—' : tgt.total.pct + '%'}</div>
+    <div class="muted" style="font-size:12px;">السكور الموزون: ${tgt.score ? esc(tgt.score.label) : '—'}</div>` : '<div class="muted">مفيش مؤشر قيمة للشهر</div>';
+  const chqBody = `<div style="font-size:22px;font-weight:800;">${money(chqVal)}</div>
+    <div class="muted" style="font-size:12.5px;">${chq.length} شيك مستحق قريب</div>
+    <div class="muted" style="font-size:12px;">${chq[0] ? esc((chq[0].customerName || '') + ' · ' + (chq[0].dueDate || '')) : 'مفيش شيكات قريبة'}</div>`;
+
+  box.innerHTML = card('المتاح', atpBody, 'inventory.html') + card('تارجت الشهر', tgtBody, 'targets-month.html') + card('الشيكات', chqBody, 'checks.html');
+}
+
+function renderSearch(q) {
+  const out = $('hqResults'); if (!out) return;
+  const term = String(q || '').trim().toLowerCase();
+  if (!term) { out.innerHTML = ''; return; }
+  const list = getAll(STORAGE_KEYS.CUSTOMERS)
+    .filter((c) => !c.deleted && (String(c.name || '').toLowerCase().includes(term) || String(c.code || '').includes(term)))
+    .slice(0, 6);
+  if (!list.length) { out.innerHTML = '<div class="muted" style="font-size:13px;">مفيش تاجر بالاسم أو الكود ده.</div>'; return; }
+  out.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;">${list.map((c) => {
+    const bal = getCustomerBalance(c.id);
+    return `<a href="customers.html?c=${encodeURIComponent(c.id)}" style="text-decoration:none;border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:6px 10px;font-size:13px;">${esc(c.name)} <span class="muted" dir="ltr">${esc(c.code || '')}</span> <b class="${bal > 0 ? '' : 'muted'}">${money(bal)}</b></a>`;
+  }).join('')}</div>`;
+}
+
+$('hqSearch').addEventListener('input', (e) => renderSearch(e.target.value));
+renderCards();
 </script>
 <script type="module" src="dash-index.js?v=r4"></script>
 </body>
