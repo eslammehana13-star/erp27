@@ -234,7 +234,7 @@ const seed = ({ openOrder = true } = {}) => {
     const opts = sel ? [...sel.options].map((o) => o.value) : [];
     return { opts, chosen: sel ? sel.value : null, runText: (document.getElementById('ysRun') || {}).textContent || '' };
   });
-  ok(yearList && list.opts.includes('2025') && list.opts.includes('2024') && list.chosen === '2024', 'القايمة فيها كل سنة منتهية، والافتراضي أقدم سنة مفتوحة', list);
+  ok(yearList && list.opts.includes('2025') && list.opts.includes('2024') && list.chosen === '2025', 'القايمة فيها كل سنة فيها حركة، والافتراضي أحدث سنة مفتوحة', list);
 
   // ١١) فشل حفظ القفل ما يفتحش السنة في الذاكرة (الكاش)
   const cacheTest = await p.evaluate(async () => {

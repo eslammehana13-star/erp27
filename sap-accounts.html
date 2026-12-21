@@ -754,9 +754,9 @@ function ysCandidateYears() {
 function renderYearStart() {
   const box = $('ysBody'); if (!box) return;
   const years = ysCandidateYears();
-  const curYear = new Date().getFullYear();
-  const unlockedAsc = [...years].reverse().filter((v) => !yearLockOf(v));
-  const defYear = unlockedAsc.find((v) => v < curYear) ?? lockedYears().slice(-1)[0] ?? unlockedAsc[0] ?? years[0];
+  // الافتراضي: أحدث سنة فيها حركة (مش أقدم واحدة) — ده اللي إسلام بيقفله فعلاً
+  const unlockedDesc = years.filter((v) => !yearLockOf(v));
+  const defYear = unlockedDesc[0] ?? years[0];
   const y = ysYear && years.includes(ysYear) ? ysYear : defYear;
   const selHtml = years.length > 1 ? `<div class="row" style="margin:0 0 6px;"><label class="muted">السنة: <select id="ysYear">${years.map((v) => `<option value="${v}" ${v === y ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>` : '';
   if (y === undefined) { box.innerHTML = '<p class="muted">مفيش حركة مسجّلة لسه — مفيش سنة تتقفل.</p>'; return; }
@@ -765,7 +765,8 @@ function renderYearStart() {
   const pv = yearStartPreview({ year: y });
   const rows = pv.rows.filter((r) => r.movements || r.closing);
   const head = ysNote(`الزرار ده بيقفل سنة <b>${y}</b> للقراءة ويسيب <b>${y + 1}</b> شغّالة. مفيش أي صف بيتكتب على حساب أي تاجر — الأرصدة بتمشي زي ما هي (قاعدة إسلام: مفيش فصل في حساب العميل). اللي بيحصل: نسخة احتياطية إجبارية ← فحص ← لقطة أرصدة ختامية للسجل ← قفل ${y} للقراءة.`);
-  const table = `<div style="overflow-x:auto;"><table><thead><tr><th>التاجر</th><th>الكود</th><th>رصيده آخر ${y}</th><th>حركات</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.code)}</td><td class="num">${fmt(r.closing)}</td><td class="num">${r.movements}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">مفيش تجار عليهم حركة</td></tr>'}<tr><td><b>الإجمالي (${pv.totals.customers} تاجر)</b></td><td></td><td class="num"><b>${fmt(pv.totals.closing)}</b></td><td class="num"><b>${pv.totals.movements}</b></td></tr></tbody></table></div>`;
+  const table = `<div style="overflow-x:auto;"><table><thead><tr><th>التاجر</th><th>الكود</th><th>رصيده آخر ${y}</th><th>حركات</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.code)}</td><td class="num">${fmt(r.closing)}</td><td class="num">${r.movements}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">مفيش تجار عليهم حركة</td></tr>'}<tr><td><b>الإجمالي (${pv.totals.customers} تاجر${pv.totals.tradeCodes ? ` من ${pv.totals.tradeCodes} كود مسجل` : ''})</b></td><td></td><td class="num"><b>${fmt(pv.totals.closing)}</b></td><td class="num"><b>${pv.totals.movements}</b></td></tr></tbody></table></div>
+    ${pv.totals.missingCodes && pv.totals.missingCodes.length ? `<div class="hint" style="white-space:normal;font-size:12.5px;">${pv.totals.missingCodes.length} كود تاجر مسجل في الإعدادات ومالوش حساب في البرنامج: <span dir="ltr">${pv.totals.missingCodes.map(esc).join('، ')}</span> — ضيفه من صفحة التجار عشان يبقى في الحساب.</div>` : ''}`;
 
   if (lock) {
     const first = firstDocumentInYear(y + 1);
@@ -804,7 +805,7 @@ function renderYearStart() {
     ${pre.ok ? `<div class="hint" style="white-space:normal;">الفحص عدّى: كل حركات ${y} ليها تاريخ، وكل أوردرات ${y} مقفولة.</div>` : blockHtml}
     <div style="margin:8px 0;"><b>معاينة الأرصدة الختامية (آخر يوم في ${y})</b>${table}</div>
     <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;">
-      <label class="muted">للتأكيد اكتب <b>سنة جديدة</b>: <input type="text" id="ysConfirm" style="width:150px;${pre.ok ? '' : 'opacity:.45;'}" ${pre.ok ? '' : 'disabled'}></label>
+      <label class="muted">للتأكيد اكتب <b>${y + 1}</b>: <input type="text" id="ysConfirm" placeholder="${y + 1}" style="width:150px;${pre.ok ? '' : 'opacity:.45;'}" ${pre.ok ? '' : 'disabled'}></label>
       ${notFinished ? `<label class="muted" style="white-space:normal;"><input type="checkbox" id="ysEarly"> أنا متأكد إني مش هسجّل أي حركة تانية في ${y} (أي حركة بتاريخ باقي الشهر هتترفض)</label>` : ''}
       <button type="button" id="ysRun" ${pre.ok ? '' : 'disabled style="opacity:.45;cursor:not-allowed;"'}>ابدأ سنة ${y + 1}</button>
     </div>`;
@@ -813,7 +814,7 @@ function renderYearStart() {
   const run = $('ysRun');
   if (run) run.addEventListener('click', () => {
     const txt = ($('ysConfirm') || {}).value || '';
-    if (txt.trim() !== 'سنة جديدة') return alert('اكتب «سنة جديدة» في الخانة الأول.');
+    if (![String(y + 1), `سنة ${y + 1}`, 'سنة جديدة'].includes(txt.trim())) return alert(`اكتب ${y + 1} في الخانة الأول.`);
     const early = $('ysEarly');
     if (early && !early.checked) return alert(`علّم الخانة اللي فوق الأول — سنة ${y} لسه ما خلصتش.`);
     if (!confirm(`هيتم أخذ نسخة احتياطية، وبعدها سنة ${y} تتقفل للقراءة و${y + 1} تفتح. مفيش أي صف هيتكتب على حسابات التجار. تكمل؟`)) return;

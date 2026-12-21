@@ -5300,7 +5300,20 @@ function yearStartPreview({ year } = {}) {
     const st = getCustomerStatementDetailed(c.id, { to: end });
     return { id: c.id, name: c.name || '(بدون اسم)', code: c.code || '', closing: Math.round((balances.get(c.id) || 0) * 100) / 100, movements: st ? st.rows.length : 0 };
   }).sort((a, b) => Math.abs(b.closing) - Math.abs(a.closing));
-  const totals = { closing: Math.round(rows.reduce((s, r) => s + r.closing, 0) * 100) / 100, movements: rows.reduce((s, r) => s + r.movements, 0), customers: rows.length };
+  // أكواد التجار المسجلة في الإعدادات مقابل اللي ليهم حساب فعلاً — عشان «23 تاجر» ما تطلعش «22» من غير تفسير
+  let tradeCodes = [];
+  try { tradeCodes = getTradeDealers().map((c) => String(c).trim()).filter(Boolean); } catch (e) { tradeCodes = []; }
+  const byCode = new Map(customers.map((c) => [String(c.code || '').trim(), c]));
+  const missingCodes = tradeCodes.filter((code) => !byCode.has(code));
+  const extraCustomers = customers.filter((c) => !tradeCodes.length || !tradeCodes.includes(String(c.code || '').trim())).length;
+  const totals = {
+    closing: Math.round(rows.reduce((s, r) => s + r.closing, 0) * 100) / 100,
+    movements: rows.reduce((s, r) => s + r.movements, 0),
+    customers: rows.length,
+    tradeCodes: tradeCodes.length,
+    missingCodes,
+    extraCustomers,
+  };
   return { year: y, nextYear: y + 1, rows, totals };
 }
 
@@ -5325,7 +5338,8 @@ function firstDocumentInYear(year) {
  */
 function startNewYear({ year, confirm, cancelOpen = false, allowUnfinished = false } = {}) {
   const y = Number(year) || latestMovementYear();
-  if (String(confirm || '').trim() !== 'سنة جديدة') throw new Error('التأكيد لازم يكون بكتابة «سنة جديدة» بالظبط');
+  const typed = String(confirm || '').trim();
+  if (typed !== 'سنة جديدة' && typed !== String(y + 1) && typed !== `سنة ${y + 1}`) throw new Error(`التأكيد لازم يكون بكتابة «${y + 1}» أو «سنة جديدة»`);
   if (localToday() <= `${y}-12-31` && !allowUnfinished) {
     throw new Error(`سنة ${y} لسه ما خلصتش — لو عايز تقفلها دلوقتي لازم تأكيد زيادة (المستند بيتقفل للقراءة من غير رجوع بعد أول مستند ${y + 1})`);
   }
