@@ -506,22 +506,51 @@ function renderCards() {
     <div class="muted" style="font-size:12.5px;">${chq.length} شيك مستحق قريب</div>
     <div class="muted" style="font-size:12px;">${chq[0] ? esc((chq[0].customerName || '') + ' · ' + (chq[0].dueDate || '')) : 'مفيش شيكات قريبة'}</div>`;
 
-  box.innerHTML = card('المتاح', atpBody, 'inventory.html') + card('تارجت الشهر', tgtBody, 'targets-month.html') + card('الشيكات', chqBody, 'checks.html');
+  box.innerHTML = card('الشيكات', chqBody, 'checks.html') + card('تارجت الشهر', tgtBody, 'targets-month.html');
 }
 
-function renderSearch(q) {
+/** توحيد الحروف العربي عشان البحث يلاقي «الزيادي» مهما كتبها بألف أو ياء أو تشكيل */
+function normAr(x) {
+  return String(x || '').toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627')
+    .replace(/\u0649/g, '\u064A').replace(/\u0629/g, '\u0647')
+    .replace(/\u0640/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+const dealerName = (c) => String((c && c.name) || '').trim();
+function dealerMatches(c, term) {
+  if (!term) return true;
+  const t = normAr(term);
+  return normAr(dealerName(c)).includes(t) || String(c.code || '').includes(term.trim()) || String(c.phone || '').includes(term.trim());
+}
+function dealerRow(c) {
+  const bal = getCustomerBalance(c.id);
+  const nm = dealerName(c);
+  return `<button type="button" data-pick="${esc(c.id)}" style="cursor:pointer;text-align:right;border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:6px 10px;font-size:13px;background:var(--card,#fff);font-family:inherit;display:inline-flex;align-items:baseline;gap:8px;max-width:100%;">
+    <b style="font-size:14px;">${nm ? esc(nm) : '<span class="muted" style="font-weight:600;">بدون اسم</span>'}</b>
+    <span class="muted" dir="ltr" style="font-size:12.5px;">${esc(c.code || '')}</span>
+    <b class="${bal > 0 ? '' : 'muted'}" style="white-space:nowrap;">${money(bal)}</b></button>`;
+}
+function paintDealers(list, emptyText) {
   const out = $('hqResults'); if (!out) return;
-  const term = String(q || '').trim().toLowerCase();
-  if (!term) { out.innerHTML = ''; return; }
-  const list = getAll(STORAGE_KEYS.CUSTOMERS)
-    .filter((c) => !c.deleted && (String(c.name || '').toLowerCase().includes(term) || String(c.code || '').includes(term)))
-    .slice(0, 6);
-  if (!list.length) { out.innerHTML = '<div class="muted" style="font-size:13px;">مفيش تاجر بالاسم أو الكود ده.</div>'; return; }
-  out.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;">${list.map((c) => {
-    const bal = getCustomerBalance(c.id);
-    return `<button type="button" data-pick="${esc(c.id)}" style="cursor:pointer;border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:6px 10px;font-size:13px;background:var(--card,#fff);font-family:inherit;">${esc(c.name)} <span class="muted" dir="ltr">${esc(c.code || '')}</span> <b class="${bal > 0 ? '' : 'muted'}">${money(bal)}</b></button>`;
-  }).join('')}</div>`;
+  if (!list.length) { out.innerHTML = `<div class="muted" style="font-size:13px;">${esc(emptyText)}</div>`; return; }
+  out.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;">${list.map(dealerRow).join('')}</div>`;
   out.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => showDealer(b.dataset.pick)));
+}
+function renderSearch(q) {
+  const term = String(q || '').trim();
+  if (!term) { const out = $('hqResults'); if (out) out.innerHTML = ''; return; }
+  const list = getAll(STORAGE_KEYS.CUSTOMERS).filter((c) => !c.deleted && dealerMatches(c, term)).slice(0, 8);
+  paintDealers(list, 'مفيش تاجر بالاسم أو الكود ده.');
+}
+/** الضغط على خانة البحث يفتح قايمة التجار للاختيار منها */
+function openDealerList() {
+  const term = String($('hqSearch').value || '').trim();
+  const all = getAll(STORAGE_KEYS.CUSTOMERS).filter((c) => !c.deleted && dealerMatches(c, term));
+  all.sort((a, b) => (dealerName(a) || '\uffff').localeCompare(dealerName(b) || '\uffff', 'ar'));
+  paintDealers(all.slice(0, 12), 'مفيش تجار مسجلين لسه.');
 }
 
 function showDealer(id) {
@@ -535,7 +564,7 @@ function showDealer(id) {
   const ach = tgt && tgt.achieved ? Math.round(tgt.achieved.total) : null;
   out.innerHTML = `<div style="border:1px solid var(--border,#E4E7EA);border-radius:12px;padding:10px 12px;margin-top:6px;background:var(--card,#fff);">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-      <div><b>${esc(c.name)}</b> <span class="muted" dir="ltr">${esc(c.code || '')}</span></div>
+      <div><b>${dealerName(c) ? esc(dealerName(c)) : '<span class="muted">بدون اسم</span>'}</b> <span class="muted" dir="ltr">${esc(c.code || '')}</span></div>
       <div style="display:flex;gap:6px;">
         <a class="btn secondary" href="visit.html?c=${encodeURIComponent(c.id)}" style="text-decoration:none;white-space:nowrap;">تسجيل زيارة</a>
         <a class="btn secondary" href="statement.html?c=${encodeURIComponent(c.id)}" style="text-decoration:none;white-space:nowrap;">كشف الحساب</a>
@@ -552,6 +581,8 @@ function showDealer(id) {
 }
 
 $('hqSearch').addEventListener('input', (e) => renderSearch(e.target.value));
+$('hqSearch').addEventListener('focus', () => { if (!$('hqResults').innerHTML.trim()) openDealerList(); });
+$('hqSearch').addEventListener('click', () => { if (!$('hqResults').innerHTML.trim()) openDealerList(); });
 renderCards();
 </script>
 <script type="module" src="dash-index.js?v=r4"></script>
