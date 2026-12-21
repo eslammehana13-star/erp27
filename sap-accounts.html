@@ -742,21 +742,24 @@ function ysNote(html, cls = '') { return `<div class="hint ${cls}" style="margin
 let ysYear = null;
 function ysCandidateYears() {
   // كل سنوات المستندات الأقدم من السنة الحالية + المقفولة (السنة الحالية ما بتتقفلش قبل ما تخلص)
-  const cur = new Date().getFullYear();
   const docs = [STORAGE_KEYS.SALES_ORDERS, STORAGE_KEYS.RETURNS, STORAGE_KEYS.RECEIPTS, STORAGE_KEYS.CHECKS, STORAGE_KEYS.LEDGER_ADJUSTMENTS, STORAGE_KEYS.BALANCE_ENTRIES];
   const set = new Set(lockedYears());
   docs.forEach((k) => getAll(k).forEach((r) => {
     const d = String((r && (r.receivedDate || r.date)) || '').slice(0, 4);
     const y = Number(d);
-    if (Number.isFinite(y) && y > 2000 && y < cur) set.add(y);
+    if (Number.isFinite(y) && y > 2000) set.add(y);
   }));
   return [...set].sort((a, b) => b - a);
 }
 function renderYearStart() {
   const box = $('ysBody'); if (!box) return;
   const years = ysCandidateYears();
-  const y = ysYear && years.includes(ysYear) ? ysYear : ([...years].reverse().find((v) => !yearLockOf(v)) ?? years[0]);
+  const curYear = new Date().getFullYear();
+  const unlockedAsc = [...years].reverse().filter((v) => !yearLockOf(v));
+  const defYear = unlockedAsc.find((v) => v < curYear) ?? lockedYears().slice(-1)[0] ?? unlockedAsc[0] ?? years[0];
+  const y = ysYear && years.includes(ysYear) ? ysYear : defYear;
   const selHtml = years.length > 1 ? `<div class="row" style="margin:0 0 6px;"><label class="muted">السنة: <select id="ysYear">${years.map((v) => `<option value="${v}" ${v === y ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>` : '';
+  if (y === undefined) { box.innerHTML = '<p class="muted">مفيش حركة مسجّلة لسه — مفيش سنة تتقفل.</p>'; return; }
   const lock = yearLockOf(y);
   const pre = yearStartPrecheck({ year: y });
   const pv = yearStartPreview({ year: y });
