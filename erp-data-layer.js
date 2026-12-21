@@ -5547,7 +5547,9 @@ function getDealerSellThrough(customerId, { from = '', to = '' } = {}) {
   const counts = new Map(getDealerStock(customerId).map((r) => [r.productId, r])), out = new Map();
   const get = (pid) => { if (!out.has(pid)) out.set(pid, { sellIn: 0, sellOut: 0, inAfter: 0, outAfter: 0 }); return out.get(pid); };
   const after = (pid, d) => { const k = counts.get(pid); return !!k && day(d) > day(k.date); };
-  [[getDeliveredLines(), 1], [getDeliveredReturns(), -1]].forEach(([arr, sg]) => arr.filter((l) => l.customerId === customerId).forEach((l) => { const x = get(l.productId); if (inR(l.date)) x.sellIn += sg * l.qty; if (after(l.productId, l.date)) x.inAfter += sg * l.qty; }));
+  // الوارد بيتحسب من فواتير الساب المسلَّمة بس (الأوردرات اللي لها رقم طلبية ساب) — مش من أي فاتورة برنامج
+  const sapOrderIds = new Set(getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => String(o.orderNumber || '').trim()).map((o) => o.id));
+  [[getDeliveredLines(), 1], [getDeliveredReturns(), -1]].forEach(([arr, sg]) => arr.filter((l) => l.customerId === customerId && sapOrderIds.has(l.orderId)).forEach((l) => { const x = get(l.productId); if (inR(l.date)) x.sellIn += sg * l.qty; if (after(l.productId, l.date)) x.inAfter += sg * l.qty; }));
   getSelloutEffective().filter((o) => normCode(o.cc) === normCode(c.code)).forEach((o) => { const p = sku.get(String(o.code).trim().toLowerCase()); if (!p) return; const x = get(p.id); if (inR(o.date)) x.sellOut += o.qty; if (after(p.id, o.date)) x.outAfter += o.qty; });
   counts.forEach((_, pid) => get(pid));
   return [...out.entries()].map(([pid, x]) => { const p = pMap.get(pid), k = counts.get(pid); return { productId: pid, sku: p ? p.sku || '' : '', name: p ? p.name : '?', sellIn: x.sellIn, sellOut: x.sellOut, count: k ? k.qty : null, countDate: k ? day(k.date) : null, est: k ? k.qty + x.inAfter - x.outAfter : null }; })

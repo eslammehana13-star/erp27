@@ -120,6 +120,18 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 <div class="kpis" id="kpis"></div>
 <div id="warn"></div>
 
+<div class="card" id="manualSoCard">
+<h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4.5a4 4 0 0 1 5 5L10 19l-4.5 1L6.5 15z"/><path d="M13 6l5 5"/></svg> إدخال سيل أوت يدوي <span class="muted">(بيحدّث مبيعات التاجر وينقص مخزونه)</span></h2>
+<p class="muted" style="margin:0 0 8px">اكتب كود الصنف والكمية اللي التاجر باعها في الشهر. قبل الحفظ بيظهر لك سيل أوت البروموتر المسجل لنفس الشهر والفرق بينهم.</p>
+<div class="row" style="flex-wrap:wrap;gap:8px;">
+  <label class="muted">التاجر<select id="msDealer" style="min-width:220px;margin-inline-start:6px"></select></label>
+  <label class="muted">الشهر<input type="month" id="msMonth" style="margin-inline-start:6px"></label>
+</div>
+<textarea id="msText" rows="4" style="width:100%;font-family:monospace;font-size:13px;margin-top:8px" placeholder="HGV1F8Y52S&#9;3&#10;HGH2K9L33M&#9;4"></textarea>
+<div class="row" style="margin-top:8px;"><button type="button" id="msPreview">معاينة الفرق</button><button type="button" id="msSave" disabled>احفظ السيل أوت</button><span class="muted" id="msMsg"></span></div>
+<div id="msOut" style="margin-top:8px;"></div>
+</div>
+
 <div class="card">
 <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5V20h16V9.5"/><path d="M3 9.5 5 4.5h14l2 5"/><path d="M3 9.5h18"/><path d="M9 20v-5h6v5"/></svg> حسب التاجر <span class="muted">(اضغط على تاجر لتفاصيله)</span></h2>
 <div id="dealerChart" class="chart-card" aria-label="رسم بياني لقيمة السيل أوت حسب التاجر"></div>
@@ -646,6 +658,72 @@ setTab('cust');
 render();
 document.querySelectorAll('[data-vat-default]').forEach((el) => { el.value = VAT_PCT; });
 document.querySelectorAll('[data-net-div]').forEach((el) => { el.textContent = String(NET_DIV); });
+</script>
+<script>
+/* إدخال سيل أوت يدوي: بيكتب في السيل أوت (فبالتالي بيقلل مخزون التاجر) وبيوري الفرق عن سيل أوت البروموتر قبل الحفظ */
+(function manualSellout() {
+  const $m = (id) => document.getElementById(id);
+  let ready = null;
+  const n2 = (v) => (Number(v) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  async function libs() { return await import('./erp-data-layer.js?v=rz2'); }
+  function parseLines(text) {
+    return String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
+      const parts = l.split(/[\t,;\s]+/).filter(Boolean);
+      return { code: (parts[0] || '').trim(), qty: Number(String(parts[1] || '').replace(/,/g, '')) || 0 };
+    }).filter((x) => x.code && x.qty > 0);
+  }
+  async function init() {
+    const m = await libs();
+    const sel = $m('msDealer'); if (!sel) return;
+    sel.innerHTML = m.getAll(m.STORAGE_KEYS.CUSTOMERS).filter((c) => !c.deleted).map((c) => `<option value="${c.id}">${c.name || 'بدون اسم'} — ${c.code || ''}</option>`).join('');
+    const mo = $m('msMonth'); if (mo && !mo.value) mo.value = m.localToday().slice(0, 7);
+  }
+  document.addEventListener('click', async (e) => {
+    const prev = e.target.closest && e.target.closest('#msPreview');
+    const save = e.target.closest && e.target.closest('#msSave');
+    if (!prev && !save) return;
+    const m = await libs();
+    const dealerId = $m('msDealer').value, month = $m('msMonth').value;
+    const lines = parseLines($m('msText').value);
+    if (!dealerId) { alert('اختار التاجر'); return; }
+    if (!month) { alert('اختار الشهر'); return; }
+    if (!lines.length) { alert('اكتب كود الصنف والكمية'); return; }
+    const entered = lines.reduce((t, x) => t + x.qty, 0);
+    // سيل أوت البروموتر المسجل لنفس التاجر والشهر
+    let promoter = 0, unknown = [];
+    try {
+      const det = m.getSelloutDetail(dealerId, { from: month + '-01', to: month + '-31' });
+      promoter = det ? det.totals.qty : 0;
+      const prods = new Set(m.getAll(m.STORAGE_KEYS.PRODUCTS).filter((p) => p.sku).map((p) => String(p.sku).trim().toLowerCase()));
+      unknown = lines.filter((x) => !prods.has(x.code.toLowerCase())).map((x) => x.code);
+    } catch (err) { promoter = 0; }
+    const diff = Math.round((entered - promoter) * 100) / 100;
+    ready = save ? { dealerId, month, lines } : ready;
+    $m('msOut').innerHTML = `<div style="border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:10px 12px;font-size:13px;">
+      <div>اللي إنت دخلته: <b>${n2(entered)}</b> قطعة · سيل أوت البروموتر المسجل: <b>${n2(promoter)}</b> قطعة</div>
+      <div style="margin-top:4px;${Math.abs(diff) > 0.5 ? 'color:#b42318;font-weight:800;' : 'color:#027a48;font-weight:800;'}">الفرق: ${n2(diff)} قطعة${Math.abs(diff) > 0.5 ? ' — راجع قبل الحفظ' : ' — مطابق'}</div>
+      ${unknown.length ? `<div style="margin-top:4px;color:#b42318;">أكواد مش موجودة في الأصناف: ${unknown.slice(0, 8).join('، ')}</div>` : ''}
+      <div class="muted" style="margin-top:4px;">الحفظ بيكتب الحركة في السيل أوت بتاريخ الشهر ده، وبيقلل مخزون التاجر بنفس الكمية.</div></div>`;
+    $m('msSave').disabled = !lines.length;
+    if (save) {
+      if (Math.abs(diff) > 0.5 && !confirm(`فيه فرق ${n2(diff)} قطعة بين إدخالك وسيل أوت البروموتر.\nتحفظ زي ما هو؟`)) return;
+      try {
+        const stamp = Date.now();
+        const text = [['id', 'date', 'promoter', 'cc', 'code', 'qty', 'type'].join('\t')]
+          .concat(lines.map((x, i) => [`man-${stamp}-${i}`, month + '-01', 'إدخال يدوي', (m.getAll(m.STORAGE_KEYS.CUSTOMERS).find((c) => c.id === dealerId) || {}).code || '', x.code, x.qty, 'add'].join('\t')))
+          .join('\n');
+        const r = m.importSellout(text);
+        $m('msMsg').textContent = `اتسجل ${r.added} صنف — ${n2(entered)} قطعة`;
+        $m('msText').value = '';
+        $m('msOut').innerHTML = '';
+        $m('msSave').disabled = true;
+        alert(`تم تسجيل ${r.added} صنف (${n2(entered)} قطعة) في سيل أوت ${month}.`);
+      } catch (err) { alert('مش هينفع: ' + (err && err.message ? err.message : err)); }
+    }
+  });
+  document.addEventListener('DOMContentLoaded', () => setTimeout(init, 300));
+  if (document.readyState !== 'loading') setTimeout(init, 300);
+})();
 </script>
 </body>
 </html>
