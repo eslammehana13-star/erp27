@@ -5109,7 +5109,13 @@ function getDealerSellThrough(customerId, { from = '', to = '' } = {}) {
 // ← لقطة أرصدة ختامية للسجل + قفل السنة القديمة للقراءة. والتراجع متاح لحد أول مستند في السنة الجديدة.
 // ------------------------------------------------------------
 function getYearLocks() {
-  try { const o = JSON.parse(localStorage.getItem(STORAGE_KEYS.YEAR_LOCK) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+  const raw = localStorage.getItem(STORAGE_KEYS.YEAR_LOCK);
+  if (!raw) return {};
+  try {
+    const o = JSON.parse(raw);
+    if (!o || typeof o !== 'object' || Array.isArray(o)) { noteCorrupt(STORAGE_KEYS.YEAR_LOCK, raw); return {}; }
+    return o;
+  } catch (e) { noteCorrupt(STORAGE_KEYS.YEAR_LOCK, raw); return {}; }
 }
 function yearLockOf(year) { const l = getYearLocks()[String(year)]; return l && l.locked ? l : null; }
 function isYearLocked(year) { return !!yearLockOf(year); }
@@ -5123,7 +5129,6 @@ const YEAR_SCOPED = new Map([
   [STORAGE_KEYS.CHECKS, (r) => localDay(r.receivedDate || r.date)],
   [STORAGE_KEYS.LEDGER_ADJUSTMENTS, (r) => localDay(r.date)],
   [STORAGE_KEYS.BALANCE_ENTRIES, (r) => localDay(r.date)],
-  [STORAGE_KEYS.STOCK_STATUS, (r) => localDay(r.date)],
   [STORAGE_KEYS.KPIS, (r) => (r.period ? String(r.period) : '')],
   [STORAGE_KEYS.DEALER_TARGETS, (r) => (r.year === undefined || r.year === null || r.year === '' ? '' : String(r.year))],
 ]);
@@ -5147,28 +5152,40 @@ function clearYearLockBlock() { _lastYearLockBlock = null; }
 /** هل الكتابة دي بتلمس صف في سنة مقفولة؟ بيرجّع تفاصيل المخالفة أو null */
 function yearLockViolation(key, next) {
   if (!YEAR_SCOPED.has(key)) return null;
+  if (!Array.isArray(next)) return null;
   const locks = getYearLocks();
   if (!Object.keys(locks).some((y) => locks[y] && locks[y].locked)) return null;
-  if (!Array.isArray(next)) return null;
+  const raw = localStorage.getItem(key);
+  let nextStr = '';
+  try { nextStr = JSON.stringify(next); } catch (e) { return null; }
+  if ((raw || '[]') === nextStr) return null; // مسار سريع: مفيش تغيير أصلاً
   let prev = [];
-  try { const raw = localStorage.getItem(key); prev = raw ? JSON.parse(raw) : []; } catch (e) { return null; }
+  try { prev = raw ? JSON.parse(raw) : []; } catch (e) { return null; }
   if (!Array.isArray(prev)) return null;
-  const prevMap = new Map(prev.map((r) => [r && r.id, r]));
-  const nextMap = new Map(next.map((r) => [r && r.id, r]));
-  const touched = [];
-  next.forEach((r) => { const p = prevMap.get(r && r.id); if (!p || JSON.stringify(p) !== JSON.stringify(r)) touched.push(r); });
-  prev.forEach((r) => { if (!nextMap.has(r && r.id)) touched.push(r); });
-  for (const r of touched) {
+  const hit = (r) => {
     const y = recordYearOf(key, r);
-    if (y !== null && locks[y] && locks[y].locked) return { year: y, key, id: r && r.id };
+    return (y !== null && locks[y] && locks[y].locked) ? { year: y, key, id: r && r.id } : null;
+  };
+  const prevById = new Map(), nextById = new Map();
+  prev.forEach((r) => { if (r && r.id != null) prevById.set(r.id, r); });
+  next.forEach((r) => { if (r && r.id != null) nextById.set(r.id, r); });
+  for (const [id, r] of nextById) {
+    const p = prevById.get(id);
+    if (p && JSON.stringify(p) === JSON.stringify(r)) continue;
+    // الصف الجديد والمعدَّل: الاتنين بيتفحصوا، عشان تغيير تاريخ من سنة مقفولة لسنة مفتوحة ما يهرّبش الصف
+    const v = hit(r) || (p ? hit(p) : null);
+    if (v) return v;
   }
+  for (const [id, r] of prevById) if (!nextById.has(id)) { const v = hit(r); if (v) return v; }
   return null;
 }
 
 /** آخر سنة فيها أي حركة مسجّلة */
 function latestMovementYear() {
+  // مستندات بس — جداول التخطيط (شهر KPI وتارجت التجار) فيها 2027 من دلوقتي ومش أساس للسنة اللي تتقفل
+  const docs = [STORAGE_KEYS.SALES_ORDERS, STORAGE_KEYS.RETURNS, STORAGE_KEYS.RECEIPTS, STORAGE_KEYS.CHECKS, STORAGE_KEYS.LEDGER_ADJUSTMENTS, STORAGE_KEYS.BALANCE_ENTRIES];
   let max = null;
-  YEAR_SCOPED.forEach((f, key) => {
+  docs.forEach((key) => {
     getAll(key).forEach((r) => { const y = recordYearOf(key, r); if (y !== null && (max === null || y > max)) max = y; });
   });
   return max === null ? new Date().getFullYear() : max;
@@ -5189,6 +5206,11 @@ function yearStartPrecheck({ year } = {}) {
   const y = Number(year) || latestMovementYear();
   const blocking = [], warnings = [];
   if (isYearLocked(y)) blocking.push({ code: 'locked', text: `سنة ${y} مقفولة بالفعل` });
+  const today = localToday();
+  if (today <= `${y}-12-31`) {
+    const left = Math.round((new Date(`${y}-12-31`) - new Date(today)) / 86400000);
+    blocking.push({ code: 'year_not_finished', text: `سنة ${y} لسه ما خلصتش (فاضل ${left} يوم) — الزرار بيقفل سنة عدّت خلاص، عشان ما يمنعش تسجيل باقي الشهر` });
+  }
   if (hasAnyCorrupt()) blocking.push({ code: 'corrupt', text: 'فيه جدول مش مقروء: ' + getCorruptTables().map((x) => labelOfKey(x.key)).join('، ') + ' — استعيده الأول' });
 
   // ١) حركات من غير تاريخ حقيقي (شهر KPI ليه صيغة سنة-شهر، وتارجت التجار ليه سنة بس)
@@ -6139,7 +6161,7 @@ function normaliseStoredDatesOnce() {
         if (day !== str) { row[f] = day; res.changed++; touched = true; }
       });
     });
-    if (touched) saveAll(key, rows);
+    if (touched && !saveAll(key, rows)) res.blocked = (res.blocked || 0) + 1;
   });
   setSetting('storedDatesNormalisedV1', true);
   setSetting('storedDatesNormalisedReport', { changed: res.changed, unreadable: res.unreadable, at: new Date().toISOString() });
@@ -6164,6 +6186,9 @@ function repairDeliveredDates() {
   const valueByOrder = new Map();
   rows.forEach((o) => {
     if (!o || o.voided || !Array.isArray(o.items)) return;
+    // سنة مقفولة للقراءة: الإصلاح التلقائي ما بيلمسهاش (ولا تنبيه — القفل مش خطأ)
+    const oy = recordYearOf(STORAGE_KEYS.SALES_ORDERS, o);
+    if (oy !== null && isYearLocked(oy)) return;
     // بنكتب تاريخ من عندنا بس لما يكون فيه تاريخ حقيقي على الطلبية نفسها.
     // لو مفيش، ما بنخترعش تاريخ (تاريخ النهاردة ممكن يبقى غلط): الكشف هيعرضه بعلامة «تاريخ ناقص» وقايمة المراجعة بتبيّنه.
     const day = [realDayOf(o.deliveredAt), realDayOf(o.date)].find(Boolean) || '';
@@ -6184,7 +6209,8 @@ function repairDeliveredDates() {
     if (touched) o.deliveredDatesRepairedAt = new Date().toISOString();
   });
   if (!changes.length) return { changed: 0, orders: 0 };
-  saveAll(STORAGE_KEYS.SALES_ORDERS, rows);
+  // لو الحفظ اترفض (قفل/تالف) ما نسجّلش تدقيق ولا سجل تراجع كإن الكتابة حصلت
+  if (!saveAll(STORAGE_KEYS.SALES_ORDERS, rows)) return { changed: 0, orders: 0, skipped: 'blocked' };
   const byOrder = new Map();
   changes.forEach((c) => { const k = c.orderId; if (!byOrder.has(k)) byOrder.set(k, { invoiceNo: c.invoiceNo, n: 0, to: c.to }); const e = byOrder.get(k); e.n += 1; });
   byOrder.forEach((e, orderId) => {

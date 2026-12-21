@@ -1,4 +1,4 @@
-// «ابدأ سنة جديدة»: فحص + معاينة + قفل 2026 للقراءة + تراجع لحد أول مستند 2027.
+// «ابدأ سنة جديدة»: فحص + معاينة + قفل 2025 للقراءة + تراجع لحد أول مستند 2026.
 const PP = process.env.PP_DIR || '/tmp/pp';
 const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
 const pp = require(PP + '/node_modules/puppeteer-core');
@@ -6,23 +6,23 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8801';
 let pass = 0, fail = 0;
 const ok = (c, m, extra) => { if (c) { pass++; console.log('  ok  ', m); } else { fail++; console.log('  FAIL', m, extra === undefined ? '' : JSON.stringify(extra)); } };
 
-// بيانات تجريبية: ٣ تجار، أوردرات 2026 (واحد مسلَّم وواحد مفتوح)، ومستند 2027 اختياري
+// بيانات تجريبية: ٣ تجار، أوردرات 2025 (واحد مسلَّم وواحد مفتوح)، ومستند 2026 اختياري
 const seed = ({ openOrder = true } = {}) => {
   localStorage.clear();
   const now = new Date().toISOString();
   localStorage.setItem('erp_customers', JSON.stringify([
-    { id: 'c1', name: 'تاجر أ', code: '8200100014', createdAt: '2026-01-01T00:00:00.000Z', category: 'تجارة', payType: 'credit', discountRate: 0, openingBalance: 1000, openingDate: '2026-01-01', changeLog: [] },
-    { id: 'c2', name: 'تاجر ب', code: '8200100015', createdAt: '2026-01-01T00:00:00.000Z', category: 'تجارة', payType: 'credit', discountRate: 0, changeLog: [] },
-    { id: 'c3', name: 'تاجر ج', code: '8200100016', createdAt: '2026-01-01T00:00:00.000Z', category: 'تجارة', payType: 'credit', discountRate: 0, changeLog: [] },
+    { id: 'c1', name: 'تاجر أ', code: '8200100014', createdAt: '2025-01-01T00:00:00.000Z', category: 'تجارة', payType: 'credit', discountRate: 0, openingBalance: 1000, openingDate: '2025-01-01', changeLog: [] },
+    { id: 'c2', name: 'تاجر ب', code: '8200100015', createdAt: '2025-01-01T00:00:00.000Z', category: 'تجارة', payType: 'credit', discountRate: 0, changeLog: [] },
+    { id: 'c3', name: 'تاجر ج', code: '8200100016', createdAt: '2025-01-01T00:00:00.000Z', category: 'تجارة', payType: 'credit', discountRate: 0, changeLog: [] },
   ]));
   localStorage.setItem('erp_products', JSON.stringify([{ id: 'p1', createdAt: now, name: 'بوتاجاز 90', sku: 'HGV1F8Y52S', basePrice: 11400, category: 'MDA | بوتاجازات' }]));
   const o = (id, cid, date, delivered) => ({ id, createdAt: now, customerId: cid, date, invoiceNo: id, orderNumber: '', status: delivered ? 'delivered' : 'confirmed', discountRate: 0, total: 11400, items: [{ productId: 'p1', qty: 1, unitPrice: 11400, status: delivered ? 'delivered' : 'confirmed', ...(delivered ? { deliveredAt: date } : {}) }] });
-  const orders = [o('o1', 'c1', '2026-03-10', true), o('o2', 'c2', '2026-05-05', true)];
-  if (openOrder) orders.push(o('o3', 'c3', '2026-11-20', false));
+  const orders = [o('o1', 'c1', '2025-03-10', true), o('o2', 'c2', '2025-05-05', true)];
+  if (openOrder) orders.push(o('o3', 'c3', '2025-11-20', false));
   localStorage.setItem('erp_sales_orders', JSON.stringify(orders));
-  localStorage.setItem('erp_receipts', JSON.stringify([{ id: 'r1', createdAt: now, customerId: 'c1', amount: 4000, method: 'cash', date: '2026-04-01' }]));
+  localStorage.setItem('erp_receipts', JSON.stringify([{ id: 'r1', createdAt: now, customerId: 'c1', amount: 4000, method: 'cash', date: '2025-04-01' }]));
   localStorage.setItem('erp_settings', JSON.stringify({ tradeDealers: ['8200100014', '8200100015', '8200100016'] }));
-  localStorage.setItem('erp_monthly_kpis', JSON.stringify([{ id: 'k1', period: '2026-12', name: 'Total Value', metricType: 'total_value', category: null, weight: 100, targetValue: 40000, deductionPercent: 0, onlyDelivered: true, minFamilies: 4, vatRate: 14, manualPercent: null }]));
+  localStorage.setItem('erp_monthly_kpis', JSON.stringify([{ id: 'k1', period: '2025-12', name: 'Total Value', metricType: 'total_value', category: null, weight: 100, targetValue: 40000, deductionPercent: 0, onlyDelivered: true, minFamilies: 4, vatRate: 14, manualPercent: null }]));
 };
 
 (async () => {
@@ -38,18 +38,18 @@ const seed = ({ openOrder = true } = {}) => {
   // ١) الفحص بيوقف على أوردر مفتوح
   const blocked = await p.evaluate(async () => {
     const m = await import('./erp-data-layer.js');
-    const pre = m.yearStartPrecheck({ year: 2026 });
+    const pre = m.yearStartPrecheck({ year: 2025 });
     return { ok: pre.ok, codes: pre.blocking.map((x) => x.code), openCount: (pre.blocking.find((x) => x.code === 'open_orders') || {}).items?.length || 0 };
   });
-  ok(blocked.ok === false && blocked.codes.includes('open_orders') && blocked.openCount === 1, 'الفحص بيوقف على أوردر 2026 لسه مفتوح', blocked);
+  ok(blocked.ok === false && blocked.codes.includes('open_orders') && blocked.openCount === 1, 'الفحص بيوقف على أوردر 2025 لسه مفتوح', blocked);
 
   // ٢) التنفيذ مرفوض قبل كده، وبيرفض تأكيد غلط
   const refused = await p.evaluate(async () => {
     const m = await import('./erp-data-layer.js');
     let e1 = '', e2 = '';
-    try { m.startNewYear({ year: 2026, confirm: 'سنة جديدة' }); } catch (e) { e1 = e.message; }
-    try { m.startNewYear({ year: 2026, confirm: 'تم' }); } catch (e) { e2 = e.message; }
-    return { e1, e2, locked: m.isYearLocked(2026) };
+    try { m.startNewYear({ year: 2025, confirm: 'سنة جديدة' }); } catch (e) { e1 = e.message; }
+    try { m.startNewYear({ year: 2025, confirm: 'تم' }); } catch (e) { e2 = e.message; }
+    return { e1, e2, locked: m.isYearLocked(2025) };
   });
   ok(/متوقفة/.test(refused.e1) && refused.locked === false, 'التنفيذ متوقف والفحص بيقول السبب', refused);
   ok(/سنة جديدة/.test(refused.e2), 'التأكيد لازم يكون بكتابة «سنة جديدة»', refused);
@@ -60,9 +60,9 @@ const seed = ({ openOrder = true } = {}) => {
     const o = JSON.parse(localStorage.getItem('erp_sales_orders'));
     const target = o.find((x) => x.id === 'o3');
     target.status = 'delivered';
-    target.items = target.items.map((it) => ({ ...it, status: 'delivered', deliveredAt: '2026-11-20' }));
+    target.items = target.items.map((it) => ({ ...it, status: 'delivered', deliveredAt: '2025-11-20' }));
     localStorage.setItem('erp_sales_orders', JSON.stringify(o));
-    const pre = m.yearStartPrecheck({ year: 2026 });
+    const pre = m.yearStartPrecheck({ year: 2025 });
     return { ok: pre.ok, codes: pre.blocking.map((x) => x.code) };
   });
   ok(afterDeliver.ok === true, 'الفحص بيعدّي لما كل أوردرات السنة تتسلّم', afterDeliver);
@@ -70,81 +70,113 @@ const seed = ({ openOrder = true } = {}) => {
   // ٤) المعاينة = أرصدة كشف الحساب آخر السنة
   const preview = await p.evaluate(async () => {
     const m = await import('./erp-data-layer.js');
-    const pv = m.yearStartPreview({ year: 2026 });
-    const diffs = pv.rows.map((r) => Math.round((r.closing - m.getCustomerBalanceAsOf(r.id, '2026-12-31')) * 100) / 100);
+    const pv = m.yearStartPreview({ year: 2025 });
+    const diffs = pv.rows.map((r) => Math.round((r.closing - m.getCustomerBalanceAsOf(r.id, '2025-12-31')) * 100) / 100);
     return { rows: pv.rows.length, totals: pv.totals, diffs, c1: pv.rows.find((r) => r.id === 'c1') };
   });
   ok(preview.rows === 3 && preview.diffs.every((d) => d === 0), 'المعاينة = نفس أرقام كشف الحساب لكل تاجر', preview);
   ok(preview.c1 && preview.c1.movements > 0, 'المعاينة بتعدّ حركات كل تاجر', preview.c1);
 
-  // ٥) التنفيذ: قفل + لقطة + سجل تدقيق، ومفيش أي صف افتتاحي 2027
+  // ٥) التنفيذ: قفل + لقطة + سجل تدقيق، ومفيش أي صف افتتاحي 2026
   const run = await p.evaluate(async () => {
     const m = await import('./erp-data-layer.js');
     const before = { opening: (JSON.parse(localStorage.getItem('erp_balance_entries') || '[]')).length, orders: (JSON.parse(localStorage.getItem('erp_sales_orders') || '[]')).length };
-    const res = m.startNewYear({ year: 2026, confirm: 'سنة جديدة' });
-    const lock = m.yearLockOf(2026);
+    const res = m.startNewYear({ year: 2025, confirm: 'سنة جديدة' });
+    const lock = m.yearLockOf(2025);
     const audit = JSON.parse(localStorage.getItem('erp_audit_log') || '[]');
     return {
-      year: res.year, nextYear: res.nextYear, locked: m.isYearLocked(2026), lockedYears: m.lockedYears(),
+      year: res.year, nextYear: res.nextYear, locked: m.isYearLocked(2025), lockedYears: m.lockedYears(),
       snapRows: lock.snapshot.length, snapTotals: lock.totals,
       after: { opening: (JSON.parse(localStorage.getItem('erp_balance_entries') || '[]')).length, orders: (JSON.parse(localStorage.getItem('erp_sales_orders') || '[]')).length },
       before, audit: audit.filter((a) => /بدء سنة جديدة/.test(a.action)).length,
     };
   });
-  ok(run.locked === true && run.year === 2026 && run.nextYear === 2027, 'السنة اتقفلت', run);
+  ok(run.locked === true && run.year === 2025 && run.nextYear === 2026, 'السنة اتقفلت', run);
   ok(run.snapRows === 3 && run.snapTotals.customers === 3, 'لقطة الأرصدة الختامية محفوظة لكل تاجر', run);
   ok(run.after.opening === run.before.opening && run.after.orders === run.before.orders, 'مفيش أي صف جديد اتكتب على البيانات (لا افتتاحي ولا غيره)', run);
   ok(run.audit === 1, 'العملية متسجلة في سجل التدقيق', run);
 
-  // ٦) القفل بيمنع الكتابة على 2026 وبيسمح بـ2027
+  // ٦) القفل بيمنع الكتابة على 2025 وبيسمح بـ2026
   const writes = await p.evaluate(async () => {
     const m = await import('./erp-data-layer.js');
     m.clearYearLockBlock();
-    const bad = m.addRecord('erp_sales_orders', { customerId: 'c1', date: '2026-06-01', invoiceNo: 'x1', status: 'confirmed', total: 100, items: [] });
+    const bad = m.addRecord('erp_sales_orders', { customerId: 'c1', date: '2025-06-01', invoiceNo: 'x1', status: 'confirmed', total: 100, items: [] });
     const badBlock = m.getYearLockBlock();
-    const good = m.addRecord('erp_sales_orders', { customerId: 'c1', date: '2027-01-02', invoiceNo: 'x2', status: 'confirmed', total: 100, items: [] });
-    // تعديل وحذف صف 2026 مرفوضين كمان
+    const good = m.addRecord('erp_sales_orders', { customerId: 'c1', date: '2026-01-02', invoiceNo: 'x2', status: 'confirmed', total: 100, items: [] });
+    // تعديل وحذف صف 2025 مرفوضين كمان
     const upd = m.updateRecord('erp_sales_orders', 'o1', { total: 999 });
     const del = m.deleteRecord('erp_sales_orders', 'o1');
-    // مرتجع 2026 مرفوض، و2027 مسموح
-    const ret26 = m.addRecord('erp_sales_returns', { customerId: 'c1', date: '2026-12-30', value: 10, qty: 1, productId: 'p1' });
-    const ret27 = m.addRecord('erp_sales_returns', { customerId: 'c1', date: '2027-01-03', value: 10, qty: 1, productId: 'p1' });
-    // شهر KPI 2026 مقفول، و2027 مفتوح
-    const kpi26 = m.addRecord('erp_monthly_kpis', { period: '2026-12', name: 'x', weight: 0, targetValue: 1 });
-    const kpi27 = m.addRecord('erp_monthly_kpis', { period: '2027-01', name: 'y', weight: 0, targetValue: 1 });
+    // مرتجع 2025 مرفوض، و2026 مسموح
+    const ret26 = m.addRecord('erp_sales_returns', { customerId: 'c1', date: '2025-12-30', value: 10, qty: 1, productId: 'p1' });
+    const ret27 = m.addRecord('erp_sales_returns', { customerId: 'c1', date: '2026-01-03', value: 10, qty: 1, productId: 'p1' });
+    // شهر KPI 2025 مقفول، و2026 مفتوح
+    const kpi26 = m.addRecord('erp_monthly_kpis', { period: '2025-12', name: 'x', weight: 0, targetValue: 1 });
+    const kpi27 = m.addRecord('erp_monthly_kpis', { period: '2026-01', name: 'y', weight: 0, targetValue: 1 });
     return { bad: !!bad, badBlock, good: !!good, upd: !!upd, del, ret26: !!ret26, ret27: !!ret27, kpi26: !!kpi26, kpi27: !!kpi27 };
   });
-  ok(writes.bad === false && writes.badBlock && writes.badBlock.year === 2026, 'إضافة أوردر بتاريخ 2026 مرفوضة وبترجّع سبب واضح', writes);
-  ok(writes.good === true, 'أوردر 2027 بيتسجل عادي', writes);
-  ok(writes.upd === false && writes.del === false, 'تعديل وحذف أوردر 2026 مرفوضين', writes);
-  ok(writes.ret26 === false && writes.ret27 === true, 'مرتجع 2026 مرفوض ومرتجع 2027 مسموح', writes);
-  ok(writes.kpi26 === false && writes.kpi27 === true, 'KPI 2026 مقفول وKPI 2027 مفتوح', writes);
+  ok(writes.bad === false && writes.badBlock && writes.badBlock.year === 2025, 'إضافة أوردر بتاريخ 2025 مرفوضة وبترجّع سبب واضح', writes);
+  ok(writes.good === true, 'أوردر 2026 بيتسجل عادي', writes);
+  ok(writes.upd === false && writes.del === false, 'تعديل وحذف أوردر 2025 مرفوضين', writes);
+  ok(writes.ret26 === false && writes.ret27 === true, 'مرتجع 2025 مرفوض ومرتجع 2026 مسموح', writes);
+  ok(writes.kpi26 === false && writes.kpi27 === true, 'KPI 2025 مقفول وKPI 2026 مفتوح', writes);
 
-  // ٧) التراجع: مرفوض بعد وجود مستند 2027 (اللي اتكتب فوق ده)، ومقبول لما يتشال
+  // ٧) التراجع: مرفوض بعد وجود مستند 2026 (اللي اتكتب فوق ده)، ومقبول لما يتشال
   const undo = await p.evaluate(async () => {
     const m = await import('./erp-data-layer.js');
     let blockedMsg = '';
-    try { m.undoNewYear({ year: 2026 }); } catch (e) { blockedMsg = e.message; }
-    // شيل مستندات 2027 التجريبية اللي كتبناها
-    const strip = (k) => { const a = JSON.parse(localStorage.getItem(k) || '[]').filter((r) => !/^2027/.test(String(r.date || r.period || ''))); localStorage.setItem(k, JSON.stringify(a)); };
+    try { m.undoNewYear({ year: 2025 }); } catch (e) { blockedMsg = e.message; }
+    // شيل مستندات 2026 التجريبية اللي كتبناها
+    const strip = (k) => { const a = JSON.parse(localStorage.getItem(k) || '[]').filter((r) => !/^2026/.test(String(r.date || r.period || ''))); localStorage.setItem(k, JSON.stringify(a)); };
     ['erp_sales_orders', 'erp_sales_returns', 'erp_monthly_kpis'].forEach(strip);
-    const first = m.firstDocumentInYear(2027);
+    const first = m.firstDocumentInYear(2026);
     let done = null;
-    try { done = m.undoNewYear({ year: 2026 }); } catch (e) { done = { err: e.message }; }
-    return { blockedMsg, first, done, locked: m.isYearLocked(2026) };
+    try { done = m.undoNewYear({ year: 2025 }); } catch (e) { done = { err: e.message }; }
+    return { blockedMsg, first, done, locked: m.isYearLocked(2025) };
   });
-  ok(/مش هينفع ترجع/.test(undo.blockedMsg), 'التراجع مرفوض بعد أول مستند 2027', undo);
-  ok(undo.done && undo.done.undone === true && undo.locked === false, 'التراجع بيرجّع السنة مفتوحة لما مفيش مستندات 2027', undo);
+  ok(/مش هينفع ترجع/.test(undo.blockedMsg), 'التراجع مرفوض بعد أول مستند 2026', undo);
+  ok(undo.done && undo.done.undone === true && undo.locked === false, 'التراجع بيرجّع السنة مفتوحة لما مفيش مستندات 2026', undo);
 
   // ٨) تشغيل مرتين: التاني مرفوض
   const twice = await p.evaluate(async () => {
     const m = await import('./erp-data-layer.js');
-    m.startNewYear({ year: 2026, confirm: 'سنة جديدة' });
+    m.startNewYear({ year: 2025, confirm: 'سنة جديدة' });
     let msg = '';
-    try { m.startNewYear({ year: 2026, confirm: 'سنة جديدة' }); } catch (e) { msg = e.message; }
-    return { msg, locked: m.isYearLocked(2026) };
+    try { m.startNewYear({ year: 2025, confirm: 'سنة جديدة' }); } catch (e) { msg = e.message; }
+    return { msg, locked: m.isYearLocked(2025) };
   });
   ok(/مقفولة بالفعل/.test(twice.msg), 'التشغيل مرتين مرفوض', twice);
+
+  // ٨ب) السنة الحالية لسه ما خلصتش: الزرار بيمتنع
+  const notDone = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const cur = new Date().getFullYear();
+    const pre = m.yearStartPrecheck({ year: cur });
+    return { year: cur, codes: pre.blocking.map((x) => x.code) };
+  });
+  ok(notDone.codes.includes('year_not_finished'), 'الزرار بيمتنع يقفل سنة لسه ما خلصتش', notDone);
+
+  // ٨ج) تغيير تاريخ صف من سنة مقفولة لسنة مفتوحة مرفوض (مايهربش الصف من القفل)
+  const escape = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const okLocked = m.isYearLocked(2025);
+    const moved = m.updateRecord('erp_sales_orders', 'o1', { date: '2026-03-01' });
+    const all = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    const o1 = all.find((x) => x.id === 'o1');
+    return { okLocked, moved: !!moved, dateNow: o1 && o1.date };
+  });
+  ok(escape.moved === false && escape.dateNow !== '2026-03-01', 'تغيير تاريخ صف من سنة مقفولة لسنة مفتوحة مرفوض', escape);
+
+  // ٨د) الإصلاح التلقائي لتواريخ التسليم ما بيكتبش في سنة مقفولة وما بيسجّلش تدقيق كاذب
+  const repair = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    const rows = JSON.parse(localStorage.getItem('erp_sales_orders'));
+    const before = rows.map((o) => JSON.stringify(o));
+    const r = m.repairDeliveredDates();
+    const after = JSON.parse(localStorage.getItem('erp_sales_orders')).map((o) => JSON.stringify(o));
+    return { res: r, same: JSON.stringify(before) === JSON.stringify(after) };
+  });
+  ok(repair.res && (repair.res.changed === 0 || repair.res.skipped), 'الإصلاح التلقائي بيتخطى السنة المقفولة', repair.res);
+  ok(repair.same === true, 'الإصلاح التلقائي ما كتبش حاجة في سنة مقفولة', { same: repair.same });
 
   // ٩) الواجهة: الكارت في صفحة أرصدة البداية
   await p.evaluate(seed, { openOrder: true });
@@ -158,14 +190,14 @@ const seed = ({ openOrder = true } = {}) => {
     return { has: !!b, text: b ? b.innerText.replace(/\s+/g, ' ') : '', runDisabled: run ? run.disabled : null, inpDisabled: inp ? inp.disabled : null, rows: b ? b.querySelectorAll('tbody tr').length : 0 };
   });
   ok(ui1.has && /معاينة الأرصدة الختامية/.test(ui1.text), 'الكارت ظاهر في قسم أرصدة البداية', { rows: ui1.rows, text: (ui1.text || '').slice(0, 200) });
-  ok(ui1.runDisabled === true && ui1.inpDisabled === true, 'الزرار مقفول طول ما فيه أوردر 2026 مفتوح', ui1);
+  ok(ui1.runDisabled === true && ui1.inpDisabled === true, 'الزرار مقفول طول ما فيه أوردر 2025 مفتوح', ui1);
   ok(/أوردر لسه مفتوح/.test(ui1.text) && /o3/.test(ui1.text), 'الأوردر المفتوح بيتسرد بالاسم', { text: ui1.text.slice(0, 300) });
 
   // ١٠) سلّم الأوردر → الزرار يفتح، وبعد الكتابة والضغط السنة تتقفل من الواجهة
   await p.evaluate(async () => {
     const o = JSON.parse(localStorage.getItem('erp_sales_orders'));
     const t = o.find((x) => x.id === 'o3');
-    t.status = 'delivered'; t.items = t.items.map((it) => ({ ...it, status: 'delivered', deliveredAt: '2026-11-20' }));
+    t.status = 'delivered'; t.items = t.items.map((it) => ({ ...it, status: 'delivered', deliveredAt: '2025-11-20' }));
     localStorage.setItem('erp_sales_orders', JSON.stringify(o));
   });
   await p.reload({ waitUntil: 'networkidle2' });
@@ -180,7 +212,7 @@ const seed = ({ openOrder = true } = {}) => {
     document.getElementById('ysRun').click();
     await new Promise((r) => setTimeout(r, 800));
     const m = await import('./erp-data-layer.js');
-    return { locked: m.isYearLocked(2026), alerts: window.__alerts.slice(-2), body: document.getElementById('ysBody').innerText.replace(/\s+/g, ' ').slice(0, 200) };
+    return { locked: m.isYearLocked(2025), alerts: window.__alerts.slice(-2), body: document.getElementById('ysBody').innerText.replace(/\s+/g, ' ').slice(0, 200) };
   });
   ok(ui3.locked === true && /مقفولة للقراءة/.test(ui3.body), 'الضغط من الواجهة بيقفل السنة ويورّي حالتها', ui3);
 
