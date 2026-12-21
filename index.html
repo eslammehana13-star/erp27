@@ -471,7 +471,7 @@ import { findDataWarnings, esc } from './erp-data-layer.js?v=rz1';
 </script>
 <script type="module">
 // ===== أول الشاشة: بحث التاجر + كروت النهاردة (المتاح، تارجت الشهر، الشيكات، التاجر) =====
-import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, getDealerTargetProgress, localToday } from './erp-data-layer.js?v=rz2';
+import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, getDealerTargetProgress, getFactRows, getDealerStock, getDealerSellThrough, localToday } from './erp-data-layer.js?v=rz2';
 const $ = (id) => document.getElementById(id);
 const money = (n) => fmtNum(n, { mode: 'fixed2' });
 const period = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -557,25 +557,51 @@ function showDealer(id) {
   const out = $('hqResults'); if (!out) return;
   const c = getAll(STORAGE_KEYS.CUSTOMERS).find((x) => x.id === id);
   if (!c) return;
+  const today = localToday();
+  const period = today.slice(0, 7), year = today.slice(0, 4);
   const bal = getCustomerBalance(c.id);
-  let tgt = null;
-  try { tgt = getDealerTargetProgress(c.id, new Date().getFullYear()); } catch (e) { tgt = null; }
+  const rows = getFactRows({ basis: 'delivery', vatRate: 14 }).filter((r) => r.customerId === c.id);
+  const monthSales = rows.filter((r) => r.date.slice(0, 7) === period).reduce((s2, r) => s2 + r.net, 0);
+  const yearSales = rows.filter((r) => r.date.slice(0, 4) === year).reduce((s2, r) => s2 + r.net, 0);
+  let tgt = null; try { tgt = getDealerTargetProgress(c.id, Number(year)); } catch (e) { tgt = null; }
   const slab = tgt && tgt.focus && tgt.focus.slab ? tgt.focus.slab : null;
-  const ach = tgt && tgt.achieved ? Math.round(tgt.achieved.total) : null;
-  out.innerHTML = `<div style="border:1px solid var(--border,#E4E7EA);border-radius:12px;padding:10px 12px;margin-top:6px;background:var(--card,#fff);">
+  let outQty = 0, inQty = 0;
+  try { getDealerSellThrough(c.id, { from: year + '-01-01', to: today }).forEach((r) => { inQty += r.sellIn || 0; outQty += r.sellOut || 0; }); } catch (e) { /* مفيش سيل أوت */ }
+  let stockQty = 0;
+  try { getDealerStock(c.id).forEach((r) => { stockQty += Number(r.qty) || 0; }); } catch (e) { stockQty = 0; }
+  let chq = [];
+  try { chq = (getChecksDueSoon(60) || []).filter((x) => x.customerId === c.id); } catch (e) { chq = []; }
+  const chqSum = chq.reduce((s2, x) => s2 + (Number(x.amount) || 0), 0);
+  let lastPay = null;
+  try {
+    lastPay = getAll(STORAGE_KEYS.RECEIPTS).filter((r) => r.customerId === c.id && !r.deleted)
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0] || null;
+  } catch (e) { lastPay = null; }
+  let lastVisit = null;
+  try {
+    lastVisit = getAll(STORAGE_KEYS.VISIT_NOTES).filter((v) => v.customerId === c.id)
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0] || null;
+  } catch (e) { lastVisit = null; }
+  const cell = (label, value) => `<div style="min-width:130px;"><span class="muted" style="font-size:12px;">${label}</span><br><b style="font-size:15px;">${value}</b></div>`;
+  out.innerHTML = `<div style="border:1px solid var(--border,#E4E7EA);border-radius:12px;padding:12px 14px;margin-top:6px;background:var(--card,#fff);color:var(--text,#111);">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-      <div><b>${dealerName(c) ? esc(dealerName(c)) : '<span class="muted">بدون اسم</span>'}</b> <span class="muted" dir="ltr">${esc(c.code || '')}</span></div>
+      <div><b style="font-size:17px;">${dealerName(c) ? esc(dealerName(c)) : 'بدون اسم'}</b> <span class="muted" dir="ltr">${esc(c.code || '')}</span> <span class="muted" style="font-size:12px;">${esc(c.category || '')}</span></div>
       <div style="display:flex;gap:6px;">
         <a class="btn secondary" href="visit.html?c=${encodeURIComponent(c.id)}" style="text-decoration:none;white-space:nowrap;">تسجيل زيارة</a>
         <a class="btn secondary" href="statement.html?c=${encodeURIComponent(c.id)}" style="text-decoration:none;white-space:nowrap;">كشف الحساب</a>
         <a class="btn secondary" href="customers.html?c=${encodeURIComponent(c.id)}" style="text-decoration:none;white-space:nowrap;">كارت التاجر</a>
       </div>
     </div>
-    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:13px;">
-      <div><span class="muted">الرصيد</span><br><b class="${bal > 0 ? '' : 'muted'}">${money(bal)}</b></div>
-      <div><span class="muted">العامل السنة دي</span><br><b>${ach === null ? '—' : money(ach)}</b></div>
-      <div><span class="muted">سلاب العقد</span><br><b>${slab ? esc(slab.name || '') : '—'}</b></div>
-      <div><span class="muted">النوع</span><br>${esc(c.category || '—')}</div>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;">
+      ${cell('مبيعات الشهر', money(monthSales))}
+      ${cell('من أول السنة', money(yearSales))}
+      ${cell('مسحوباته (سيل أوت)', fmtNum(Math.round(outQty)) + ' قطعة')}
+      ${cell('الرصيد / المديونية', `<span class="${bal > 0 ? '' : 'muted'}">${money(bal)}</span>`)}
+      ${cell('آخر تحصيل', lastPay ? `${money(lastPay.amount)} · ${esc(lastPay.date || '')}` : 'مفيش')}
+      ${cell('العقد', slab ? esc(slab.name || '—') : '—')}
+      ${cell('مخزونه المسجل', fmtNum(Math.round(stockQty)) + ' قطعة')}
+      ${cell('شيكات مستحقة', chq.length ? `${money(chqSum)} · ${chq.length}` : 'مفيش')}
+      ${cell('آخر زيارة', lastVisit ? esc(lastVisit.date || '—') : 'مفيش')}
     </div>
   </div>`;
 }
