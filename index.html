@@ -471,7 +471,7 @@ import { findDataWarnings, esc } from './erp-data-layer.js?v=rz1';
 </script>
 <script type="module">
 // ===== أول الشاشة: بحث التاجر + كروت النهاردة (المتاح، تارجت الشهر، الشيكات، التاجر) =====
-import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, getDealerTargetProgress, getFactRows, getDealerStock, getDealerSellThrough, localToday } from './erp-data-layer.js?v=rz2';
+import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, getDealerTargetProgress, getFactRows, getDealerStock, localToday } from './erp-data-layer.js?v=rz2';
 const $ = (id) => document.getElementById(id);
 const money = (n) => fmtNum(n, { mode: 'fixed2' });
 const period = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -565,8 +565,10 @@ function showDealer(id) {
   const yearSales = rows.filter((r) => r.date.slice(0, 4) === year).reduce((s2, r) => s2 + r.net, 0);
   let tgt = null; try { tgt = getDealerTargetProgress(c.id, Number(year)); } catch (e) { tgt = null; }
   const slab = tgt && tgt.focus && tgt.focus.slab ? tgt.focus.slab : null;
-  let outQty = 0, inQty = 0;
-  try { getDealerSellThrough(c.id, { from: year + '-01-01', to: today }).forEach((r) => { inQty += r.sellIn || 0; outQty += r.sellOut || 0; }); } catch (e) { /* مفيش سيل أوت */ }
+  // «استلم منك» = قطع الفواتير المسلَّمة ناقص المرتجعات (مش سيل أوت)
+  const recvQty = rows.reduce((s2, r) => s2 + (Number(r.qty) || 0), 0);
+  const isCooker = (r) => /بوتاجاز|بوتجاز/.test(String(r.family || '') + ' ' + String(r.category || ''));
+  const cookerQty = rows.filter(isCooker).reduce((s2, r) => s2 + (Number(r.qty) || 0), 0);
   let stockQty = 0;
   try { getDealerStock(c.id).forEach((r) => { stockQty += Number(r.qty) || 0; }); } catch (e) { stockQty = 0; }
   let chq = [];
@@ -596,10 +598,11 @@ function showDealer(id) {
     <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;">
       ${cellBtn('month', 'مبيعات الشهر', money(monthSales))}
       ${cellBtn('year', 'من أول السنة', money(yearSales))}
-      ${cellBtn('sellout', 'مسحوباته (سيل أوت)', fmtNum(Math.round(outQty)) + ' قطعة')}
+      ${cellBtn('recv', 'استلم منك', fmtNum(Math.round(recvQty)) + ' قطعة')}
       ${cell('الرصيد / المديونية', `<span class="${bal > 0 ? '' : 'muted'}">${money(bal)}</span>`)}
       ${cell('آخر تحصيل', lastPay ? `${money(lastPay.amount)} · ${esc(lastPay.date || '')}` : 'مفيش')}
       ${cell('العقد', slab ? esc(slab.name || '—') : '—')}
+      ${cell('منها بوتاجازات', fmtNum(Math.round(cookerQty)) + ' قطعة')}
       ${cell('مخزونه المسجل', fmtNum(Math.round(stockQty)) + ' قطعة')}
       ${cell('شيكات مستحقة', chq.length ? `${money(chqSum)} · ${chq.length}` : 'مفيش')}
       ${cell('آخر زيارة', lastVisit ? esc(lastVisit.date || '—') : 'مفيش')}
@@ -615,14 +618,17 @@ function renderDetail(customerId, mode) {
   const today = localToday(), year = today.slice(0, 4), period = today.slice(0, 7);
   const all = getFactRows({ basis: 'delivery', vatRate: 14 }).filter((r) => r.customerId === customerId);
   const rows = mode === 'month' ? all.filter((r) => r.date.slice(0, 7) === period)
-    : mode === 'year' ? all.filter((r) => r.date.slice(0, 4) === year) : [];
-  if (mode === 'sellout') {
-    let srows = [];
-    try { srows = getDealerSellThrough(customerId, { from: year + '-01-01', to: today }); } catch (e) { srows = []; }
-    const tot = srows.reduce((s2, r) => s2 + (r.sellOut || 0), 0);
+    : (mode === 'year' || mode === 'recv') ? all.filter((r) => r.date.slice(0, 4) === year) : [];
+  if (mode === 'recv') {
+    const fam = new Map();
+    rows.forEach((r) => { const k = r.family || r.category || 'بدون تصنيف'; fam.set(k, (fam.get(k) || 0) + (Number(r.qty) || 0)); });
+    const totQ = rows.reduce((s2, r) => s2 + (Number(r.qty) || 0), 0);
+    const cookQ = rows.filter((r) => /بوتاجاز|بوتجاز/.test(String(r.family || '') + ' ' + String(r.category || ''))).reduce((s2, r) => s2 + (Number(r.qty) || 0), 0);
+    const famRows = [...fam.entries()].sort((a, b) => b[1] - a[1]);
     box.innerHTML = `<div style="border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:8px 10px;">
-      <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><b>تفاصيل سيل أوت ${year}</b><span class="muted">${fmtNum(Math.round(tot))} قطعة</span></div>
-      ${srows.length ? `<table style="width:100%;font-size:12.5px;"><thead><tr><th style="text-align:right;">الصنف</th><th>داخل</th><th>خارج (اتباع)</th><th>الفرق</th></tr></thead><tbody>${srows.map((r) => `<tr><td>${esc(r.productName || '')}</td><td dir="ltr">${fmtNum(r.sellIn || 0)}</td><td dir="ltr">${fmtNum(r.sellOut || 0)}</td><td dir="ltr">${fmtNum((r.sellIn || 0) - (r.sellOut || 0))}</td></tr>`).join('')}</tbody></table>` : '<div class="muted" style="font-size:13px;">مفيش سيل أوت مسجّل للتاجر ده.</div>'}
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;"><b>تفاصيل اللي استلمه منك ${year}</b><span class="muted">${fmtNum(Math.round(totQ))} قطعة · منها بوتاجازات ${fmtNum(Math.round(cookQ))}</span></div>
+      ${famRows.length ? `<table style="width:100%;font-size:12.5px;margin-bottom:8px;"><thead><tr><th style="text-align:right;">الفاميلي</th><th>القطع</th></tr></thead><tbody>${famRows.map(([k, v]) => `<tr><td>${esc(k)}</td><td dir="ltr">${fmtNum(Math.round(v))}</td></tr>`).join('')}</tbody></table>` : '<div class="muted" style="font-size:13px;">مفيش استلام مسجّل.</div>'}
+      ${rows.length ? `<table style="width:100%;font-size:12.5px;border-collapse:collapse;"><thead><tr><th style="text-align:right;">التاريخ</th><th style="text-align:right;">المستند</th><th>النوع</th><th>الصنف</th><th>الكمية</th></tr></thead><tbody>${rows.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).map((r) => `<tr><td dir="ltr">${esc(r.date || '')}</td><td dir="ltr">${esc(r.invoiceNo || r.orderNumber || '—')}</td><td>${r.kind === 'مرتجع' ? 'مرتجع' : 'فاتورة'}</td><td>${esc(r.product || '')}</td><td dir="ltr">${fmtNum(r.qty)}</td></tr>`).join('')}</tbody></table>` : ''}
     </div>`;
     return;
   }
