@@ -877,65 +877,87 @@ if (document.getElementById('ysBody')) { try { renderYearStart(); } catch (e) { 
   window.addEventListener('hashchange', open);
 })();
 </script>
-<script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, mapCompanySalesRows, saveCompanySales, getCompanySalesSummary, companySalesSizeKb } from './erp-data-layer.js?v=rz2';
-import { readXlsx } from './xlsx-reader.js?v=r4';
-import { fmt2 as fmt } from './erp-constants.js?v=r4';
-initStorage();
-const $c = (id) => document.getElementById(id);
-let csParsed = null, csFile = '';
-function csMatchCustomer(code) {
-  const n = String(code || '').replace(/\D/g, '');
-  return getAll(STORAGE_KEYS.CUSTOMERS).find((c) => String(c.code || '').replace(/\D/g, '') === n) || null;
-}
-function paintSaved() {
-  const list = getAll(STORAGE_KEYS.COMPANY_SALES);
-  $c('csSaved').innerHTML = list.length
-    ? `<table><thead><tr><th>التاجر</th><th>الكود</th><th>السنة</th><th>سطور الملف</th><th>الحجم المخزّن</th><th>الملف</th><th>اتحفظ</th><th></th></tr></thead><tbody>${list.map((x) => `<tr><td>${esc((csMatchCustomer(x.code) || {}).name || '—')}</td><td dir="ltr">${esc(x.code)}</td><td dir="ltr">${esc(x.year)}</td><td>${x.sourceRows || 0}</td><td dir="ltr">${companySalesSizeKb(x.code, x.year)} ك.ب</td><td class="muted">${esc(x.fileName || '')}</td><td dir="ltr">${esc(String(x.savedAt).slice(0, 10))}</td><td><button type="button" class="secondary" data-cs-sum="${esc(x.code)}|${esc(x.year)}">ملخص</button></td></tr>`).join('')}</tbody></table>`
-    : '<div class="muted" style="font-size:13px;">مفيش ملفات محفوظة لسه.</div>';
-  $c('csSaved').querySelectorAll('[data-cs-sum]').forEach((b) => b.addEventListener('click', () => {
-    const [code, year] = b.dataset.csSum.split('|');
-    const s2 = getCompanySalesSummary({ code, year });
-    if (!s2) return;
-    const cust = csMatchCustomer(code);
-    $c('csSaved').insertAdjacentHTML('beforeend', `<div class="card" style="margin-top:8px;"><b>${esc((cust || {}).name || code)} — ${esc(year)}</b>
-      <div class="muted" style="font-size:13px;margin:4px 0;">كمية ${fmt(s2.totals.qty)} · إجمالي ${fmt(s2.totals.gross)} · بونص ${fmt(s2.totals.bonus)} · صافي ${fmt(s2.totals.net)} · إشعارات دائنة ${s2.creditNotes.length}</div>
-      <table><thead><tr><th>الشهر</th><th>الكمية</th><th>الإجمالي</th><th>الصافي</th></tr></thead><tbody>${s2.months.map((m) => `<tr><td dir="ltr">${esc(m.month)}</td><td>${fmt(m.qty)}</td><td>${fmt(m.gross)}</td><td>${fmt(m.net)}</td></tr>`).join('')}</tbody></table></div>`);
-  }));
-}
-$c('csFile').addEventListener('change', async (e) => {
-  const f = e.target.files[0]; if (!f) return;
-  csFile = f.name;
-  try {
-    const wb = await readXlsx(await f.arrayBuffer());
-    const sheet = (wb && wb.sheets && wb.sheets[0]) || { rows: [] };
-    const res = mapCompanySalesRows(sheet.rows || []);
-    if (!res.headerFound) { $c('csPreview').innerHTML = '<div class="alert">مفيش صف عناوين فيه «Document number» — تأكد إن ده نفس ملف تقرير المبيعات.</div>'; return; }
-    const codes = [...new Set(res.rows.map((r) => r.code).filter(Boolean))];
-    const years = [...new Set(res.rows.map((r) => String(r.period || r.post).slice(0, 4)).filter(Boolean))];
-    const docs = new Set(res.rows.map((r) => r.doc));
-    const tot = res.rows.reduce((t, r) => ({ qty: t.qty + r.qty, gross: t.gross + r.gross, net: t.net + r.net, bonus: t.bonus + r.bonus }), { qty: 0, gross: 0, net: 0, bonus: 0 });
-    csParsed = { res, codes, years };
-    const custRows = codes.map((code) => { const c = csMatchCustomer(code); return `<tr><td dir="ltr">${esc(code)}</td><td>${c ? esc(c.name) : '<b>مش مسجل</b>'}</td></tr>`; }).join('');
-    $c('csPreview').innerHTML = `<div class="muted" style="font-size:13px;">الملف: ${esc(f.name)} · ${res.rows.length} سطر · ${docs.size} مستند · ${years.join('، ')} · سطور مرفوضة ${res.bad}</div>
-      <div class="muted" style="font-size:13px;margin:4px 0;">كمية ${fmt(tot.qty)} · إجمالي ${fmt(tot.gross)} · بونص ${fmt(tot.bonus)} · صافي ${fmt(tot.net)}</div>
-      <table><thead><tr><th>كود التاجر</th><th>التاجر في البرنامج</th></tr></thead><tbody>${custRows}</tbody></table>
-      <div class="row" style="margin-top:8px;"><button type="button" id="csSave">احفظ التقرير</button><span class="muted" id="csSaveMsg"></span></div>`;
-    $c('csSave').addEventListener('click', () => {
-      const targets = codes.map((code) => ({ code, cust: csMatchCustomer(code) })).filter((x) => x.cust);
+
+<script>
+/* تقرير مبيعات الشركة — رفع الملف والحفظ (event delegation عشان يشتغل مع التابات) */
+(function companySalesUI() {
+  const $c = (id) => document.getElementById(id);
+  let parsed = null, fileName = '';
+  const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  async function libs() {
+    const m = await import('./erp-data-layer.js?v=rz2');
+    const w = await import('./xlsx-reader.js?v=r4');
+    return { m, w };
+  }
+  function matchCustomer(m, code) {
+    const n = String(code || '').replace(/\D/g, '');
+    return m.getAll(m.STORAGE_KEYS.CUSTOMERS).find((c) => String(c.code || '').replace(/\D/g, '') === n) || null;
+  }
+  async function paintSaved() {
+    const { m } = await libs();
+    const box = $c('csSaved'); if (!box) return;
+    const list = m.getAll(m.STORAGE_KEYS.COMPANY_SALES);
+    if (!list.length) { box.innerHTML = '<div class="muted" style="font-size:13px;">مفيش ملفات محفوظة لسه.</div>'; return; }
+    box.innerHTML = `<table><thead><tr><th>التاجر</th><th>الكود</th><th>السنة</th><th>سطور الملف</th><th>الحجم المخزّن</th><th>الملف</th><th>اتحفظ</th><th></th></tr></thead><tbody>${list.map((x) => `<tr><td>${(matchCustomer(m, x.code) || {}).name || '—'}</td><td dir="ltr">${x.code}</td><td dir="ltr">${x.year}</td><td>${x.sourceRows || 0}</td><td dir="ltr">${m.companySalesSizeKb(x.code, x.year)} ك.ب</td><td class="muted">${x.fileName || ''}</td><td dir="ltr">${String(x.savedAt).slice(0, 10)}</td><td><button type="button" class="secondary" data-cs-sum="${x.code}|${x.year}">ملخص</button></td></tr>`).join('')}</tbody></table>`;
+  }
+  async function onFile(file) {
+    if (!file) return;
+    fileName = file.name;
+    const { m, w } = await libs();
+    try {
+      const wb = await w.readXlsx(await file.arrayBuffer());
+      const sheet = (wb && wb.sheets && wb.sheets[0]) || { rows: [] };
+      const res = m.mapCompanySalesRows(sheet.rows || []);
+      if (!res.headerFound) { $c('csPreview').innerHTML = '<div class="alert">مفيش صف عناوين فيه «Document number» — تأكد إن ده نفس ملف تقرير المبيعات.</div>'; return; }
+      const codes = [...new Set(res.rows.map((r) => r.code).filter(Boolean))];
+      const years = [...new Set(res.rows.map((r) => String(r.period || r.post).slice(0, 4)).filter(Boolean))];
+      const docs = new Set(res.rows.map((r) => r.doc));
+      const tot = res.rows.reduce((t, r) => ({ qty: t.qty + r.qty, gross: t.gross + r.gross, net: t.net + r.net, bonus: t.bonus + r.bonus }), { qty: 0, gross: 0, net: 0, bonus: 0 });
+      const by = {};
+      res.rows.forEach((r) => { const k = r.type === 'SER1' ? 'مرتجع' : (r.type === 'SEC1' ? (/inventory|مخزون/i.test(r.cnText || '') ? 'تعويض مخزون' : 'إشعار دائن') : (r.type === 'SED2' ? 'إشعار مدين' : (r.type ? 'مبيعات' : 'بونص/بدون نوع'))); by[k] = by[k] || new Set(); if (!/^بدون مستند/.test(r.doc)) by[k].add(r.doc); });
+      parsed = { res, codes, years };
+      const custRows = codes.map((code) => { const c = matchCustomer(m, code); return `<tr><td dir="ltr">${code}</td><td>${c ? c.name : '<b>مش مسجل</b>'}</td></tr>`; }).join('');
+      $c('csPreview').innerHTML = `<div class="muted" style="font-size:13px;">الملف: ${file.name} · ${res.rows.length} سطر · ${docs.size} مستند · ${years.join('، ')} · سطور مرفوضة ${res.bad}</div>
+        <div class="muted" style="font-size:13px;margin:4px 0;">كمية ${fmt(tot.qty)} · إجمالي ${fmt(tot.gross)} · بونص ${fmt(tot.bonus)} · صافي ${fmt(tot.net)}</div>
+        <div class="muted" style="font-size:12.5px;">مستندات بالنوع: ${Object.entries(by).map(([k, v]) => `${k} ${v.size}`).join(' · ')}</div>
+        <table><thead><tr><th>كود التاجر</th><th>التاجر في البرنامج</th></tr></thead><tbody>${custRows}</tbody></table>
+        <div class="row" style="margin-top:8px;"><button type="button" id="csSave">احفظ التقرير</button><span class="muted" id="csSaveMsg"></span></div>`;
+    } catch (err) { alert('مش قادر أقرا الملف: ' + (err && err.message ? err.message : err)); }
+  }
+  document.addEventListener('change', (e) => { if (e.target && e.target.id === 'csFile') onFile(e.target.files && e.target.files[0]); });
+  document.addEventListener('click', async (e) => {
+    const save = e.target.closest && e.target.closest('#csSave');
+    const sum = e.target.closest && e.target.closest('[data-cs-sum]');
+    if (save) {
+      if (!parsed) return;
+      const { m } = await libs();
+      const targets = parsed.codes.map((code) => ({ code, cust: matchCustomer(m, code) })).filter((x) => x.cust);
       if (!targets.length) { alert('مفيش تاجر واحد من الملف مسجل في البرنامج — سجّل التجار الأول.'); return; }
-      if (!confirm(`حفظ تقرير ${f.name} لـ ${targets.length} تاجر (${years.join('، ')})؟ النسخة القديمة لنفس التاجر/السنة هتتبدل.`)) return;
+      if (!confirm(`حفظ تقرير ${fileName} لـ ${targets.length} تاجر (${parsed.years.join('، ')})؟ النسخة القديمة لنفس التاجر/السنة هتتبدل.`)) return;
       targets.forEach(({ code, cust }) => {
-        const rows = res.rows.filter((r) => String(r.code) === String(code));
-        saveCompanySales({ code, customerId: cust.id, year: String(rows[0] && (rows[0].period || rows[0].post)).slice(0, 4) || years[0], fileName: f.name, rows });
+        const rows = parsed.res.rows.filter((r) => String(r.code) === String(code));
+        const yr = String((rows[0] && (rows[0].period || rows[0].post)) || parsed.years[0] || '').slice(0, 4);
+        m.saveCompanySales({ code, customerId: cust.id, year: yr, fileName, rows });
       });
-      paintSaved();
-      $c('csSaveMsg').textContent = `اتحفظ لـ ${targets.length} تاجر.`;
+      await paintSaved();
+      const msg = $c('csSaveMsg'); if (msg) msg.textContent = `اتحفظ لـ ${targets.length} تاجر.`;
       alert('تم الحفظ.');
-    });
-  } catch (err) { alert('مش قادر أقرا الملف: ' + (err && err.message ? err.message : err)); }
-});
-paintSaved();
+      return;
+    }
+    if (sum) {
+      const { m } = await libs();
+      const [code, year] = sum.dataset.csSum.split('|');
+      const s2 = m.getCompanySalesSummary({ code, year });
+      if (!s2) return;
+      const cust = matchCustomer(m, code);
+      $c('csSaved').insertAdjacentHTML('beforeend', `<div class="card" style="margin-top:8px;"><b>${(cust || {}).name || code} — ${year}</b>
+        <div class="muted" style="font-size:13px;margin:4px 0;">كمية ${fmt(s2.totals.qty)} · إجمالي ${fmt(s2.totals.gross)} · بونص ${fmt(s2.totals.bonus)} · صافي ${fmt(s2.totals.net)}</div>
+        <table><thead><tr><th>الشهر</th><th>الكمية</th><th>الإجمالي</th><th>الصافي</th></tr></thead><tbody>${s2.months.map((x) => `<tr><td dir="ltr">${x.month}</td><td>${fmt(x.qty)}</td><td>${fmt(x.gross)}</td><td>${fmt(x.net)}</td></tr>`).join('')}</tbody></table></div>`);
+    }
+  });
+  document.addEventListener('DOMContentLoaded', () => setTimeout(paintSaved, 200));
+  if (document.readyState !== 'loading') setTimeout(paintSaved, 200);
+})();
 </script>
 </body>
 </html>

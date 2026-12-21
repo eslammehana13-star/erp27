@@ -1591,6 +1591,7 @@ const COMPANY_COLS = {
   name: ['customer text', 'اسم التاجر'],
   post: ['posting date', 'تاريخ الترحيل'],
   type: ['billing type', 'نوع الفاتورة'],
+  cnText: ['cn', 'ملاحظة الإشعار'],
 };
 const companyNum = (v) => { const n = Number(String(v == null ? '' : v).replace(/[,\s]/g, '')); return Number.isFinite(n) ? n : 0; };
 const companyDate = (v) => {
@@ -1626,7 +1627,7 @@ function mapCompanySalesRows(table) {
     out.push({ period: companyDate(g('period')) || '', doc, ref, sku: String(g('sku') || '').trim(),
       qty: companyNum(g('qty')), gross: companyNum(g('gross')), bonus: companyNum(g('bonus')), net: companyNum(g('net')),
       code: String(g('code') || '').trim(), name: String(g('name') || '').trim(), post: companyDate(g('post')),
-      type: String(g('type') || '').trim(), cn: isCreditNoteDoc(ref) });
+      type: String(g('type') || '').trim(), cnText: String(g('cnText') || '').trim(), cn: isCreditNoteDoc(ref) });
   });
   return { rows: out, bad: bad.length, headerFound: true };
 }
@@ -1636,6 +1637,17 @@ function mapCompanySalesRows(table) {
  * تجميع بالشهر، وبالشهر×الفاميلي، وبالشهر×الصنف، وقايمة مختصرة للمستندات.
  * كده الملف الكبير (500 سطر) بيتحوّل لعشرات الكيلوبايت.
  */
+/** نوع المستند حسب Billing Type: SER1 مرتجع · SEC1 تعويض مخزون أو إشعار دائن · SED2 إشعار مدين · غير كده مبيعات */
+function companyDocKind(r) {
+  const t = String(r.type || '').trim().toUpperCase();
+  const cn = String(r.cnText || '').toLowerCase();
+  if (t === 'SER1') return 'returns';
+  if (t === 'SEC1') return /inventory|مخزون/.test(cn) ? 'invComp' : 'credit';
+  if (t === 'SED2') return 'debit';
+  if (!t) return 'bonus';
+  return 'sales';
+}
+
 function buildCompanyAggregates(rows) {
   const ms = new Map(), mf = new Map(), docs = new Map();
   const add = (map, key, r) => {
@@ -1657,11 +1669,21 @@ function buildCompanyAggregates(rows) {
   const r2 = (n) => Math.round(n * 100) / 100;
   const pack = (map) => [...map.entries()].map(([k, v]) => { const [a, b] = k.split('|'); return [a, b, r2(v.qty), r2(v.gross), r2(v.bonus), r2(v.net)]; });
   const tot = rows.reduce((t, r) => ({ qty: t.qty + r.qty, gross: t.gross + r.gross, bonus: t.bonus + r.bonus, net: t.net + r.net }), { qty: 0, gross: 0, bonus: 0, net: 0 });
+  const byType = {};
+  rows.forEach((r) => {
+    const k = companyDocKind(r);
+    const x = byType[k] || { kind: k, gross: 0, net: 0, rows: 0, docs: new Set() };
+    x.gross += r.gross; x.net += r.net; x.rows += 1;
+    if (!/^بدون مستند/.test(r.doc)) x.docs.add(r.doc);
+    byType[k] = x;
+  });
+  Object.keys(byType).forEach((k) => { byType[k].gross = r2(byType[k].gross); byType[k].net = r2(byType[k].net); byType[k].docs = byType[k].docs.size; });
   return {
     months: pack(months).map((x) => ({ month: x[0], qty: x[2], gross: x[3], bonus: x[4], net: x[5] })).sort((a, b) => a.month.localeCompare(b.month)),
     monthFamily: pack(mf), monthSku: pack(ms),
     docs: [...docs.values()].map((d) => ({ ...d, net: r2(d.net) })),
     totals: { qty: r2(tot.qty), gross: r2(tot.gross), bonus: r2(tot.bonus), net: r2(tot.net) },
+    byType,
   };
 }
 
@@ -1686,7 +1708,7 @@ function getCompanySalesSummary({ code = '', customerId = '', year = '' } = {}) 
   const snap = getCompanySales({ code, customerId, year });
   if (!snap) return null;
   const cn = (snap.docs || []).filter((d) => d.cn || d.net < 0);
-  return { snap, months: snap.months || [], docs: snap.docs || [], creditNotes: cn,
+  return { snap, months: snap.months || [], docs: snap.docs || [], creditNotes: cn, byType: snap.byType || {},
     monthFamily: snap.monthFamily || [], monthSku: snap.monthSku || [], totals: snap.totals || { qty: 0, gross: 0, bonus: 0, net: 0 } };
 }
 

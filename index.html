@@ -720,7 +720,14 @@ function renderYearStatement(customerId) {
     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;"><b>كشف السنة ${esc(year)} — تقرير الشركة مقابل البرنامج</b><span class="muted">أساس المقارنة: إجمالي الشركة ÷ 1.14 مقابل صافي البرنامج (مسلَّم − مرتجعات، بعد الخصم)</span></div>
     <table style="width:100%;font-size:12.5px;border-collapse:collapse;"><thead><tr><th style="text-align:right;">الشهر</th><th>كمية الشركة</th><th>صافي الشركة (بعد ÷1.14)</th><th>صافي البرنامج</th><th>الفرق</th></tr></thead><tbody>${rowsHtml}</tbody>
     <tfoot><tr><td><b>الإجمالي</b></td><td dir="ltr">${fmtNum(d.summary.totals.qty)}</td><td dir="ltr"><b>${money(d.totals.companyGross)}</b></td><td dir="ltr"><b>${money(d.totals.program)}</b></td><td dir="ltr"><b>${money(d.totals.diff)}</b></td></tr></tfoot></table>
-    <div class="muted" style="font-size:12px;margin-top:6px;">إشعارات دائنة في تقرير الشركة: <b>${cnList.length}</b> بقيمة ${money(cnList.reduce((t, x) => t + x.net, 0))} (صافي)</div>
+    ${(() => {
+      const bt = d.summary.byType || {};
+      // القيم متخزنة بإشارتها الأصلية من التقرير (المرتجعات سالبة) — بنعرضها زي ما هي
+      const row = (label, k) => bt[k] ? `<tr><td>${label}</td><td dir="ltr">${bt[k].docs}</td><td dir="ltr">${money(bt[k].gross)}</td><td dir="ltr">${money(bt[k].net)}</td></tr>` : '';
+      const rows2 = row('مبيعات (SEF2)', 'sales') + row('تعويض مخزون (SEC1)', 'invComp') + row('مرتجعات (SER1)', 'returns') + row('إشعارات دائنة (SEC1)', 'credit') + row('إشعارات مدينة (SED2)', 'debit') + row('بونص/تسويات (بدون نوع)', 'bonus');
+      return rows2 ? `<div style="margin-top:8px;"><b style="font-size:13px;">تقسيم تقرير الشركة</b></div>
+        <table style="width:100%;font-size:12.5px;"><thead><tr><th style="text-align:right;">النوع</th><th>مستندات</th><th>الإجمالي</th><th>الصافي</th></tr></thead><tbody>${rows2}</tbody></table>` : '';
+    })()}
     ${cnList.length ? `<table style="width:100%;font-size:12px;margin-top:6px;"><thead><tr><th style="text-align:right;">المستند</th><th>المرجع</th><th>التاريخ</th><th>الصافي</th></tr></thead><tbody>${cnList.map((x) => `<tr><td dir="ltr">${esc(x.doc)}</td><td dir="ltr">${esc(x.ref || '—')}</td><td dir="ltr">${esc(x.date || '—')}</td><td dir="ltr">${money(x.net)}</td></tr>`).join('')}</tbody></table>` : ''}
     <div style="margin-top:8px;"><b style="font-size:13px;">مستندات في تقرير الشركة ومش في البرنامج (${(d.onlyCompany || []).length})</b></div>
     ${(d.onlyCompany || []).length ? `<table style="width:100%;font-size:12px;"><thead><tr><th style="text-align:right;">المستند</th><th>المرجع</th><th>التاريخ</th><th>الصافي</th></tr></thead><tbody>${d.onlyCompany.slice(0, 30).map((x) => `<tr><td dir="ltr">${esc(x.doc)}</td><td dir="ltr">${esc(x.ref || '—')}</td><td dir="ltr">${esc(x.date || '—')}</td><td dir="ltr">${money(x.net)}</td></tr>`).join('')}</tbody></table>` : '<div class="muted" style="font-size:12px;">مفيش.</div>'}
