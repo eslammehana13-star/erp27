@@ -5229,10 +5229,11 @@ function yearStartPrecheck({ year } = {}) {
   const y = Number(year) || latestMovementYear();
   const blocking = [], warnings = [];
   if (isYearLocked(y)) blocking.push({ code: 'locked', text: `سنة ${y} مقفولة بالفعل` });
+  // السنة لسه شغّالة: تحذير مش منع — إسلام ممكن يقفلها بقراره (بشرط تأكيد زيادة)
   const today = localToday();
   if (today <= `${y}-12-31`) {
     const left = Math.round((new Date(`${y}-12-31`) - new Date(today)) / 86400000);
-    blocking.push({ code: 'year_not_finished', text: `سنة ${y} لسه ما خلصتش (فاضل ${left} يوم) — الزرار بيقفل سنة عدّت خلاص، عشان ما يمنعش تسجيل باقي الشهر` });
+    warnings.push({ code: 'year_not_finished', daysLeft: left, text: `سنة ${y} لسه ما خلصتش (فاضل ${left} يوم) — لو قفلتها دلوقتي، أي حركة بتاريخ باقي الشهر هتترفض` });
   }
   if (hasAnyCorrupt()) blocking.push({ code: 'corrupt', text: 'فيه جدول مش مقروء: ' + getCorruptTables().map((x) => labelOfKey(x.key)).join('، ') + ' — استعيده الأول' });
 
@@ -5322,9 +5323,12 @@ function firstDocumentInYear(year) {
  * تنفيذ «ابدأ سنة جديدة»: نسخة احتياطية إجبارية ← فحص ← لقطة أرصدة ختامية ← قفل السنة للقراءة.
  * مفيش أي صف بيتكتب على حسابات التجار.
  */
-function startNewYear({ year, confirm, cancelOpen = false } = {}) {
+function startNewYear({ year, confirm, cancelOpen = false, allowUnfinished = false } = {}) {
   const y = Number(year) || latestMovementYear();
   if (String(confirm || '').trim() !== 'سنة جديدة') throw new Error('التأكيد لازم يكون بكتابة «سنة جديدة» بالظبط');
+  if (localToday() <= `${y}-12-31` && !allowUnfinished) {
+    throw new Error(`سنة ${y} لسه ما خلصتش — لو عايز تقفلها دلوقتي لازم تأكيد زيادة (المستند بيتقفل للقراءة من غير رجوع بعد أول مستند ${y + 1})`);
+  }
   const pre = yearStartPrecheck({ year: y });
   if (!pre.ok) {
     const err = new Error('العملية متوقفة: ' + pre.blocking.map((b) => b.text).join(' | '));

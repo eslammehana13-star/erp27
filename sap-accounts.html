@@ -787,7 +787,8 @@ function renderYearStart() {
     return;
   }
 
-  const warnHtml = pre.warnings.map((w) => ysNote(esc(w.text))).join('');
+  const warnHtml = pre.warnings.map((w) => ysNote(esc(w.text), w.code === 'year_not_finished' ? 'warn' : '')).join('');
+  const notFinished = pre.warnings.some((w) => w.code === 'year_not_finished');
   const blockHtml = pre.blocking.map((b) => {
     let extra = '';
     if (b.code === 'open_orders' && b.items) {
@@ -804,6 +805,7 @@ function renderYearStart() {
     <div style="margin:8px 0;"><b>معاينة الأرصدة الختامية (آخر يوم في ${y})</b>${table}</div>
     <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;">
       <label class="muted">للتأكيد اكتب <b>سنة جديدة</b>: <input type="text" id="ysConfirm" style="width:150px;${pre.ok ? '' : 'opacity:.45;'}" ${pre.ok ? '' : 'disabled'}></label>
+      ${notFinished ? `<label class="muted" style="white-space:normal;"><input type="checkbox" id="ysEarly"> أنا متأكد إني مش هسجّل أي حركة تانية في ${y} (أي حركة بتاريخ باقي الشهر هتترفض)</label>` : ''}
       <button type="button" id="ysRun" ${pre.ok ? '' : 'disabled style="opacity:.45;cursor:not-allowed;"'}>ابدأ سنة ${y + 1}</button>
     </div>`;
   const ysel = $('ysYear');
@@ -812,9 +814,11 @@ function renderYearStart() {
   if (run) run.addEventListener('click', () => {
     const txt = ($('ysConfirm') || {}).value || '';
     if (txt.trim() !== 'سنة جديدة') return alert('اكتب «سنة جديدة» في الخانة الأول.');
+    const early = $('ysEarly');
+    if (early && !early.checked) return alert(`علّم الخانة اللي فوق الأول — سنة ${y} لسه ما خلصتش.`);
     if (!confirm(`هيتم أخذ نسخة احتياطية، وبعدها سنة ${y} تتقفل للقراءة و${y + 1} تفتح. مفيش أي صف هيتكتب على حسابات التجار. تكمل؟`)) return;
     try {
-      const r = startNewYear({ year: y, confirm: txt });
+      const r = startNewYear({ year: y, confirm: txt, allowUnfinished: !!(early && early.checked) });
       alert(`تم \nسنة ${r.year} مقفولة للقراءة، و${r.nextYear} شغّالة.\nاللقطة: ${r.snapshot.totals.customers} تاجر، إجمالي ${fmt(r.snapshot.totals.closing)}.`);
       renderYearStart();
     } catch (e) {

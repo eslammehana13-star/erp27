@@ -151,9 +151,12 @@ const seed = ({ openOrder = true } = {}) => {
     const m = await import('./erp-data-layer.js');
     const cur = new Date().getFullYear();
     const pre = m.yearStartPrecheck({ year: cur });
-    return { year: cur, codes: pre.blocking.map((x) => x.code) };
+    let msg = '';
+    try { m.startNewYear({ year: cur, confirm: 'سنة جديدة' }); } catch (e) { msg = e.message; }
+    return { year: cur, warnCodes: pre.warnings.map((x) => x.code), blockCodes: pre.blocking.map((x) => x.code), msg };
   });
-  ok(notDone.codes.includes('year_not_finished'), 'الزرار بيمتنع يقفل سنة لسه ما خلصتش', notDone);
+  ok(notDone.warnCodes.includes('year_not_finished') && !notDone.blockCodes.includes('year_not_finished'), 'السنة اللي لسه ما خلصتش تحذير مش منع', notDone);
+  ok(/تأكيد زيادة/.test(notDone.msg), 'من غير تأكيد زيادة، القفل المبكر مرفوض', notDone);
 
   // ٨ج) تغيير تاريخ صف من سنة مقفولة لسنة مفتوحة مرفوض (مايهربش الصف من القفل)
   const escape = await p.evaluate(async () => {
@@ -273,6 +276,22 @@ const seed = ({ openOrder = true } = {}) => {
     return { msg, lockedStill: m.isYearLocked(2025) };
   });
   ok(/هتفتح سنة مقفولة/.test(restoreLocks.msg) && restoreLocks.lockedStill === true, 'استعادة نسخة بأقفال أقل مرفوضة من غير تأكيد', restoreLocks);
+
+  // ١٤) القفل المبكر: بيعدّي بتأكيد زيادة
+  await p.evaluate(() => { localStorage.setItem('__corrupt__registry', '[]'); localStorage.removeItem('erp_year_lock'); });
+  await p.reload({ waitUntil: 'networkidle2' });
+  await new Promise((r) => setTimeout(r, 500));
+  const early = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    localStorage.removeItem('erp_year_lock');
+    const cur = new Date().getFullYear();
+    const rows = JSON.parse(localStorage.getItem('erp_sales_orders')).filter((o) => String(o.date).startsWith(String(cur)));
+    localStorage.setItem('erp_sales_orders', JSON.stringify(rows.map((o) => ({ ...o, status: 'delivered', items: (o.items || []).map((it) => ({ ...it, status: 'delivered', deliveredAt: it.deliveredAt || o.date })) }))));
+    let r = null, err = '';
+    try { r = m.startNewYear({ year: cur, confirm: 'سنة جديدة', allowUnfinished: true }); } catch (e) { err = e.message; }
+    return { err, locked: m.isYearLocked(cur), year: r && r.year };
+  });
+  ok(early.locked === true && early.err === '', 'القفل المبكر بيشتغل بتأكيد زيادة', early);
 
   ok(!errs.length, 'مفيش أخطاء JS', errs);
   await b.close();
