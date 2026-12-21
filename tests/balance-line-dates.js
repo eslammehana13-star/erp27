@@ -12,7 +12,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.goto(BASE + '/index.html', { waitUntil: 'domcontentloaded' }); await sleep(500);
 
   const out = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=rz1');
+    const m = await import('/erp-data-layer.js?v=rz2');
     const K = m.STORAGE_KEYS;
     localStorage.clear();
     localStorage.setItem(K.CUSTOMERS, JSON.stringify([

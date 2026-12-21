@@ -34,7 +34,7 @@ const FT = [1537, 388, 340, 499, 978, 1348];
       // طلبية قديمة من غير أي حالة على الأصناف: دي اللي الترحيل اتعمل عشانها
       { ...base, id: 'o3', items: [{ productId: 'p1', qty: 4, unitPrice: 10000 }] },
     ]));
-    const m = await import('./erp-data-layer.js?v=r7');
+    const m = await import('./erp-data-layer.js?v=rz2');
     m.initStorage();
     const after = JSON.parse(localStorage.getItem('erp_sales_orders'));
     const byId = (id) => after.find((o) => o.id === id);

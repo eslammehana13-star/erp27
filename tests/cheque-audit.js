@@ -19,7 +19,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   });
   await p.reload({ waitUntil: 'domcontentloaded' }); await sleep(900);
   const r = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=rz1');
+    const m = await import('/erp-data-layer.js?v=rz2');
     const rc = m.recordReceipt({ customerId: 'c1', amount: 5000, method: 'check', date: '2026-12-01', checkDetails: { checkNumber: '777', bankName: 'بنك مصر', dueDate: '2026-12-20' } });
     const ck = m.getAll(m.STORAGE_KEYS.CHECKS)[0];
     const out = { id: ck.id, afterCreate: m.getCheckAuditLog(ck.id).length };

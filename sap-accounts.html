@@ -99,8 +99,9 @@
   <div id="bTable"></div>
 </div>
 
+<span id="ysCardAnchor" hidden></span>
 <div class="card" id="yearStartCard">
-  <h2>٤) بداية سنة جديدة (قفل السنة اللي فاتت للقراءة)</h2>
+  <h2 id="ysCardTitle">٤) بداية سنة جديدة (قفل السنة اللي فاتت للقراءة)</h2>
   <div id="ysBody" class="muted">بيتحمّل…</div>
 </div>
 
@@ -769,6 +770,21 @@ function ysCandidateYears() {
   }));
   return [...set].sort((a, b) => b - a);
 }
+/* الكارت بيطلع أول حاجة في تاب أرصدة البداية طول ما السنة مفتوحة، وبيرجع لمكانه لما تتقفل */
+function placeYearStartCard(open) {
+  const card = $('yearStartCard'); if (!card) return;
+  const sec = card.closest('section[data-tab]'); if (!sec) return;
+  const title = $('ysCardTitle');
+  if (open) {
+    if (sec.firstElementChild !== card) sec.insertBefore(card, sec.firstElementChild);
+    if (title) title.textContent = 'بداية سنة جديدة (قفل السنة اللي فاتت للقراءة)';
+  } else {
+    const anchor = $('ysCardAnchor');
+    if (anchor && anchor.parentNode && anchor.nextElementSibling !== card) anchor.parentNode.insertBefore(card, anchor.nextSibling);
+    if (title) title.textContent = '٤) بداية سنة جديدة (قفل السنة اللي فاتت للقراءة)';
+  }
+}
+
 function renderYearStart() {
   const box = $('ysBody'); if (!box) return;
   const years = ysCandidateYears();
@@ -779,6 +795,7 @@ function renderYearStart() {
   const selHtml = years.length > 1 ? `<div class="row" style="margin:0 0 6px;"><label class="muted">السنة: <select id="ysYear">${years.map((v) => `<option value="${v}" ${v === y ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>` : '';
   if (y === undefined) { box.innerHTML = '<p class="muted">مفيش حركة مسجّلة لسه — مفيش سنة تتقفل.</p>'; return; }
   const lock = yearLockOf(y);
+  placeYearStartCard(!lock);
   const pre = yearStartPrecheck({ year: y });
   const pv = yearStartPreview({ year: y });
   const rows = pv.rows.filter((r) => r.movements || r.closing);
@@ -793,7 +810,7 @@ function renderYearStart() {
       ? ysNote(`التراجع مقفول: فيه مستند في ${y + 1} اتسجل (${esc(first.label)} بتاريخ ${esc(first.date)}). التصحيح بعد كده بيبقى بتصحيح الحركة نفسها.`)
       : `<button type="button" class="secondary" id="ysUndo">تراجع عن بدء السنة</button>`;
     box.innerHTML = `${selHtml}<div class="hint" style="white-space:normal;margin:6px 0;"><b>سنة ${y} مقفولة للقراءة</b> من ${esc(String(lock.lockedAt || '').slice(0, 10))} — اللقطة: ${(lock.totals && lock.totals.customers) || 0} تاجر، إجمالي ${fmt((lock.totals && lock.totals.closing) || 0)}، ${(lock.totals && lock.totals.movements) || 0} حركة. أي إضافة أو تعديل أو مسح على حركة ${y} مرفوض من طبقة البيانات.</div>
-      ${snap.length ? `<details><summary style="cursor:pointer;">لقطة الأرصدة الختامية (${snap.length})</summary>${table.replace(/<th>رصيده آخر [^<]*<\/th>/, `<th>الرصيد الختامي ${y}</th>`)}</details>` : ''}
+      ${snap.length ? `<div style="margin-top:10px;"><h3 style="margin:0 0 6px;font-size:15px;">لقطة ${y} الختامية <span class="muted" style="font-size:12.5px;">(قراءة فقط — اتسجلت لحظة القفل)</span></h3>${table.replace(/<th>رصيده آخر [^<]*<\/th>/, `<th>الرصيد الختامي ${y}</th>`)}</div>` : ''}
       ${undoHtml}`;
     const ysel = $('ysYear');
     if (ysel) ysel.addEventListener('change', (e) => { ysYear = Number(e.target.value); renderYearStart(); });
@@ -869,10 +886,11 @@ if (document.getElementById('ysBody')) { try { renderYearStart(); } catch (e) { 
     if (!id) return;
     const sec = document.getElementById(id);
     if (!sec) return;
-    const name = sec.getAttribute('data-tab');
+    const tabSec = sec.closest('section[data-tab]');
+    const name = sec.getAttribute('data-tab') || (tabSec && tabSec.getAttribute('data-tab'));
     const btn = [...document.querySelectorAll('.page-tab')].find((b) => (b.textContent || '').trim() === String(name).trim());
     if (btn) btn.click();
-    sec.scrollIntoView({ block: 'start' });
+    setTimeout(() => sec.scrollIntoView({ block: 'start' }), 60);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(open, 120));
   else setTimeout(open, 120);

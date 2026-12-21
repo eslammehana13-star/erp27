@@ -3,7 +3,7 @@
    الأرقام من نفس دوال البرنامج (getFactRows + loadMyNumbers) — عرض بس.
    ========================================================= */
 import { loadMyNumbers } from './index.js?v=r3';
-import { getFactRows, fmtNum } from './erp-data-layer.js?v=rz1';
+import { getFactRows, fmtNum } from './erp-data-layer.js?v=rz2';
 import { VAT_PCT as VAT } from './erp-constants.js?v=r3';
 import { barChart, watch } from './dash-charts.js?v=r1';
 

@@ -67,7 +67,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ---------- 2b) نفس الحالات من مسار معاينة الساب ----------
   const soaDates = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=rz1');
+    const m = await import('/erp-data-layer.js?v=rz2');
     const one = (txt) => {
       const parsed = m.parseSoaWorkbook({ sheets: [
         { name: 'Summary', rows: [['T01', 'تاجر أول', 0]] },
@@ -86,7 +86,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ---------- 3) بداية المقارنة من الكشف نفسه ----------
   const froms = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=r7');
+    const m = await import('/erp-data-layer.js?v=rz2');
     const mk = (date, kind) => ({ sheets: [{ name: 'S1', asOf: date, rows: [{ date, type: 'Invoice', kind: kind || 'invoice', amount: 100 }] }] });
     const y2027 = mk('2027-02-01');
     const y2026 = mk('2026-02-01');
@@ -158,7 +158,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     document.getElementById('bPaste').value = 'T01\t\t2026-01-01\nT01\t500\t2026-01-01\nT02\t\t31/02/2026';
     document.getElementById('bPasteGo').click();
     await new Promise((r) => setTimeout(r, 700));
-    const m = await import('/erp-data-layer.js?v=r7');
+    const m = await import('/erp-data-layer.js?v=rz2');
     return {
       rows: m.getAll(m.STORAGE_KEYS.BALANCE_ENTRIES).map((r) => ({ customerId: r.customerId, date: r.date, amount: r.amount })),
       out: (document.getElementById('bImportOut') || {}).textContent || '',

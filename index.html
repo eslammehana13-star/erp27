@@ -270,7 +270,7 @@
 
 </div>
 <script type="module">
-import { esc, initStorage, downloadBackup, fmtNum } from './erp-data-layer.js?v=rz1';
+import { esc, initStorage, downloadBackup, fmtNum } from './erp-data-layer.js?v=rz2';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 import { loadHome, buildMonthReport, loadSellout, loadSelloutDealer, buildSelloutReport, loadMyNumbers, saveBaselineSales } from './index.js?v=r4';
 initStorage();
@@ -385,7 +385,7 @@ render();
 
 <script type="module">
 import { getTodayAlerts, getAlertSettings, setAlertSettings, dismissAlert, clearDismissed, ALERT_DEFAULTS } from './alerts.js?v=r4';
-import { esc, fmtNum } from './erp-data-layer.js?v=rz1';
+import { esc, fmtNum } from './erp-data-layer.js?v=rz2';
 const $a = (id) => document.getElementById(id);
 const fmtA = (n) => fmtNum(n, { mode: 'int' });
 let alTrade = true;
@@ -456,7 +456,7 @@ renderAlerts();
 </script>
 
 <script type="module">
-import { esc, getAgingReport, getActiveOrders, getPromos, localToday, fmtNum } from './erp-data-layer.js?v=rz1';
+import { esc, getAgingReport, getActiveOrders, getPromos, localToday, fmtNum } from './erp-data-layer.js?v=rz2';
 const fmt = (n) => fmtNum(n, { mode: 'int' });
 const today = localToday();
 const items = [];
@@ -487,7 +487,7 @@ box.innerHTML = items.slice(0, 3).map((x) => `<a href="${x.href}" style="display
 <script type="module">
 // تشخيص للقراءة بس: بيتعرض بس لو فيه حاجة غلط في الداتا المخزّنة (نسبة خصم برّه 0..100 أو فاتورة بإجمالي سالب).
 // مفيش أي تصدير ولا ملف ولا شبكة — القايمة بتتعرض على الشاشة بس، والصف بيفتح المستند اللي بيسمّيه.
-import { findDataWarnings, esc } from './erp-data-layer.js?v=rz1';
+import { findDataWarnings, esc } from './erp-data-layer.js?v=rz2';
 (function dataWarn() {
   const fmtN = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
   const wrap = document.getElementById('dataWarnWrap');
@@ -847,19 +847,27 @@ renderCards();
   if ((location.hash || '') === '#map') setTab('map');
 })();
 </script>
-<script>
+<script type="module">
 /* زرار «ابدأ سنة جديدة» في الشاشة الأولى — بيوديه على نفس الكارت في صفحة حسابات الساب */
+import { latestMovementYear, yearLockOf } from './erp-data-layer.js?v=rz2';
 (function yearStartStrip() {
   const box = document.getElementById('yearStartStrip');
   if (!box) return;
   try {
     const y = latestMovementYear();
-    if (!y || yearLockOf(y)) return;
+    if (!y) return;
+    const lock = yearLockOf(y);
     box.style.display = 'block';
+    if (lock) {
+      box.innerHTML = `<div class="alert" style="font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <span>سنة ${y} مقفولة للقراءة — عدد التجار ${(lock.totals && lock.totals.customers) || 0}، إجمالي ${Number((lock.totals && lock.totals.closing) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}.</span>
+        <a class="btn secondary" href="sap-accounts.html#balancesSection" style="text-decoration:none;">لقطة ${y} الختامية ›</a></div>`;
+      return;
+    }
     box.innerHTML = `<div class="alert" style="font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
       <span>سنة ${y} لسه مفتوحة — لو خلصت شغلها تقدر تقفلها للقراءة وتبدأ ${y + 1}.</span>
       <a class="btn secondary" href="sap-accounts.html#balancesSection" style="text-decoration:none;">ابدأ سنة ${y + 1} ›</a></div>`;
-  } catch (e) { /* لو حصل خطأ منعرضش حاجة */ }
+  } catch (e) { console.error('yearStartStrip:', e); }
 })();
 </script>
 </body>

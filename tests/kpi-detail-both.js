@@ -19,7 +19,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   });
   await p.reload({ waitUntil: 'domcontentloaded' }); await sleep(800);
   const seed = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=rz1');
+    const m = await import('/erp-data-layer.js?v=rz2');
     const o = m.recordSale({ customerId: 'c1', items: [{ productId: 'p1', qty: 10, unitPrice: 70 }], date: '2026-03-05' });
     m.updateOrderItemStatus(o.id, 0, 'delivered', '2026-03-05');
     ['total_value', 'category_value', 'category_count', 'promo_value', 'manual_percent'].forEach((t, i) => m.addKpi({ name: 'K-' + t, metricType: t, period: '2026-03', weight: 10, targetValue: 100000, order: i, category: ['category_value', 'category_count'].includes(t) ? 'عام' : undefined, manualPercent: t === 'manual_percent' ? 50 : undefined }));

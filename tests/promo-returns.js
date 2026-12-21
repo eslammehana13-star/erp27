@@ -24,7 +24,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.reload({ waitUntil: 'domcontentloaded' }); await sleep(900);
 
   const run = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=rz1');
+    const m = await import('/erp-data-layer.js?v=rz2');
     // فاتورة فيها سطر عرض (سعر 70 مقابل لست 100) وسطر عادي (200)
     const o = m.recordSale({ customerId: 'c1', items: [{ productId: 'p1', qty: 10, unitPrice: 70 }, { productId: 'p2', qty: 5, unitPrice: 200 }], date: '2026-03-05' });
     m.updateOrderItemStatus(o.id, 0, 'delivered', '2026-03-05');

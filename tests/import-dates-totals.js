@@ -28,7 +28,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   });
 
   const out = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=rz1');
+    const m = await import('/erp-data-layer.js?v=rz2');
     const K = m.STORAGE_KEYS;
     const header = 'كود العميل\tالتاريخ\tنوع الحركة\tالمبلغ\tملاحظة\tرقم المستند\n';
     const run = (dateStr) => {
@@ -103,7 +103,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // التراجع عن إغلاق «اتغطّى بإيداع» لشيك من غير سند: السند اللي الإغلاق عمله بيتشال، والشيك يرجع مفتوح بدينه
   const reopen = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=rz1');
+    const m = await import('/erp-data-layer.js?v=rz2');
     const K = m.STORAGE_KEYS;
     localStorage.setItem(K.CHECKS, JSON.stringify([{ id: 'ck9', customerId: 'c3', checkNumber: 'IMP-9', bankName: 'بنك', amount: 1000, dueDate: '2026-12-20', deliveryType: 'office', status: 'holding' }]));
     localStorage.setItem(K.RECEIPTS, JSON.stringify([]));
@@ -128,7 +128,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // الحالة أ: شيك له سند قبض، اتحصّل/اتقفل كـ«اتغطّى بإيداع» مع إلغاء سنده، وفيه سند تغطية (كاش) على نفس الفاتورة.
   // التراجع بيرجّع الشيك لحالته المفتوحة وسنده، ويسيب سند التغطية زي ما هو — الرصيد يبقى سالب (رصيد للتاجر) وده صح.
   const reopenA = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=rz1');
+    const m = await import('/erp-data-layer.js?v=rz2');
     const K = m.STORAGE_KEYS;
     localStorage.setItem(K.SALES_ORDERS, JSON.stringify([]));
     localStorage.setItem(K.LEDGER_ADJUSTMENTS, JSON.stringify([]));

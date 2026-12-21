@@ -19,7 +19,7 @@ const say = (k, v) => console.log(k + ':', v);
   await (await p.$('#files')).uploadFile('/downloads/file-b69304e9.xlsx'); await sleep(3000);
   await p.evaluate(() => document.querySelector('#btnApply').click()); await sleep(2000);
   const guard = await p.evaluate(async () => {
-    const m = await import('./erp-data-layer.js?v=fu10');
+    const m = await import('./erp-data-layer.js?v=rz2');
     const out = {};
     try { m.applyPriceList([{ model: 'BGS412234', price: 1234 }], { listDate: '2026-10-01', source: 'test' }); out.older = 'NOT BLOCKED'; }
     catch (e) { out.older = e.message; }

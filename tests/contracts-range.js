@@ -14,7 +14,7 @@ const seed = async (p) => p.evaluate(async () => {
   ]));
   localStorage.setItem('erp_products', JSON.stringify([{ id: 'p1', sku: 'BGS-100', name: 'بوتاجاز', basePrice: 100, category: 'بوتاجازات' }]));
   localStorage.setItem('erp_settings', JSON.stringify({ tradeDealers: ['T04', 'T03'] }));
-  const m = await import('/erp-data-layer.js?v=rz1');
+  const m = await import('/erp-data-layer.js?v=rz2');
   const mk = (date, qty) => { const o = m.recordSale({ customerId: 'c4', items: [{ productId: 'p1', qty, unitPrice: 100 }], date }); m.updateOrderItemStatus(o.id, 0, 'delivered', date); };
   mk('2026-03-05', 10); // برّه مدة العقد
   mk('2026-03-18', 3);  // جوّه المدة

@@ -17,7 +17,7 @@ const PAGES = ['index.html', 'customers.html', 'dealer-stock.html', 'prices.html
   await p.evaluate(async () => {
     const now = new Date().toISOString();
     localStorage.clear();
-    const m = await import('./erp-data-layer.js?v=fu13');
+    const m = await import('./erp-data-layer.js?v=rz2');
     m.initStorage();
     const prods = [
       ['C1', 'بوتاجاز 60', 'MDA | بوتاجازات'], ['C2', 'بوتاجاز 90', 'MDA | بوتاجازات'], ['F1', 'ثلاجة 16 قدم', 'MDA | ثلاجات'],

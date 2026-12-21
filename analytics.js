@@ -1,5 +1,5 @@
 import {
-  localToday, getSalesOverview, getCustomerAnalysisRows, getFamilyAnalysisRows, getProductAnalysisRows, getSalesTimeBreakdown } from './erp-data-layer.js?v=rz1';
+  localToday, getSalesOverview, getCustomerAnalysisRows, getFamilyAnalysisRows, getProductAnalysisRows, getSalesTimeBreakdown } from './erp-data-layer.js?v=rz2';
 import { VAT_PCT } from './erp-constants.js?v=r2';
 
 const rd = (n) => Math.round((Number(n) || 0) * 100) / 100;

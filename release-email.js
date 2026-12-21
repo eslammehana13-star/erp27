@@ -1,5 +1,5 @@
 /* إيميل الريليز: بيطلع الإيميل بصيغة إسلام. مفيش تخزين: بيقرا الأوردرات بس. */
-import { esc, getAll, STORAGE_KEYS } from './erp-data-layer.js?v=rz1';
+import { esc, getAll, STORAGE_KEYS } from './erp-data-layer.js?v=rz2';
 
 export const CASES = {
   balance: { label: 'رصيد', word: 'balance' },

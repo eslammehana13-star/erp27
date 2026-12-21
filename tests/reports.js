@@ -49,7 +49,7 @@ const SEED = {
     localStorage.setItem('erp_customers', JSON.stringify(custs));
     localStorage.setItem('erp_sales_orders', JSON.stringify(orders));
     localStorage.setItem('erp_sales_returns', JSON.stringify(returns));
-    const m = await import('./erp-data-layer.js?v=fu13');
+    const m = await import('./erp-data-layer.js?v=rz2');
     m.setTradeDealers(['D1', 'D2']);
     return true;
   }, SEED);
@@ -199,7 +199,7 @@ const SEED = {
   ok(vis.navText.includes('التقارير'), 'nav should show the التقارير label');
 
   // 13) مفيش نطاق تجارة متسجل: بيقولها صريحة وبيحسب كل التجار
-  await p.evaluate(async () => { const m = await import('./erp-data-layer.js?v=fu13'); m.setTradeDealers([]); });
+  await p.evaluate(async () => { const m = await import('./erp-data-layer.js?v=rz2'); m.setTradeDealers([]); });
   await p.reload({ waitUntil: 'networkidle2' });
   await new Promise((r2) => setTimeout(r2, 500));
   await setF({ from: '2026-01-01', to: '2026-12-31', scope: 'trade', group: 'dealer' });

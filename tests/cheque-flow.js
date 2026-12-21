@@ -64,7 +64,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.evaluate(() => { const b = document.querySelector('[data-ck="unclear"]'); if (b) b.click(); });
   await sleep(1000);
   const after = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=rz1');
+    const m = await import('/erp-data-layer.js?v=rz2');
     const c = JSON.parse(localStorage.getItem('erp_checks') || '[]')[0];
     const log = m.getCheckAuditLog ? m.getCheckAuditLog('k2') : [];
     return { status: c.status, clearedDate: c.clearedDate || null, log: (log || []).map((x) => x.action) };
@@ -76,7 +76,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // ---------- 3) طبقة البيانات: التحصيل بيسجّل الحالة السابقة، والتراجع بيرفض غير المتحصّل ----------
   await seed([ck('k3', 'deposited_bank')]);
   const dl = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=rz1');
+    const m = await import('/erp-data-layer.js?v=rz2');
     m.markCheckCleared('k3');
     const c1 = m.getAll(m.STORAGE_KEYS.CHECKS).find((x) => x.id === 'k3');
     let err = '';
@@ -90,7 +90,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ---------- 4) الفلوس: الرصيد والمتاح من حد الائتمان قبل التحصيل وبعد التراجع ----------
   const money = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=rz1');
+    const m = await import('/erp-data-layer.js?v=rz2');
     const snap = (id) => {
       const c = m.getAll(m.STORAGE_KEYS.CUSTOMERS).find((x) => x.id === id);
       const bal = Math.round(m.getCustomerBalance(id) * 100) / 100;

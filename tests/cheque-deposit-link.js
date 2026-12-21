@@ -9,7 +9,7 @@ const ok = (c, m, extra) => { if (c) { pass++; console.log('  ok  ', m); } else 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const SEED = `(async () => {
-  const m = await import('/erp-data-layer.js?v=rz1');
+  const m = await import('/erp-data-layer.js?v=rz2');
   const K = m.STORAGE_KEYS;
   localStorage.clear();
   localStorage.setItem(K.CUSTOMERS, JSON.stringify([{ id: 'c1', name: 'تاجر', code: 'T01', payType: 'credit', openingBalance: 0, createdAt: '2025-01-01T00:00:00Z' }]));
@@ -90,7 +90,7 @@ const SEED = `(async () => {
 
   // ---------- 3) الشاشة: قايمة اختيار + مجموع بيتحرّك + «سند جديد» ----------
   await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=rz1');
+    const m = await import('/erp-data-layer.js?v=rz2');
     const K = m.STORAGE_KEYS;
     localStorage.clear();
     localStorage.setItem(K.CUSTOMERS, JSON.stringify([{ id: 'c1', name: 'تاجر الاختيار', code: 'T01', payType: 'credit', openingBalance: 0, createdAt: '2025-01-01T00:00:00Z' }]));
@@ -106,7 +106,7 @@ const SEED = `(async () => {
   await p.evaluate(() => { const btn = document.querySelector('button[data-ck="close"]'); if (btn) btn.click(); });
   await sleep(500);
   const dom = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=rz1');
+    const m = await import('/erp-data-layer.js?v=rz2');
     const row = document.querySelector('tr[data-id]');
     const sel = row.querySelector('.c-reason'); sel.value = 'covered_deposit'; sel.dispatchEvent(new Event('change', { bubbles: true }));
     await new Promise((r) => setTimeout(r, 300));

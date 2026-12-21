@@ -23,7 +23,7 @@ const FIXED = Date.parse('2026-12-10T22:30:00Z'); // 00:30 يوم 11 ديسمب�
 
   await p.goto(BASE + '/index.html', { waitUntil: 'domcontentloaded' }); await sleep(500);
   const gap = await p.evaluate(async () => {
-    const m = await import('/erp-data-layer.js?v=rz1');
+    const m = await import('/erp-data-layer.js?v=rz2');
     return { helper: m.localToday(), utc: new Date().toISOString().slice(0, 10), clock: new Date().toString() };
   });
   ok(gap.helper === '2026-12-11', 'مساعد التاريخ الوحيد بيقرا 2026-12-11 (النهاردة محليًا)', gap);
@@ -44,7 +44,7 @@ const FIXED = Date.parse('2026-12-10T22:30:00Z'); // 00:30 يوم 11 ديسمب�
   for (const page of ['statement.html', 'targets.html', 'targets-month.html', 'dealer-stock.html', 'promos.html', 'sap-accounts.html', 'reports.html', 'inventory.html', 'manager.html']) {
     await p.goto(BASE + '/' + page, { waitUntil: 'domcontentloaded' }); await sleep(700);
     const r = await p.evaluate(async () => {
-      const m = await import('/erp-data-layer.js?v=rz1');
+      const m = await import('/erp-data-layer.js?v=rz2');
       return { helper: m.localToday() };
     });
     ok(r.helper === '2026-12-11', page + ': النهاردة محليًا 2026-12-11', r);
