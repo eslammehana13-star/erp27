@@ -233,6 +233,22 @@ const seed = ({ openOrder = true } = {}) => {
   });
   ok(yearList && list.opts.includes('2025') && list.opts.includes('2024') && list.chosen === '2024', 'القايمة فيها كل سنة منتهية، والافتراضي أقدم سنة مفتوحة', list);
 
+  // ١١) فشل حفظ القفل ما يفتحش السنة في الذاكرة (الكاش)
+  const cacheTest = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    // نقفل 2025 مباشرة (من غير ما نعتمد على حالة الخطوات اللي فاتت)
+    localStorage.setItem('erp_year_lock', JSON.stringify({ 2025: { locked: true, lockedAt: new Date().toISOString(), totals: {}, snapshot: [] } }));
+    const before = m.isYearLocked(2025);
+    const realSet = localStorage.setItem.bind(localStorage);
+    let thrown = '';
+    try {
+      localStorage.setItem = (k, v) => { if (k === 'erp_year_lock') throw new Error('quota'); return realSet(k, v); };
+      try { m.undoNewYear({ year: 2025 }); } catch (e) { thrown = e.message; }
+    } finally { localStorage.setItem = realSet; }
+    return { before, thrown, after: m.isYearLocked(2025), stored: !!JSON.parse(localStorage.getItem('erp_year_lock') || '{}')['2025'] };
+  });
+  ok(cacheTest.before === true && /تعذّر/.test(cacheTest.thrown) && cacheTest.after === true && cacheTest.stored === true, 'لو حفظ التراجع فشل، السنة تفضل مقفولة في الذاكرة والتخزين', cacheTest);
+
   ok(!errs.length, 'مفيش أخطاء JS', errs);
   await b.close();
   console.log((fail ? 'FAILURES' : 'ALL PASS') + ` — ${pass} passed, ${fail} failed`);

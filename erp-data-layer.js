@@ -219,6 +219,8 @@ function getAll(key) {
 }
 
 function saveAll(key, data) {
+  // مفتاح القفل نفسه بيتفحص الأول: تلفه كان بيسمح بأول كتابة قبل ما يتكتشف
+  if (!_yearLockChecked) { _yearLockChecked = true; getYearLocks(); }
   if (!_corruptBypass && hasAnyCorrupt()) {
     console.error(`كتابة ممنوعة: فيه جدول تالف (${key})`);
     return false;
@@ -238,7 +240,9 @@ function saveAll(key, data) {
     }
   }
   try {
-    localStorage.setItem(key, JSON.stringify(data));
+    const str = JSON.stringify(data);
+    localStorage.setItem(key, str);
+    if (key === STORAGE_KEYS.YEAR_LOCK) _yearLocksCache = { raw: str, val: JSON.parse(str) };
     localStorage.setItem(STORAGE_KEYS.META, JSON.stringify({ lastUpdated: new Date().toISOString() }));
     return true;
   } catch (e) {
@@ -5109,6 +5113,7 @@ function getDealerSellThrough(customerId, { from = '', to = '' } = {}) {
 // ← لقطة أرصدة ختامية للسجل + قفل السنة القديمة للقراءة. والتراجع متاح لحد أول مستند في السنة الجديدة.
 // ------------------------------------------------------------
 let _yearLocksCache = { raw: null, val: {} };
+let _yearLockChecked = false;
 function getYearLocks() {
   const raw = localStorage.getItem(STORAGE_KEYS.YEAR_LOCK);
   if (!raw) { _yearLocksCache = { raw: null, val: {} }; return {}; }
@@ -5319,7 +5324,7 @@ function startNewYear({ year, confirm, cancelOpen = false } = {}) {
   downloadBackup();
   if (!backupIsFresh(20000)) throw new Error('النسخة الاحتياطية ما اتسجلتش — العملية اتوقفت والبيانات زي ما هي');
   const snap = yearStartPreview({ year: y });
-  const locks = getYearLocks();
+  const locks = { ...getYearLocks() };
   locks[String(y)] = {
     locked: true,
     lockedAt: new Date().toISOString(),
@@ -5338,7 +5343,7 @@ function undoNewYear({ year } = {}) {
   if (!lock) throw new Error(`سنة ${y} مش مقفولة — مفيش حاجة تترجع`);
   const doc = firstDocumentInYear(y + 1);
   if (doc) throw new Error(`مش هينفع ترجع: فيه مستند في ${y + 1} اتسجل (${doc.label} بتاريخ ${doc.date}) — التصحيح بيبقى بتصحيح الحركة نفسها`);
-  const locks = getYearLocks();
+  const locks = { ...getYearLocks() };
   delete locks[String(y)];
   if (!saveAll(STORAGE_KEYS.YEAR_LOCK, locks)) throw new Error('تعذّر حفظ التراجع — اعمل نسخة احتياطية وفرّغ مساحة');
   logAudit('', 'تراجع عن بدء سنة جديدة', `فتحت سنة ${y} تاني (اللقطة اللي كانت محفوظة اتشالت)`);
