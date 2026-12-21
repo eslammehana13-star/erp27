@@ -643,7 +643,15 @@ function renderSapDiff(customerId) {
   const box = $('hqDetail'); if (!box) return;
   let d = null;
   try { d = getDealerSapDiff(customerId); } catch (e) { d = null; }
-  if (!d) { box.innerHTML = '<div class="muted" style="font-size:13px;">مفيش كشف ساب محفوظ للتاجر ده — ارفع كشفه من صفحة حسابات الساب الأول.</div>'; return; }
+  if (!d) {
+    box.innerHTML = `<div style="border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:10px 12px;font-size:13px;">
+      <b>مفيش كشف حساب ساب محفوظ للتاجر ده.</b><br>
+      المطلوب: <b>ملف كشف حساب الساب الشهري</b> (نفس ملف الإكسل اللي فيه أرصدة وحركات حسابات العملاء) — مش ملف المبيعات التاريخية.<br>
+      ارفعه من صفحة <b>حسابات الساب</b> ← تاب <b>«مطابقة كشف الساب»</b>، وبعد الحفظ ارجع هنا وهتلاقي المقارنة.
+      <div style="margin-top:8px;"><a class="btn secondary" href="sap-accounts.html#sapMatchSection" style="text-decoration:none;">ارفع كشف الساب من هنا ›</a></div>
+    </div>`;
+    return;
+  }
   const money = (n) => fmtNum(n, { mode: 'fixed2' });
   const rowsHtml = (arr, cols) => arr.length
     ? `<table style="width:100%;font-size:12.5px;border-collapse:collapse;"><thead><tr>${cols.map((c) => `<th style="text-align:right;">${c}</th>`).join('')}</tr></thead><tbody>${arr.join('')}</tbody></table>`

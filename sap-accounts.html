@@ -843,5 +843,23 @@ function applySoa() {
 // رسم كارت «بداية سنة جديدة» مع تحميل الصفحة
 if (document.getElementById('ysBody')) { try { renderYearStart(); } catch (e) { console.error('yearStart', e); } }
 </script>
+<script>
+/* فتح تاب معيّن من لينك فيه hash (مثلاً #sapMatchSection) — التابات بتتبني في theme.js */
+(function sapHashOpen() {
+  function open() {
+    const id = (location.hash || '').replace('#', '');
+    if (!id) return;
+    const sec = document.getElementById(id);
+    if (!sec) return;
+    const name = sec.getAttribute('data-tab');
+    const btn = [...document.querySelectorAll('.page-tab')].find((b) => (b.textContent || '').trim() === String(name).trim());
+    if (btn) btn.click();
+    sec.scrollIntoView({ block: 'start' });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(open, 120));
+  else setTimeout(open, 120);
+  window.addEventListener('hashchange', open);
+})();
+</script>
 </body>
 </html>
