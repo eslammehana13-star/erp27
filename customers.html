@@ -273,6 +273,26 @@ function openTab(id) { return window.erpOpenTab(id); }
 $('btnRecLoad').addEventListener('click', () => paintRec($('recDealer').value));
 $('recDealer').addEventListener('change', () => paintRec($('recDealer').value));
 recDealerOptions();
+/** التنبيه من الشاشة الأولى بيوصل هنا بـ ?rec=<id>#t_tools: نفتح تاب الأدوات، نختار نفس التاجر، ونرسم الفروق فورًا */
+(function openReconcileFromLink() {
+  const q = new URLSearchParams(location.search);
+  const want = q.get('rec') || '';
+  const sel = $('recDealer');
+  if (want && sel) {
+    const has = [...sel.options].some((o) => o.value === want);
+    if (has) sel.value = want;
+    else {
+      // التاجر مش في القايمة (محذوف؟) — نختار أول تاجر عنده فروق
+      const all = getAll(STORAGE_KEYS.CUSTOMERS).filter((c) => !c.deleted);
+      const first = all.find((c) => getStockReconcile(c.id).some((r) => r.diff !== 0 && !r.decision));
+      if (first) sel.value = first.id;
+    }
+  }
+  if (location.hash === '#t_tools' || want) {
+    if (window.erpOpenTab) window.erpOpenTab('t_tools');
+    if (sel && sel.value) paintRec(sel.value);
+  }
+})();
 
 function paintDealerZero() {
   const i = getDealerStockResetInfo();

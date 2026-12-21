@@ -1729,12 +1729,12 @@ function getStockReconcileLog(customerId) {
 
 /** عدد الفروق المستنية قرار — للتنبيه في الشاشة الأولى */
 function getStockReconcilePending() {
-  let n = 0, dealers = 0;
+  let n = 0, dealers = 0, top = null, topRows = 0;
   getAll(STORAGE_KEYS.CUSTOMERS).filter((c) => !c.deleted).forEach((c) => {
     const rows = getStockReconcile(c.id).filter((r) => r.diff !== 0 && !r.decision);
-    if (rows.length) { n += rows.length; dealers += 1; }
+    if (rows.length) { n += rows.length; dealers += 1; if (rows.length > topRows) { topRows = rows.length; top = c.id; } }
   });
-  return { rows: n, dealers };
+  return { rows: n, dealers, topCustomerId: top };
 }
 
 function getDealersStockOverview() {

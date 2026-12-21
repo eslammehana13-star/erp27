@@ -510,8 +510,11 @@ function renderCards() {
     <div class="muted" style="font-size:12.5px;">جاي: ${Math.round(atp.incoming).toLocaleString('en-US')} · أصناف خلصت: ${atp.missing}</div>
     <div class="muted" style="font-size:12px;">آخر ملف: ${esc(atp.at || '—')}</div>`;
   const unc = tgt && tgt.rows ? (tgt.rows.find((r) => r.key === 'unconfirmed') || { value: 0, qty: 0 }) : { value: 0, qty: 0 };
-  const tgtBody = tgt ? `<div style="font-size:22px;font-weight:800;">${money(tgt.total.value)}</div>
-    <div class="muted" style="font-size:12.5px;">من هدف ${money(tgt.target)} — ${tgt.total.pct === null ? '—' : tgt.total.pct + '%'}</div>
+  // الرقم المعروض = سطور التسليم بس (نفس رقم «مبيعات الشهر» بالحرف). tgt.total في الدالة
+  // بيجمع كل مراحل الفانل (غير مؤكد + مؤكد + جاهز + مسلَّم)، فمينفعش يتعرض كرقم الشهر.
+  const delRow = tgt && tgt.rows ? (tgt.rows.find((r) => r.key === 'delivered') || { value: 0, pct: null }) : { value: 0, pct: null };
+  const tgtBody = tgt ? `<div style="font-size:22px;font-weight:800;">${money(delRow.value)}</div>
+    <div class="muted" style="font-size:12.5px;">من هدف ${money(tgt.target)} — ${delRow.pct === null ? '—' : delRow.pct + '%'}</div>
     <div class="muted" style="font-size:12px;">السكور الموزون: ${tgt.score ? esc(tgt.score.label) : '—'}</div>
     <div class="muted" style="font-size:11.5px;margin-top:2px;">ديلفرد فقط — مستبعد: ${Math.round(unc.qty || 0)} أوردر غير مؤكد بقيمة ${money(unc.value || 0)}</div>
     <div style="font-size:11.5px;margin-top:2px;"><a href="targets-month.html" style="color:inherit;">تفاصيل الرقم ›</a></div>` : '<div class="muted">مفيش مؤشر قيمة للشهر</div>';
@@ -521,7 +524,7 @@ function renderCards() {
 
   let rec = { rows: 0, dealers: 0 };
   try { rec = getStockReconcilePending() || rec; } catch (e) { rec = { rows: 0, dealers: 0 }; }
-  const recNote = rec.rows > 0 ? `<div class="alert" style="margin-bottom:8px;font-size:13px;">فيه <b>${rec.rows}</b> صنف عند <b>${rec.dealers}</b> تاجر فيها فرق بين عدّ المحاسب والسيل أوت مستني قرارك — <a href="customers.html#t_tools">افتح التسوية ›</a></div>` : '';
+  const recNote = rec.rows > 0 ? `<div class="alert" style="margin-bottom:8px;font-size:13px;">فيه <b>${rec.rows}</b> صنف عند <b>${rec.dealers}</b> تاجر فيها فرق بين عدّ المحاسب والسيل أوت مستني قرارك — <a href="customers.html?rec=${encodeURIComponent(rec.topCustomerId || '')}#t_tools">افتح التسوية ›</a></div>` : '';
   box.innerHTML = recNote + card('الشيكات', chqBody, 'checks.html') + card('تارجت الشهر', tgtBody, 'targets-month.html');
 }
 
@@ -585,8 +588,12 @@ function showDealer(id) {
   const recvQty = rows.reduce((s2, r) => s2 + (Number(r.qty) || 0), 0);
   const isCooker = (r) => /بوتاجاز|بوتجاز/.test(String(r.family || '') + ' ' + String(r.category || ''));
   const cookerQty = rows.filter(isCooker).reduce((s2, r) => s2 + (Number(r.qty) || 0), 0);
-  let stockQty = 0, stockRows = [];
-  try { stockRows = getDealerStockLive(c.id).filter((r) => r.qty !== 0); stockQty = stockRows.reduce((s2, r) => s2 + (Number(r.qty) || 0), 0); } catch (e) { stockQty = 0; stockRows = []; }
+  let stockQty = 0, stockRows = [], hasCount = false;
+  try {
+    stockRows = getDealerStockLive(c.id).filter((r) => r.qty !== 0);
+    stockQty = stockRows.reduce((s2, r) => s2 + (Number(r.qty) || 0), 0);
+    hasCount = stockRows.some((r) => r.baseDate);
+  } catch (e) { stockQty = 0; stockRows = []; hasCount = false; }
   let chq = [];
   try { chq = (getChecksDueSoon(60) || []).filter((x) => x.customerId === c.id); } catch (e) { chq = []; }
   const chqSum = chq.reduce((s2, x) => s2 + (Number(x.amount) || 0), 0);
@@ -620,7 +627,7 @@ function showDealer(id) {
       ${cell('آخر تحصيل', lastPay ? `${money(lastPay.amount)} · ${esc(lastPay.date || '')}` : 'مفيش')}
       ${cell('العقد', slab ? esc(slab.name || '—') : '—')}
       ${cell('منها بوتاجازات', fmtNum(Math.round(cookerQty)) + ' قطعة')}
-      ${cellBtn('stock', 'مخزونه الحالي', fmtNum(Math.round(stockQty)) + ' قطعة')}
+      ${cellBtn('stock', 'مخزونه الحالي', hasCount ? fmtNum(Math.round(stockQty)) + ' قطعة' : 'بدون عدّ')}
       ${cell('شيكات مستحقة', chq.length ? `${money(chqSum)} · ${chq.length}` : 'مفيش')}
       ${cell('آخر زيارة', lastVisit ? esc(lastVisit.date || '—') : 'مفيش')}
     </div>
