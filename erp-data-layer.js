@@ -1750,6 +1750,85 @@ function getYearStatement({ customerId, year, vatRate = VAT_PCT }) {
     onlyCompany, onlyProgram, creditNotes: summary ? summary.creditNotes : [] };
 }
 
+// ------------------------------------------------------------
+// استيراد ذكي: تحديد نوع الملف من بصمة الأعمدة (مش من اسم الملف)
+// سيل أوت = فيه رقم فاتورة/أمر + كمية مبيعات · مخزون = فيه مخزن/رصيد آخر المدة/Closing Qty
+// النوع اللي بيتحدد هو اللي بيتكتب بس، ومفيش أي كتابة قبل التأكيد (dry-run).
+// ------------------------------------------------------------
+const IMPORT_SIGNS = {
+  doc: ['رقم الفاتورة', 'رقم المستند', 'invoice', 'invoice no', 'document number', 'order', 'أمر', 'رقم الأمر', 'doc'],
+  soldQty: ['كمية مبيعات', 'الكمية المباعة', 'sold qty', 'sales qty', 'qty sold', 'الكمية', 'quantity', 'qty'],
+  stockQty: ['رصيد آخر المدة', 'closing qty', 'closing', 'الرصيد', 'رصيد', 'المخزون', 'مخزن', 'warehouse', 'stock', 'on hand', 'available', 'atp', 'المتاح'],
+  dealer: ['كود العميل', 'كود التاجر', 'customer', 'cc', 'dealer', 'العميل'],
+  sku: ['كود الصنف', 'كود المنتج', 'sku', 'product', 'material', 'الكود', 'code'],
+  date: ['التاريخ', 'date', 'posting date', 'تاريخ'],
+  promoter: ['البروموتر', 'promoter', 'المندوب'],
+  id: ['id', 'رقم العملية', 'seq'],
+};
+const normHead = (h) => String(h || '').trim().toLowerCase().replace(/\s+/g, ' ');
+function headerHas(headers, key) {
+  const list = IMPORT_SIGNS[key] || [];
+  return headers.some((h) => list.includes(normHead(h)));
+}
+/** نوع الملف من الأعمدة: { kind: 'sellout'|'stock'|null, hasDoc, hasSold, hasStock } */
+function detectImportKind(headers) {
+  const hasDoc = headerHas(headers, 'doc');
+  const hasSold = headerHas(headers, 'soldQty');
+  const hasStock = headerHas(headers, 'stockQty');
+  if (hasDoc && hasSold && !hasStock) return { kind: 'sellout', hasDoc, hasSold, hasStock };
+  if (hasStock && !hasDoc) return { kind: 'stock', hasDoc, hasSold, hasStock };
+  if (hasStock && hasDoc && hasStock && !hasSold) return { kind: 'stock', hasDoc, hasSold, hasStock };
+  return { kind: null, hasDoc, hasSold, hasStock };
+}
+function colIndex(headers, key) {
+  const list = IMPORT_SIGNS[key] || [];
+  const i = headers.findIndex((h) => list.includes(normHead(h)));
+  return i;
+}
+/** معاينة سيل أوت (بدون كتابة): بترجّع السطور والإجماليات */
+function previewSelloutImport(table) {
+  const rows = Array.isArray(table) ? table : [];
+  if (!rows.length) return { rows: [], totalQty: 0, dealers: 0, unknownSkus: [], bad: 0 };
+  const headers = rows[0];
+  const iDoc = colIndex(headers, 'doc'), iQty = colIndex(headers, 'soldQty'), iDealer = colIndex(headers, 'dealer');
+  const iSku = colIndex(headers, 'sku'), iDate = colIndex(headers, 'date'), iProm = colIndex(headers, 'promoter'), iId = colIndex(headers, 'id');
+  const out = [], unknown = new Set(), dealers = new Set();
+  const skus = new Set(getAll(STORAGE_KEYS.PRODUCTS).filter((p) => p.sku).map((p) => String(p.sku).trim().toLowerCase()));
+  let bad = 0;
+  rows.slice(1).forEach((r, n) => {
+    if (!Array.isArray(r) || !r.some((c) => c !== '' && c != null)) return;
+    const qty = companyNum(iQty >= 0 ? r[iQty] : 0);
+    const sku = String(iSku >= 0 ? r[iSku] : '').trim();
+    const cc = String(iDealer >= 0 ? r[iDealer] : '').trim();
+    if (!sku || !qty) { bad++; return; }
+    if (!skus.has(sku.toLowerCase())) unknown.add(sku);
+    if (cc) dealers.add(cc);
+    out.push({ id: String(iId >= 0 ? r[iId] : '').trim() || 'imp' + n, date: companyDate(iDate >= 0 ? r[iDate] : ''), promoter: String(iProm >= 0 ? r[iProm] : '').trim(), cc, sku, qty, doc: String(iDoc >= 0 ? r[iDoc] : '').trim() });
+  });
+  return { rows: out, totalQty: Math.round(out.reduce((t, x) => t + x.qty, 0) * 100) / 100, dealers: dealers.size, unknownSkus: [...unknown], bad };
+}
+/** معاينة مخزون (بدون كتابة) */
+function previewStockImport(table) {
+  const rows = Array.isArray(table) ? table : [];
+  if (!rows.length) return { rows: [], totalQty: 0, dealers: 0, notFound: [], bad: 0 };
+  const headers = rows[0];
+  const iQty = colIndex(headers, 'stockQty'), iSku = colIndex(headers, 'sku'), iDealer = colIndex(headers, 'dealer');
+  const bySku = new Map(getAll(STORAGE_KEYS.PRODUCTS).filter((p) => p.sku).map((p) => [String(p.sku).trim().toLowerCase(), p]));
+  const out = [], notFound = new Set(), dealers = new Set();
+  let bad = 0;
+  rows.slice(1).forEach((r) => {
+    if (!Array.isArray(r) || !r.some((c) => c !== '' && c != null)) return;
+    const sku = String(iSku >= 0 ? r[iSku] : '').trim();
+    const qty = companyNum(iQty >= 0 ? r[iQty] : 0);
+    if (!sku) { bad++; return; }
+    if (!bySku.has(sku.toLowerCase())) notFound.add(sku);
+    const cc = String(iDealer >= 0 ? r[iDealer] : '').trim();
+    if (cc) dealers.add(cc);
+    out.push({ sku, qty, cc, productId: (bySku.get(sku.toLowerCase()) || {}).id || null });
+  });
+  return { rows: out, totalQty: Math.round(out.reduce((t, x) => t + x.qty, 0) * 100) / 100, dealers: dealers.size, notFound: [...notFound], bad };
+}
+
 /**
  * مصدر واحد لتعريف «بوتاجاز»: قسم التصنيف في ملف الأصناف = «بوتاجازات».
  * مفيش اعتماد على اسم الفاميلي ولا كلمة في الوصف — صنف اسمه Free Standing
@@ -6737,7 +6816,7 @@ export {
   // منتجات ومخزون
   addProduct, isProductUsed,
   clearAllManualOffers, getEffectivePrice, setProductOffer,
-  importStockStatus, getDealerStock, getDealerStockLive, getStockReconcile, saveStockReconcileDecision, getDealerSapDiff, mapCompanySalesRows, saveCompanySales, getCompanySales, getCompanySalesSummary, getYearStatement, companySalesSizeKb, getStockReconcileLog, getStockReconcilePending, isCookerProduct, getCookerSkuList,
+  importStockStatus, getDealerStock, getDealerStockLive, importDealerStock, detectImportKind, previewSelloutImport, previewStockImport, getStockReconcile, saveStockReconcileDecision, getDealerSapDiff, mapCompanySalesRows, saveCompanySales, getCompanySales, getCompanySalesSummary, getYearStatement, companySalesSizeKb, getStockReconcileLog, getStockReconcilePending, isCookerProduct, getCookerSkuList,
   // عمليات مركّبة
   recordSale, recordReceipt,
   // حالات الطلبية والأصناف
