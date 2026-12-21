@@ -89,12 +89,20 @@ $('file').addEventListener('change', (e) => {
     let data;
     try { data = JSON.parse(reader.result); }
     catch (err) { $('msg').textContent = 'الملف مش JSON صالح.'; e.target.value = ''; return; }
+    let done = false;
     try {
-      if (importBackup(data) === true) {
-        $('msg').textContent = 'تمت الاستعادة. الصفحة هتعيد التحميل.';
-        setTimeout(() => location.reload(), 900);
-      } else { $('msg').textContent = 'اتلغت الاستعادة.'; }
-    } catch (err) { $('msg').textContent = err.message || 'الاستعادة فشلت.'; }
+      done = importBackup(data) === true;
+    } catch (err) {
+      const msg = String((err && err.message) || '');
+      if (/هتفتح سنة مقفولة/.test(msg) && confirm(msg + '\n\nتفتح السنة وتكمل الاستعادة؟')) {
+        try { done = importBackup(data, { allowUnlock: true }) === true; }
+        catch (e2) { $('msg').textContent = e2.message || 'الاستعادة فشلت.'; e.target.value = ''; return; }
+      } else { $('msg').textContent = msg || 'الاستعادة فشلت.'; e.target.value = ''; return; }
+    }
+    if (done) {
+      $('msg').textContent = 'تمت الاستعادة. الصفحة هتعيد التحميل.';
+      setTimeout(() => location.reload(), 900);
+    } else { $('msg').textContent = 'اتلغت الاستعادة.'; }
     e.target.value = '';
   };
   reader.readAsText(f);

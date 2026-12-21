@@ -249,6 +249,31 @@ const seed = ({ openOrder = true } = {}) => {
   });
   ok(cacheTest.before === true && /تعذّر/.test(cacheTest.thrown) && cacheTest.after === true && cacheTest.stored === true, 'لو حفظ التراجع فشل، السنة تفضل مقفولة في الذاكرة والتخزين', cacheTest);
 
+  // ١٢) مفتاح القفل التالف: أول كتابة على سنة مقفولة بتترفض من أول مرة
+  const corruptLock = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    localStorage.setItem('erp_year_lock', JSON.stringify({ 2025: { locked: true, lockedAt: new Date().toISOString(), totals: {}, snapshot: [] } }));
+    m.addRecord('erp_sales_orders', { customerId: 'c1', date: '2026-07-01', invoiceNo: 'ok27', status: 'confirmed', total: 1, items: [] }); // كتابة عادية الأول
+    localStorage.setItem('erp_year_lock', '{تالف');
+    m.clearYearLockBlock();
+    const res = m.addRecord('erp_sales_orders', { customerId: 'c1', date: '2025-07-01', invoiceNo: 'bad25', status: 'confirmed', total: 1, items: [] });
+    const block = m.getYearLockBlock();
+    return { res: !!res, corrupt: !!(block && block.corruptLock) };
+  });
+  ok(corruptLock.res === false && corruptLock.corrupt === true, 'مفتاح القفل التالف بيمنع الكتابة من أول محاولة', corruptLock);
+
+  // ١٣) استعادة نسخة فيها أقفال أقل: مرفوضة إلا بتأكيد
+  const restoreLocks = await p.evaluate(async () => {
+    const m = await import('./erp-data-layer.js');
+    localStorage.setItem('erp_year_lock', JSON.stringify({ 2025: { locked: true, lockedAt: new Date().toISOString(), totals: {}, snapshot: [] } }));
+    const backup = m.exportAllData({ allowCorrupt: true });
+    delete backup.erp_year_lock;
+    let msg = '';
+    try { m.importBackup(backup); } catch (e) { msg = e.message; }
+    return { msg, lockedStill: m.isYearLocked(2025) };
+  });
+  ok(/هتفتح سنة مقفولة/.test(restoreLocks.msg) && restoreLocks.lockedStill === true, 'استعادة نسخة بأقفال أقل مرفوضة من غير تأكيد', restoreLocks);
+
   ok(!errs.length, 'مفيش أخطاء JS', errs);
   await b.close();
   console.log((fail ? 'FAILURES' : 'ALL PASS') + ` — ${pass} passed, ${fail} failed`);

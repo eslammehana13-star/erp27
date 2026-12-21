@@ -219,9 +219,10 @@ function getAll(key) {
 }
 
 function saveAll(key, data) {
-  // مفتاح القفل نفسه بيتفحص الأول: تلفه كان بيسمح بأول كتابة قبل ما يتكتشف
-  if (!_yearLockChecked) { _yearLockChecked = true; getYearLocks(); }
+  // مفتاح القفل نفسه بيتفحص الأول: تلفه كان بيسمح بأول كتابة قبل ما يتكتشف (رخيصة: مقارنة نص خام)
+  getYearLocks();
   if (!_corruptBypass && hasAnyCorrupt()) {
+    if (isCorrupt(STORAGE_KEYS.YEAR_LOCK)) _lastYearLockBlock = { year: null, key, id: null, corruptLock: true };
     console.error(`كتابة ممنوعة: فيه جدول تالف (${key})`);
     return false;
   }
@@ -234,7 +235,9 @@ function saveAll(key, data) {
       const now = Date.now();
       if (now - _lastYearLockAlertAt > 8000 && typeof alert === 'function') {
         _lastYearLockAlertAt = now;
-        alert(`سنة ${v.year} مقفولة للقراءة — مينفعش تضيف أو تعدّل أو تمسح حركة فيها. (${labelOfKey(v.key)})`);
+        alert(v.corruptLock
+          ? 'ملف قفل السنوات نفسه مش مقروء — الكتابة متوقفة لحد ما تستعيد نسخة احتياطية فيها القفل.'
+          : `سنة ${v.year} مقفولة للقراءة — مينفعش تضيف أو تعدّل أو تمسح حركة فيها. (${labelOfKey(v.key)})`);
       }
       return false;
     }
@@ -5113,7 +5116,6 @@ function getDealerSellThrough(customerId, { from = '', to = '' } = {}) {
 // ← لقطة أرصدة ختامية للسجل + قفل السنة القديمة للقراءة. والتراجع متاح لحد أول مستند في السنة الجديدة.
 // ------------------------------------------------------------
 let _yearLocksCache = { raw: null, val: {} };
-let _yearLockChecked = false;
 function getYearLocks() {
   const raw = localStorage.getItem(STORAGE_KEYS.YEAR_LOCK);
   if (!raw) { _yearLocksCache = { raw: null, val: {} }; return {}; }
@@ -5162,6 +5164,7 @@ function yearLockViolation(key, next) {
   if (!YEAR_SCOPED.has(key)) return null;
   if (!Array.isArray(next)) return null;
   const locks = getYearLocks();
+  if (isCorrupt(STORAGE_KEYS.YEAR_LOCK)) return { year: null, key, id: null, corruptLock: true };
   if (!Object.keys(locks).some((y) => locks[y] && locks[y].locked)) return null;
   const raw = localStorage.getItem(key);
   let nextStr = '';
@@ -5459,13 +5462,20 @@ const labelOfKey = (k) => BACKUP_LABELS[k] || k;
 /** الجداول اللي من غيرها الملف مش نسخة كاملة، ومينفعش نستعيده */
 const CORE_BACKUP_KEYS = [STORAGE_KEYS.CUSTOMERS, STORAGE_KEYS.PRODUCTS, STORAGE_KEYS.SALES_ORDERS];
 
-function importBackup(jsonData) {
+function importBackup(jsonData, { allowUnlock = false } = {}) {
   const src = normalizeBackup(jsonData);
   if (!src) throw new Error('الملف مش نسخة احتياطية صالحة');
   const marked = !!(jsonData && (Number(jsonData._format) >= 2 || jsonData.exportedAt || jsonData.takenAt || (jsonData.data && jsonData.stamp)));
   if (!marked) throw new Error('الملف مش نسخة احتياطية من البرنامج — نزّل النسخة من صفحة «النسخة الاحتياطية»');
   const keys = backupKeys();
   const incoming = keys.filter((k) => Object.prototype.hasOwnProperty.call(src, k));
+  // القفل: نسخة قديمة (قبل ما السنة تتقفل) ما تفتحش سنة مقفولة من غير قرار صريح
+  const nowLocked = Object.keys(getYearLocks()).filter((y) => getYearLocks()[y] && getYearLocks()[y].locked);
+  const incomingLocks = (incoming.includes(STORAGE_KEYS.YEAR_LOCK) && src[STORAGE_KEYS.YEAR_LOCK] && typeof src[STORAGE_KEYS.YEAR_LOCK] === 'object') ? src[STORAGE_KEYS.YEAR_LOCK] : {};
+  const wouldUnlock = nowLocked.filter((y) => !(incomingLocks[y] && incomingLocks[y].locked));
+  if (wouldUnlock.length && !allowUnlock) {
+    throw new Error('النسخة دي هتفتح سنة مقفولة: ' + wouldUnlock.join('، ') + ' — لو ده المقصود أعد الاستعادة مع تأكيد فتح السنة.');
+  }
   const corruptKeys = getCorruptTables().map((x) => x.key);
   const missingCorrupt = corruptKeys.filter((k) => !incoming.includes(k));
   if (missingCorrupt.length) {
