@@ -514,7 +514,7 @@ function renderCards() {
   // بيجمع كل مراحل الفانل (غير مؤكد + مؤكد + جاهز + مسلَّم)، فمينفعش يتعرض كرقم الشهر.
   const delRow = tgt && tgt.rows ? (tgt.rows.find((r) => r.key === 'delivered') || { value: 0, pct: null }) : { value: 0, pct: null };
   const tgtBody = tgt ? `<div style="font-size:22px;font-weight:800;">${money(delRow.value)}</div>
-    <div class="muted" style="font-size:12.5px;">من هدف ${money(tgt.target)} — ${delRow.pct === null ? '—' : delRow.pct + '%'}</div>
+    <div class="muted" style="font-size:12.5px;">من هدف ${money(tgt.target)} — ${delRow.pct === null ? '—' : (Math.round(delRow.pct * 100) / 100).toLocaleString('en-US') + '%'}</div>
     <div class="muted" style="font-size:12px;">السكور الموزون: ${tgt.score ? esc(tgt.score.label) : '—'}</div>
     <div class="muted" style="font-size:11.5px;margin-top:2px;">ديلفرد فقط — مستبعد: ${Math.round(unc.qty || 0)} أوردر غير مؤكد بقيمة ${money(unc.value || 0)}</div>
     <div style="font-size:11.5px;margin-top:2px;"><a href="targets-month.html" style="color:inherit;">تفاصيل الرقم ›</a></div>` : '<div class="muted">مفيش مؤشر قيمة للشهر</div>';
