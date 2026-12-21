@@ -55,6 +55,63 @@
   </div>
 </header>
 
+<div class="row" id="homeTabs" style="gap:6px;margin:0 0 10px;align-items:center;">
+  <button type="button" class="secondary fbtn on" data-hometab="dash">الرئيسية</button>
+  <button type="button" class="secondary fbtn" data-hometab="map">خريطة البرنامج</button>
+</div>
+
+<section id="progMap" style="display:none;">
+  <div class="dash-card" style="padding:14px 16px;">
+    <h2 style="margin:0 0 4px;">خريطة البرنامج</h2>
+    <p class="muted" style="margin:0 0 12px;">لو عايز تعمل حاجة، اضغط عليها وتروح لها على طول.</p>
+    <div class="map-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;">
+      <div class="map-block">
+        <div class="map-h">شغل يومي</div>
+        <a class="map-row" href="invoices.html">أوردر جديد <span>›</span></a>
+        <a class="map-row" href="customers.html">تاجر عامل كام <span>›</span></a>
+        <a class="map-row" href="inventory.html">المتاح والجاي <span>›</span></a>
+        <a class="map-row" href="statement.html">كشف حساب تاجر <span>›</span></a>
+        <a class="map-row" href="checks.html">الشيكات <span>›</span></a>
+        <a class="map-row" href="visit.html">تسجيل زيارة <span>›</span></a>
+      </div>
+      <div class="map-block">
+        <div class="map-h">شغل شهري</div>
+        <a class="map-row" href="sap-accounts.html">حسابات الساب <span>›</span></a>
+        <a class="map-row" href="sap-accounts.html#sapMatchSection">مطابقة كشف الساب <span>›</span></a>
+        <a class="map-row" href="sap-accounts.html#companySalesSection">تقرير مبيعات الشركة <span>›</span></a>
+        <a class="map-row" href="sap-accounts.html#sapOrdersSection">مطابقة طلبيات الساب <span>›</span></a>
+        <a class="map-row" href="sap-accounts.html#balancesSection">أرصدة البداية <span>›</span></a>
+      </div>
+      <div class="map-block">
+        <div class="map-h">تحليل وتارجت</div>
+        <a class="map-row" href="manager.html">لوحة المدير <span>›</span></a>
+        <a class="map-row" href="targets.html">تارجت 2027 <span>›</span></a>
+        <a class="map-row" href="targets-month.html">تارجت الشهر <span>›</span></a>
+        <a class="map-row" href="dealer-targets.html">تارجت التجار <span>›</span></a>
+        <a class="map-row" href="reports.html">التقارير <span>›</span></a>
+        <a class="map-row" href="analysis.html">التحليل <span>›</span></a>
+      </div>
+      <div class="map-block">
+        <div class="map-h">مخزون</div>
+        <a class="map-row" href="inventory.html">مخزون الشركة (ATP) <span>›</span></a>
+        <a class="map-row" href="dealer-stock.html">مخزون التجار <span>›</span></a>
+        <a class="map-row" href="customers.html?rec=#t_tools">تسوية عدّ المحاسب مع السيل أوت <span>›</span></a>
+        <a class="map-row" href="sellout.html">السيل أوت <span>›</span></a>
+        <a class="map-row" href="promos.html">العروض <span>›</span></a>
+        <a class="map-row" href="slow-models.html">الأصناف البطيئة <span>›</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .map-block{ border:1px solid var(--border,#E4E7EA); border-radius:12px; padding:10px 12px; background:var(--card,#fff); }
+  .map-h{ font-weight:800; font-size:14px; margin-bottom:6px; }
+  .map-row{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 8px; border-radius:8px; text-decoration:none; color:inherit; font-size:13.5px; }
+  .map-row:hover{ background:rgba(99,91,255,.08); }
+  .map-row span{ opacity:.5; }
+</style>
+
 <section class="dash-card col-12" id="homeQuick" style="margin-bottom:10px;">
   <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:0;">
     <input type="search" id="hqSearch" placeholder="ابحث باسم التاجر أو الكود…" autocomplete="off" style="flex:1;min-width:220px;">
@@ -481,7 +538,7 @@ import { findDataWarnings, esc } from './erp-data-layer.js?v=rz1';
 </script>
 <script type="module">
 // ===== أول الشاشة: بحث التاجر + كروت النهاردة (المتاح، تارجت الشهر، الشيكات، التاجر) =====
-import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, getDealerTargetProgress, getFactRows, getDealerStockLive, getStockReconcilePending, getDealerSapDiff, isCookerProduct, localToday } from './erp-data-layer.js?v=rz2';
+import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, getDealerTargetProgress, getFactRows, getDealerStockLive, getStockReconcilePending, getDealerSapDiff, isCookerProduct, getYearStatement, localToday } from './erp-data-layer.js?v=rz2';
 const $ = (id) => document.getElementById(id);
 const money = (n) => fmtNum(n, { mode: 'fixed2' });
 const period = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -618,6 +675,7 @@ function showDealer(id) {
         <a class="btn secondary" href="statement.html?c=${encodeURIComponent(c.id)}" style="text-decoration:none;white-space:nowrap;">كشف الحساب</a>
         <a class="btn secondary" href="customers.html?c=${encodeURIComponent(c.id)}" style="text-decoration:none;white-space:nowrap;">كارت التاجر</a>
         <button type="button" class="btn secondary" data-sap="1" style="white-space:nowrap;">الفرق مع الساب</button>
+        <button type="button" class="btn secondary" data-year="1" style="white-space:nowrap;">كشف السنة</button>
       </div>
     </div>
     <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;">
@@ -636,10 +694,41 @@ function showDealer(id) {
   </div>`;
   out.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', () => renderDetail(c.id, b.dataset.detail)));
   out.querySelectorAll('[data-sap]').forEach((b) => b.addEventListener('click', () => renderSapDiff(c.id)));
+  out.querySelectorAll('[data-year]').forEach((b) => b.addEventListener('click', () => renderYearStatement(c.id)));
 }
 
 /** «تفاصيل الرقم»: السطور اللي كوّنت الرقم — كل فاتورة ومرتجع بتاريخه وقيمته والخصم والضريبة */
 /** «الفرق مع الساب»: بنود الفرق واضحة — في الساب ومش عندنا / عندنا ومش في الساب / نفس المستند بتاريخ مختلف */
+/** «كشف السنة»: تقرير الشركة (Gross ÷ الضريبة) مقابل صافي البرنامج، شهر بشهر + الفروقات */
+function renderYearStatement(customerId) {
+  const box = $('hqDetail'); if (!box) return;
+  const year = localToday().slice(0, 4);
+  let d = null;
+  try { d = getYearStatement({ customerId, year }); } catch (e) { d = null; }
+  if (!d || !d.summary) {
+    box.innerHTML = `<div style="border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:10px 12px;font-size:13px;">
+      <b>مفيش تقرير مبيعات شركة محفوظ للتاجر ده لسنة ${esc(year)}.</b><br>
+      ارفعه من صفحة <b>حسابات الساب</b> ← تاب <b>«تقرير مبيعات الشركة»</b>.
+      <div style="margin-top:8px;"><a class="btn secondary" href="sap-accounts.html#companySalesSection" style="text-decoration:none;">ارفع تقرير الشركة من هنا ›</a></div>
+    </div>`;
+    return;
+  }
+  const money = (n) => fmtNum(n, { mode: 'fixed2' });
+  const rowsHtml = d.months.map((m) => `<tr><td dir="ltr">${esc(m.month)}</td><td dir="ltr">${fmtNum(m.qty)}</td><td dir="ltr">${money(m.companyGross)}</td><td dir="ltr">${money(m.program)}</td><td dir="ltr"><b>${money(m.diff)}</b></td></tr>`).join('');
+  const cnList = d.creditNotes || [];
+  box.innerHTML = `<div style="border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:8px 10px;">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;"><b>كشف السنة ${esc(year)} — تقرير الشركة مقابل البرنامج</b><span class="muted">أساس المقارنة: إجمالي الشركة ÷ 1.14 مقابل صافي البرنامج (مسلَّم − مرتجعات، بعد الخصم)</span></div>
+    <table style="width:100%;font-size:12.5px;border-collapse:collapse;"><thead><tr><th style="text-align:right;">الشهر</th><th>كمية الشركة</th><th>صافي الشركة (بعد ÷1.14)</th><th>صافي البرنامج</th><th>الفرق</th></tr></thead><tbody>${rowsHtml}</tbody>
+    <tfoot><tr><td><b>الإجمالي</b></td><td dir="ltr">${fmtNum(d.summary.totals.qty)}</td><td dir="ltr"><b>${money(d.totals.companyGross)}</b></td><td dir="ltr"><b>${money(d.totals.program)}</b></td><td dir="ltr"><b>${money(d.totals.diff)}</b></td></tr></tfoot></table>
+    <div class="muted" style="font-size:12px;margin-top:6px;">إشعارات دائنة في تقرير الشركة: <b>${cnList.length}</b> بقيمة ${money(cnList.reduce((t, x) => t + x.net, 0))} (صافي)</div>
+    ${cnList.length ? `<table style="width:100%;font-size:12px;margin-top:6px;"><thead><tr><th style="text-align:right;">المستند</th><th>المرجع</th><th>التاريخ</th><th>الصافي</th></tr></thead><tbody>${cnList.map((x) => `<tr><td dir="ltr">${esc(x.doc)}</td><td dir="ltr">${esc(x.ref || '—')}</td><td dir="ltr">${esc(x.date || '—')}</td><td dir="ltr">${money(x.net)}</td></tr>`).join('')}</tbody></table>` : ''}
+    <div style="margin-top:8px;"><b style="font-size:13px;">مستندات في تقرير الشركة ومش في البرنامج (${(d.onlyCompany || []).length})</b></div>
+    ${(d.onlyCompany || []).length ? `<table style="width:100%;font-size:12px;"><thead><tr><th style="text-align:right;">المستند</th><th>المرجع</th><th>التاريخ</th><th>الصافي</th></tr></thead><tbody>${d.onlyCompany.slice(0, 30).map((x) => `<tr><td dir="ltr">${esc(x.doc)}</td><td dir="ltr">${esc(x.ref || '—')}</td><td dir="ltr">${esc(x.date || '—')}</td><td dir="ltr">${money(x.net)}</td></tr>`).join('')}</tbody></table>` : '<div class="muted" style="font-size:12px;">مفيش.</div>'}
+    <div style="margin-top:8px;"><b style="font-size:13px;">فواتير عندنا ومش في تقرير الشركة (${(d.onlyProgram || []).length})</b></div>
+    ${(d.onlyProgram || []).length ? `<table style="width:100%;font-size:12px;"><thead><tr><th style="text-align:right;">المستند</th><th>صافي البرنامج</th></tr></thead><tbody>${d.onlyProgram.slice(0, 30).map((x) => `<tr><td dir="ltr">${esc(x.doc)}</td><td dir="ltr">${money(x.net)}</td></tr>`).join('')}</tbody></table>` : '<div class="muted" style="font-size:12px;">مفيش.</div>'}
+  </div>`;
+}
+
 function renderSapDiff(customerId) {
   const box = $('hqDetail'); if (!box) return;
   let d = null;
@@ -731,5 +820,23 @@ $('hqSearch').addEventListener('click', () => { if (!$('hqResults').innerHTML.tr
 renderCards();
 </script>
 <script type="module" src="dash-index.js?v=r4"></script>
+<script>
+/* تاب «خريطة البرنامج» جوه الشاشة الأولى — بيخفي كروت الداشبورد ويعرض الخريطة، ومن غير أي مكتبة */
+(function homeMapTab() {
+  const shell = document.querySelector('.dash-shell');
+  const map = document.getElementById('progMap');
+  if (!shell || !map) return;
+  function setTab(t) {
+    document.querySelectorAll('[data-hometab]').forEach((b) => b.classList.toggle('on', b.dataset.hometab === t));
+    [...shell.children].forEach((el) => {
+      if (el.classList.contains('dash-top') || el.id === 'homeTabs' || el.id === 'progMap') return;
+      el.style.display = t === 'map' ? 'none' : '';
+    });
+    map.style.display = t === 'map' ? '' : 'none';
+  }
+  document.querySelectorAll('[data-hometab]').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.hometab)));
+  if ((location.hash || '') === '#map') setTab('map');
+})();
+</script>
 </body>
 </html>

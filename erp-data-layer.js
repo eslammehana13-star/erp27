@@ -42,6 +42,7 @@ const STORAGE_KEYS = {
   DEALER_TARGETS: 'erp_dealer_targets', // تارجت التجار (Slabs + بوتاجاز)
   SELLOUT: 'erp_sellout', // سيل أوت البروموترز (عمليات add/void من شيت البروموتر)
   SAP_SELLOUT: 'erp_sap_sellout', // سيل أوت الساب بالعائلات لكل عميل (شيت الساب)
+  COMPANY_SALES: 'erp_company_sales', // تقرير مبيعات الشركة (ملف المبيعات السنوي) — مصدر منفصل تمامًا عن الدفتر
   PRICE_LIST: 'erp_price_list', // قايمة الأسعار السارية + الموديلات
   PRICE_HISTORY: 'erp_price_history', // تاريخ سعر كل موديل
   SALES_HISTORY: 'erp_sales_history', // تاريخ المبيعات المجمّع (عميل/موديل/شهر)
@@ -316,7 +317,7 @@ function deleteRecord(key, id) {
 }
 
 /** المفاتيح اللي شكلها كائن مش جدول — مش بنعملها صفوف فاضية، بتفضل غير موجودة لحد ما تتكتب فعلاً */
-const OBJECT_KEYS = new Set([STORAGE_KEYS.YEAR_LOCK, STORAGE_KEYS.SETTINGS, STORAGE_KEYS.META, STORAGE_KEYS.SAP_SELLOUT, STORAGE_KEYS.PRICE_LIST, STORAGE_KEYS.PRICE_HISTORY, STORAGE_KEYS.SALES_HISTORY, STORAGE_KEYS.TARGET_2027]);
+const OBJECT_KEYS = new Set([STORAGE_KEYS.YEAR_LOCK, STORAGE_KEYS.SETTINGS, STORAGE_KEYS.META, STORAGE_KEYS.SAP_SELLOUT, STORAGE_KEYS.COMPANY_SALES, STORAGE_KEYS.PRICE_LIST, STORAGE_KEYS.PRICE_HISTORY, STORAGE_KEYS.SALES_HISTORY, STORAGE_KEYS.TARGET_2027]);
 /** مفاتيح مالهاش وجود لوحدها في localStorage — بياناتها جوه erp_settings (قايمة الأسعار/تاريخها/تاريخ المبيعات) */
 const VIRTUAL_KEYS = new Set([STORAGE_KEYS.PRICE_LIST, STORAGE_KEYS.PRICE_HISTORY, STORAGE_KEYS.SALES_HISTORY]);
 /** المفاتيح اللي بتتصدّر وتترجّع في النسخة الاحتياطية */
@@ -1568,6 +1569,163 @@ function getDealerStock(customerId) {
     if (!cur || new Date(r.date) > new Date(cur.date)) latest.set(r.productId, r);
   });
   return [...latest.values()];
+}
+
+// ------------------------------------------------------------
+// تقرير مبيعات الشركة (ملف المبيعات اللي بيروح للمبيعات): مصدر منفصل تمامًا.
+// مفيش أي كتابة في الفواتير أو الدفتر — بيتحفظ كنسخة (snapshot) لكل تاجر/سنة،
+// والقراءة منه بس للمقارنة في «كشف السنة» وتقرير الفروقات.
+// الأعمدة المتوقعة: Period/Year · Document number · Reference document · Product ·
+// Total Quantity · Gross T/O · Bonus · Net T/O · Customer · Customer Text · Posting date
+// ------------------------------------------------------------
+const COMPANY_COLS = {
+  period: ['period/year', 'period', 'الفترة', 'الشهر'],
+  doc: ['document number', 'doc', 'رقم المستند'],
+  ref: ['reference document', 'ref', 'المرجع'],
+  sku: ['product', 'sku', 'الكود'],
+  qty: ['total quantity', 'qty', 'الكمية'],
+  gross: ['gross t/o', 'gross', 'الإجمالي'],
+  bonus: ['bonus', 'البونص'],
+  net: ['net t/o', 'net', 'الصافي'],
+  code: ['customer', 'كود التاجر', 'العميل'],
+  name: ['customer text', 'اسم التاجر'],
+  post: ['posting date', 'تاريخ الترحيل'],
+  type: ['billing type', 'نوع الفاتورة'],
+};
+const companyNum = (v) => { const n = Number(String(v == null ? '' : v).replace(/[,\s]/g, '')); return Number.isFinite(n) ? n : 0; };
+const companyDate = (v) => {
+  if (!v) return '';
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  const s = String(v).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const d = new Date(s);
+  return isNaN(d) ? '' : d.toISOString().slice(0, 10);
+};
+const isCreditNoteDoc = (ref) => /^234/.test(String(ref || '').replace(/\D/g, '').slice(0, 3));
+
+/** تحويل جدول الإكسل (مصفوفة صفوف) لسطور تقرير الشركة. بيرجع { rows, bad, headerFound } */
+function mapCompanySalesRows(table) {
+  const rows = Array.isArray(table) ? table : [];
+  const hi = rows.findIndex((r) => Array.isArray(r) && r.some((c) => String(c || '').toLowerCase().includes('document number')));
+  if (hi < 0) return { rows: [], bad: rows.length, headerFound: false };
+  const head = rows[hi].map((c) => String(c || '').trim().toLowerCase());
+  const at = (key) => { const names = COMPANY_COLS[key]; for (const n of names) { const i = head.indexOf(n); if (i >= 0) return i; } return -1; };
+  const idx = Object.fromEntries(Object.keys(COMPANY_COLS).map((k) => [k, at(k)]));
+  const out = [], bad = [];
+  rows.slice(hi + 1).forEach((r) => {
+    if (!Array.isArray(r) || !r.some((c) => c !== '' && c != null)) return;
+    const g = (k) => (idx[k] >= 0 ? r[idx[k]] : '');
+    let doc = String(g('doc') || '').trim();
+    // سطور من غير رقم مستند (بونص/تسويات) بتتحسب في الإجماليات — مش بتترمي
+    if (!doc) {
+      const hasMoney = companyNum(g('qty')) || companyNum(g('gross')) || companyNum(g('net')) || companyNum(g('bonus'));
+      if (!hasMoney) { bad.push(r); return; }
+      doc = 'بدون مستند ' + (out.length + 1);
+    }
+    const ref = String(g('ref') || '').trim();
+    out.push({ period: companyDate(g('period')) || '', doc, ref, sku: String(g('sku') || '').trim(),
+      qty: companyNum(g('qty')), gross: companyNum(g('gross')), bonus: companyNum(g('bonus')), net: companyNum(g('net')),
+      code: String(g('code') || '').trim(), name: String(g('name') || '').trim(), post: companyDate(g('post')),
+      type: String(g('type') || '').trim(), cn: isCreditNoteDoc(ref) });
+  });
+  return { rows: out, bad: bad.length, headerFound: true };
+}
+
+/**
+ * حفظ تقرير الشركة كملخص محسوب بس (مفيش سطور خام):
+ * تجميع بالشهر، وبالشهر×الفاميلي، وبالشهر×الصنف، وقايمة مختصرة للمستندات.
+ * كده الملف الكبير (500 سطر) بيتحوّل لعشرات الكيلوبايت.
+ */
+function buildCompanyAggregates(rows) {
+  const ms = new Map(), mf = new Map(), docs = new Map();
+  const add = (map, key, r) => {
+    const x = map.get(key) || { qty: 0, gross: 0, bonus: 0, net: 0 };
+    x.qty += r.qty; x.gross += r.gross; x.bonus += r.bonus; x.net += r.net; map.set(key, x);
+  };
+  const months = new Map();
+  rows.forEach((r) => {
+    const m = (r.period || r.post || '').slice(0, 7);
+    if (!m) return;
+    add(months, m, r);
+    add(ms, m + '|' + r.sku, r);
+    add(mf, m + '|' + (r.family || ''), r);
+    if (!/^بدون مستند/.test(r.doc)) {
+      const d = docs.get(r.doc) || { doc: r.doc, ref: r.ref || '', date: r.post || r.period || '', net: 0, cn: !!r.cn };
+      d.net += r.net; docs.set(r.doc, d);
+    }
+  });
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const pack = (map) => [...map.entries()].map(([k, v]) => { const [a, b] = k.split('|'); return [a, b, r2(v.qty), r2(v.gross), r2(v.bonus), r2(v.net)]; });
+  const tot = rows.reduce((t, r) => ({ qty: t.qty + r.qty, gross: t.gross + r.gross, bonus: t.bonus + r.bonus, net: t.net + r.net }), { qty: 0, gross: 0, bonus: 0, net: 0 });
+  return {
+    months: pack(months).map((x) => ({ month: x[0], qty: x[2], gross: x[3], bonus: x[4], net: x[5] })).sort((a, b) => a.month.localeCompare(b.month)),
+    monthFamily: pack(mf), monthSku: pack(ms),
+    docs: [...docs.values()].map((d) => ({ ...d, net: r2(d.net) })),
+    totals: { qty: r2(tot.qty), gross: r2(tot.gross), bonus: r2(tot.bonus), net: r2(tot.net) },
+  };
+}
+
+/** حفظ ملخص تقرير الشركة لتاجر/سنة (بيستبدل النسخة القديمة لنفس التاجر والسنة) */
+function saveCompanySales({ code, customerId = '', year, fileName = '', rows }) {
+  const list = getAll(STORAGE_KEYS.COMPANY_SALES);
+  const agg = buildCompanyAggregates(rows || []);
+  const rec = { id: 'cs_' + String(code || customerId) + '_' + String(year || ''), code: String(code || ''), customerId, year: String(year || ''),
+    fileName, savedAt: new Date().toISOString(), sourceRows: (rows || []).length, ...agg };
+  const keep = list.filter((x) => !(String(x.code) === String(code) && String(x.year) === String(rec.year) && String(x.customerId) === String(customerId)));
+  if (!saveAll(STORAGE_KEYS.COMPANY_SALES, [...keep, rec])) throw new Error('مش قادر أحفظ — المساحة ممتلئة على الأرجح.');
+  return rec;
+}
+
+function getCompanySales({ code = '', customerId = '', year = '' } = {}) {
+  const list = getAll(STORAGE_KEYS.COMPANY_SALES);
+  return list.find((x) => (code ? String(x.code) === String(code) : true) && (customerId ? String(x.customerId) === String(customerId) : true) && (year ? String(x.year) === String(year) : true)) || null;
+}
+
+/** ملخص تقرير الشركة من التجميع المحفوظ (بالشهر وبالفاميلي وبالصنف + الإشعارات الدائنة) */
+function getCompanySalesSummary({ code = '', customerId = '', year = '' } = {}) {
+  const snap = getCompanySales({ code, customerId, year });
+  if (!snap) return null;
+  const cn = (snap.docs || []).filter((d) => d.cn || d.net < 0);
+  return { snap, months: snap.months || [], docs: snap.docs || [], creditNotes: cn,
+    monthFamily: snap.monthFamily || [], monthSku: snap.monthSku || [], totals: snap.totals || { qty: 0, gross: 0, bonus: 0, net: 0 } };
+}
+
+/** حجم اللي الملف واخده من التخزين (كيلوبايت) */
+function companySalesSizeKb(code, year) {
+  const snap = getCompanySales({ code, year });
+  if (!snap) return 0;
+  try { return Math.round((JSON.stringify(snap).length * 2) / 1024 * 10) / 10; } catch (e) { return 0; }
+}
+
+/**
+ * كشف السنة: تقرير الشركة مقابل البرنامج. أساس المقارنة = Gross T/O ÷ (1+الضريبة)
+ * (البونص مش بيتخصم من المبيعات)، مقابل صافي البرنامج للمسلَّم بعد خصم التاجر وقبل الضريبة.
+ */
+function getYearStatement({ customerId, year, vatRate = VAT_PCT }) {
+  const cust = getAll(STORAGE_KEYS.CUSTOMERS).find((c) => c.id === customerId);
+  if (!cust) return null;
+  const summary = getCompanySalesSummary({ customerId, code: cust.code || '', year: String(year) });
+  const div = 1 + (Number(vatRate) || 0) / 100;
+  const facts = getFactRows({ basis: 'delivery', vatRate }).filter((r) => r.customerId === customerId && String(r.date || '').slice(0, 4) === String(year));
+  const progByMonth = new Map();
+  facts.forEach((r) => { const m = String(r.date || '').slice(0, 7); progByMonth.set(m, (progByMonth.get(m) || 0) + r.net); });
+  const months = new Map();
+  (summary ? summary.months : []).forEach((m) => {
+    const x = months.get(m.month) || { month: m.month, companyGross: 0, companyNet: 0, qty: 0, program: 0 };
+    x.companyGross = Math.round((m.gross / div) * 100) / 100; x.companyNet = m.net; x.qty = m.qty; months.set(m.month, x);
+  });
+  progByMonth.forEach((v, k) => { const x = months.get(k) || { month: k, companyGross: 0, companyNet: 0, qty: 0, program: 0 }; x.program = Math.round(v * 100) / 100; months.set(k, x); });
+  const list = [...months.values()].sort((a, b) => a.month.localeCompare(b.month)).map((x) => ({ ...x, diff: Math.round((x.program - x.companyGross) * 100) / 100 }));
+  const tot = list.reduce((t, x) => ({ companyGross: t.companyGross + x.companyGross, program: t.program + x.program }), { companyGross: 0, program: 0 });
+  // فروقات المستندات: تقرير الشركة مقابل أرقام فواتيرنا
+  const ourDocs = new Map();
+  facts.forEach((r) => { const d = String(r.invoiceNo || r.orderNumber || '').trim(); if (d) ourDocs.set(d, (ourDocs.get(d) || 0) + r.net); });
+  const companyDocs = new Map((summary ? summary.docs : []).map((d) => [String(d.doc).trim(), d]));
+  const onlyCompany = [...companyDocs.values()].filter((d) => !ourDocs.has(String(d.doc).trim()));
+  const onlyProgram = [...ourDocs.entries()].filter(([d]) => !companyDocs.has(String(d).trim())).map(([doc, net]) => ({ doc, net }));
+  return { customer: cust, year: String(year), summary, months: list,
+    totals: { companyGross: Math.round(tot.companyGross * 100) / 100, program: Math.round(tot.program * 100) / 100, diff: Math.round((tot.program - tot.companyGross) * 100) / 100 },
+    onlyCompany, onlyProgram, creditNotes: summary ? summary.creditNotes : [] };
 }
 
 /**
@@ -6557,7 +6715,7 @@ export {
   // منتجات ومخزون
   addProduct, isProductUsed,
   clearAllManualOffers, getEffectivePrice, setProductOffer,
-  importStockStatus, getDealerStock, getDealerStockLive, getStockReconcile, saveStockReconcileDecision, getDealerSapDiff, getStockReconcileLog, getStockReconcilePending, isCookerProduct, getCookerSkuList,
+  importStockStatus, getDealerStock, getDealerStockLive, getStockReconcile, saveStockReconcileDecision, getDealerSapDiff, mapCompanySalesRows, saveCompanySales, getCompanySales, getCompanySalesSummary, getYearStatement, companySalesSizeKb, getStockReconcileLog, getStockReconcilePending, isCookerProduct, getCookerSkuList,
   // عمليات مركّبة
   recordSale, recordReceipt,
   // حالات الطلبية والأصناف

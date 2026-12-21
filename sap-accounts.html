@@ -118,6 +118,22 @@
 
 </section>
 
+<section data-tab="تقرير مبيعات الشركة" id="companySalesSection">
+  <div class="card">
+    <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h16v13H4z"/><path d="M8 4v5M16 4v5M4 11h16"/></svg> استيراد تقرير مبيعات الشركة</h2>
+    <p class="muted" style="margin:0 0 8px">ملف المبيعات اللي بيطلع من الشركة (Period/Year · Document number · Reference document · Product · Total Quantity · Gross T/O · Bonus · Net T/O · Customer · Customer Text · Posting date). بيتحفظ كمصدر منفصل لكل تاجر/سنة، ومش بيلمس الفواتير ولا الدفتر.</p>
+    <div class="row">
+      <input type="file" id="csFile" accept=".xlsx">
+      <span class="muted" id="csFileInfo"></span>
+    </div>
+    <div id="csPreview" style="margin-top:8px;"></div>
+  </div>
+  <div class="card">
+    <h2>الملفات المحفوظة</h2>
+    <div id="csSaved"></div>
+  </div>
+</section>
+
 <section data-tab="مطابقة كشف الساب" id="sapMatchSection">
   <div class="card">
       <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3"/><path d="M17.5 4v3.5H14"/><path d="M6.5 20v-3.5H10"/></svg> مطابقة كشف الساب الشهري</h2>
@@ -130,7 +146,7 @@
 
 <script type="module">
 import { NET_DIV } from './erp-constants.js?v=r4';
-import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup, saveTable, getMyDealerCodes, normDealerCode } from './erp-data-layer.js?v=rz2';
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup, saveTable, getMyDealerCodes, normDealerCode, mapCompanySalesRows, saveCompanySales, getCompanySales, getCompanySalesSummary, companySalesSizeKb } from './erp-data-layer.js?v=rz2';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { parseSapDay } from './sap-dates.js?v=r1';
 initStorage();
@@ -860,6 +876,66 @@ if (document.getElementById('ysBody')) { try { renderYearStart(); } catch (e) { 
   else setTimeout(open, 120);
   window.addEventListener('hashchange', open);
 })();
+</script>
+<script type="module">
+import { esc, initStorage, getAll, STORAGE_KEYS, mapCompanySalesRows, saveCompanySales, getCompanySalesSummary, companySalesSizeKb } from './erp-data-layer.js?v=rz2';
+import { readXlsx } from './xlsx-reader.js?v=r4';
+import { fmt2 as fmt } from './erp-constants.js?v=r4';
+initStorage();
+const $c = (id) => document.getElementById(id);
+let csParsed = null, csFile = '';
+function csMatchCustomer(code) {
+  const n = String(code || '').replace(/\D/g, '');
+  return getAll(STORAGE_KEYS.CUSTOMERS).find((c) => String(c.code || '').replace(/\D/g, '') === n) || null;
+}
+function paintSaved() {
+  const list = getAll(STORAGE_KEYS.COMPANY_SALES);
+  $c('csSaved').innerHTML = list.length
+    ? `<table><thead><tr><th>التاجر</th><th>الكود</th><th>السنة</th><th>سطور الملف</th><th>الحجم المخزّن</th><th>الملف</th><th>اتحفظ</th><th></th></tr></thead><tbody>${list.map((x) => `<tr><td>${esc((csMatchCustomer(x.code) || {}).name || '—')}</td><td dir="ltr">${esc(x.code)}</td><td dir="ltr">${esc(x.year)}</td><td>${x.sourceRows || 0}</td><td dir="ltr">${companySalesSizeKb(x.code, x.year)} ك.ب</td><td class="muted">${esc(x.fileName || '')}</td><td dir="ltr">${esc(String(x.savedAt).slice(0, 10))}</td><td><button type="button" class="secondary" data-cs-sum="${esc(x.code)}|${esc(x.year)}">ملخص</button></td></tr>`).join('')}</tbody></table>`
+    : '<div class="muted" style="font-size:13px;">مفيش ملفات محفوظة لسه.</div>';
+  $c('csSaved').querySelectorAll('[data-cs-sum]').forEach((b) => b.addEventListener('click', () => {
+    const [code, year] = b.dataset.csSum.split('|');
+    const s2 = getCompanySalesSummary({ code, year });
+    if (!s2) return;
+    const cust = csMatchCustomer(code);
+    $c('csSaved').insertAdjacentHTML('beforeend', `<div class="card" style="margin-top:8px;"><b>${esc((cust || {}).name || code)} — ${esc(year)}</b>
+      <div class="muted" style="font-size:13px;margin:4px 0;">كمية ${fmt(s2.totals.qty)} · إجمالي ${fmt(s2.totals.gross)} · بونص ${fmt(s2.totals.bonus)} · صافي ${fmt(s2.totals.net)} · إشعارات دائنة ${s2.creditNotes.length}</div>
+      <table><thead><tr><th>الشهر</th><th>الكمية</th><th>الإجمالي</th><th>الصافي</th></tr></thead><tbody>${s2.months.map((m) => `<tr><td dir="ltr">${esc(m.month)}</td><td>${fmt(m.qty)}</td><td>${fmt(m.gross)}</td><td>${fmt(m.net)}</td></tr>`).join('')}</tbody></table></div>`);
+  }));
+}
+$c('csFile').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  csFile = f.name;
+  try {
+    const wb = await readXlsx(await f.arrayBuffer());
+    const sheet = (wb && wb.sheets && wb.sheets[0]) || { rows: [] };
+    const res = mapCompanySalesRows(sheet.rows || []);
+    if (!res.headerFound) { $c('csPreview').innerHTML = '<div class="alert">مفيش صف عناوين فيه «Document number» — تأكد إن ده نفس ملف تقرير المبيعات.</div>'; return; }
+    const codes = [...new Set(res.rows.map((r) => r.code).filter(Boolean))];
+    const years = [...new Set(res.rows.map((r) => String(r.period || r.post).slice(0, 4)).filter(Boolean))];
+    const docs = new Set(res.rows.map((r) => r.doc));
+    const tot = res.rows.reduce((t, r) => ({ qty: t.qty + r.qty, gross: t.gross + r.gross, net: t.net + r.net, bonus: t.bonus + r.bonus }), { qty: 0, gross: 0, net: 0, bonus: 0 });
+    csParsed = { res, codes, years };
+    const custRows = codes.map((code) => { const c = csMatchCustomer(code); return `<tr><td dir="ltr">${esc(code)}</td><td>${c ? esc(c.name) : '<b>مش مسجل</b>'}</td></tr>`; }).join('');
+    $c('csPreview').innerHTML = `<div class="muted" style="font-size:13px;">الملف: ${esc(f.name)} · ${res.rows.length} سطر · ${docs.size} مستند · ${years.join('، ')} · سطور مرفوضة ${res.bad}</div>
+      <div class="muted" style="font-size:13px;margin:4px 0;">كمية ${fmt(tot.qty)} · إجمالي ${fmt(tot.gross)} · بونص ${fmt(tot.bonus)} · صافي ${fmt(tot.net)}</div>
+      <table><thead><tr><th>كود التاجر</th><th>التاجر في البرنامج</th></tr></thead><tbody>${custRows}</tbody></table>
+      <div class="row" style="margin-top:8px;"><button type="button" id="csSave">احفظ التقرير</button><span class="muted" id="csSaveMsg"></span></div>`;
+    $c('csSave').addEventListener('click', () => {
+      const targets = codes.map((code) => ({ code, cust: csMatchCustomer(code) })).filter((x) => x.cust);
+      if (!targets.length) { alert('مفيش تاجر واحد من الملف مسجل في البرنامج — سجّل التجار الأول.'); return; }
+      if (!confirm(`حفظ تقرير ${f.name} لـ ${targets.length} تاجر (${years.join('، ')})؟ النسخة القديمة لنفس التاجر/السنة هتتبدل.`)) return;
+      targets.forEach(({ code, cust }) => {
+        const rows = res.rows.filter((r) => String(r.code) === String(code));
+        saveCompanySales({ code, customerId: cust.id, year: String(rows[0] && (rows[0].period || rows[0].post)).slice(0, 4) || years[0], fileName: f.name, rows });
+      });
+      paintSaved();
+      $c('csSaveMsg').textContent = `اتحفظ لـ ${targets.length} تاجر.`;
+      alert('تم الحفظ.');
+    });
+  } catch (err) { alert('مش قادر أقرا الملف: ' + (err && err.message ? err.message : err)); }
+});
+paintSaved();
 </script>
 </body>
 </html>
