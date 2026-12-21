@@ -27,7 +27,9 @@ export function approveComp(promoId, payload) { setSetting(approvedKey(promoId),
  * لو مفيش سيل أوت مسجّل للفترة، بيرجّع خريطة فاضية والشاشة بتقول إن التعويض محتاج ملف السيل أوت.
  */
 export function soldDuring(promo) {
-  const from = day(promo.from), to = day(promo.to) || '9999-12-31';
+  const from = day(promo.from);
+  if (!from) return new Map(); // عرض من غير تاريخ بداية ميتحسبش — مش كل التاريخ
+  const to = day(promo.to) || '9999-12-31';
   const sku = String(promo.sku || '').trim().toLowerCase();
   const custByCode = new Map(getAll(STORAGE_KEYS.CUSTOMERS).filter((c) => c.code).map((c) => [String(c.code).trim().toLowerCase(), c.id]));
   const byCustomer = new Map();

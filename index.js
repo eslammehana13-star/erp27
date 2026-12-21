@@ -170,7 +170,7 @@ export function buildSelloutReport(period, scope, customerId) {
     sum.push([d.name, d.promoters.join('، '), d.units, Math.round(d.value), d.sellIn === null ? '' : d.sellIn, d.diff === null ? '' : d.diff]);
     if (!d.customerId) return; // كود تاجر مش مسجل: ملوش تفاصيل أصناف
     const det = loadSelloutDealer(d.customerId, period, scope);
-    if (!det) return;
+    if (!det) { per.push({ name: d.name, rows: [...head('سيل أوت: أصناف التاجر', d.name), ['مفيش تفاصيل أصناف للتاجر ده في الفترة']], headerRow: 5, totalRow: -1, moneyCols: [], widths: [40] }); return; }
     const h = head('سيل أوت: أصناف التاجر', d.name), rows = [...h, ['كود الصنف', 'الصنف', 'الفاميلي', 'عدد العمليات', 'كمية سيل أوت', 'سعر الوحدة', 'الإجمالي', 'أول بيع', 'آخر بيع', 'سيل إن (مسلَّم)']];
     det.items.filter((i) => i.qty > 0).forEach((i) => {
       const nm = String(i.name).split(' — ').pop();

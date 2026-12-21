@@ -3812,8 +3812,8 @@ function computeKpiAchieved(kpi) {
     const facts = getFactRows({ basis: 'delivery', vatRate: VAT_PCT }).filter((r) => inPeriod(r.date, kpi.period) && kpiCatMatch(kpi, r.category));
     return Math.round(facts.reduce((s, r) => s + r.net, 0) * deduction * 100) / 100;
   }
-  const vatDiv = 1 + (kpi.vatRate || 0) / 100;
-  if (promoType) return ((sumValue(lines) - sumValue(rets)) / vatDiv) * deduction;
+  // البرومو كمان بنفس أساس السيلز: ÷ ضريبة البرنامج (مش ضريبة المؤشر) عشان الأرقام تتفق
+  if (promoType) return ((sumValue(lines) - sumValue(rets)) / (1 + VAT_PCT / 100)) * deduction;
   if (kpi.metricType === 'category_count') return sumQty(lines) - sumQty(rets);
   return 0;
 }
