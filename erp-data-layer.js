@@ -5338,15 +5338,19 @@ function startNewYear({ year, confirm, cancelOpen = false, allowUnfinished = fal
   downloadBackup();
   if (!backupIsFresh(20000)) throw new Error('النسخة الاحتياطية ما اتسجلتش — العملية اتوقفت والبيانات زي ما هي');
   const snap = yearStartPreview({ year: y });
+  const daysLeft = Math.max(0, Math.round((new Date(`${y}-12-31`) - new Date(localToday())) / 86400000));
+  const early = daysLeft > 0;
   const locks = { ...getYearLocks() };
   locks[String(y)] = {
     locked: true,
+    early,
+    daysLeft,
     lockedAt: new Date().toISOString(),
     totals: snap.totals,
     snapshot: snap.rows.map((r) => ({ id: r.id, code: r.code, name: r.name, closing: r.closing, movements: r.movements })),
   };
   if (!saveAll(STORAGE_KEYS.YEAR_LOCK, locks)) throw new Error('تعذّر حفظ قفل السنة — اعمل نسخة احتياطية وفرّغ مساحة');
-  logAudit('', 'بدء سنة جديدة', `قفلت سنة ${y} للقراءة: ${snap.totals.customers} تاجر، إجمالي أرصدة ${snap.totals.closing}، ${snap.totals.movements} حركة`);
+  logAudit('', 'بدء سنة جديدة', `قفلت سنة ${y} للقراءة${early ? ` (قفل مبكر قبل نهاية السنة — كان فاضل ${daysLeft} يوم)` : ''}: ${snap.totals.customers} تاجر، إجمالي أرصدة ${snap.totals.closing}، ${snap.totals.movements} حركة`);
   return { year: y, nextYear: y + 1, snapshot: snap, lock: locks[String(y)] };
 }
 

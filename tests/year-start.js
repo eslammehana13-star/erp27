@@ -289,9 +289,11 @@ const seed = ({ openOrder = true } = {}) => {
     localStorage.setItem('erp_sales_orders', JSON.stringify(rows.map((o) => ({ ...o, status: 'delivered', items: (o.items || []).map((it) => ({ ...it, status: 'delivered', deliveredAt: it.deliveredAt || o.date })) }))));
     let r = null, err = '';
     try { r = m.startNewYear({ year: cur, confirm: 'سنة جديدة', allowUnfinished: true }); } catch (e) { err = e.message; }
-    return { err, locked: m.isYearLocked(cur), year: r && r.year };
+    const lk = m.yearLockOf(cur) || {};
+    return { err, locked: m.isYearLocked(cur), year: r && r.year, early: lk.early, daysLeft: lk.daysLeft };
   });
   ok(early.locked === true && early.err === '', 'القفل المبكر بيشتغل بتأكيد زيادة', early);
+  ok(early.early === true && early.daysLeft > 0, 'القفل المبكر متسجل في السجل بعدد الأيام اللي كانت فاضلة', early);
 
   ok(!errs.length, 'مفيش أخطاء JS', errs);
   await b.close();
