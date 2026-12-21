@@ -139,7 +139,8 @@
       <input type="text" id="cntAdd" list="skuList" placeholder="كود صنف تضيفه للعدّ" dir="ltr" style="min-width:170px;">
       <button type="button" class="secondary" id="cntAddBtn">+ إضافة صنف</button>
       <button type="button" id="cntSave" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11l3.5 3.5V19.5H5z"/><path d="M8 4.5v5h7v-5"/><path d="M8 19.5v-5h8v5"/></svg> حفظ العدّ (0)</button>
-    </div>
+
+    <div id="cntDiff" style="display:none;margin-top:10px;border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:10px 12px;font-size:13px;"></div>    </div>
     <datalist id="skuList"></datalist>
     <table class="cards">
       <thead><tr><th>الصنف</th><th>آخر عدّ</th><th>مخزون تقديري</th><th>العدّ الجديد</th></tr></thead>
@@ -360,7 +361,32 @@ $('cntBody').addEventListener('input', (e) => {
   const i = e.target.closest('.qty-in'); if (!i) return;
   if (i.value === '') delete state.draft[i.dataset.pid]; else state.draft[i.dataset.pid] = i.value;
   updateSaveBtn();
+  paintCountDiff();
 });
+
+/** الفرق بين سيل أوت البروموتر والسيل أوت المستنتج من العدّ الجديد — بيظهر قبل الحفظ */
+function countDiff() {
+  const rows = countRows();
+  const entered = rows.filter((r) => state.draft[r.productId] !== undefined && state.draft[r.productId] !== '');
+  if (!entered.length) return null;
+  const est = entered.reduce((t, r) => t + (r.est === null ? (r.count || 0) : r.est), 0);
+  const neu = entered.reduce((t, r) => t + Number(state.draft[r.productId] || 0), 0);
+  const implied = Math.round((est - neu) * 100) / 100;
+  const promo = entered.reduce((t, r) => t + (Number(r.sellOut) || 0), 0);
+  return { items: entered.length, est, neu, implied, promo: Math.round(promo * 100) / 100, diff: Math.round((implied - promo) * 100) / 100 };
+}
+function paintCountDiff() {
+  const box = $('cntDiff'); if (!box) return;
+  const d = countDiff();
+  if (!d) { box.style.display = 'none'; return; }
+  const money = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const alertCls = Math.abs(d.diff) > 0.5 ? 'color:#b42318;font-weight:800;' : 'color:#027a48;font-weight:800;';
+  box.style.display = 'block';
+  box.innerHTML = `<b>قبل الحفظ — مقارنة السيل أوت</b>
+    <div class="muted" style="margin:4px 0;">${d.items} صنف · المخزون التقديري ${money(d.est)} · العدّ الجديد ${money(d.neu)}</div>
+    <div>السيل أوت المستنتج من العدّ: <b>${money(d.implied)}</b> قطعة · سيل أوت البروموتر المسجل: <b>${money(d.promo)}</b> قطعة</div>
+    <div style="margin-top:4px;${alertCls}">الفرق: ${money(d.diff)} قطعة${Math.abs(d.diff) > 0.5 ? ' — راجع العدّ أو سيل أوت البروموتر قبل الحفظ' : ' — مطابق'}</div>`;
+}
 $('cntNeed').addEventListener('change', renderCount);
 $('cntAddBtn').addEventListener('click', () => {
   const code = $('cntAdd').value.trim().toLowerCase(); if (!code) return;
@@ -373,10 +399,15 @@ $('cntAddBtn').addEventListener('click', () => {
 });
 $('cntSave').addEventListener('click', () => {
   if (!state.id) { alert('اختار تاجر الأول'); return; }
+  const d = countDiff();
+  if (d && Math.abs(d.diff) > 0.5) {
+    const money = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    if (!confirm(`فيه فرق بين سيل أوت البروموتر والسيل أوت المستنتج من العدّ:\n\nالسيل أوت المستنتج: ${money(d.implied)} قطعة\nسيل أوت البروموتر: ${money(d.promo)} قطعة\nالفرق: ${money(d.diff)} قطعة\n\nتحفظ العدّ زي ما هو؟`)) return;
+  }
   const entries = Object.entries(state.draft).filter(([, v]) => v !== '').map(([productId, qty]) => ({ productId, qty }));
   try {
     const r = saveCount(state.id, entries, $('cntDate').value);
-    state.draft = {}; state.extra = []; refresh();
+    state.draft = {}; state.extra = []; refresh(); paintCountDiff();
     alert(`تم حفظ عدّ ${r.saved} صنف ${r.replaced ? `\n(${r.replaced} صنف اتعدّ قبل كده في نفس اليوم واتستبدل)` : ''}`);
   } catch (err) { alert(' ' + err.message); }
 });

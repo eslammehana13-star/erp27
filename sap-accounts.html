@@ -118,14 +118,7 @@
 
 </section>
 
-<section data-tab="استيراد ذكي" id="smartImportSection">
-  <div class="card">
-    <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M8 12l4 4 4-4"/><path d="M4 15v5h16v-5"/></svg> استيراد ملف: سيل أوت أو مخزون</h2>
-    <p class="muted" style="margin:0 0 8px">البرنامج بيعرف نوع الملف من الأعمدة نفسها، مش من اسم الملف. السيل أوت بيتكتب في السيل أوت بس، والمخزون بيتكتب في لقطة رصيد بس — ومفيش أي كتابة قبل ما توافق على المعاينة. الملف اللي مش مطابق لأي نوع بيترفض كله.</p>
-    <div class="row"><input type="file" id="siFile" accept=".xlsx,.csv"><span class="muted" id="siInfo"></span></div>
-    <div id="siPreview" style="margin-top:8px;"></div>
-  </div>
-</section>
+
 
 <section data-tab="تقرير مبيعات الشركة" id="companySalesSection">
   <div class="card">
@@ -968,77 +961,6 @@ if (document.getElementById('ysBody')) { try { renderYearStart(); } catch (e) { 
   if (document.readyState !== 'loading') setTimeout(paintSaved, 200);
 })();
 </script>
-<script>
-/* استيراد ذكي: نوع الملف من الأعمدة + معاينة قبل الكتابة (سيل أوت أو مخزون) */
-(function smartImportUI() {
-  const $c = (id) => document.getElementById(id);
-  let parsed = null;
-  const n2 = (v) => (Number(v) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
-  async function libs() { return await import('./erp-data-layer.js?v=rz2'); }
-  function tableFromCSV(text) {
-    return String(text || '').split(/\r?\n/).filter((l) => l.trim()).map((l) => l.split(l.includes('\t') ? '\t' : (l.includes(';') ? ';' : ',')).map((c) => c.trim().replace(/^"|"$/g, '')));
-  }
-  async function onFile(file) {
-    if (!file) return;
-    const m = await libs();
-    let table = [];
-    if (/\.csv$/i.test(file.name)) table = tableFromCSV(await file.text());
-    else { const w = await import('./xlsx-reader.js?v=r4'); const wb = await w.readXlsx(await file.arrayBuffer()); table = ((wb.sheets && wb.sheets[0]) || { rows: [] }).rows || []; }
-    if (!table.length) { $c('siPreview').innerHTML = '<div class="alert">الملف فاضي.</div>'; return; }
-    const head = table[0];
-    const det = m.detectImportKind(head);
-    if (!det.kind) {
-      parsed = null;
-      $c('siPreview').innerHTML = `<div class="alert" style="font-size:13px;"><b>الملف مش مطابق لأي نوع معروف — اترفض كله ومفيش أي حاجة اتكتبت.</b><br>لازم يكون فيه: (رقم فاتورة/أمر + كمية مبيعات) للسيل أوت، أو (مخزن/رصيد آخر المدة/Closing Qty) للمخزون.</div>`;
-      return;
-    }
-    if (det.kind === 'sellout') {
-      const p = m.previewSelloutImport(table);
-      parsed = { kind: 'sellout', p, file };
-      $c('siPreview').innerHTML = `<div style="border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:10px 12px;">
-        <div><b>النوع: سيل أوت</b> — ${p.rows.length} سطر · إجمالي الكمية ${n2(p.totalQty)} · تجار ${p.dealers}${p.unknownSkus.length ? ` · أكواد مش مسجلة ${p.unknownSkus.length}` : ''}${p.bad ? ` · سطور مرفوضة ${p.bad}` : ''}</div>
-        <div class="muted" style="font-size:12.5px;margin-top:4px;">هيتكتب في السيل أوت بس — المخزون والفواتير مش هيتلمسوا.</div>
-        <div class="row" style="margin-top:8px;"><button type="button" id="siApply">اكتب السيل أوت</button><span class="muted" id="siMsg"></span></div></div>`;
-    } else {
-      const p = m.previewStockImport(table);
-      parsed = { kind: 'stock', p, file };
-      $c('siPreview').innerHTML = `<div style="border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:10px 12px;">
-        <div><b>النوع: مخزون</b> — ${p.rows.length} سطر · إجمالي الكمية ${n2(p.totalQty)} · تجار ${p.dealers}${p.notFound.length ? ` · أكواد مش مسجلة ${p.notFound.length}` : ''}</div>
-        <div class="muted" style="font-size:12.5px;margin-top:4px;">هيتكتب كلقطة رصيد بس — السيل أوت مش هيتلمس ومش هيتحسب هنا.</div>
-        ${p.dealers ? '' : `<div class="row" style="margin-top:6px;"><span class="muted">الملف مفيهوش كود تاجر — اختار التاجر</span><select id="siDealer" style="min-width:220px;">${m.getAll(m.STORAGE_KEYS.CUSTOMERS).filter((c) => !c.deleted).map((c) => `<option value="${c.id}">${c.name || 'بدون اسم'} — ${c.code || ''}</option>`).join('')}</select></div>`}
-        <div class="row" style="margin-top:8px;"><button type="button" id="siApply">اكتب لقطة المخزون</button><span class="muted" id="siMsg"></span></div></div>`;
-    }
-  }
-  document.addEventListener('change', (e) => { if (e.target && e.target.id === 'siFile') onFile(e.target.files && e.target.files[0]); });
-  document.addEventListener('click', async (e) => {
-    const b = e.target.closest && e.target.closest('#siApply');
-    if (!b || !parsed) return;
-    const m = await libs();
-    try {
-      if (parsed.kind === 'sellout') {
-        const p = parsed.p;
-        const lines = [['id', 'date', 'promoter', 'cc', 'code', 'qty', 'type'].join('\t')].concat(p.rows.map((r) => [r.id, r.date, r.promoter, r.cc, r.sku, r.qty, 'add'].join('\t')));
-        const res = m.importSellout(lines.join('\n'));
-        $c('siMsg').textContent = `اتكتب ${res.added} عملية سيل أوت${res.duplicate ? ` · مكرر ${res.duplicate}` : ''}${res.bad ? ` · مرفوض ${res.bad}` : ''}`;
-      } else {
-        const p = parsed.p;
-        const byDealer = new Map();
-        p.rows.forEach((r) => { const key = r.cc || ($c('siDealer') ? $c('siDealer').value : ''); if (!key) return; const a = byDealer.get(key) || []; a.push(r); byDealer.set(key, a); });
-        let added = 0, notFound = 0;
-        byDealer.forEach((list, key) => {
-          const cust = m.getAll(m.STORAGE_KEYS.CUSTOMERS).find((c) => c.id === key || String(c.code || '').replace(/\D/g, '') === String(key).replace(/\D/g, ''));
-          if (!cust) { notFound += list.length; return; }
-          const text = list.map((r) => `${r.sku}\t${r.qty}`).join('\n');
-          const res = m.importDealerStock(cust.id, text);
-          added += res.added; notFound += (res.notFound || []).length;
-        });
-        $c('siMsg').textContent = `اتكتب لقطة مخزون ${added} سطر${notFound ? ` · ${notFound} كود/تاجر مش مسجل` : ''}`;
-      }
-      parsed = null;
-      alert('تم.');
-    } catch (err) { alert('مش هينفع: ' + (err && err.message ? err.message : err)); }
-  });
-})();
-</script>
+
 </body>
 </html>
