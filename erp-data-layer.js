@@ -1609,6 +1609,59 @@ function getDealerStockLive(customerId) {
  * مع آخر عدّ سجّله المحاسب، صنف صنف، وبتقول الفرق جاي من إيه. مفيش أي تعديل تلقائي —
  * القرار بيتسجل بس لما حد يعتمد، وبيتحفظ في سجل التسويات.
  */
+/**
+ * الفرق مع الساب لتاجر واحد: بنطابق حركات كشف الساب مع حركات كشف حسابنا بنفس المبلغ
+ * وبنفس الإشارة وأقرب تاريخ. الناتج بنود واضحة: في الساب ومش عندنا / عندنا ومش في الساب /
+ * نفس المستند بتاريخ مختلف. تشخيص فقط — مفيش أي تعديل على البيانات.
+ */
+function getDealerSapDiff(customerId, { from = '', to = '' } = {}) {
+  const st = (getAll(STORAGE_KEYS.SAP_STATEMENTS) || []).find((x) => x.customerId === customerId);
+  if (!st) return null;
+  const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const eomOf = (y, m) => `${y}-${String(m + 1).padStart(2, '0')}-${String(new Date(Date.UTC(y, m + 1, 0)).getUTCDate()).padStart(2, '0')}`;
+  const sapDate = (r) => {
+    if (r.t === 'B') return '0000-01-01';
+    if (r.d) return r.d;
+    const m = new RegExp('(' + MON.join('|') + ')[a-z]*[-\\s]?(\\d{2,4})', 'i').exec(String(r.t) + ' ' + String(r.x));
+    if (m) { const y = m[2].length === 2 ? 2000 + Number(m[2]) : Number(m[2]); return eomOf(y, MON.indexOf(m[1].toLowerCase())); }
+    return st.asOf || '9999-12-31';
+  };
+  const inR = (d) => (!from || d >= from) && (!to || d <= to);
+  let sap = (st.rows || []).map((r) => ({ dt: sapDate(r), type: r.t === 'C' ? 'تحصيل' : (r.t === 'B' ? 'رصيد افتتاحي' : 'فاتورة'), doc: r.doc || r.ref || '', amount: Math.round((Number(r.a) || 0) * 100) / 100 }))
+    .filter((r) => r.type !== 'رصيد افتتاحي' && inR(r.dt));
+  const oursSt = getCustomerStatementDetailed(customerId, { from: from || '0000-01-01', to: to || '9999-12-31' });
+  const ours = ((oursSt && oursSt.rows) || []).map((r) => ({ dt: String(r.date || ''), type: r.type || '', doc: r.doc || '', amount: Math.round(((Number(r.debit) || 0) - (Number(r.credit) || 0)) * 100) / 100 })).filter((r) => inR(r.dt));
+  const used = new Set(), sapOnly = [], dateDiff = [], amountDiff = [];
+  const dayGap = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) || 0;
+  const normDoc = (x) => String(x || '').replace(/\s+/g, '').toUpperCase();
+  // ١) مطابقة برقم المستند أولاً — لو نفس المستند بمبلغ مختلف، ده فرق مبلغ مش حركة ناقصة
+  sap.forEach((r) => {
+    if (!r.doc) return;
+    const i = ours.findIndex((e, idx) => !used.has(idx) && e.doc && normDoc(e.doc) === normDoc(r.doc));
+    if (i < 0) return;
+    used.add(i);
+    const e = ours[i];
+    if (Math.abs(e.amount - r.amount) > 0.02) amountDiff.push({ sap: r, ours: e, diff: Math.round((e.amount - r.amount) * 100) / 100 });
+    else if (e.dt !== r.dt) dateDiff.push({ sap: r, ours: e, days: Math.round(dayGap(e.dt, r.dt) / 86400000) });
+    r._done = true;
+  });
+  sap = sap.filter((r) => !r._done);
+  sap.forEach((r) => {
+    let k = -1, bd = Infinity;
+    ours.forEach((e, i) => { if (used.has(i) || Math.sign(e.amount) !== Math.sign(r.amount) || Math.abs(e.amount - r.amount) > 0.02) return; const d = dayGap(e.dt, r.dt); if (d < bd) { bd = d; k = i; } });
+    if (k < 0) { sapOnly.push(r); return; }
+    used.add(k);
+    const e = ours[k];
+    if (e.dt !== r.dt) dateDiff.push({ sap: r, ours: e, days: Math.round(dayGap(e.dt, r.dt) / 86400000) });
+  });
+  const oursOnly = ours.filter((e, i) => !used.has(i));
+  const sum = (a) => Math.round(a.reduce((t, x) => t + (x.amount || 0), 0) * 100) / 100;
+  const sapAll = [...sap, ...amountDiff.map((x) => x.sap), ...dateDiff.map((x) => x.sap), ...[]];
+  return { asOf: st.asOf, sapOnly, oursOnly, dateDiff, amountDiff,
+    totals: { sap: sum(sapAll), ours: sum(ours), diff: Math.round((sum(ours) - sum(sapAll)) * 100) / 100 },
+    counts: { sap: sapAll.length, ours: ours.length, matched: used.size } };
+}
+
 function getStockReconcile(customerId) {
   // المقارنة الصح: عدّ المحاسب الجديد (بتاريخه) مقابل رصيد الدفاتر محسوب لحد تاريخ العدّ ده
   // (العدّ اللي قبله + اللي استلمه بينهم − المرتجعات − السيل أوت). مش مقابل الرصيد الحالي،
@@ -6495,7 +6548,7 @@ export {
   // منتجات ومخزون
   addProduct, isProductUsed,
   clearAllManualOffers, getEffectivePrice, setProductOffer,
-  importStockStatus, getDealerStock, getDealerStockLive, getStockReconcile, saveStockReconcileDecision, getStockReconcileLog, getStockReconcilePending,
+  importStockStatus, getDealerStock, getDealerStockLive, getStockReconcile, saveStockReconcileDecision, getDealerSapDiff, getStockReconcileLog, getStockReconcilePending,
   // عمليات مركّبة
   recordSale, recordReceipt,
   // حالات الطلبية والأصناف

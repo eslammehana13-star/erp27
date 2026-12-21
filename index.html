@@ -474,7 +474,7 @@ import { findDataWarnings, esc } from './erp-data-layer.js?v=rz1';
 </script>
 <script type="module">
 // ===== أول الشاشة: بحث التاجر + كروت النهاردة (المتاح، تارجت الشهر، الشيكات، التاجر) =====
-import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, getDealerTargetProgress, getFactRows, getDealerStockLive, getStockReconcilePending, localToday } from './erp-data-layer.js?v=rz2';
+import { esc, fmtNum, getAll, STORAGE_KEYS, getLatestAtpPerProduct, getMonthStatusFunnel, getMonthlyScorecard, getChecksDueSoon, getCustomerBalance, getDealerTargetProgress, getFactRows, getDealerStockLive, getStockReconcilePending, getDealerSapDiff, localToday } from './erp-data-layer.js?v=rz2';
 const $ = (id) => document.getElementById(id);
 const money = (n) => fmtNum(n, { mode: 'fixed2' });
 const period = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -602,6 +602,7 @@ function showDealer(id) {
         <a class="btn secondary" href="visit.html?c=${encodeURIComponent(c.id)}" style="text-decoration:none;white-space:nowrap;">تسجيل زيارة</a>
         <a class="btn secondary" href="statement.html?c=${encodeURIComponent(c.id)}" style="text-decoration:none;white-space:nowrap;">كشف الحساب</a>
         <a class="btn secondary" href="customers.html?c=${encodeURIComponent(c.id)}" style="text-decoration:none;white-space:nowrap;">كارت التاجر</a>
+        <button type="button" class="btn secondary" data-sap="1" style="white-space:nowrap;">الفرق مع الساب</button>
       </div>
     </div>
     <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;">
@@ -619,9 +620,34 @@ function showDealer(id) {
     <div id="hqDetail" style="margin-top:10px;"></div>
   </div>`;
   out.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', () => renderDetail(c.id, b.dataset.detail)));
+  out.querySelectorAll('[data-sap]').forEach((b) => b.addEventListener('click', () => renderSapDiff(c.id)));
 }
 
 /** «تفاصيل الرقم»: السطور اللي كوّنت الرقم — كل فاتورة ومرتجع بتاريخه وقيمته والخصم والضريبة */
+/** «الفرق مع الساب»: بنود الفرق واضحة — في الساب ومش عندنا / عندنا ومش في الساب / نفس المستند بتاريخ مختلف */
+function renderSapDiff(customerId) {
+  const box = $('hqDetail'); if (!box) return;
+  let d = null;
+  try { d = getDealerSapDiff(customerId); } catch (e) { d = null; }
+  if (!d) { box.innerHTML = '<div class="muted" style="font-size:13px;">مفيش كشف ساب محفوظ للتاجر ده — ارفع كشفه من صفحة حسابات الساب الأول.</div>'; return; }
+  const money = (n) => fmtNum(n, { mode: 'fixed2' });
+  const rowsHtml = (arr, cols) => arr.length
+    ? `<table style="width:100%;font-size:12.5px;border-collapse:collapse;"><thead><tr>${cols.map((c) => `<th style="text-align:right;">${c}</th>`).join('')}</tr></thead><tbody>${arr.join('')}</tbody></table>`
+    : '<div class="muted" style="font-size:13px;">مفيش.</div>';
+  box.innerHTML = `<div style="border:1px solid var(--border,#E4E7EA);border-radius:10px;padding:8px 10px;">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;"><b>الفرق مع الساب</b><span class="muted">كشف بتاريخ ${esc(d.asOf || '—')} · مطابق ${d.counts.matched} من ${d.counts.sap} حركة</span></div>
+    <div style="font-size:13px;margin-bottom:8px;">إجمالي حركات الساب <b>${money(d.totals.sap)}</b> · عندنا <b>${money(d.totals.ours)}</b> · الفرق <b>${money(d.totals.diff)}</b></div>
+    <b style="font-size:13px;">في الساب ومش عندنا</b>
+    ${rowsHtml(d.sapOnly.map((r) => `<tr><td dir="ltr">${esc(r.dt)}</td><td>${esc(r.type)}</td><td dir="ltr">${esc(r.doc || '—')}</td><td dir="ltr">${money(r.amount)}</td></tr>`), ['التاريخ', 'النوع', 'المستند', 'المبلغ'])}
+    <b style="font-size:13px;">عندنا ومش في الساب</b>
+    ${rowsHtml(d.oursOnly.map((r) => `<tr><td dir="ltr">${esc(r.dt)}</td><td>${esc(r.type)}</td><td dir="ltr">${esc(r.doc || '—')}</td><td dir="ltr">${money(r.amount)}</td></tr>`), ['التاريخ', 'النوع', 'المستند', 'المبلغ'])}
+    <b style="font-size:13px;">نفس المستند بمبلغ مختلف</b>
+    ${rowsHtml((d.amountDiff || []).map((x) => `<tr><td dir="ltr">${esc(x.sap.doc || '—')}</td><td dir="ltr">${money(x.sap.amount)}</td><td dir="ltr">${money(x.ours.amount)}</td><td dir="ltr">${money(x.diff)}</td></tr>`), ['المستند', 'مبلغ الساب', 'مبلغنا', 'الفرق'])}
+    <b style="font-size:13px;">نفس المستند بتاريخ مختلف</b>
+    ${rowsHtml(d.dateDiff.map((x) => `<tr><td dir="ltr">${esc(x.sap.doc || '—')}</td><td dir="ltr">${esc(x.sap.dt)}</td><td dir="ltr">${esc(x.ours.dt)}</td><td dir="ltr">${x.days} يوم</td></tr>`), ['المستند', 'تاريخ الساب', 'تاريخنا', 'الفرق'])}
+  </div>`;
+}
+
 function renderDetail(customerId, mode) {
   const box = $('hqDetail'); if (!box) return;
   const today = localToday(), year = today.slice(0, 4), period = today.slice(0, 7);
