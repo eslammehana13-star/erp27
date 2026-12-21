@@ -234,18 +234,28 @@ function saveAll(key, data) {
     }
     return false;
   }
+  if (_checkLifecycleDepth > 0) {
+    // استثناء دورة حياة الشيك: بنفحص بدقة إن اللي بيتكتب هو حقول الحالة بس — مفيش مبالغ ولا تواريخ ولا صفوف جديدة في سنة مقفولة
+    const cv = checkLifecycleViolation(key, data);
+    if (cv) {
+      _lastYearLockBlock = { year: cv.year === undefined ? null : cv.year, key, id: cv.id || null, checkLifecycle: true };
+      console.error(`كتابة ممنوعة في سنة مقفولة (${labelOfKey(key)}): ${cv.reason}`);
+      return false;
+    }
+  }
   if (!_yearLockBypass) {
     const v = yearLockViolation(key, data);
     if (v) {
       _lastYearLockBlock = v;
       console.error(`كتابة ممنوعة: سنة ${v.year} مقفولة للقراءة (${labelOfKey(key)})`);
+      showYearLockBanner(v, key);
       // تنبيه واضح للمستخدم مرة كل شوية (مش مع كل حفظ)
       const now = Date.now();
       if (now - _lastYearLockAlertAt > 8000 && typeof alert === 'function') {
         _lastYearLockAlertAt = now;
         alert(v.corruptLock
           ? 'ملف قفل السنوات نفسه مش مقروء — الكتابة متوقفة لحد ما تستعيد نسخة احتياطية فيها القفل.'
-          : `سنة ${v.year} مقفولة للقراءة — مينفعش تضيف أو تعدّل أو تمسح حركة فيها. (${labelOfKey(v.key)})`);
+          : `سنة ${v.year} مقفولة للقراءة — مينفعش تضيف أو تعدّل أو تمسح حركة فيها. (${labelOfKey(v.key)})\nلو ده حصل بالغلط: فك القفل من كارت «بداية سنة جديدة» في تاب أرصدة البداية — متاح طول ما مفيش مستند في ${Number(v.year) + 1}.`);
       }
       return false;
     }
@@ -332,6 +342,29 @@ function initStorage() {
   migrateCashLegacy();
   migrateSapOrderDiscounts();
   showCorruptBanner();
+}
+
+/** تنبيه ثابت أعلى أي صفحة لما الكتابة تترفض بسبب قفل السنة — بيقول إيه اللي حصل وإزاي يفك القفل */
+function showYearLockBanner(v, key) {
+  if (typeof document === 'undefined' || !document.body) return;
+  try {
+    const y = v && v.year;
+    const next = y ? Number(y) + 1 : '';
+    const txt = y
+      ? `سنة ${y} مقفولة للقراءة — مينفعش تضيف أو تعدّل أو تمسح حركة فيها (${labelOfKey(key || v.key)}). لو ده حصل بالغلط: فك القفل من كارت «بداية سنة جديدة» في تاب أرصدة البداية — متاح طول ما مفيش مستند في ${next}.`
+      : 'ملف قفل السنوات نفسه مش مقروء — الكتابة متوقفة لحد ما تستعيد نسخة احتياطية فيها القفل.';
+    let box = document.getElementById('yearLockBanner');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'yearLockBanner';
+      box.setAttribute('role', 'alert');
+      box.style.cssText = 'position:sticky;top:0;z-index:9999;margin:0 0 8px;padding:10px 14px;border:1px solid #e8b44a;border-radius:10px;background:#fff6e0;color:#6b4a00;font-size:13px;line-height:1.7;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;';
+      document.body.insertBefore(box, document.body.firstChild);
+    }
+    box.innerHTML = `<span style="flex:1;min-width:260px;">${esc(txt)}</span>`
+      + (y ? `<a href="sap-accounts.html#yearStartCard" style="text-decoration:none;color:#6b4a00;font-weight:700;">بداية سنة جديدة ›</a>` : '')
+      + `<button type="button" onclick="this.parentNode.remove()" style="background:none;border:0;cursor:pointer;color:#6b4a00;font-size:16px;line-height:1;" aria-label="إغلاق">×</button>`;
+  } catch (e) { console.error('yearLockBanner:', e); }
 }
 
 /** تنبيه ثابت أعلى أي صفحة باسم أي جدول تالف — مفيش قراءة صامتة لجدول فاضي */
@@ -2869,8 +2902,9 @@ function recordReceipt({ customerId, amount, method = 'cash', date = new Date().
 function updateCheckDelivery(checkId, { status, deliveryDate }) {
   const ck = getAll(STORAGE_KEYS.CHECKS).find((c) => c.id === checkId);
   if (!ck) return null;
-  const r = updateRecord(STORAGE_KEYS.CHECKS, checkId, { status, actualDeliveryDate: new Date().toISOString(), ...(deliveryDate ? { deliveryDate } : {}) });
-  if (r && status && status !== ck.status) logAudit(`check:${checkId}`, 'حركة شيك', `شيك ${ck.checkNumber || ''} — من ${ck.status} لـ ${status}`);
+  const r = withCheckLifecycle(`تسليم شيك ${ck.checkNumber || ''}`, () => updateRecord(STORAGE_KEYS.CHECKS, checkId, { status, actualDeliveryDate: new Date().toISOString(), ...(deliveryDate ? { deliveryDate } : {}) }));
+  if (!r) throw new Error('تعذّر حفظ حالة تسليم الشيك — الشيك زي ما هو');
+  if (status && status !== ck.status) logAudit(`check:${checkId}`, 'حركة شيك', `شيك ${ck.checkNumber || ''} — من ${ck.status} لـ ${status}`);
   return r;
 }
 
@@ -2891,14 +2925,20 @@ function updateCheckDetails(checkId, changes) {
   if ('dueDate' in changes) patch.dueDate = changes.dueDate || null;
   if ('deliveryDate' in changes) patch.deliveryDate = changes.deliveryDate || null;
   if ('deliveryType' in changes) patch.deliveryType = changes.deliveryType === 'bank' ? 'bank' : 'office';
+  if ('notes' in changes) patch.notes = String(changes.notes || '').trim();
   if ('amount' in changes && Number(changes.amount) !== ck.amount) {
     const a = Number(changes.amount);
     if (!(a > 0)) throw new Error('المبلغ لازم يكون أكبر من صفر');
     if (ck.status === 'bounced') throw new Error('الشيك مرتد: مينفعش تعدّل مبلغه');
     patch.amount = Math.round(a * 100) / 100;
-    if (ck.receiptId) updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { amount: patch.amount });
+    if (ck.receiptId) {
+      const rc = withCheckLifecycle('تعديل مبلغ سند قبض شيك', () => updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { amount: patch.amount }));
+      if (!rc) throw new Error('الحفظ مرفوض: مبلغ الشيك وسنده في سنة مقفولة مينفعش يتغيّروا — الحالة والملاحظات بس');
+    }
   }
-  const r = updateRecord(STORAGE_KEYS.CHECKS, checkId, patch);
+  const r = withCheckLifecycle(`تعديل شيك ${ck.checkNumber || ''}`, () => updateRecord(STORAGE_KEYS.CHECKS, checkId, patch));
+  // سنة مقفولة: الحالة والملاحظات بس — المبلغ وتاريخ الاستحقاق مرفوضين صراحةً
+  if (!r) throw new Error('الحفظ مرفوض: في سنة مقفولة بيتعدّل حالة الشيك بس — المبلغ وتاريخ الاستحقاق مينفعش يتغيّروا');
   // أي تعديل على شيك بيتسجل في سجل التدقيق: المبلغ والتاريخ والحالة — عشان يبان مين غيّر إيه وامتى
   if (r && Object.keys(patch).length) {
     const what = Object.keys(patch).map((k) => `${CHECK_FIELD_NAMES[k] || k}: ${String(ck[k] === undefined ? '—' : ck[k])} ← ${String(patch[k] === undefined ? '—' : patch[k])}`).join(' · ');
@@ -2908,7 +2948,7 @@ function updateCheckDetails(checkId, changes) {
 }
 
 /** أسماء الحقول اللي بتتسجل في سجل تعديل الشيك */
-const CHECK_FIELD_NAMES = { checkNumber: 'رقم الشيك', bankName: 'البنك', dueDate: 'تاريخ الاستحقاق', deliveryDate: 'موعد التسليم', deliveryType: 'طريقة التسليم', amount: 'المبلغ' };
+const CHECK_FIELD_NAMES = { checkNumber: 'رقم الشيك', bankName: 'البنك', dueDate: 'تاريخ الاستحقاق', deliveryDate: 'موعد التسليم', deliveryType: 'طريقة التسليم', amount: 'المبلغ', notes: 'ملاحظات' };
 
 /** تحصيل الشيك فعلياً من البنك */
 function markCheckCleared(checkId) {
@@ -2916,7 +2956,8 @@ function markCheckCleared(checkId) {
   if (!check) return null;
   // الحراس في طبقة البيانات كمان، مش في الشاشة بس: شيك مقفول أو مرتد مايتحصلش تاني
   if (!CHECK_OPEN_STATUSES.includes(check.status)) throw new Error(`الشيك حالته «${check.status}» — التحصيل بيتم للشيكات المفتوحة بس`);
-  updateRecord(STORAGE_KEYS.CHECKS, checkId, { status: 'cleared', clearedDate: new Date().toISOString(), clearedFrom: check.status });
+  const upd = withCheckLifecycle(`تحصيل شيك ${check.checkNumber || ''}`, () => updateRecord(STORAGE_KEYS.CHECKS, checkId, { status: 'cleared', clearedDate: new Date().toISOString(), clearedFrom: check.status }));
+  if (!upd) throw new Error('تعذّر حفظ التحصيل — الشيك زي ما هو (الحفظ مرفوض)');
   logAudit(`check:${checkId}`, 'تحصيل شيك', `شيك ${check.checkNumber || ''} بقيمة ${(Number(check.amount) || 0).toLocaleString('en-US')} — من ${check.status} لـ cleared`);
   return check;
 }
@@ -2928,10 +2969,10 @@ function revertCheckClearance(checkId, { note = '' } = {}) {
   if (ck.status !== 'cleared') throw new Error(`الشيك حالته «${checkStatusLabel(ck.status)}» — التراجع ده للشيكات المتحصّلة بس`);
   const back = CHECK_OPEN_STATUSES.includes(ck.clearedFrom) ? ck.clearedFrom : 'holding';
   const when = new Date().toISOString();
-  const upd = updateRecord(STORAGE_KEYS.CHECKS, checkId, { status: back, clearedDate: null, clearedFrom: null, clearedRevertedAt: when });
   const log = Array.isArray(ck.reopenLog) ? ck.reopenLog.slice() : [];
   log.push({ date: when, fromReason: 'cleared', note: String(note || '').trim() });
-  updateRecord(STORAGE_KEYS.CHECKS, checkId, { reopenLog: log });
+  const upd = withCheckLifecycle(`تراجع عن تحصيل شيك ${ck.checkNumber || ''}`, () => updateRecord(STORAGE_KEYS.CHECKS, checkId, { status: back, clearedDate: null, clearedFrom: null, clearedRevertedAt: when, reopenLog: log }));
+  if (!upd) throw new Error('تعذّر حفظ التراجع عن التحصيل — الشيك زي ما هو');
   logAudit(`check:${checkId}`, 'تراجع عن تحصيل شيك', `شيك ${ck.checkNumber || ''} بقيمة ${(Number(ck.amount) || 0).toLocaleString('en-US')} — رجع من cleared لـ ${back}` + (note ? ` — ${note}` : ''));
   return upd;
 }
@@ -2942,9 +2983,19 @@ function markCheckBounced(checkId) {
   if (!check) return null;
   // شيك متحصّل مايتحولش لمرتد من غير ما حد يعرف: ده بيلغي سند القبض ويرجّع المديونية
   if (!CHECK_OPEN_STATUSES.includes(check.status)) throw new Error(`الشيك حالته «${check.status}» — الارتداد بيتسجل للشيكات المفتوحة بس (لو لازم تتراجع، ارجع الشيك للأساس الأول)`);
-  updateRecord(STORAGE_KEYS.CHECKS, checkId, { status: 'bounced', bouncedDate: new Date().toISOString() });
+  // الترتيب: سند القبض الأول (ده اللي بيرجّع المديونية)، وبعده حالة الشيك — ولو حالة الشيك فشلت بنرجّع السند
   if (check.receiptId) {
-    updateRecord(STORAGE_KEYS.RECEIPTS, check.receiptId, { voided: true });
+    const voided = withCheckLifecycle(`إلغاء سند قبض شيك مرتد ${check.checkNumber || ''}`, () => updateRecord(STORAGE_KEYS.RECEIPTS, check.receiptId, { voided: true }));
+    if (!voided) throw new Error('تعذّر إلغاء سند القبض — الشيك ما اتغيرش خالص');
+  }
+  const bounced = withCheckLifecycle(`ارتداد شيك ${check.checkNumber || ''}`, () => updateRecord(STORAGE_KEYS.CHECKS, checkId, { status: 'bounced', bouncedDate: new Date().toISOString() }));
+  if (!bounced) {
+    if (check.receiptId) {
+      _checkLifecycleRollback = true;
+      try { withCheckLifecycle(`تراجع عن إلغاء سند قبض ${check.checkNumber || ''}`, () => updateRecord(STORAGE_KEYS.RECEIPTS, check.receiptId, { voided: false })); }
+      finally { _checkLifecycleRollback = false; }
+    }
+    throw new Error('تعذّر حفظ ارتداد الشيك — رجع زي ما كان');
   }
   logAudit(`check:${checkId}`, 'شيك مرتد', `شيك ${check.checkNumber || ''} بقيمة ${(Number(check.amount) || 0).toLocaleString('en-US')} — سند القبض اتلغى والمديونية رجعت`);
   return check;
@@ -3021,9 +3072,11 @@ function closeCheck(checkId, { reason, keepReceipt = null, date = null, note = '
   };
   let moneyNote = '';
   if (ck.receiptId && !keep) {
-    updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { voided: true, voidedReason: reason, voidedDate: when, voidedNote: patch.closedNote });
+    const v = withCheckLifecycle(`إغلاق شيك ${ck.checkNumber || ''}`, () => updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { voided: true, voidedReason: reason, voidedDate: when, voidedNote: patch.closedNote }));
+    if (!v) throw new Error('تعذّر إلغاء سند القبض المرتبط بالشيك — الإغلاق ما اتحفظش');
   } else if (ck.receiptId && keep) {
-    updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { settledBy: 'deposit', settledNote: patch.closedNote || 'اتغطّى بإيداع' });
+    const v = withCheckLifecycle(`إغلاق شيك ${ck.checkNumber || ''}`, () => updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { settledBy: 'deposit', settledNote: patch.closedNote || 'اتغطّى بإيداع' }));
+    if (!v) throw new Error('تعذّر ربط سند القبض بالإيداع — الإغلاق ما اتحفظش');
   } else if (!ck.receiptId && keep) {
     // شيك مستورد أو قديم من غير سند قبض: القرار بيتاخد بالسندات اللي اتختارت أو بسند جديد صريح — مفيش ربط صامت
     const cands = depositCandidatesFor(ck);
@@ -3047,19 +3100,26 @@ function closeCheck(checkId, { reason, keepReceipt = null, date = null, note = '
         const prev = all.find((r) => r.id === c.id) || {};
         return { id: c.id, settledBy: prev.settledBy || null, settledNote: prev.settledNote || null };
       });
-      picks.forEach((c) => updateRecord(STORAGE_KEYS.RECEIPTS, c.id, { settledBy: 'deposit', settledNote: patch.closedNote || 'اتغطّى بإيداع' }));
+      const linked = withCheckLifecycle(`ربط سندات بإغلاق شيك ${ck.checkNumber || ''}`, () => {
+        let allOk = true;
+        picks.forEach((c) => { if (!updateRecord(STORAGE_KEYS.RECEIPTS, c.id, { settledBy: 'deposit', settledNote: patch.closedNote || 'اتغطّى بإيداع' })) allOk = false; });
+        return allOk;
+      });
+      if (!linked) throw new Error('تعذّر ربط السندات المختارة بالشيك — الإغلاق ما اتحفظش');
       const named = picks.map((c) => `${c.methodLabel} ${fmtNum(c.amount, { mode: 'fixed2' })} بتاريخ ${c.date}`).join(' + ');
       moneyNote = ` — ربط ${picks.length > 1 ? `${picks.length} سندات مسجّلة` : 'سند مسجّل'}: ${named} (المجموع ${fmtNum(sum, { mode: 'fixed2' })} — مفيش سند جديد)`;
     } else {
-      const rc = addRecord(STORAGE_KEYS.RECEIPTS, {
+      const rc = withCheckLifecycle(`سند تغطية لإغلاق شيك ${ck.checkNumber || ''}`, () => addRecord(STORAGE_KEYS.RECEIPTS, {
       customerId: ck.customerId, amount: Number(ck.amount) || 0, method: 'bank_transfer',
       date: `${patch.closedDate}T12:00:00`, note: `اتغطّى بإيداع — شيك ${ck.checkNumber || '-'}${patch.closedNote ? ' — ' + patch.closedNote : ''}`,
-      fromCheckClose: checkId });
-      if (rc) patch.receiptId = rc.id;
+      fromCheckClose: checkId }));
+      if (!rc) throw new Error('تعذّر تسجيل سند التغطية — الإغلاق ما اتحفظش');
+      patch.receiptId = rc.id;
       moneyNote = ' — سجّل سند تحويل جديد (مفيش إيداع مسجّل للتاجر)';
     }
   }
-  const upd = updateRecord(STORAGE_KEYS.CHECKS, checkId, patch);
+  const upd = withCheckLifecycle(`إغلاق شيك ${ck.checkNumber || ''}`, () => updateRecord(STORAGE_KEYS.CHECKS, checkId, patch));
+  if (!upd) throw new Error('تعذّر حفظ إغلاق الشيك — السندات اتعدّلت قبل الحفظ، فراجع الشيك قبل أي حركة تانية');
   const after = Math.round(getCustomerBalance(ck.customerId) * 100) / 100;
   addRecord(STORAGE_KEYS.AUDIT_LOG, {
     orderId: `check:${checkId}`, action: 'إغلاق شيك', date: when,
@@ -3103,16 +3163,23 @@ function reopenCheck(checkId, { note = '' } = {}) {
   const unlinkExisting = !!ck.linkedExistingReceipt;
   if (unlinkExisting) {
     const prevList = Array.isArray(ck.linkedReceiptPrev) ? ck.linkedReceiptPrev : (ck.linkedReceiptPrev ? [{ id: ck.receiptId, ...ck.linkedReceiptPrev }] : []);
-    prevList.forEach((prev) => { if (prev && prev.id) updateRecord(STORAGE_KEYS.RECEIPTS, prev.id, { settledBy: prev.settledBy || null, settledNote: prev.settledNote || null }); });
+    withCheckLifecycle(`تراجع عن إغلاق شيك ${ck.checkNumber || ''}`, () => {
+      let ok = true;
+      prevList.forEach((prev) => { if (prev && prev.id && !updateRecord(STORAGE_KEYS.RECEIPTS, prev.id, { settledBy: prev.settledBy || null, settledNote: prev.settledNote || null })) ok = false; });
+      if (!ok) throw new Error('تعذّر فك ربط السندات — التراجع ما اتحفظش');
+      return ok;
+    });
   }
   let receiptNote = '';
   let clearReceiptId = false;
   if (ownReceipt) {
-    saveAll(STORAGE_KEYS.RECEIPTS, getAll(STORAGE_KEYS.RECEIPTS).filter((r) => r.id !== ownReceipt.id));
+    const removed = withCheckLifecycle(`تراجع عن إغلاق شيك ${ck.checkNumber || ''}`, () => saveAll(STORAGE_KEYS.RECEIPTS, getAll(STORAGE_KEYS.RECEIPTS).filter((r) => r.id !== ownReceipt.id)));
+    if (!removed) throw new Error('تعذّر شيل سند التحويل اللي الإغلاق عمله — التراجع ما اتحفظش');
     clearReceiptId = true;
     receiptNote = ` — سند التحويل اللي الإغلاق عمله اتشال (${Number(ownReceipt.amount) || 0})`;
   } else if (ck.receiptId && ck.receiptVoided) {
-    updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { voided: false, voidedReason: null, voidedDate: null, voidedNote: null });
+    const unvoid = withCheckLifecycle(`تراجع عن إغلاق شيك ${ck.checkNumber || ''}`, () => updateRecord(STORAGE_KEYS.RECEIPTS, ck.receiptId, { voided: false, voidedReason: null, voidedDate: null, voidedNote: null }));
+    if (!unvoid) throw new Error('مش هينفع ترجع الإغلاق ده: سند القبض اتلغى في سنة مقفولة، وإرجاعه تعديل على سنة مقفولة — سجّل التصحيح في سنة 2027');
     // سند قبض الشيك بيرجع مسجّل، وسند التغطية (كاش/إيداع) اللي قفل الشيك بيفضل زي ما هو —
     // ده اللي بيخلي الرصيد سالب (رصيد ليه عند التاجر) وده صح، مش خطأ
     receiptNote = ' — سند قبض الشيك رجع مسجّل، وأي سند تغطية (كاش/إيداع) على نفس الفاتورة فضل زي ما هو';
@@ -3124,10 +3191,11 @@ function reopenCheck(checkId, { note = '' } = {}) {
   const backTo = previousCheckStatus(ck);
   const log = Array.isArray(ck.reopenLog) ? ck.reopenLog.slice() : [];
   log.push({ date: when, fromReason: ck.status, note: String(note || '').trim() });
-  const upd = updateRecord(STORAGE_KEYS.CHECKS, checkId, {
+  const upd = withCheckLifecycle(`تراجع عن إغلاق شيك ${ck.checkNumber || ''}`, () => updateRecord(STORAGE_KEYS.CHECKS, checkId, {
     status: backTo, closedReason: null, closedAt: null, closedDate: null, closedNote: null, closedFrom: null,
     receiptVoided: false, receiptKept: false, reopenLog: log, linkedExistingReceipt: false, linkedReceiptPrev: null, linkedReceiptIds: null,
-    ...(clearReceiptId || unlinkExisting ? { receiptId: null } : {}) });
+    ...(clearReceiptId || unlinkExisting ? { receiptId: null } : {}) }));
+  if (!upd) throw new Error('تعذّر حفظ التراجع عن الإغلاق — الشيك زي ما هو');
   addRecord(STORAGE_KEYS.AUDIT_LOG, {
     orderId: `check:${checkId}`, action: 'تراجع عن إغلاق شيك', date: when,
     details: `شيك ${ck.checkNumber || '-'} رجع مفتوح (كان: ${checkStatusLabel(ck.status)}، رجع ${checkStatusLabel(backTo)})` + (note ? ` — ${note}` : '') + receiptNote });
@@ -5603,6 +5671,99 @@ function recordYearOf(key, rec) {
 let _yearLockBypass = 0;
 /** كتابة مسموحة على سنة مقفولة (استعادة نسخة، تصحيح إداري مسجّل) — بتتنفذ في بلوك محدود بس */
 function withYearLockBypass(fn) { _yearLockBypass++; try { return fn(); } finally { _yearLockBypass--; } }
+/* ------------------------------------------------------------------
+ * استثناء محصور لدورة حياة الشيك على سنة مقفولة.
+ * الشيك اللي اتستلم في 2026 بيتحصّل أو بيرتد في 2027 — ده مش تعديل على حركة 2026،
+ * ده تغيير حالة. المسموح: حقول الحالة بس (تحصيل/ارتداد/تسليم/إغلاق/ملاحظات) وإلغاء
+ * سند القبض المرتبط بيه. الممنوع: أي مبلغ أو تاريخ حركة، وأي صف جديد أو محذوف في سنة مقفولة.
+ * ------------------------------------------------------------------ */
+let _checkLifecycleDepth = 0;
+let _checkLifecycleRollback = false;   // تراجع داخلي عن كتابة الشيك نفسها لو الخطوة اللي بعدها فشلت
+const CHECK_LIFECYCLE_FIELDS = new Set([
+  'status', 'clearedDate', 'clearedFrom', 'clearedRevertedAt', 'bouncedDate',
+  'deliveryDate', 'actualDeliveryDate', 'bankDate', 'deliveryType',
+  'notes', 'note', 'reopenLog', 'updatedAt',
+  'closedReason', 'closedAt', 'closedDate', 'closedNote', 'closedFrom',
+  'receiptVoided', 'receiptKept', 'receiptId',
+  'linkedExistingReceipt', 'linkedReceiptIds', 'linkedReceiptPrev',
+]);
+const RECEIPT_LIFECYCLE_FIELDS = new Set(['voided', 'voidedReason', 'voidedDate', 'voidedNote', 'settledBy', 'settledNote', 'updatedAt']);
+
+function changedFieldsOf(prev, next) {
+  const keys = new Set([...Object.keys(prev || {}), ...Object.keys(next || {})]);
+  return [...keys].filter((k) => JSON.stringify((prev || {})[k]) !== JSON.stringify((next || {})[k]));
+}
+
+/** فحص دقيق وقت استثناء دورة حياة الشيك — بيرجّع سبب الرفض أو null */
+function checkLifecycleViolation(key, next) {
+  if (!YEAR_SCOPED.has(key)) return null;              // جداول مالهاش سنة (سجل التدقيق مثلاً)
+  if (!Array.isArray(next)) return null;
+  if (key !== STORAGE_KEYS.CHECKS && key !== STORAGE_KEYS.RECEIPTS) return { key, reason: 'الجدول ده مش من دورة حياة الشيك' };
+  const locks = getYearLocks();
+  if (!Object.keys(locks).some((y) => locks[y] && locks[y].locked)) return null;
+  let prev = [];
+  try { prev = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { prev = []; }
+  if (!Array.isArray(prev)) prev = [];
+  const allowed = key === STORAGE_KEYS.CHECKS ? CHECK_LIFECYCLE_FIELDS : RECEIPT_LIFECYCLE_FIELDS;
+  const lockedYear = (r) => { const y = recordYearOf(key, r); return y !== null && locks[y] && locks[y].locked ? y : null; };
+  // المقارنة بالترتيب (زي updateRecord: أول تطابق بالـ id) — صف من غير id بيتفحص برضه
+  const prevById = new Map();
+  prev.forEach((r) => { if (r && r.id != null && !prevById.has(r.id)) prevById.set(r.id, r); });
+  const nextById = new Map();
+  next.forEach((r) => { if (r && r.id != null && !nextById.has(r.id)) nextById.set(r.id, r); });
+  const added = next.filter((r) => !r || r.id == null || !prevById.has(r.id));
+  for (const r of added) {
+    const y = lockedYear(r || {});
+    if (y !== null) return { key, id: r && r.id, year: y, reason: 'صف جديد في سنة مقفولة' };
+  }
+  for (const r of prev) {
+    if (!r || r.id == null || !nextById.has(r.id)) {
+      const y = lockedYear(r || {});
+      if (y !== null) return { key, id: r && r.id, year: y, reason: 'حذف صف من سنة مقفولة' };
+    }
+  }
+  for (let i = 0; i < next.length; i++) {
+    const n = next[i], p = n && n.id != null ? prevById.get(n.id) : prev[i];
+    if (!n || !p) continue;
+    if (JSON.stringify(p) === JSON.stringify(n)) continue;
+    const y = lockedYear(n) || lockedYear(p);
+    if (y === null) continue;                           // صف في سنة مفتوحة: عادي
+    const bad = changedFieldsOf(p, n).filter((f) => !allowed.has(f));
+    if (bad.length) return { key, id: n.id, year: y, reason: `حقول ممنوعة في سنة مقفولة: ${bad.join('، ')}` };
+    if (!_checkLifecycleRollback && key === STORAGE_KEYS.RECEIPTS && p.voided === true && n.voided !== true) return { key, id: n.id, year: y, reason: 'ما ينفعش نرجّع سند قبض اتلغى في سنة مقفولة' };
+  }
+  return null;
+}
+
+/** صفوف الشيكات والسندات اللي في سنين مقفولة — للمقارنة قبل/بعد التغيير */
+function lockedLifecycleRows() {
+  const snap = {};
+  [STORAGE_KEYS.CHECKS, STORAGE_KEYS.RECEIPTS].forEach((k) => {
+    try {
+      snap[k] = JSON.stringify(getAll(k).filter((r) => { const y = recordYearOf(k, r); return y !== null && !!yearLockOf(y); }));
+    } catch (e) { snap[k] = ''; }
+  });
+  return snap;
+}
+
+/** تنفيذ تغيير حالة شيك — مسموح على سنة مقفولة، وبيتسجل في سجل التدقيق بس لو الحفظ نجح وصف سنة مقفولة اتغيّر فعلًا */
+function withCheckLifecycle(label, fn) {
+  const before = lockedLifecycleRows();
+  _checkLifecycleDepth++;
+  let result;
+  try {
+    result = withYearLockBypass(fn);
+  } finally {
+    _checkLifecycleDepth--;
+  }
+  try {
+    const after = lockedLifecycleRows();
+    const changed = before[STORAGE_KEYS.CHECKS] !== after[STORAGE_KEYS.CHECKS] || before[STORAGE_KEYS.RECEIPTS] !== after[STORAGE_KEYS.RECEIPTS];
+    if (result && changed) logAudit('year-lock', 'تعديل على سنة مقفولة', `${label} — تغيير حالة شيك مسموح على سنة مقفولة (مفيش مبالغ ولا تواريخ اتغيرت)`);
+  } catch (e) { console.error('audit (check lifecycle):', e); }
+  return result;
+}
+
 let _lastYearLockBlock = null;
 let _lastYearLockAlertAt = 0;
 function getYearLockBlock() { return _lastYearLockBlock; }

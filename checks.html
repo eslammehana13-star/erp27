@@ -256,8 +256,8 @@ $('body').addEventListener('click', (e) => {
     try { reopenCheck(id); } catch (err) { alert(' ' + err.message); return; }
     render(); return;
   }
-  if (a === 'office') updateCheckDelivery(id, { status: 'delivered_office' });
-  else if (a === 'bank') updateCheckDelivery(id, { status: 'deposited_bank' });
+  if (a === 'office') { try { updateCheckDelivery(id, { status: 'delivered_office' }); } catch (err) { alert(err.message); return; } }
+  else if (a === 'bank') { try { updateCheckDelivery(id, { status: 'deposited_bank' }); } catch (err) { alert(err.message); return; } }
   else if (a === 'clear') { if (!confirm('تأكيد تحصيل الشيك فعلياً من البنك؟')) return; try { markCheckCleared(id); } catch (err) { alert(err.message); return; } }
   else if (a === 'bounce') { if (!confirm('تأكيد ارتجاع الشيك؟ (هترجع قيمته مديونية على العميل)')) return; try { markCheckBounced(id); } catch (err) { alert(err.message); return; } }
   else if (a === 'unclear') {
