@@ -499,9 +499,12 @@ function renderCards() {
   const atpBody = `<div style="font-size:22px;font-weight:800;">${Math.round(atp.qty).toLocaleString('en-US')}</div>
     <div class="muted" style="font-size:12.5px;">جاي: ${Math.round(atp.incoming).toLocaleString('en-US')} · أصناف خلصت: ${atp.missing}</div>
     <div class="muted" style="font-size:12px;">آخر ملف: ${esc(atp.at || '—')}</div>`;
+  const unc = tgt && tgt.rows ? (tgt.rows.find((r) => r.key === 'unconfirmed') || { value: 0, qty: 0 }) : { value: 0, qty: 0 };
   const tgtBody = tgt ? `<div style="font-size:22px;font-weight:800;">${money(tgt.total.value)}</div>
     <div class="muted" style="font-size:12.5px;">من هدف ${money(tgt.target)} — ${tgt.total.pct === null ? '—' : tgt.total.pct + '%'}</div>
-    <div class="muted" style="font-size:12px;">السكور الموزون: ${tgt.score ? esc(tgt.score.label) : '—'}</div>` : '<div class="muted">مفيش مؤشر قيمة للشهر</div>';
+    <div class="muted" style="font-size:12px;">السكور الموزون: ${tgt.score ? esc(tgt.score.label) : '—'}</div>
+    <div class="muted" style="font-size:11.5px;margin-top:2px;">ديلفرد فقط — مستبعد: ${Math.round(unc.qty || 0)} أوردر غير مؤكد بقيمة ${money(unc.value || 0)}</div>
+    <div style="font-size:11.5px;margin-top:2px;"><a href="targets-month.html" style="color:inherit;">تفاصيل الرقم ›</a></div>` : '<div class="muted">مفيش مؤشر قيمة للشهر</div>';
   const chqBody = `<div style="font-size:22px;font-weight:800;">${money(chqVal)}</div>
     <div class="muted" style="font-size:12.5px;">${chq.length} شيك مستحق قريب</div>
     <div class="muted" style="font-size:12px;">${chq[0] ? esc((chq[0].customerName || '') + ' · ' + (chq[0].dueDate || '')) : 'مفيش شيكات قريبة'}</div>`;
