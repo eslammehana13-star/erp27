@@ -849,7 +849,7 @@ renderCards();
 </script>
 <script type="module">
 /* زرار «ابدأ سنة جديدة» في الشاشة الأولى — بيوديه على نفس الكارت في صفحة حسابات الساب */
-import { latestMovementYear, yearLockOf } from './erp-data-layer.js?v=rz2';
+import { latestMovementYear, yearLockOf, lockedYears } from './erp-data-layer.js?v=rz2';
 (function yearStartStrip() {
   const box = document.getElementById('yearStartStrip');
   if (!box) return;
@@ -857,16 +857,22 @@ import { latestMovementYear, yearLockOf } from './erp-data-layer.js?v=rz2';
     const y = latestMovementYear();
     if (!y) return;
     const lock = yearLockOf(y);
+    const link = (label) => `<a class="btn secondary" href="sap-accounts.html#yearStartCard" style="text-decoration:none;">${label} ›</a>`;
+    const hasSnap = (l) => !!(l && Array.isArray(l.snapshot) && l.snapshot.length);
+    const totals = (l) => (l && l.totals && (l.totals.customers || l.totals.closing)
+      ? `عدد التجار ${l.totals.customers}، إجمالي ${Number(l.totals.closing || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
+      : 'أرقام اللقطة مش متاحة');
     box.style.display = 'block';
     if (lock) {
       box.innerHTML = `<div class="alert" style="font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-        <span>سنة ${y} مقفولة للقراءة — عدد التجار ${(lock.totals && lock.totals.customers) || 0}، إجمالي ${Number((lock.totals && lock.totals.closing) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}.</span>
-        <a class="btn secondary" href="sap-accounts.html#balancesSection" style="text-decoration:none;">لقطة ${y} الختامية ›</a></div>`;
+        <span>سنة ${y} مقفولة للقراءة — ${totals(lock)}.</span>${hasSnap(lock) ? link(`لقطة ${y} الختامية`) : ''}</div>`;
       return;
     }
+    // السنة الحالية مفتوحة: لو فيه سنة أقدم مقفولة، اللقطة بتاعتها تفضل متاحة
+    const older = lockedYears().filter((v) => v < y).pop();
+    const olderLock = older ? yearLockOf(older) : null;
     box.innerHTML = `<div class="alert" style="font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-      <span>سنة ${y} لسه مفتوحة — لو خلصت شغلها تقدر تقفلها للقراءة وتبدأ ${y + 1}.</span>
-      <a class="btn secondary" href="sap-accounts.html#balancesSection" style="text-decoration:none;">ابدأ سنة ${y + 1} ›</a></div>`;
+      <span>سنة ${y} لسه مفتوحة — لو خلصت شغلها تقدر تقفلها للقراءة وتبدأ ${y + 1}.</span>${link(`ابدأ سنة ${y + 1}`)}${hasSnap(olderLock) ? link(`لقطة ${older} الختامية`) : ''}</div>`;
   } catch (e) { console.error('yearStartStrip:', e); }
 })();
 </script>
