@@ -46,6 +46,7 @@ const STORAGE_KEYS = {
   PRICE_HISTORY: 'erp_price_history', // تاريخ سعر كل موديل
   SALES_HISTORY: 'erp_sales_history', // تاريخ المبيعات المجمّع (عميل/موديل/شهر)
   TARGET_2027: 'erp_target_2027', // خطة 2027 (فاميلي × شهر) + توزيعها على التجار
+  YEAR_LOCK: 'erp_year_lock', // قفل السنوات للقراءة + لقطة أرصدة ختامية لكل سنة مقفولة
   SETTINGS: 'erp_settings',
   META: 'erp_meta', // آخر تحديث، رقم النسخة، إلخ
 };
@@ -222,6 +223,20 @@ function saveAll(key, data) {
     console.error(`كتابة ممنوعة: فيه جدول تالف (${key})`);
     return false;
   }
+  if (!_yearLockBypass) {
+    const v = yearLockViolation(key, data);
+    if (v) {
+      _lastYearLockBlock = v;
+      console.error(`كتابة ممنوعة: سنة ${v.year} مقفولة للقراءة (${labelOfKey(key)})`);
+      // تنبيه واضح للمستخدم مرة كل شوية (مش مع كل حفظ)
+      const now = Date.now();
+      if (now - _lastYearLockAlertAt > 8000 && typeof alert === 'function') {
+        _lastYearLockAlertAt = now;
+        alert(`سنة ${v.year} مقفولة للقراءة — مينفعش تضيف أو تعدّل أو تمسح حركة فيها. (${labelOfKey(v.key)})`);
+      }
+      return false;
+    }
+  }
   try {
     localStorage.setItem(key, JSON.stringify(data));
     localStorage.setItem(STORAGE_KEYS.META, JSON.stringify({ lastUpdated: new Date().toISOString() }));
@@ -282,12 +297,12 @@ function updateRecord(key, id, changes) {
 function deleteRecord(key, id) {
   const all = getAll(key);
   const filtered = all.filter((r) => r.id !== id);
-  saveAll(key, filtered);
+  if (!saveAll(key, filtered)) return false; // الحفظ اترفض (سنة مقفولة/جدول تالف) — مفيش حذف
   return filtered.length !== all.length;
 }
 
 /** المفاتيح اللي شكلها كائن مش جدول — مش بنعملها صفوف فاضية، بتفضل غير موجودة لحد ما تتكتب فعلاً */
-const OBJECT_KEYS = new Set([STORAGE_KEYS.SETTINGS, STORAGE_KEYS.META, STORAGE_KEYS.SAP_SELLOUT, STORAGE_KEYS.PRICE_LIST, STORAGE_KEYS.PRICE_HISTORY, STORAGE_KEYS.SALES_HISTORY, STORAGE_KEYS.TARGET_2027]);
+const OBJECT_KEYS = new Set([STORAGE_KEYS.YEAR_LOCK, STORAGE_KEYS.SETTINGS, STORAGE_KEYS.META, STORAGE_KEYS.SAP_SELLOUT, STORAGE_KEYS.PRICE_LIST, STORAGE_KEYS.PRICE_HISTORY, STORAGE_KEYS.SALES_HISTORY, STORAGE_KEYS.TARGET_2027]);
 /** مفاتيح مالهاش وجود لوحدها في localStorage — بياناتها جوه erp_settings (قايمة الأسعار/تاريخها/تاريخ المبيعات) */
 const VIRTUAL_KEYS = new Set([STORAGE_KEYS.PRICE_LIST, STORAGE_KEYS.PRICE_HISTORY, STORAGE_KEYS.SALES_HISTORY]);
 /** المفاتيح اللي بتتصدّر وتترجّع في النسخة الاحتياطية */
@@ -5086,6 +5101,221 @@ function getDealerSellThrough(customerId, { from = '', to = '' } = {}) {
 }
 
 // ------------------------------------------------------------
+// قفل السنة (قراءة فقط) و«ابدأ سنة جديدة»
+// قاعدة إسلام (17 ديسمبر 2026، فويس): مفيش فصل 2026/2027 في حساب العميل — الحساب بيترحّل زي ما هو.
+// فزرار «ابدأ سنة جديدة» مبيعملش صفوف افتتاحية: أي صف افتتاحي بتاريخ 1/1 بيخفّي كل حركة قبله من الرصيد
+// (afterOpen بيقصّ كل حاجة ≤ تاريخ الافتتاحي)، وكمان الشهر/السنة لسه بتتحسب من التواريخ.
+// اللي بيعمله: نسخة احتياطية إجبارية ← فحص ← معاينة أرصدة ختامية لكل تاجر ← تأكيد مكتوب
+// ← لقطة أرصدة ختامية للسجل + قفل السنة القديمة للقراءة. والتراجع متاح لحد أول مستند في السنة الجديدة.
+// ------------------------------------------------------------
+function getYearLocks() {
+  try { const o = JSON.parse(localStorage.getItem(STORAGE_KEYS.YEAR_LOCK) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+}
+function yearLockOf(year) { const l = getYearLocks()[String(year)]; return l && l.locked ? l : null; }
+function isYearLocked(year) { return !!yearLockOf(year); }
+function lockedYears() { const l = getYearLocks(); return Object.keys(l).filter((y) => l[y] && l[y].locked).map(Number).sort((a, b) => a - b); }
+
+/** الجداول اللي ليها سنة، وإزاي نطلع السنة من الصف */
+const YEAR_SCOPED = new Map([
+  [STORAGE_KEYS.SALES_ORDERS, (r) => localDay(r.date)],
+  [STORAGE_KEYS.RETURNS, (r) => localDay(r.date)],
+  [STORAGE_KEYS.RECEIPTS, (r) => localDay(r.date)],
+  [STORAGE_KEYS.CHECKS, (r) => localDay(r.receivedDate || r.date)],
+  [STORAGE_KEYS.LEDGER_ADJUSTMENTS, (r) => localDay(r.date)],
+  [STORAGE_KEYS.BALANCE_ENTRIES, (r) => localDay(r.date)],
+  [STORAGE_KEYS.STOCK_STATUS, (r) => localDay(r.date)],
+  [STORAGE_KEYS.KPIS, (r) => (r.period ? String(r.period) : '')],
+  [STORAGE_KEYS.DEALER_TARGETS, (r) => (r.year === undefined || r.year === null || r.year === '' ? '' : String(r.year))],
+]);
+function recordYearOf(key, rec) {
+  const f = YEAR_SCOPED.get(key);
+  if (!f || !rec) return null;
+  const v = f(rec);
+  if (!v) return null;
+  const y = Number(String(v).slice(0, 4));
+  return Number.isFinite(y) ? y : null;
+}
+
+let _yearLockBypass = 0;
+/** كتابة مسموحة على سنة مقفولة (استعادة نسخة، تصحيح إداري مسجّل) — بتتنفذ في بلوك محدود بس */
+function withYearLockBypass(fn) { _yearLockBypass++; try { return fn(); } finally { _yearLockBypass--; } }
+let _lastYearLockBlock = null;
+let _lastYearLockAlertAt = 0;
+function getYearLockBlock() { return _lastYearLockBlock; }
+function clearYearLockBlock() { _lastYearLockBlock = null; }
+
+/** هل الكتابة دي بتلمس صف في سنة مقفولة؟ بيرجّع تفاصيل المخالفة أو null */
+function yearLockViolation(key, next) {
+  if (!YEAR_SCOPED.has(key)) return null;
+  const locks = getYearLocks();
+  if (!Object.keys(locks).some((y) => locks[y] && locks[y].locked)) return null;
+  if (!Array.isArray(next)) return null;
+  let prev = [];
+  try { const raw = localStorage.getItem(key); prev = raw ? JSON.parse(raw) : []; } catch (e) { return null; }
+  if (!Array.isArray(prev)) return null;
+  const prevMap = new Map(prev.map((r) => [r && r.id, r]));
+  const nextMap = new Map(next.map((r) => [r && r.id, r]));
+  const touched = [];
+  next.forEach((r) => { const p = prevMap.get(r && r.id); if (!p || JSON.stringify(p) !== JSON.stringify(r)) touched.push(r); });
+  prev.forEach((r) => { if (!nextMap.has(r && r.id)) touched.push(r); });
+  for (const r of touched) {
+    const y = recordYearOf(key, r);
+    if (y !== null && locks[y] && locks[y].locked) return { year: y, key, id: r && r.id };
+  }
+  return null;
+}
+
+/** آخر سنة فيها أي حركة مسجّلة */
+function latestMovementYear() {
+  let max = null;
+  YEAR_SCOPED.forEach((f, key) => {
+    getAll(key).forEach((r) => { const y = recordYearOf(key, r); if (y !== null && (max === null || y > max)) max = y; });
+  });
+  return max === null ? new Date().getFullYear() : max;
+}
+
+/** الطلبية اتسلّمت بالكامل؟ (كل بند مسلَّم) */
+function orderFullyDelivered(o) {
+  if (!o || o.voided) return false;
+  if (o.status === 'delivered') return true;
+  const items = Array.isArray(o.items) ? o.items : [];
+  return items.length > 0 && items.every((it) => it.status === 'delivered');
+}
+
+/**
+ * فحص قبل «ابدأ سنة جديدة». بيرجّع { blocking, warnings } — أي blocking بيوقف العملية.
+ */
+function yearStartPrecheck({ year } = {}) {
+  const y = Number(year) || latestMovementYear();
+  const blocking = [], warnings = [];
+  if (isYearLocked(y)) blocking.push({ code: 'locked', text: `سنة ${y} مقفولة بالفعل` });
+  if (hasAnyCorrupt()) blocking.push({ code: 'corrupt', text: 'فيه جدول مش مقروء: ' + getCorruptTables().map((x) => labelOfKey(x.key)).join('، ') + ' — استعيده الأول' });
+
+  // ١) حركات من غير تاريخ حقيقي (شهر KPI ليه صيغة سنة-شهر، وتارجت التجار ليه سنة بس)
+  const undated = [];
+  const dateOk = (key, d) => {
+    if (key === STORAGE_KEYS.KPIS) return /^\d{4}-\d{2}$/.test(String(d));
+    if (key === STORAGE_KEYS.DEALER_TARGETS) return /^\d{4}$/.test(String(d));
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(d)) && isRealDay(String(d).slice(0, 10));
+  };
+  YEAR_SCOPED.forEach((f, key) => {
+    getAll(key).forEach((r) => {
+      const d = f(r);
+      if (!d || !dateOk(key, d)) undated.push({ key, label: labelOfKey(key), id: r && r.id, value: d || '' });
+    });
+  });
+  if (undated.length) blocking.push({ code: 'undated', text: `${undated.length} حركة من غير تاريخ حقيقي`, items: undated.slice(0, 20) });
+
+  // ٢) أوردرات السنة لسه مفتوحة (مش مسلَّمة ولا ملغية)
+  const openOrders = getAll(STORAGE_KEYS.SALES_ORDERS).filter((o) => !o.voided && recordYearOf(STORAGE_KEYS.SALES_ORDERS, o) === y && !orderFullyDelivered(o));
+  if (openOrders.length) {
+    blocking.push({
+      code: 'open_orders',
+      text: `${openOrders.length} أوردر لسه مفتوح في ${y} — سلّمهم أو امسحهم بنفسك الأول (الزرار مش بيمسح ولا بيلغي حاجة)`,
+      items: openOrders.map((o) => ({ id: o.id, invoiceNo: o.invoiceNo, date: localDay(o.date), total: o.total, customerId: o.customerId })),
+    });
+  }
+
+  // ٣) أوردر في السنة دي متسلَّم بتاريخ بعد نهايتها
+  const nextYearStart = `${y + 1}-01-01`;
+  const spilled = [];
+  getAll(STORAGE_KEYS.SALES_ORDERS).forEach((o) => {
+    if (recordYearOf(STORAGE_KEYS.SALES_ORDERS, o) !== y) return;
+    (Array.isArray(o.items) ? o.items : []).forEach((it) => {
+      const d = localDay(it.deliveredAt || '');
+      if (it.status === 'delivered' && d && d >= nextYearStart) spilled.push({ id: o.id, invoiceNo: o.invoiceNo, deliveredAt: d });
+    });
+  });
+  if (spilled.length) blocking.push({ code: 'delivered_next_year', text: `${spilled.length} بند متسلَّم بتاريخ ${y + 1} جوه أوردر ${y}`, items: spilled.slice(0, 20) });
+
+  // ٤) صف افتتاحي بتاريخ 1/1 من السنة الجديدة — بيكسر الأرصدة التاريخية
+  const badOpening = getAll(STORAGE_KEYS.BALANCE_ENTRIES).filter((r) => localDay(r.date) === nextYearStart);
+  if (badOpening.length) blocking.push({ code: 'opening_next_year', text: `فيه ${badOpening.length} صف افتتاحي بتاريخ ${nextYearStart} — بيلغي حركات ${y} من الرصيد، لازم يتشال`, items: badOpening.slice(0, 20) });
+
+  // ٥) تحذيرات (مش موقفة)
+  const chqOpen = getAll(STORAGE_KEYS.CHECKS).filter((c) => ['holding', 'delivered_office', 'deposited_bank'].includes(c.status));
+  if (chqOpen.length) warnings.push({ code: 'open_checks', text: `${chqOpen.length} شيك لسه مفتوح — هيكمل في ${y + 1} بمواعيده زي ما هي` });
+  if (!getYearLocks()[String(y)]) warnings.push({ code: 'no_backup_note', text: 'الزرار بياخد نسخة احتياطية إجبارية قبل أي كتابة' });
+
+  return { year: y, nextYear: y + 1, blocking, warnings, ok: blocking.length === 0 };
+}
+
+/**
+ * معاينة: أرصدة كل تاجر آخر يوم في السنة (نفس دالة كشف الحساب) + عدد حركاته.
+ * قراءة بس — مفيش أي كتابة.
+ */
+function yearStartPreview({ year } = {}) {
+  const y = Number(year) || latestMovementYear();
+  const end = `${y}-12-31`;
+  const cutoff = new Date(y, 11, 31, 23, 59, 59, 999);
+  const customers = getAll(STORAGE_KEYS.CUSTOMERS).filter((c) => !c.deleted);
+  const balances = computeBalances(customers.map((c) => c.id), cutoff);
+  const rows = customers.map((c) => {
+    const st = getCustomerStatementDetailed(c.id, { to: end });
+    return { id: c.id, name: c.name || '(بدون اسم)', code: c.code || '', closing: Math.round((balances.get(c.id) || 0) * 100) / 100, movements: st ? st.rows.length : 0 };
+  }).sort((a, b) => Math.abs(b.closing) - Math.abs(a.closing));
+  const totals = { closing: Math.round(rows.reduce((s, r) => s + r.closing, 0) * 100) / 100, movements: rows.reduce((s, r) => s + r.movements, 0), customers: rows.length };
+  return { year: y, nextYear: y + 1, rows, totals };
+}
+
+/** أول مستند مسجّل في سنة معيّنة — الحد اللي بعده التراجع بيتقفل */
+function firstDocumentInYear(year) {
+  const y = Number(year);
+  const keys = [STORAGE_KEYS.SALES_ORDERS, STORAGE_KEYS.RETURNS, STORAGE_KEYS.RECEIPTS, STORAGE_KEYS.CHECKS, STORAGE_KEYS.LEDGER_ADJUSTMENTS];
+  let first = null;
+  keys.forEach((key) => {
+    getAll(key).forEach((r) => {
+      if (recordYearOf(key, r) !== y) return;
+      const d = YEAR_SCOPED.get(key)(r);
+      if (!first || String(d) < String(first.date)) first = { key, label: labelOfKey(key), date: String(d).slice(0, 10), id: r.id };
+    });
+  });
+  return first;
+}
+
+/**
+ * تنفيذ «ابدأ سنة جديدة»: نسخة احتياطية إجبارية ← فحص ← لقطة أرصدة ختامية ← قفل السنة للقراءة.
+ * مفيش أي صف بيتكتب على حسابات التجار.
+ */
+function startNewYear({ year, confirm, cancelOpen = false } = {}) {
+  const y = Number(year) || latestMovementYear();
+  if (String(confirm || '').trim() !== 'سنة جديدة') throw new Error('التأكيد لازم يكون بكتابة «سنة جديدة» بالظبط');
+  const pre = yearStartPrecheck({ year: y });
+  if (!pre.ok) {
+    const err = new Error('العملية متوقفة: ' + pre.blocking.map((b) => b.text).join(' | '));
+    err.precheck = pre;
+    throw err;
+  }
+  downloadBackup();
+  if (!backupIsFresh(20000)) throw new Error('النسخة الاحتياطية ما اتسجلتش — العملية اتوقفت والبيانات زي ما هي');
+  const snap = yearStartPreview({ year: y });
+  const locks = getYearLocks();
+  locks[String(y)] = {
+    locked: true,
+    lockedAt: new Date().toISOString(),
+    totals: snap.totals,
+    snapshot: snap.rows.map((r) => ({ id: r.id, code: r.code, name: r.name, closing: r.closing, movements: r.movements })),
+  };
+  if (!saveAll(STORAGE_KEYS.YEAR_LOCK, locks)) throw new Error('تعذّر حفظ قفل السنة — اعمل نسخة احتياطية وفرّغ مساحة');
+  logAudit('', 'بدء سنة جديدة', `قفلت سنة ${y} للقراءة: ${snap.totals.customers} تاجر، إجمالي أرصدة ${snap.totals.closing}، ${snap.totals.movements} حركة`);
+  return { year: y, nextYear: y + 1, snapshot: snap, lock: locks[String(y)] };
+}
+
+/** تراجع عن «ابدأ سنة جديدة» — متاح طول ما مفيش أي مستند في السنة الجديدة */
+function undoNewYear({ year } = {}) {
+  const y = Number(year) || lockedYears()[lockedYears().length - 1];
+  const lock = yearLockOf(y);
+  if (!lock) throw new Error(`سنة ${y} مش مقفولة — مفيش حاجة تترجع`);
+  const doc = firstDocumentInYear(y + 1);
+  if (doc) throw new Error(`مش هينفع ترجع: فيه مستند في ${y + 1} اتسجل (${doc.label} بتاريخ ${doc.date}) — التصحيح بيبقى بتصحيح الحركة نفسها`);
+  const locks = getYearLocks();
+  delete locks[String(y)];
+  if (!saveAll(STORAGE_KEYS.YEAR_LOCK, locks)) throw new Error('تعذّر حفظ التراجع — اعمل نسخة احتياطية وفرّغ مساحة');
+  logAudit('', 'تراجع عن بدء سنة جديدة', `فتحت سنة ${y} تاني (اللقطة اللي كانت محفوظة اتشالت)`);
+  return { year: y, undone: true };
+}
+
+// ------------------------------------------------------------
 // النسخ الاحتياطي والاستيراد (Backup / Restore) - إجباري
 // ------------------------------------------------------------
 
@@ -5189,7 +5419,7 @@ const BACKUP_LABELS = {
   erp_sap_statements: 'كشوف الساب', erp_followups: 'سجل المتابعة', erp_visit_notes: 'ملاحظات الزيارات',
   erp_dealer_targets: 'تارجتات التجار', erp_sellout: 'سيل أوت', erp_sap_sellout: 'سيل أوت الساب',
   erp_target_2027: 'خطة 2027', erp_balance_entries: 'أرصدة البداية', erp_ledger_adjustments: 'تسويات الحساب', erp_monthly_kpis: 'مؤشرات الشهر',
-  erp_inventory_transactions: 'حركات المخزون', erp_audit_log: 'سجل التدقيق', erp_settings: 'الإعدادات', erp_meta: 'بيانات النسخة' };
+  erp_year_lock: 'قفل السنوات', erp_inventory_transactions: 'حركات المخزون', erp_audit_log: 'سجل التدقيق', erp_settings: 'الإعدادات', erp_meta: 'بيانات النسخة' };
 const labelOfKey = (k) => BACKUP_LABELS[k] || k;
 /** الجداول اللي من غيرها الملف مش نسخة كاملة، ومينفعش نستعيده */
 const CORE_BACKUP_KEYS = [STORAGE_KEYS.CUSTOMERS, STORAGE_KEYS.PRODUCTS, STORAGE_KEYS.SALES_ORDERS];
@@ -6110,4 +6340,7 @@ export {
   getPromos, importPromos, deletePromo, getPromoPerformance,
   // نسخ احتياطي
   exportAllData, downloadBackup, importBackup, saveStoredObject, saveTable, getDaysSinceLastBackup, backupIsFresh,
+  // قفل السنة و«ابدأ سنة جديدة»
+  getYearLocks, yearLockOf, isYearLocked, lockedYears, latestMovementYear, yearStartPrecheck, yearStartPreview,
+  startNewYear, undoNewYear, firstDocumentInYear, getYearLockBlock, clearYearLockBlock, withYearLockBypass, orderFullyDelivered,
   soaDefaultFrom };

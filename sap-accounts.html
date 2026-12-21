@@ -99,6 +99,11 @@
   <div id="bTable"></div>
 </div>
 
+<div class="card" id="yearStartCard">
+  <h2>٤) بداية سنة جديدة (قفل السنة اللي فاتت للقراءة)</h2>
+  <div id="ysBody" class="muted">بيتحمّل…</div>
+</div>
+
 
 </section>
 
@@ -125,7 +130,7 @@
 
 <script type="module">
 import { NET_DIV } from './erp-constants.js?v=r4';
-import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup, saveTable, getMyDealerCodes, normDealerCode } from './erp-data-layer.js?v=rz1';
+import { esc, initStorage, getAll, STORAGE_KEYS, getCustomerStatementDetailed, updateCustomer, downloadBackup, saveTable, getMyDealerCodes, normDealerCode } from './erp-data-layer.js?v=rz2';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { parseSapDay } from './sap-dates.js?v=r1';
 initStorage();
@@ -350,7 +355,7 @@ renderCut();
 renderCheck();
 </script>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getBalanceOverview, addBalanceEntry, getBalanceHistory, importBalanceEntries, getTradeDealers, isTradeDealer, localDay, fmtNum } from './erp-data-layer.js?v=rz1';
+import { esc, initStorage, getAll, STORAGE_KEYS, getBalanceOverview, addBalanceEntry, getBalanceHistory, importBalanceEntries, getTradeDealers, isTradeDealer, localDay, fmtNum } from './erp-data-layer.js?v=rz2';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { parseSapDay } from './sap-dates.js?v=r1';
 initStorage();
@@ -518,7 +523,7 @@ $('bDate').value = today();
 render();
 </script>
 <script type="module">
-import { esc, initStorage, getAll, STORAGE_KEYS, getListPriceAt, updateCustomer, logAudit, fmtNum, getTradeDealers, isTradeDealer } from './erp-data-layer.js?v=rz1';
+import { esc, initStorage, getAll, STORAGE_KEYS, getListPriceAt, updateCustomer, logAudit, fmtNum, getTradeDealers, isTradeDealer, getMyDealerCodes, normDealerCode } from './erp-data-layer.js?v=rz2';
 import { NET_DIV } from './erp-constants.js?v=r4';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { norm, parseSapOrders } from './sap-orders-parse.js?v=r4';
@@ -630,7 +635,7 @@ $('file_m').addEventListener('change', async (e) => {
 </script>
 
 <script type="module">
-import { esc, initStorage, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup, backupIsFresh, soaDefaultFrom, localToday, getMyDealerCodes, normDealerCode } from './erp-data-layer.js?v=rz1';
+import { esc, initStorage, parseSoaWorkbook, previewSoaSync, applySoaSync, downloadBackup, backupIsFresh, soaDefaultFrom, localToday, getMyDealerCodes, normDealerCode, yearStartPrecheck, yearStartPreview, startNewYear, undoNewYear, yearLockOf, latestMovementYear, firstDocumentInYear } from './erp-data-layer.js?v=rz2';
 import { readXlsx } from './xlsx-reader.js?v=r4';
 import { buildXlsxMulti } from './xlsx-writer.js?v=r4';
 initStorage();
@@ -731,6 +736,70 @@ function renderSoa() {
   $('soaExport').addEventListener('click', exportSoa);
   soaCount();
 }
+/* ---------- بداية سنة جديدة: فحص + معاينة + قفل السنة ---------- */
+// الكارت بيترسم مع تحميل الصفحة (قسم أرصدة البداية) — النداء بعد التعريف في آخر الملف
+function ysNote(html, cls = '') { return `<div class="hint ${cls}" style="margin:6px 0;white-space:normal;">${html}</div>`; }
+function renderYearStart() {
+  const box = $('ysBody'); if (!box) return;
+  const y = latestMovementYear();
+  const lock = yearLockOf(y);
+  const pre = yearStartPrecheck({ year: y });
+  const pv = yearStartPreview({ year: y });
+  const rows = pv.rows.filter((r) => r.movements || r.closing);
+  const head = ysNote(`الزرار ده بيقفل سنة <b>${y}</b> للقراءة ويسيب <b>${y + 1}</b> شغّالة. مفيش أي صف بيتكتب على حساب أي تاجر — الأرصدة بتمشي زي ما هي (قاعدة إسلام: مفيش فصل في حساب العميل). اللي بيحصل: نسخة احتياطية إجبارية ← فحص ← لقطة أرصدة ختامية للسجل ← قفل ${y} للقراءة.`);
+  const table = `<div style="overflow-x:auto;"><table><thead><tr><th>التاجر</th><th>الكود</th><th>رصيده آخر ${y}</th><th>حركات</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.code)}</td><td class="num">${fmt(r.closing)}</td><td class="num">${r.movements}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">مفيش تجار عليهم حركة</td></tr>'}<tr><td><b>الإجمالي (${pv.totals.customers} تاجر)</b></td><td></td><td class="num"><b>${fmt(pv.totals.closing)}</b></td><td class="num"><b>${pv.totals.movements}</b></td></tr></tbody></table></div>`;
+
+  if (lock) {
+    const first = firstDocumentInYear(y + 1);
+    const snap = (lock.snapshot || []).filter((r) => r.movements || r.closing);
+    const undoHtml = first
+      ? ysNote(`التراجع مقفول: فيه مستند في ${y + 1} اتسجل (${esc(first.label)} بتاريخ ${esc(first.date)}). التصحيح بعد كده بيبقى بتصحيح الحركة نفسها.`)
+      : `<button type="button" class="secondary" id="ysUndo">تراجع عن بدء السنة</button>`;
+    box.innerHTML = `<div class="hint" style="white-space:normal;margin:6px 0;"><b>سنة ${y} مقفولة للقراءة</b> من ${esc(String(lock.lockedAt || '').slice(0, 10))} — اللقطة: ${(lock.totals && lock.totals.customers) || 0} تاجر، إجمالي ${fmt((lock.totals && lock.totals.closing) || 0)}، ${(lock.totals && lock.totals.movements) || 0} حركة. أي إضافة أو تعديل أو مسح على حركة ${y} مرفوض من طبقة البيانات.</div>
+      ${snap.length ? `<details><summary style="cursor:pointer;">لقطة الأرصدة الختامية (${snap.length})</summary>${table.replace(/<th>رصيده آخر [^<]*<\/th>/, `<th>الرصيد الختامي ${y}</th>`)}</details>` : ''}
+      ${undoHtml}`;
+    const u = $('ysUndo');
+    if (u) u.addEventListener('click', () => {
+      if (!confirm(`هيفتح سنة ${y} تاني للتعديل. تكمل؟`)) return;
+      try { const r = undoNewYear({ year: y }); alert(`تم — سنة ${r.year} بقت مفتوحة تاني`); renderYearStart(); }
+      catch (e) { alert('مش هينفع: ' + (e && e.message ? e.message : e)); }
+    });
+    return;
+  }
+
+  const warnHtml = pre.warnings.map((w) => ysNote(esc(w.text))).join('');
+  const blockHtml = pre.blocking.map((b) => {
+    let extra = '';
+    if (b.code === 'open_orders' && b.items) {
+      extra = `<div style="overflow-x:auto;"><table><thead><tr><th>فاتورة</th><th>التاريخ</th><th>القيمة</th></tr></thead><tbody>${b.items.map((o) => `<tr><td>${esc(o.invoiceNo || o.id)}</td><td>${esc(o.date)}</td><td class="num">${fmt(o.total)}</td></tr>`).join('')}</tbody></table></div>`;
+    } else if (b.items && b.items.length) {
+      extra = `<div class="muted" style="font-size:12.5px;">${b.items.slice(0, 12).map((x) => esc(x.invoiceNo || x.label || x.id || '')).join('، ')}</div>`;
+    }
+    return `<div class="hint" style="white-space:normal;margin:6px 0;border-right:3px solid #C0392B;padding-right:8px;"><b>${esc(b.text)}</b>${extra}</div>`;
+  }).join('');
+
+  box.innerHTML = `${head}
+    ${warnHtml}
+    ${pre.ok ? `<div class="hint" style="white-space:normal;">الفحص عدّى: كل حركات ${y} ليها تاريخ، وكل أوردرات ${y} مقفولة.</div>` : blockHtml}
+    <div style="margin:8px 0;"><b>معاينة الأرصدة الختامية (آخر يوم في ${y})</b>${table}</div>
+    <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;">
+      <label class="muted">للتأكيد اكتب <b>سنة جديدة</b>: <input type="text" id="ysConfirm" style="width:150px;" ${pre.ok ? '' : 'disabled'}></label>
+      <button type="button" id="ysRun" ${pre.ok ? '' : 'disabled'}>ابدأ سنة ${y + 1}</button>
+    </div>`;
+  const run = $('ysRun');
+  if (run) run.addEventListener('click', () => {
+    const txt = ($('ysConfirm') || {}).value || '';
+    if (txt.trim() !== 'سنة جديدة') return alert('اكتب «سنة جديدة» في الخانة الأول.');
+    if (!confirm(`هيتم أخذ نسخة احتياطية، وبعدها سنة ${y} تتقفل للقراءة و${y + 1} تفتح. مفيش أي صف هيتكتب على حسابات التجار. تكمل؟`)) return;
+    try {
+      const r = startNewYear({ year: y, confirm: txt });
+      alert(`تم \nسنة ${r.year} مقفولة للقراءة، و${r.nextYear} شغّالة.\nاللقطة: ${r.snapshot.totals.customers} تاجر، إجمالي ${fmt(r.snapshot.totals.closing)}.`);
+      renderYearStart();
+    } catch (e) {
+      alert('اتوقف: ' + (e && e.message ? e.message : e));
+    }
+  });
+}
 function soaCount() { const n = document.querySelectorAll('#soaOut .soa-chk:checked').length, b = $('soaApply'); if (b) { b.textContent = ` طبّق المحدد (${n})`; b.disabled = n === 0; } }
 function applySoa() {
   const items = [...document.querySelectorAll('#soaOut .soa-chk:checked')].map((c) => SOA_ITEMS[c.dataset.k]);
@@ -743,6 +812,9 @@ function applySoa() {
   alert(`تم \nحركات اتضافت: ${res.added}\nتسوية رصيد افتتاحي: ${res.openingAdjusted}\nأرقام فواتير اتربطت: ${res.linked}` + (res.skipped.length ? `\n اتخطّت:\n${res.skipped.slice(0, 8).join('\n')}` : ''));
   runSoa(); location.reload(); // الأرصدة في التابات التانية بتتحسب من جديد بعد التطبيق
 }
+
+// رسم كارت «بداية سنة جديدة» مع تحميل الصفحة
+if (document.getElementById('ysBody')) { try { renderYearStart(); } catch (e) { console.error('yearStart', e); } }
 </script>
 </body>
 </html>
