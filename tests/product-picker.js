@@ -20,6 +20,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       { id: 'p1', createdAt: now, sku: 'HGV1F8Y52S', name: 'بوتاجاز 90 ستانلس', category: 'MDA | بوتاجازات', basePrice: 11400 },
       { id: 'p2', createdAt: now, sku: 'HGV1F8Y60S', name: 'بوتاجاز 60 ستانلس', category: 'MDA | بوتاجازات', basePrice: 9800 },
       { id: 'p3', createdAt: now, sku: 'SHW22A1', name: 'شفاط 90 سم', category: 'MDA | شفاطات', basePrice: 4200 },
+      // بوتاجاز جاي من ملف الأسعار من غير تصنيف مخزّن — المفروض يطلع من خريطة الفاميلي
+      { id: 'p5', createdAt: now, sku: 'HGV1F8Y52S', name: 'بوتاجاز 90 ستانلس 5 شعلة', category: '', basePrice: 11400 },
+      { id: 'p6', createdAt: now, sku: 'HGP3I8W50S', name: 'بوتاجاز 50 غاز', category: '', basePrice: 7600 },
+      { id: 'p7', createdAt: now, sku: 'ZZZNOTINMAP1', name: 'صنف مش في الخريطة', category: '', basePrice: 500 },
     ]));
     const atpDate = now;
     localStorage.setItem('erp_stock_status_log', JSON.stringify([
@@ -40,8 +44,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     rows: document.querySelectorAll('#pkBody tr[data-pick]').length,
   }));
   ok(opened.open, 'زرار «صنف من القايمة» بيفتح القايمة', opened);
-  ok(opened.rows === 3, 'القايمة بتعرض كل الأصناف', opened);
-  ok(opened.fams.length === 3 && opened.fams[0].includes('الكل'), 'أزرار الفاميلي ظاهرة كلها مرة واحدة + «الكل»', opened.fams);
+  ok(opened.rows === 6, 'القايمة بتعرض كل الأصناف', opened);
+  ok(opened.fams.length === 4 && opened.fams[0].includes('الكل'), 'أزرار الفاميلي ظاهرة كلها مرة واحدة + «الكل»', opened.fams);
   ok(opened.cols.join('|') === 'الكود|الوصف|السعر|المتاح', 'أعمدة القايمة: كود، وصف، سعر، متاح', opened.cols);
 
   await p.evaluate(() => [...document.querySelectorAll('.pk-fam')].find((x) => x.textContent.includes('شفاطات')).click());
@@ -49,11 +53,31 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const fam = await p.evaluate(() => ({ rows: [...document.querySelectorAll('#pkBody tr[data-pick]')].map((t) => t.dataset.pick), on: (document.querySelector('.pk-fam.on') || {}).textContent }));
   ok(fam.rows.length === 1 && fam.rows[0] === 'p3', 'الضغط على فاميلي بيفلتر القايمة على طول', fam);
 
+  // بوتاجازات جاية من خريطة الفاميلي (تصنيفها المخزّن فاضي) لازم تطلع تحت «بوتاجازات»
+  const cookerTab = await p.evaluate(() => {
+    const btn = [...document.querySelectorAll('.pk-fam')].find((x) => x.textContent.trim() === 'بوتاجازات');
+    if (!btn) return null;
+    btn.click();
+    return [...document.querySelectorAll('#pkBody tr[data-pick]')].map((t) => t.dataset.pick);
+  });
+  ok(cookerTab && cookerTab.includes('p5') && cookerTab.includes('p6'), 'أكواد البوتاجاز اللي تصنيفها فاضي بتطلع تحت «بوتاجازات» من خريطة الفاميلي', cookerTab);
+
+  // اللي مش في الخريطة ولا في التصنيف بيروح «غير مصنف» (آخر تاب)
+  const unmapped = await p.evaluate(() => {
+    const fams = [...document.querySelectorAll('.pk-fam')].map((x) => x.textContent.trim());
+    const btn = [...document.querySelectorAll('.pk-fam')].find((x) => x.textContent.trim() === 'غير مصنف');
+    if (!btn) return { fams, rows: null };
+    btn.click();
+    return { fams, last: fams[fams.length - 1], rows: [...document.querySelectorAll('#pkBody tr[data-pick]')].map((t) => t.dataset.pick) };
+  });
+  ok(unmapped.rows && unmapped.rows.includes('p7'), 'الصنف اللي مش في الخريطة بيطلع تحت «غير مصنف»', unmapped);
+  ok(unmapped.last === 'غير مصنف', '«غير مصنف» آخر تاب', unmapped.fams);
+
   await p.evaluate(() => [...document.querySelectorAll('.pk-fam')].find((x) => x.textContent.includes('الكل')).click());
   await p.type('#pkSearch', 'بوتاجاز');
   await sleep(300);
   const search = await p.evaluate(() => [...document.querySelectorAll('#pkBody tr[data-pick]')].map((t) => t.dataset.pick));
-  ok(search.length === 2 && !search.includes('p3'), 'البحث بالكتابة جوه القايمة بيفلتر', search);
+  ok(search.length === 4 && search.includes('p1') && !search.includes('p3'), 'البحث بالكتابة جوه القايمة بيفلتر', search);
 
   await p.evaluate(() => document.querySelector('#pkBody tr[data-pick="p1"]').click());
   await sleep(300);

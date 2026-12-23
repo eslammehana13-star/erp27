@@ -530,7 +530,7 @@
   updateOrderNumber, getRenewalDaysLeft, getOrdersNeedingRenewal,
   updateOrderItems, voidOrder, recordReturn, getOrderReturns, getOrderAuditLog,
   getActiveOrders, startNewMonth,
-  updateRecord, deleteRecord, downloadBackup, importHistoricalOrders, isProductHidden, productPath, DIVISIONS, setOrderItemDeliveredAt, isRealDay,
+  updateRecord, deleteRecord, downloadBackup, importHistoricalOrders, isProductHidden, productPath, DIVISIONS, setOrderItemDeliveredAt, isRealDay, getModelFamily,
   importLedgerAdjustments, importOpeningBalances, getReconciliationReport,
   previewSapSync, applySapSync, buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
   splitOrder, splitUnconfirmedItems, isItemSplittable, splitBlockedReason, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
@@ -1358,10 +1358,13 @@ document.getElementById('addLine').addEventListener('click', () => addLineItemRo
  * ------------------------------------------------------------------ */
 const pickState = { fam: '', added: 0, products: null, atp: null };
 
+/** الفاميلي من خريطة البرنامج (نفس الخريطة اللي بتحكم شيتات السيل أوت والتقارير) — مش من نص التصنيف بس */
 function productFamilyLabel(p) {
+  const byMap = getModelFamily(p.sku, p.category);
+  if (byMap && byMap !== 'غير مصنف') return byMap;
   const path = productPath(p.category);
   const fam = path.length > 1 ? path.slice(1).join(' › ') : '';
-  return fam || 'بدون فاميلي';
+  return fam || 'غير مصنف';
 }
 
 /** الأصناف وملف ATP بيتقروا مرة واحدة عند فتح القايمة (مش مع كل حرف في البحث) */
@@ -1387,7 +1390,11 @@ function pickedSoFar() {
 function renderPickerFams() {
   const box = document.getElementById('pkFams');
   const prods = pickerProducts();
-  const fams = [...new Set(prods.map(productFamilyLabel))].sort((a, b) => a.localeCompare(b, 'ar'));
+  const fams = [...new Set(prods.map(productFamilyLabel))].sort((a, b) => {
+    if (a === 'غير مصنف') return 1;
+    if (b === 'غير مصنف') return -1;
+    return a.localeCompare(b, 'ar');
+  });
   box.innerHTML = ['', ...fams].map((f) => `<button type="button" class="pk-fam${pickState.fam === f ? ' on' : ''}" data-fam="${esc(f)}">${f === '' ? `الكل (${prods.length})` : esc(f)}</button>`).join('');
 }
 
