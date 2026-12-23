@@ -279,6 +279,27 @@
   .cc-row td { background: #F3ECFD; }
   .cc-badge { background: #E2D4F7; color: #4B2A82; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 10px; margin-inline-start: 4px; white-space: nowrap; }
 .avail-none{color:var(--muted);font-size:11.5px}.avail-over{color:var(--danger)}tr.over td{background:rgba(200,16,46,.06)}.trk{width:196px;display:grid;grid-template-columns:1fr 1fr;gap:3px;align-items:center}.trk .trk-in{display:block;width:100%;min-width:0;box-sizing:border-box;font-size:12px;padding:3px 6px;margin:0;height:26px}.trk .trk-in[type="date"]{grid-column:1 / -1}.trk .countdown{grid-column:1 / -1;display:inline-block}
+  /* قايمة اختيار الأصناف بالماوس */
+  #prodPickBox{width:1040px;max-width:96vw;height:auto;max-height:min(760px,92vh);padding:0;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;}
+  .pk-head{flex:none;display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--border);}
+  .pk-title{font-weight:800;font-size:15px;color:var(--primary-dark);white-space:nowrap;}
+  .pk-search{flex:1;min-width:180px;height:38px;border:1px solid var(--border);border-radius:10px;padding:0 12px;font-family:inherit;font-size:13.5px;}
+  .pk-fams{flex:none;display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--border);background:var(--surface-alt,#F7F7FA);max-height:200px;overflow:auto;}
+  .pk-fam{height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:#fff;color:#4B3F8F;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;}
+  .pk-fam.on{background:#6C4DE6;border-color:#6C4DE6;color:#fff;}
+  .pk-meta{flex:none;display:flex;gap:10px;align-items:center;padding:6px 14px;font-size:12px;color:#6B648C;border-bottom:1px solid var(--border);}
+  .pk-wrap{flex:1;min-height:0;overflow:auto;}
+  .pk-wrap table{width:100%;border-collapse:collapse;font-size:13px;}
+  .pk-wrap th{position:sticky;top:0;background:#fff;text-align:right;padding:9px 12px;border-bottom:1px solid var(--border);font-size:12px;color:#6B648C;z-index:1;}
+  .pk-wrap td{padding:9px 12px;border-bottom:1px solid #F1EFF7;vertical-align:middle;}
+  .pk-wrap tbody tr{cursor:pointer;}
+  .pk-wrap tbody tr:hover{background:#F6F3FF;}
+  .pk-wrap tbody tr.added{background:#EFFBF3;}
+  .pk-code{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap;direction:ltr;text-align:right;}
+  .pk-name{line-height:1.5;}
+  .pk-price,.pk-avail{white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .pk-empty{padding:26px;text-align:center;color:#8B87A3;font-size:13px;}
+
 </style>
 <link rel="stylesheet" href="theme.css?v=r4">
 <link rel="stylesheet" href="dash.css?v=r4">
@@ -334,7 +355,8 @@
     </div>
     <div id="saleTotals" class="muted" style="width:100%;"></div>
     <div style="display:flex; gap:8px; width:100%;">
-      <button type="button" class="secondary" id="addLine">+ إضافة صنف</button>
+      <button type="button" id="btnPickProduct">+ صنف من القايمة</button>
+      <button type="button" class="secondary" id="addLine">+ سطر فاضي</button>
       <button type="submit">حفظ الفاتورة</button>
     </div>
   </form>
@@ -485,6 +507,19 @@
     </div>
     <div id="invDetailsPanel" class="inv-details" hidden></div>
     <div id="itemsModalBody"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="prodPickOverlay">
+  <div class="modal-box" id="prodPickBox">
+    <div class="pk-head">
+      <span class="pk-title">اختار صنف</span>
+      <input type="search" id="pkSearch" class="pk-search" placeholder="اكتب كود أو وصف الصنف… (Enter يضيف أول نتيجة)" autocomplete="off">
+      <button type="button" class="modal-close" id="pkClose"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="pk-fams" id="pkFams"></div>
+    <div class="pk-meta"><span id="pkCount"></span><span id="pkAdded" style="font-weight:700;color:#0F7B4F;"></span></div>
+    <div class="pk-wrap"><table><thead><tr><th style="width:120px;">الكود</th><th>الوصف</th><th style="width:110px;">السعر</th><th style="width:150px;">المتاح</th></tr></thead><tbody id="pkBody"></tbody></table></div>
   </div>
 </div>
 
@@ -1228,6 +1263,7 @@ function addLineItemRow(preset = null) {
   const div = document.createElement('div');
   div.className = 'line-item';
   div.id = id;
+  div.dataset.fresh = '1';   // سطر لسه ما اتلمسش — قايمة الأصناف بتستخدمه بدل ما تضيف سطر جديد
   div.innerHTML = `
     <select class="line-product">${productOptionsHtml(products, { selectedId: preset ? preset.productId : null })}</select>
     <input type="number" class="line-qty" placeholder="الكمية" min="1" value="${preset ? preset.qty : 1}" required>
@@ -1243,9 +1279,9 @@ function addLineItemRow(preset = null) {
   const updateAvail = () => refreshAvail();
   const fillPrice = () => { priceInput.value = getEffectivePrice(productSelect.value) || 0; updateAvail(); updateSaleTotals(); };
   fillPrice();
-  productSelect.addEventListener('change', fillPrice);
-  priceInput.addEventListener('input', updateSaleTotals);
-  qtyInput.addEventListener('input', () => { updateAvail(); updateSaleTotals(); });
+  productSelect.addEventListener('change', () => { delete div.dataset.fresh; fillPrice(); });
+  priceInput.addEventListener('input', () => { delete div.dataset.fresh; updateSaleTotals(); });
+  qtyInput.addEventListener('input', () => { delete div.dataset.fresh; updateAvail(); updateSaleTotals(); });
   div.querySelector('[data-remove]').addEventListener('click', () => { div.remove(); refreshAvail(); updateSaleTotals(); });
 }
 
@@ -1315,6 +1351,163 @@ document.getElementById('s_customerSearch').addEventListener('keydown', (e) => {
 document.getElementById('s_discount').addEventListener('input', updateSaleTotals);
 
 document.getElementById('addLine').addEventListener('click', () => addLineItemRow());
+
+/* ------------------------------------------------------------------
+ * قايمة اختيار الأصناف بالماوس: كود + وصف + سعر + المتاح، بحث بالكتابة،
+ * وأزرار الفاميلي كلها ظاهرة فوق القايمة مرة واحدة. الضغط على الصنف بينزّله سطر.
+ * ------------------------------------------------------------------ */
+const pickState = { fam: '', added: 0, products: null, atp: null };
+
+function productFamilyLabel(p) {
+  const path = productPath(p.category);
+  const fam = path.length > 1 ? path.slice(1).join(' › ') : '';
+  return fam || 'بدون فاميلي';
+}
+
+/** الأصناف وملف ATP بيتقروا مرة واحدة عند فتح القايمة (مش مع كل حرف في البحث) */
+function pickerLoad() {
+  pickState.products = getAll(STORAGE_KEYS.PRODUCTS).filter((p) => !isProductHidden(p));
+  pickState.atp = buildAtpMap();
+  return pickState.products;
+}
+function pickerProducts() { return pickState.products || pickerLoad(); }
+
+/** كمية كل صنف في الفاتورة الحالية — عشان «المتاح» في القايمة يبقى بعد اللي اتضاف */
+function pickedSoFar() {
+  const map = new Map();
+  document.querySelectorAll('#lineItems .line-item').forEach((r) => {
+    if (r.dataset.fresh === '1') return;
+    const pid = r.querySelector('.line-product').value;
+    if (!pid) return;
+    map.set(pid, (map.get(pid) || 0) + (Number(r.querySelector('.line-qty').value) || 0));
+  });
+  return map;
+}
+
+function renderPickerFams() {
+  const box = document.getElementById('pkFams');
+  const prods = pickerProducts();
+  const fams = [...new Set(prods.map(productFamilyLabel))].sort((a, b) => a.localeCompare(b, 'ar'));
+  box.innerHTML = ['', ...fams].map((f) => `<button type="button" class="pk-fam${pickState.fam === f ? ' on' : ''}" data-fam="${esc(f)}">${f === '' ? `الكل (${prods.length})` : esc(f)}</button>`).join('');
+}
+
+function pickerQuery() {
+  return fixDigits(document.getElementById('pkSearch').value || '').trim().toLowerCase();
+}
+
+function renderPickerRows() {
+  const body = document.getElementById('pkBody');
+  const q = pickerQuery();
+  const atp = pickerProducts() && pickState.atp;
+  const soFar = pickedSoFar();
+  const prods = pickerProducts()
+    .filter((p) => !pickState.fam || productFamilyLabel(p) === pickState.fam)
+    .filter((p) => !q || String(p.sku || '').toLowerCase().includes(q) || String(p.name || '').toLowerCase().includes(q));
+  const shown = prods.slice(0, 400);
+  body.innerHTML = shown.length ? shown.map((p) => {
+    const a = atp.get(p.id);
+    const price = Number(getEffectivePrice(p.id)) || 0;
+    const inInvoice = soFar.get(p.id) || 0;
+    const after = a ? a.effective - inInvoice : null;
+    const availHtml = !a ? '<span style="color:#A31D1D;">مش في ملف ATP</span>'
+      : `<b style="color:${after <= 0 ? 'var(--danger)' : after <= 2 ? '#D99100' : 'var(--ok, #12B886)'}">${after}</b>`
+        + (inInvoice ? ` <span class="muted">(فيها ${inInvoice})</span>` : '');
+    return `<tr data-pick="${esc(p.id)}"><td class="pk-code">${esc(p.sku || '—')}</td><td class="pk-name">${esc(p.name || '')}</td>`
+      + `<td class="pk-price">${price.toLocaleString('en-US')}${price > 0 ? '' : ' <span style="color:#C92A2A;font-size:11px;">سعر صفر</span>'}</td><td class="pk-avail">${availHtml}</td></tr>`;
+  }).join('') : '<tr><td colspan="4" class="pk-empty">مفيش صنف مطابق — جرّب كلمة تانية أو اختار «الكل»</td></tr>';
+  document.getElementById('pkCount').textContent = `${prods.length} صنف${prods.length > 400 ? ` (ظاهر أول 400 — اكتب في البحث)` : ''}`;
+  document.getElementById('pkAdded').textContent = pickState.added ? `اتضاف ${pickState.added}` : '';
+}
+
+function openProductPicker() {
+  if (document.getElementById('prodPickOverlay').classList.contains('open')) return;
+  if (!pickerLoad().length) { alert('مفيش أصناف مسجّلة — استورد قايمة الأصناف الأول.'); return; }
+  document.getElementById('pkSearch').value = '';
+  pickState.added = 0;
+  renderPickerFams();
+  renderPickerRows();
+  document.getElementById('prodPickOverlay').classList.add('open');
+  setTimeout(() => document.getElementById('pkSearch').focus(), 60);
+}
+
+function closeProductPicker() {
+  document.getElementById('prodPickOverlay').classList.remove('open');
+}
+
+/** يضيف الصنف كسطر — لو الصنف موجود أصلاً في الفاتورة بيزوّد كميته بدل سطر مكرر */
+function addProductFromPicker(productId) {
+  const rows = [...document.querySelectorAll('#lineItems .line-item')];
+  // الأولوية: لو الصنف موجود في سطر مستعمل نزوّد كميته — بعد كده نستخدم سطر فاضي، وأخيراً سطر جديد
+  const existing = rows.find((r) => r.dataset.fresh !== '1' && r.querySelector('.line-product').value === productId);
+  const fresh = rows.find((r) => r.dataset.fresh === '1');
+  if (existing) {
+    const qty = existing.querySelector('.line-qty');
+    qty.value = String((Number(qty.value) || 0) + 1);
+    qty.dispatchEvent(new Event('input', { bubbles: true }));
+  } else if (fresh) {
+    const sel = fresh.querySelector('.line-product');
+    sel.value = productId;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    if (sel.value !== productId) {            // الصنف مش في قايمة السطر (مفلتر/مخفي) — منستعملوش
+      sel.value = '';
+      addLineItemRow({ productId, qty: 1 });
+      const added = [...document.querySelectorAll('#lineItems .line-item')].pop();
+      if (added) delete added.dataset.fresh;
+    } else {
+      const qty = fresh.querySelector('.line-qty');
+      qty.value = '1';
+      qty.dispatchEvent(new Event('input', { bubbles: true }));
+      delete fresh.dataset.fresh;
+    }
+  } else {
+    addLineItemRow({ productId, qty: 1 });
+    const added = [...document.querySelectorAll('#lineItems .line-item')].pop();
+    if (added) delete added.dataset.fresh;
+  }
+  pickState.added++;
+  refreshAvail();
+  updateSaleTotals();
+  renderPickerRows();                       // المتاح في القايمة يبقى بعد اللي اتضاف
+  const tr = document.querySelector(`#pkBody tr[data-pick="${CSS.escape(productId)}"]`);
+  if (tr) tr.classList.add('added');
+  document.getElementById('pkAdded').textContent = pickState.added ? `اتضاف ${pickState.added}` : '';
+  const search = document.getElementById('pkSearch');
+  search.focus();
+  search.select();
+}
+
+document.getElementById('btnPickProduct').addEventListener('click', openProductPicker);
+document.getElementById('pkClose').addEventListener('click', closeProductPicker);
+document.getElementById('prodPickOverlay').addEventListener('click', (e) => { if (e.target.id === 'prodPickOverlay') closeProductPicker(); });
+document.getElementById('pkFams').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-fam]');
+  if (!b) return;
+  pickState.fam = b.dataset.fam || '';
+  renderPickerFams();
+  renderPickerRows();
+});
+document.getElementById('pkSearch').addEventListener('input', renderPickerRows);
+document.getElementById('pkSearch').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const q = pickerQuery();
+    if (!q) return;                          // بحث فاضي: مفيش إضافة عشوائية
+    const rows = [...document.querySelectorAll('#pkBody tr[data-pick]')];
+    const exact = rows.find((r) => (r.querySelector('.pk-code') || {}).textContent.trim().toLowerCase() === q);
+    const target = exact || rows[0];
+    if (target) addProductFromPicker(target.dataset.pick);
+  }
+});
+document.getElementById('pkBody').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr[data-pick]');
+  if (tr) addProductFromPicker(tr.dataset.pick);
+});
+document.addEventListener('keydown', (e) => {
+  const open = document.getElementById('prodPickOverlay').classList.contains('open');
+  if (e.key === 'Escape' && open) { closeProductPicker(); return; }
+  if (e.key === 'F2' && !open) { e.preventDefault(); openProductPicker(); }
+});
+
 
 // أرقام عربية/فارسية ← إنجليزية، والفاصلة العشرية العربية ← نقطة
 function fixDigits(s) {
