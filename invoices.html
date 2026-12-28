@@ -344,6 +344,12 @@
       <input type="number" id="qc_discount" placeholder="نسبة الخصم %" value="0" style="flex:1; min-width:90px;">
       <button type="button" id="btnSaveQuickCustomer">حفظ العميل</button>
     </div>
+    <div style="display:flex; gap:8px; width:100%; align-items:center; flex-wrap:wrap;">
+      <label style="display:flex; align-items:center; gap:6px; font-size:14px;">تاريخ الفاتورة
+        <input type="date" id="s_date" style="max-width:170px;">
+      </label>
+      <span class="muted" id="s_dateHint" style="font-size:12.5px;">افتراضي النهاردة — غيّره لو الفاتورة بتاريخ تاني (مثلاً أوردر بيتسلّم في يناير).</span>
+    </div>
     <div id="creditInfo" class="muted" style="width:100%;"></div>
     <div class="line-items" id="lineItems"></div>
     <div style="display:flex; gap:8px; width:100%; align-items:center;">
@@ -370,6 +376,7 @@
       <select id="cc_customer" style="min-width:220px; flex:1;"></select>
       <label class="muted" style="display:flex; align-items:center; gap:6px;">أيام الائتمان <input type="number" id="cc_days" min="1" value="30" style="width:80px;"></label>
       <label class="muted" style="display:flex; align-items:center; gap:6px;">خصم % <input type="number" id="cc_disc" min="0" max="100" step="0.5" placeholder="خصم العميل" style="width:100px;"></label>
+      <label class="muted" style="display:flex; align-items:center; gap:6px;">تاريخ الطلبية <input type="date" id="cc_date" style="max-width:150px;"></label>
     </div>
     <div class="line-items" id="ccLines"></div>
     <div class="row" style="margin-top:8px;"><button type="button" class="secondary" id="ccAddLine">+ إضافة بوتاجاز</button><button type="button" id="ccCreate"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3 4 6 5.5 6 9.5a6 6 0 0 1-12 0c0-2.5 1.5-4.2 3-5.7.4 1.6 1.4 2.6 2.5 3.1.5-2.5.5-4.4.5-6.9z"/></svg> إنشاء طلبية الائتمان</button><span class="muted" id="ccTotal"></span></div>
@@ -535,7 +542,7 @@
   previewSapSync, applySapSync, buildAtpMap, getAtpAgeDays, checkSaleAgainstAtp,
   splitOrder, splitUnconfirmedItems, isItemSplittable, splitBlockedReason, markOrderDeferred, getDeferredOrders, releaseDeferredOrder, getOrderAtpAvailability,
   localDay, customerPayType, getCustomerBalance, createCookerCreditOrder, settleCookerCredit, getCookerCreditOrders,
-  getReturnDefaultPrice, resetTabSyncBaseline, localToday, fmtNum, openingDateOf } from './erp-data-layer.js?v=rz2';
+  getReturnDefaultPrice, resetTabSyncBaseline, localToday, fmtNum, openingDateOf, isYearLocked } from './erp-data-layer.js?v=rz2';
 import { VAT_PCT, NET_DIV } from './erp-constants.js?v=r4';
 import { buildXlsx } from './xlsx-writer.js?v=r4';
 import { openReleaseEmail } from './release-email.js?v=r4';
@@ -1207,10 +1214,14 @@ function confirmAtp(items, orderId) {
 let lineCount = 0;
 let lastSaleTotal = 0;
 /** فاتورة لنفس العميل بنفس الأصناف والكميات في آخر 3 أيام (حماية من الضغط مرتين) */
-function findDuplicateOrder(customerId, items) {
+function findDuplicateOrder(customerId, items, day = null) {
   const key = (arr) => { const m = new Map(); arr.forEach((i) => m.set(i.productId, (m.get(i.productId) || 0) + (Number(i.qty) || 0))); return [...m.entries()].sort().map(([k, v]) => `${k}:${v}`).join('|'); };
-  const k = key(items), since = Date.now() - 3 * 86400000;
-  return getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => !o.voided && !o.historicalImport && o.customerId === customerId && new Date(o.date).getTime() >= since && key(o.items) === k) || null;
+  const k = key(items);
+  // المقارنة بتتم حوالين تاريخ الفاتورة نفسها مش حوالين النهاردة، + أي فاتورة بنفس الأصناف اتسجلت في آخر ٢٤ ساعة (حماية من الإدخال مرتين بتاريخين)
+  const ref = Date.parse(day || localToday());   // نص الليل UTC زي localDay(o.date) — عشان فرق الـ3 أيام يتحسب صح
+  return getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => !o.voided && !o.historicalImport && o.customerId === customerId
+    && (Math.abs(Date.parse(localDay(o.date)) - ref) <= 3 * 86400000 || (!!o.createdAt && Date.now() - Date.parse(o.createdAt) <= 86400000))
+    && key(o.items) === k) || null;
 }
 
 function refresh() {
@@ -1590,12 +1601,36 @@ document.getElementById('btnBulkImport').addEventListener('click', () => {
   if (window.toast) window.toast(summary, skipped.length ? 'warn' : 'ok');
 });
 
+document.getElementById('s_date').value = localToday();
+// أي تعديل يدوي في التاريخ بيعتبره المستخدم اختاره (ولو مسحه، مينفعش يتحفظ في صمت بتاريخ النهاردة)
+['input', 'change'].forEach((ev) => document.getElementById('s_date').addEventListener(ev, (e) => { e.target.dataset.touched = '1'; }));
+document.getElementById('cc_date').value = localToday();
+['input', 'change'].forEach((ev) => document.getElementById('cc_date').addEventListener(ev, (e) => { e.target.dataset.touched = '1'; }));
+
 document.getElementById('saleForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const customerId = document.getElementById('s_customer').value;
   if (!customerId) { alert('أضف عميل أولاً'); return; }
   const rows = document.querySelectorAll('#lineItems .line-item');
   if (rows.length === 0) { alert('أضف صنف واحد على الأقل'); return; }
+
+  // تاريخ الفاتورة: افتراضي النهاردة، ومسموح أي تاريخ عدا سنة مقفولة (قفل السنة بيتمنع هنا قبل الحفظ برسالة واضحة)
+  const dateInput = document.getElementById('s_date');
+  const invoiceDay = dateInput.dataset.touched ? String(dateInput.value || '').trim() : localToday();
+  const dmy = (d) => String(d || '').split('-').reverse().join('/');
+  if (!invoiceDay || !isRealDay(invoiceDay)) { alert('اختار تاريخ الفاتورة كامل (يوم/شهر/سنة).'); return; }
+  const invoiceYear = Number(invoiceDay.slice(0, 4));
+  if (isYearLocked(invoiceYear)) {
+    alert(`تاريخ الفاتورة (${dmy(invoiceDay)}) جوه سنة ${invoiceYear} مقفولة للقراءة — البرنامج مش بيقبل حركة فيها.\nغيّر تاريخ الفاتورة لسنة مفتوحة، أو فك القفل من كارت «بداية سنة جديدة» في تاب أرصدة البداية.`);
+    return;
+  }
+  if (invoiceDay > localToday()) {
+    if (!confirm(`تاريخ الفاتورة ${dmy(invoiceDay)} لسه في المستقبل (النهاردة ${dmy(localToday())}).\n\n• الأسعار المقترحة على السطور دي أسعار عروض النهاردة — راجعها.\n• المبيعات والتارجت ورصيد العميل بيتحركوا وقت التسليم الفعلي، مش بتاريخ الفاتورة.\n\nتحفظ بالتاريخ ده؟`)) return;
+  } else if (invoiceDay < localToday()) {
+    if (!confirm(`تاريخ الفاتورة ${dmy(invoiceDay)} في الماضي (النهاردة ${dmy(localToday())}).\n\nالفاتورة هتتسجل بالتاريخ ده. تحفظ؟`)) return;
+  }
+  // التاريخ بيتثبت على الأوردر بس لما يبقى مش النهاردة — أوردر النهاردة يفضل بوقته الحقيقي (الترتيب وعدّاد الساب)
+  const dateArg = invoiceDay === localToday() ? {} : { date: `${invoiceDay}T12:00:00` };
 
   const rawItems = Array.from(rows).map(row => ({
     productId: row.querySelector('.line-product').value,
@@ -1609,7 +1644,7 @@ document.getElementById('saleForm').addEventListener('submit', async (e) => {
     const bal = getCustomerBalance(customerId);
     if (bal + lastSaleTotal > cust.creditLimit && !confirm(` العميل ${cust.name}: الرصيد الحالي ${Math.round(bal).toLocaleString('en-US')} + الفاتورة ${Math.round(lastSaleTotal).toLocaleString('en-US')} هيعدّوا الحد الائتماني ${Math.round(cust.creditLimit).toLocaleString('en-US')} بـ ${Math.round(bal + lastSaleTotal - cust.creditLimit).toLocaleString('en-US')}.\n\nتحفظ برضه؟`)) return;
   }
-  const dup = findDuplicateOrder(customerId, items);
+  const dup = findDuplicateOrder(customerId, items, invoiceDay);
   if (dup && !confirm(` في فاتورة #${dup.invoiceNo || '-'} لنفس العميل بنفس الأصناف والكميات من ${new Date(dup.date).toLocaleDateString('en-GB')}.\n\nمتأكد إنها مش مكررة؟ تحفظ برضه؟`)) return;
   // الفاتورة الجديدة بتتسجل Unconfirmed: مفيش تحذير ATP ولا خصم من المتاح هنا (قرار إسلام).
   // التحذير بيظهر وقت ما الطلبية تتعلّم Confirmed، وبيكون تحذير مش منع.
@@ -1619,14 +1654,16 @@ document.getElementById('saleForm').addEventListener('submit', async (e) => {
   const typedDiscount = document.getElementById('s_discount').value;
   let saved;
   try {
-    saved = recordSale({ customerId, items, repId, discountRate: typedDiscount === '' ? null : Number(typedDiscount) });
+    saved = recordSale({ customerId, items, repId, discountRate: typedDiscount === '' ? null : Number(typedDiscount), ...dateArg });
   } catch (err) {
     if (err && err.code === 'ZERO_PRICE_CONFIRM') {
       const list = (err.lines || []).map((l) => `• ${(getAll(STORAGE_KEYS.PRODUCTS).find((p) => p.id === l.productId) || {}).name || l.productId} — كمية ${l.qty} بسعر ${l.unitPrice}`).join('\n');
       if (!confirm(`فيه سطر سعره صفر:\n${list}\n\nتحفظ الفاتورة كده؟`)) return;
-      saved = recordSale({ customerId, items, repId, discountRate: typedDiscount === '' ? null : Number(typedDiscount), confirmZeroPrice: true });
+      saved = recordSale({ customerId, items, repId, discountRate: typedDiscount === '' ? null : Number(typedDiscount), ...dateArg, confirmZeroPrice: true });
     } else throw err;
   }
+  // فاتورة بتاريخ غير النهاردة: عدّاد تجديد حجز الساب (٥ أيام) يبدأ من لحظة الإدخال مش من تاريخ الفاتورة
+  if (saved && saved.id && dateArg.date) updateRecord(STORAGE_KEYS.SALES_ORDERS, saved.id, { orderNumberUpdatedAt: new Date().toISOString() });
   if (deferMap) {
     const deferTotal = Object.values(deferMap).reduce((s, v) => s + v, 0), total = items.reduce((s, i) => s + i.qty, 0);
     try {
@@ -1641,6 +1678,8 @@ document.getElementById('saleForm').addEventListener('submit', async (e) => {
   renderCustomerSelects();
   document.getElementById('s_customer').selectedIndex = 0;
   document.getElementById('s_discount').value = '';
+  document.getElementById('s_date').value = localToday();
+  delete document.getElementById('s_date').dataset.touched;
   refresh();
   if (saved && saved.id) showSapPrompt(saved, cust);
 });
@@ -1724,7 +1763,7 @@ function unfiledDeliveredOrder(orderId) {
 function renderOrdersTable() {
   const query = (document.getElementById('orderSearch').value || '').trim().toLowerCase();
   const allCustomers = getAll(STORAGE_KEYS.CUSTOMERS);
-  let orders = (query ? getReportOrders() : getActiveOrders()).sort((a, b) => new Date(b.date) - new Date(a.date));
+  let orders = (query ? getReportOrders() : getActiveOrders()).sort((a, b) => new Date(b.date) - new Date(a.date) || new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   if (query) {
     orders = orders.filter(o => {
       const cName = (allCustomers.find(c => c.id === o.customerId)?.name || '').toLowerCase();
@@ -2012,18 +2051,27 @@ document.getElementById('ccCreate').addEventListener('click', () => {
   const customerId = document.getElementById('cc_customer').value, items = ccItems(), dv = document.getElementById('cc_disc').value;
   if (!customerId) { alert('اختار عميل كاش'); return; }
   if (!items.length) { alert('أضف بوتاجاز واحد على الأقل'); return; }
+  // تاريخ الطلبية: نفس قاعدة الفاتورة — ممنوع في سنة مقفولة، والنهاردة يفضل بوقته الحقيقي
+  const ccDateInput = document.getElementById('cc_date');
+  const ccDay = ccDateInput.dataset.touched ? String(ccDateInput.value || '').trim() : localToday();
+  if (!ccDay || !isRealDay(ccDay)) { alert('اختار تاريخ الطلبية كامل (يوم/شهر/سنة).'); return; }
+  if (isYearLocked(Number(ccDay.slice(0, 4)))) { alert(`تاريخ الطلبية (${ccDay.split('-').reverse().join('/')}) جوه سنة ${Number(ccDay.slice(0, 4))} مقفولة للقراءة — غيّر التاريخ أو فك القفل من كارت «بداية سنة جديدة».`); return; }
+  const ccDateArg = ccDay === localToday() ? {} : { date: `${ccDay}T12:00:00` };
+  if (ccDay !== localToday() && !confirm(`تاريخ الطلبية ${ccDay.split('-').reverse().join('/')} غير النهاردة (النهاردة ${localToday().split('-').reverse().join('/')}). تحفظ بالتاريخ ده؟`)) return;
   if (!confirmAtp(items, null)) return;
   try {
     let o;
     try {
-      o = createCookerCreditOrder({ customerId, items, discountRate: dv === '' ? null : Number(dv), creditDays: Number(document.getElementById('cc_days').value) });
+      o = createCookerCreditOrder({ customerId, items, discountRate: dv === '' ? null : Number(dv), creditDays: Number(document.getElementById('cc_days').value), ...ccDateArg });
     } catch (err) {
       if (err && err.code === 'ZERO_PRICE_CONFIRM') {
         if (!confirm('فيه بوتاجاز بسعر صفر في الطلبية. تحفظ كده؟')) return;
-        o = createCookerCreditOrder({ customerId, items, discountRate: dv === '' ? null : Number(dv), creditDays: Number(document.getElementById('cc_days').value), confirmZeroPrice: true });
+        o = createCookerCreditOrder({ customerId, items, discountRate: dv === '' ? null : Number(dv), creditDays: Number(document.getElementById('cc_days').value), ...ccDateArg, confirmZeroPrice: true });
       } else throw err;
     }
+    if (o && o.id && ccDateArg.date) updateRecord(STORAGE_KEYS.SALES_ORDERS, o.id, { orderNumberUpdatedAt: new Date().toISOString() });
     document.getElementById('ccLines').innerHTML = ''; document.getElementById('cc_disc').value = '';
+    document.getElementById('cc_date').value = localToday(); delete ccDateInput.dataset.touched;
     alert(`اتعملت طلبية ائتمان بوتاجاز  فاتورة #${o.invoiceNo} بقيمة ${o.total.toLocaleString('en-US')}.\nالمدة بتبدأ من تاريخ التسليم: غيّر حالة الطلبية لـ Delivered وقت التسليم.`);
     refresh();
   } catch (err) { alert(err.message); }
@@ -2412,7 +2460,7 @@ function hmInit() {
 function hmFiltered() {
   const c = document.getElementById('hmCust').value, y = document.getElementById('hmYear').value, q = document.getElementById('hmSearch').value.trim().toLowerCase();
   return hmOrders().filter(o => (!c || o.customerId === c) && (!y || String(o.date).startsWith(y)) && (!q || String(o.orderNumber || '').toLowerCase().includes(q)))
-    .sort((a, b) => new Date(b.date) - new Date(a.date));
+    .sort((a, b) => new Date(b.date) - new Date(a.date) || new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 }
 function hmRender() {
   const list = hmFiltered(), shown = list.slice(0, 300), cMap = new Map(getAll(STORAGE_KEYS.CUSTOMERS).map(c => [c.id, c.name]));
