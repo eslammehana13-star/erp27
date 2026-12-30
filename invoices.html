@@ -726,6 +726,7 @@ function buildItemsPanelHtml(order) {
       <div class="inv-tools">
         <input type="search" class="inv-search" id="invSearch-${order.id}" placeholder="ابحث بالكود أو الاسم… (F2)" autocomplete="off">
         <button type="button" class="secondary inv-add is-empty" data-inv-add="${order.id}" title="اكتب أو الصق كود الصنف في خانة البحث وبعدين اضغط هنا">+ إضافة صنف</button>
+        <button type="button" class="secondary" data-inv-pick="${order.id}" title="قايمة الأصناف كاملة — كليك يضيف على الفاتورة دي (F2)">أضف من القايمة</button>
         <button type="button" class="secondary inv-paste" data-inv-paste="${order.id}">لصق من شيت</button>
         <span class="inv-count" id="invCount-${order.id}">${order.items.length} صنف · ${order.items.reduce((s, x) => s + (Number(x.qty) || 0), 0)} قطعة</span>
       </div>
@@ -857,6 +858,9 @@ function readCurrentItems(orderId) {
     unitPrice: Number(String(row.querySelector('.edit-item-price').value || '').replace(/,/g, '')) || 0 })).filter(it => it.qty > 0);
 }
 
+/** الفاتورة المفتوحة دلوقتي في مودال الأصناف — القايمة بتضيف عليها هي، مش على فورم فاتورة جديدة */
+let itemsModalOrderId = null;
+
 /** يفتح مودال تفاصيل الأصناف لطلبية معيّنة في نافذة منفصلة فوق الصفحة، بدل ما تنزل الصفحة تحت */
 function openItemsModal(orderId) {
   const order = getAll(STORAGE_KEYS.SALES_ORDERS).find(o => o.id === orderId);
@@ -869,12 +873,14 @@ function openItemsModal(orderId) {
     `${customer?.name || '(محذوف)'} · ${new Date(order.date).toLocaleDateString('en-GB').replace(/\//g, '-')}${order.deferred ? ' · مؤجَّلة' : ''}`;
   document.getElementById('itemsModalBody').innerHTML = buildItemsPanelHtml(order);
   document.getElementById('itemsModalOverlay').classList.add('open');
+  itemsModalOrderId = orderId;
   attachItemsPanelListeners(orderId);
 }
 
 function closeItemsModal() {
   document.getElementById('itemsModalOverlay').classList.remove('open');
   document.getElementById('itemsModalBody').innerHTML = '';
+  itemsModalOrderId = null;
 }
 
 
@@ -987,13 +993,16 @@ function attachItemsPanelListeners(orderId) {
       syncAddBtn();
     });
     search.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addFromSearch(orderId, search.value); } });
-    setTimeout(() => search.focus(), 80);
+    setTimeout(() => { if (!document.getElementById('prodPickOverlay').classList.contains('open')) search.focus(); }, 80);
   }
   if (addBtn) addBtn.addEventListener('click', () => {
     if (!search) return;
     if (!search.value.trim()) { search.focus(); return; } // لسه مفيش كود مكتوب — نوديه لخانة البحث
     addFromSearch(orderId, search.value);
   });
+  // القايمة الكاملة: بتضيف على الفاتورة المفتوحة دي نفسها
+  const pickBtn = body.querySelector('[data-inv-pick]');
+  if (pickBtn) pickBtn.addEventListener('click', () => openProductPicker(orderId));
   syncAddBtn();
 
   // قائمة ⋮ لكل سطر
@@ -1372,7 +1381,7 @@ document.getElementById('addLine').addEventListener('click', () => addLineItemRo
  * قايمة اختيار الأصناف بالماوس: كود + وصف + سعر + المتاح، بحث بالكتابة،
  * وأزرار الفاميلي كلها ظاهرة فوق القايمة مرة واحدة. الضغط على الصنف بينزّله سطر.
  * ------------------------------------------------------------------ */
-const pickState = { fam: '', added: 0, products: null, atp: null, idx: 0, limit: 200, showHidden: false, nav: false };
+const pickState = { fam: '', added: 0, products: null, atp: null, idx: 0, limit: 200, showHidden: false, nav: false, orderId: null };
 const PK_PAGE = 200;
 
 /** الفاميلي من خريطة البرنامج (نفس الخريطة اللي بتحكم شيتات السيل أوت والتقارير) — مش من نص التصنيف بس */
@@ -1402,6 +1411,11 @@ function pkText(s) { return fixDigits(String(s == null ? '' : s)).toLowerCase().
 /** كمية كل صنف في الفاتورة الحالية — عشان «المتاح» في القايمة يبقى بعد اللي اتضاف */
 function pickedSoFar() {
   const map = new Map();
+  if (pickState.orderId) {
+    const order = getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === pickState.orderId);
+    (order && order.items ? order.items : []).forEach((it) => map.set(it.productId, (map.get(it.productId) || 0) + (Number(it.qty) || 0)));
+    return map;
+  }
   document.querySelectorAll('#lineItems .line-item').forEach((r) => {
     if (r.dataset.fresh === '1') return;
     const pid = r.querySelector('.line-product').value;
@@ -1482,9 +1496,15 @@ function renderPickerRows() {
   document.getElementById('pkAdded').textContent = pickState.added ? `اتضاف ${pickState.added}` : '';
 }
 
-function openProductPicker() {
+function openProductPicker(orderId) {
+  // الزرار بيبعت event مع الـ click — بناخد نص بس (id فاتورة)، أي حاجة تانية معناها «فاتورة جديدة»
+  orderId = typeof orderId === 'string' && orderId ? orderId : null;
   if (document.getElementById('prodPickOverlay').classList.contains('open')) return;
   if (!pickerLoad().length) { alert('مفيش أصناف مسجّلة — استورد قايمة الأصناف الأول.'); return; }
+  pickState.orderId = orderId || null;
+  const ord = orderId ? getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === orderId) : null;
+  const title = document.querySelector('#prodPickBox .pk-title');
+  if (title) title.textContent = ord ? `أضف صنف — فاتورة #${ord.invoiceNo || 'بدون رقم'}` : 'أضف صنف';
   document.getElementById('pkSearch').value = '';
   pickState.added = 0; pickState.fam = ''; pickState.idx = 0; pickState.limit = PK_PAGE; pickState.nav = false;
   renderPickerFams();
@@ -1497,6 +1517,9 @@ function openProductPicker() {
 
 function closeProductPicker() {
   document.getElementById('prodPickOverlay').classList.remove('open');
+  pickState.orderId = null;
+  const title = document.querySelector('#prodPickBox .pk-title');
+  if (title) title.textContent = 'أضف صنف';
 }
 
 function pkMove(d) {
@@ -1530,8 +1553,29 @@ function pkRefreshRow(productId) {
   document.getElementById('pkAdded').textContent = pickState.added ? `اتضاف ${pickState.added}` : '';
 }
 
+/** إضافة صنف على فاتورة محفوظة ومفتوحة في المودال (مش على فورم فاتورة جديدة) */
+function addProductToOpenOrder(productId) {
+  const order = getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === pickState.orderId);
+  if (!order) { alert('الفاتورة دي مش موجودة — اقفل القايمة وافتح الفاتورة تاني.'); return; }
+  const items = (order.items || []).map((it) => ({ ...it }));
+  const line = items.find((it) => it.productId === productId);
+  if (line) line.qty = (Number(line.qty) || 0) + 1;
+  else items.push({ productId, qty: 1, unitPrice: getEffectivePrice(productId) || 0 });
+  try {
+    updateOrderItems(order.id, items, { discountRate: undefined });
+  } catch (err) {
+    alert('مقدرتش أضيف الصنف: ' + (err && err.message ? err.message : 'خطأ غير معروف'));
+    return;
+  }
+  pickState.added++;
+  refresh();
+  openItemsModal(order.id);      // الفاتورة المفتوحة تتحدّث بالأصناف الجديدة على طول
+  pkRefreshRow(productId);
+}
+
 /** يضيف الصنف كسطر — لو الصنف موجود أصلاً في الفاتورة بيزوّد كميته بدل سطر مكرر */
 function addProductFromPicker(productId) {
+  if (pickState.orderId) { addProductToOpenOrder(productId); return; }
   const rows = [...document.querySelectorAll('#lineItems .line-item')];
   // الأولوية: لو الصنف موجود في سطر مستعمل نزوّد كميته — بعد كده نستخدم سطر فاضي، وأخيراً سطر جديد
   const existing = rows.find((r) => r.dataset.fresh !== '1' && r.querySelector('.line-product').value === productId);
@@ -1566,7 +1610,7 @@ function addProductFromPicker(productId) {
   pkRefreshRow(productId);
 }
 
-document.getElementById('btnPickProduct').addEventListener('click', openProductPicker);
+document.getElementById('btnPickProduct').addEventListener('click', () => openProductPicker());
 document.getElementById('pkClose').addEventListener('click', closeProductPicker);
 document.getElementById('prodPickOverlay').addEventListener('click', (e) => { if (e.target.id === 'prodPickOverlay') closeProductPicker(); });
 document.getElementById('pkFams').addEventListener('click', (e) => {
@@ -1610,7 +1654,7 @@ document.getElementById('pkBody').addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   const open = document.getElementById('prodPickOverlay').classList.contains('open');
   if (e.key === 'Escape' && open) { closeProductPicker(); return; }
-  if (e.key === 'F2' && !open) { e.preventDefault(); openProductPicker(); }
+  if (e.key === 'F2' && !open) { e.preventDefault(); openProductPicker(itemsModalOrderId || undefined); }
 });
 
 
