@@ -1283,7 +1283,12 @@ function renderCustomerSelects() {
 }
 
 function addLineItemRow(preset = null) {
-  const products = getAll(STORAGE_KEYS.PRODUCTS).filter(p => !isProductHidden(p));
+  let products = getAll(STORAGE_KEYS.PRODUCTS).filter(p => !isProductHidden(p));
+  // الصنف المطلوب (مثلاً مسحوب) لازم يبقى في خيارات السطر — وإلا المتصفح بيختار أول صنف في القايمة بالغلط
+  if (preset && preset.productId && !products.some(p => p.id === preset.productId)) {
+    const wanted = getAll(STORAGE_KEYS.PRODUCTS).find(p => p.id === preset.productId);
+    if (wanted) products = [...products, wanted];
+  }
   const id = `line_${lineCount++}`;
   const div = document.createElement('div');
   div.className = 'line-item';
@@ -1557,12 +1562,27 @@ function pkRefreshRow(productId) {
 function addProductToOpenOrder(productId) {
   const order = getAll(STORAGE_KEYS.SALES_ORDERS).find((o) => o.id === pickState.orderId);
   if (!order) { alert('الفاتورة دي مش موجودة — اقفل القايمة وافتح الفاتورة تاني.'); return; }
+  // بنقرا اللي على الشاشة (كميات/أسعار/خصم لسه متحفظوش) فوق المخزّن — عشان الإضافة ما تضيّعش شغل المستخدم
   const items = (order.items || []).map((it) => ({ ...it }));
-  const line = items.find((it) => it.productId === productId);
-  if (line) line.qty = (Number(line.qty) || 0) + 1;
-  else items.push({ productId, qty: 1, unitPrice: getEffectivePrice(productId) || 0 });
+  document.querySelectorAll(`#itemsBody-${order.id} .inv-row[data-product-id]`).forEach((row) => {
+    const idx = row.dataset.idx === '' || row.dataset.idx === undefined ? null : Number(row.dataset.idx);
+    const it = idx !== null ? items[idx] : items.find((x) => x.productId === row.dataset.productId);
+    if (!it || it.productId !== row.dataset.productId) return;
+    const q = Number(row.querySelector('.edit-item-qty').value);
+    if (q > 0) it.qty = q;
+    const pr = Number(String(row.querySelector('.edit-item-price').value || '').replace(/,/g, ''));
+    if (isFinite(pr)) it.unitPrice = pr;
+  });
+  const discIn = document.getElementById(`editDisc-${order.id}`);
+  const discRate = discIn && discIn.value !== '' ? Math.min(100, Math.max(0, Number(discIn.value) || 0)) : undefined;
+  // سطر غير مسلَّم لنفس الصنف: نزوّد كميته. سطر مسلَّم: منلمسوش — بنضيف سطر جديد غير مؤكد
+  const openLine = items.find((it) => it.productId === productId && (it.status || 'unconfirmed') === 'unconfirmed');
+  const price = getEffectivePrice(productId) || 0;
+  if (price <= 0 && !confirm('الصنف ده سعره صفر — تحفظه كده؟')) return;
+  if (openLine) openLine.qty = (Number(openLine.qty) || 0) + 1;
+  else items.push({ productId, qty: 1, unitPrice: price, status: 'unconfirmed' });
   try {
-    updateOrderItems(order.id, items, { discountRate: undefined });
+    updateOrderItems(order.id, items, { discountRate: discRate });
   } catch (err) {
     alert('مقدرتش أضيف الصنف: ' + (err && err.message ? err.message : 'خطأ غير معروف'));
     return;
@@ -1588,12 +1608,18 @@ function addProductFromPicker(productId) {
     const sel = fresh.querySelector('.line-product');
     sel.value = productId;
     sel.dispatchEvent(new Event('change', { bubbles: true }));
-    if (sel.value !== productId) {            // الصنف مش في قايمة السطر (مفلتر/مخفي) — منستعملوش
-      sel.value = '';
-      addLineItemRow({ productId, qty: 1 });
-      const added = [...document.querySelectorAll('#lineItems .line-item')].pop();
-      if (added) delete added.dataset.fresh;
-    } else {
+    if (sel.value !== productId) {            // الصنف مش في قايمة السطر (مسحوب/مخفي): نضيفه كخيار في نفس السطر
+      const prod = getAll(STORAGE_KEYS.PRODUCTS).find((x) => x.id === productId);
+      if (!prod) { alert('الصنف ده مش موجود في الأصناف.'); return; }
+      const opt = document.createElement('option');
+      opt.value = productId;
+      opt.textContent = `${prod.sku ? prod.sku + ' — ' : ''}${prod.name || ''} (مسحوب)`;
+      sel.appendChild(opt);
+      sel.value = productId;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      if (sel.value !== productId) { alert('مش هينفع نضيف الصنف ده — مش موجود في قايمة السطر.'); return; }
+    }
+    {
       const qty = fresh.querySelector('.line-qty');
       qty.value = '1';
       qty.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1602,7 +1628,9 @@ function addProductFromPicker(productId) {
   } else {
     addLineItemRow({ productId, qty: 1 });
     const added = [...document.querySelectorAll('#lineItems .line-item')].pop();
-    if (added) delete added.dataset.fresh;
+    if (!added) return;
+    if (added.querySelector('.line-product').value !== productId) { added.remove(); alert('مش هينفع نضيف الصنف ده — مش موجود في قايمة السطر.'); return; }
+    delete added.dataset.fresh;
   }
   pickState.added++;
   refreshAvail();
@@ -1621,7 +1649,7 @@ document.getElementById('pkFams').addEventListener('click', (e) => {
   pickState.limit = PK_PAGE;
   renderPickerFams();
   renderPickerRows();
-  const wrap = document.querySelector('.pk-wrap'); if (wrap) wrap.scrollTop = 0;
+  const wrap = document.querySelector('.pk-wrap'); if (wrap) { wrap.scrollTop = 0; wrap.focus(); }
 });
 document.getElementById('pkAll').addEventListener('click', () => { pickState.limit = 1e9; renderPickerRows(); });
 document.getElementById('pkHidden').addEventListener('click', () => {
@@ -1633,8 +1661,12 @@ document.getElementById('pkHidden').addEventListener('click', () => {
 document.getElementById('pkSearch').addEventListener('input', () => { pickState.idx = 0; pickState.limit = PK_PAGE; pickState.nav = false; renderPickerRows(); });
 document.getElementById('prodPickOverlay').addEventListener('keydown', (e) => {
   if (!document.getElementById('prodPickOverlay').classList.contains('open')) return;
+  if (e.key === 'Escape') { e.stopImmediatePropagation(); closeProductPicker(); return; }   // ما يقفلش الفاتورة اللي تحتها
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); pkMove(e.key === 'ArrowDown' ? 1 : -1); }
-  else if (e.key === 'Enter') { e.preventDefault(); pkAddSelected(); }
+  else if (e.key === 'Enter') {
+    if (e.target && e.target.closest && e.target.closest('button')) return;   // واقف على زرار؟ سيبه يعمل شغله
+    e.preventDefault(); pkAddSelected();
+  }
 });
 document.querySelector('.pk-wrap').addEventListener('scroll', (e) => {
   const el = e.target;
@@ -1653,7 +1685,7 @@ document.getElementById('pkBody').addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   const open = document.getElementById('prodPickOverlay').classList.contains('open');
-  if (e.key === 'Escape' && open) { closeProductPicker(); return; }
+  if (e.key === 'Escape' && open) { e.stopImmediatePropagation(); closeProductPicker(); return; }
   if (e.key === 'F2' && !open) { e.preventDefault(); openProductPicker(itemsModalOrderId || undefined); }
 });
 
@@ -1758,7 +1790,8 @@ document.getElementById('saleForm').addEventListener('submit', async (e) => {
 
   // تاريخ الفاتورة: افتراضي النهاردة، ومسموح أي تاريخ عدا سنة مقفولة (قفل السنة بيتمنع هنا قبل الحفظ برسالة واضحة)
   const dateInput = document.getElementById('s_date');
-  const invoiceDay = dateInput.dataset.touched ? String(dateInput.value || '').trim() : defaultMovementDay();
+  // بنحفظ اللي ظاهر في الخانة دايمًا — لو الإعداد اتغيّر من تاب تاني، اللي على الشاشة هو الحقيقة
+  const invoiceDay = String(dateInput.value || '').trim() || defaultMovementDay();
   const dmy = (d) => String(d || '').split('-').reverse().join('/');
   if (!invoiceDay || !isRealDay(invoiceDay)) { alert('اختار تاريخ الفاتورة كامل (يوم/شهر/سنة).'); return; }
   const invoiceYear = Number(invoiceDay.slice(0, 4));
@@ -1781,7 +1814,7 @@ document.getElementById('saleForm').addEventListener('submit', async (e) => {
   const rawItems = Array.from(rows).map(row => ({
     productId: row.querySelector('.line-product').value,
     qty: Number(row.querySelector('.line-qty').value),
-    unitPrice: Number(row.querySelector('.line-price').value) }));
+    unitPrice: Number(row.querySelector('.line-price').value) })).filter(it => it.productId);
   const items = Object.values(rawItems.reduce((m, it) => { const k = it.productId + '|' + it.unitPrice; (m[k] ||= { ...it, qty: 0 }).qty += it.qty; return m; }, {}));
 
   updateSaleTotals();
@@ -2200,7 +2233,7 @@ document.getElementById('ccCreate').addEventListener('click', () => {
   if (!items.length) { alert('أضف بوتاجاز واحد على الأقل'); return; }
   // تاريخ الطلبية: نفس قاعدة الفاتورة — ممنوع في سنة مقفولة، والنهاردة يفضل بوقته الحقيقي
   const ccDateInput = document.getElementById('cc_date');
-  const ccDay = ccDateInput.dataset.touched ? String(ccDateInput.value || '').trim() : defaultMovementDay();
+  const ccDay = String(ccDateInput.value || '').trim() || defaultMovementDay();
   if (!ccDay || !isRealDay(ccDay)) { alert('اختار تاريخ الطلبية كامل (يوم/شهر/سنة).'); return; }
   if (isYearLocked(Number(ccDay.slice(0, 4)))) { alert(`تاريخ الطلبية (${ccDay.split('-').reverse().join('/')}) جوه سنة ${Number(ccDay.slice(0, 4))} مقفولة للقراءة — غيّر التاريخ أو فك القفل من كارت «بداية سنة جديدة».`); return; }
   const ccDateArg = ccDay === localToday() ? {} : { date: `${ccDay}T12:00:00` };

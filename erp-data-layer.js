@@ -6312,7 +6312,12 @@ function previewPriceList(entries, { listDate = '' } = {}) {
   let unchanged = 0;
   list.forEach((e) => {
     const model = String(e.model).trim(); seen.add(model);
-    const p = getProductBySku(model);
+    let p = getProductBySku(model);
+    if (p && isProductHidden(p)) {
+      // في نسخة تانية نشطة بنفس الكود (حالة حروف/مسافات مختلفة): نحدّثها هي بدل ما نصحّي المكرر
+      const active = getAll(STORAGE_KEYS.PRODUCTS).find((x) => x.sku && skuKeyOf(x.sku) === skuKeyOf(model) && !isProductHidden(x));
+      if (active) p = active;
+    }
     if (e.discontinued) {
       // المسحوب عمره ما بيتعمل منتج جديد. لو موجود في كتالوجه بيتوسم بس، ولو مش موجود بيتسجل في التاريخ بس
       if (p) discMatched.push({ model, name: p.name || '', price: Number(e.price), currentPrice: Number(p.basePrice) || 0, description: e.description || '', sheet: e.sheet || '', already: !!p.listDiscontinued });
@@ -6364,7 +6369,12 @@ function applyPriceList(entries, { listDate = '', source = '', mode = 'current' 
     if (same >= 0) h[same] = { d: date, p: price };
     else h.push({ d: date, p: price });
     hist.models[model] = h.sort((a, b) => (a.d < b.d ? -1 : 1));
-    const p = getProductBySku(model);
+    let p = getProductBySku(model);
+    if (p && isProductHidden(p)) {
+      // في نسخة تانية نشطة بنفس الكود: نحدّثها هي بدل ما نصحّي المكرر ونعمل صنفين نشطين
+      const active = getAll(STORAGE_KEYS.PRODUCTS).find((x) => x.sku && skuKeyOf(x.sku) === skuKeyOf(model) && !isProductHidden(x));
+      if (active) p = active;
+    }
     const meta = { listPrice: price, listDate: date, listModel: model, listOrigin: e.origin || '', listBarcode: e.barcode || '', listPromo: e.promo || '', listSheet: e.sheet || '', listDiscontinued: disc };
     if (disc) {
       // موجود في كتالوجه: يتوسم مسحوب ويفضل شغال بسعره (ممكن يكون بيبيع باقي المخزون). مش موجود: تاريخ بس
