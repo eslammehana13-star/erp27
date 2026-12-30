@@ -86,6 +86,51 @@ function localDay(d) {
 }
 function localToday() { return localDay(new Date()); }
 
+// ------------------------------------------------------------
+// تاريخ بداية العمل الافتراضي (إعدادات): إسلام بيشتغل كأن النهاردة 1 يناير قبل ما السنة تبدأ.
+// القاعدة: التاريخ المسجل بيتستخدم بس لو لسه في المستقبل وسنته مفتوحة؛ غير كده النهاردة.
+// الافتراضي فاضي — مفيش أي سلوك بيتغيّر لحد ما حد يسجّله من الإعدادات.
+// ------------------------------------------------------------
+const WORK_START_KEY = 'workStartDay';
+
+/** التاريخ المسجل في الإعدادات زي ما هو (أو '' لو مفيش/غير صالح) */
+function getDefaultWorkDay() {
+  let v = '';
+  try { v = String(getSetting(WORK_START_KEY, '') || '').trim(); } catch (e) { v = ''; }
+  return isRealDay(v) ? v : '';
+}
+
+/** التاريخ اللي أي فاتورة/طلبية جديدة بتاخده: التاريخ المسجل لو لسه جاي وسنته مفتوحة، وإلا النهاردة */
+function defaultMovementDay() {
+  const set = getDefaultWorkDay();
+  const today = localToday();
+  if (!set) return today;
+  if (set <= today) return today;                              // التاريخ عدّى (أو بقى النهاردة) → النهاردة
+  if (isYearLocked(Number(set.slice(0, 4)))) return today;      // سنة مقفولة → يتجاهله
+  return set;
+}
+
+/** حفظ/مسح التاريخ الافتراضي — بيرجع التاريخ الفعّال بعد الحفظ */
+function setDefaultWorkDay(day) {
+  const v = String(day || '').trim();
+  if (v && !isRealDay(v)) throw new Error('التاريخ لازم يكون يوم كامل (سنة-شهر-يوم).');
+  setSetting(WORK_START_KEY, v);
+  return defaultMovementDay();
+}
+
+/** حالة الإعداد للنص اللي بيظهر للمستخدم: المسجل، النهاردة، الفعّال، والسبب */
+function defaultWorkDayStatus() {
+  const set = getDefaultWorkDay();
+  const today = localToday();
+  const effective = defaultMovementDay();
+  let note;
+  if (!set) note = 'مفيش تاريخ مسجل — الفواتير والطلبيات الجديدة بتاخد تاريخ النهاردة.';
+  else if (effective === set) note = `شغال: الفواتير والطلبيات الجديدة بتاخد ${set.split('-').reverse().join('/')} افتراضي.`;
+  else if (set <= today) note = `التاريخ المسجل (${set.split('-').reverse().join('/')}) عدّى — البرنامج رجع لتاريخ النهاردة تلقائيًا.`;
+  else note = `التاريخ المسجل (${set.split('-').reverse().join('/')}) جوه سنة مقفولة — البرنامج بيتجاهله وبيستخدم النهاردة.`;
+  return { set, today, effective, note };
+}
+
 /**
  * فورمات الأرقام الوحيد — الخيارات هي اللي بتحدد الشكل، وكل صفحة بتحتفظ بشكلها بالظبط:
  *   int    : تقريب لعدد صحيح + فاصل آلاف           → Math.round(v).toLocaleString('en-US')
@@ -6246,10 +6291,18 @@ function getListPrice(model) {
 }
 
 /** المنتج بكوده بالظبط (trim بس، مفيش lowercase) */
+/** مفتاح مقارنة الكود: من غير مسافات وبحروف صغيرة — الكود نفسه بيتخزن زي ما هو */
+const skuKeyOf = (s) => String(s == null ? '' : s).toLowerCase().replace(/\s+/g, '').trim();
+
 function getProductBySku(sku) {
   const k = String(sku || '').trim();
   if (!k) return null;
-  return getAll(STORAGE_KEYS.PRODUCTS).find((p) => String(p.sku || '').trim() === k) || null;
+  const all = getAll(STORAGE_KEYS.PRODUCTS);
+  const exact = all.find((p) => String(p.sku || '').trim() === k);
+  if (exact) return exact;
+  // نفس الكود بحالة حروف أو مسافات مختلفة (ملفات القوايم بتختلف من ملف لملف): يتطابق مش يتكرر
+  const key = skuKeyOf(k);
+  return all.find((p) => p.sku && skuKeyOf(p.sku) === key) || null;
 }
 
 /** معاينة قبل الحفظ: الجديد، تغيّرات السعر، اللي اتشال، والمسحوب مفصول لوحده (مطابق لصنف موجود / مش في الكتالوج) */
@@ -6297,7 +6350,7 @@ function applyPriceList(entries, { listDate = '', source = '', mode = 'current' 
     throw new Error(`تاريخ القايمة دي (${date}) أقدم من القايمة المسجّلة (${prevListDate}). التطبيق مرفوض — لو ده ملف شهر فات بالغلط، متطبّقهوش.`);
   }
   const hist = getPriceHistory();
-  const out = { added: 0, updated: 0, unchanged: 0, flagged: 0, historyOnly: 0, changes: [], models: [] };
+  const out = { added: 0, updated: 0, unchanged: 0, flagged: 0, historyOnly: 0, restored: 0, changes: [], models: [] };
   rememberFamilyMap(list);
   list.forEach((e) => {
     const model = String(e.model).trim(), price = Math.round(Number(e.price) * 100) / 100;
@@ -6335,6 +6388,8 @@ function applyPriceList(entries, { listDate = '', source = '', mode = 'current' 
       updateRecord(STORAGE_KEYS.PRODUCTS, p.id, meta);
       out.unchanged++;
     }
+    // الصنف رجع في قايمة الشهر الحالية: وسم «مسحوب/مؤرشف» يتشال، وإلا كان بيفضل مستخبّي عن البحث والفواتير
+    if (isProductHidden(p)) { updateRecord(STORAGE_KEYS.PRODUCTS, p.id, { discontinued: false, historicalImport: false }); out.restored = (out.restored || 0) + 1; }
   });
   setSetting(PRICE_HISTORY_KEY, hist);
   if (mode === 'current') setSetting(PRICE_LIST_KEY, { listDate: date, appliedAt: new Date().toISOString(), source: String(source || ''), counts: { total: list.length, added: out.added, updated: out.updated, unchanged: out.unchanged }, models: out.models });
@@ -6968,6 +7023,7 @@ export {
   getSalesHistory, validateSalesHistory, applySalesHistory, getSalesHistorySnapshot, restoreSalesHistory, getTradeDealers, getReturnDefaultPrice, findDataWarnings,
   addBalanceEntry, getBalanceOverview, getBalanceHistory, importBalanceEntries, setTradeDealers, isTradeDealer, normDealerCode, getMyDealerCodes, noDealerCodes, storageUsage, openingDateOf, openingAmountOf, getAutoFilledDeliveredDates, repairDeliveredDates, undoDeliveredDatesRepair,
   initStorage, localDay, localToday, fmtNum, isRealDay, getCashLegacyPreview, applyCashSettlement, updateCheckDetails,
+  getDefaultWorkDay, setDefaultWorkDay, defaultMovementDay, defaultWorkDayStatus,
   // عام
   getAll, addRecord, updateRecord, deleteRecord, zeroPriceTag, getCorruptTables, isCorrupt, clearCorrupt, withCorruptBypass,
   // عملاء

@@ -21,6 +21,20 @@
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg> النسخة الاحتياطية والرجوع</h1>
 
 <div class="card">
+  <h2>تاريخ بداية العمل الافتراضي</h2>
+  <p class="muted">لو حطيت تاريخ هنا، أي فاتورة بيع جديدة أو طلبية جديدة (ائتمان البوتجاز) بتاخده افتراضي بدل تاريخ النهاردة، والتاريخ ده بيظهر على شاشة الفاتورة وتقدر تغيّره وقتها. آمن بالتصميم: لو النهاردة بقى بعد التاريخ المسجل، أو التاريخ واقع في سنة مقفولة، البرنامج بيتجاهله ويستخدم تاريخ النهاردة تلقائيًا. الإعداد ده بيغيّر تاريخ الحركات الجديدة بس — الأرقام والتارجت والتقارير لسه شغالة بتواريخها الحقيقية.</p>
+  <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; margin-top:10px;">
+    <label style="display:flex; flex-direction:column; gap:4px; font-size:13px;">التاريخ الافتراضي
+      <input type="date" id="workStartDay" style="padding:9px 12px; border:1px solid #DDE1E4; border-radius:8px; font-size:14px; background:#fff;">
+    </label>
+    <button type="button" id="btnSaveWorkDay">حفظ</button>
+    <button type="button" class="secondary" id="btnClearWorkDay">مسح (رجوع للنهاردة)</button>
+    <span class="muted" id="workDayMsg"></span>
+  </div>
+  <p class="muted" id="workDayNow" style="margin:10px 0 0"></p>
+</div>
+
+<div class="card">
   <h2>نسخة احتياطية كاملة</h2>
   <p class="muted">النسخة بتاخد كل بيانات البرنامج في ملف JSON واحد: العملاء، الأصناف، الفواتير، المرتجعات، التحصيلات، الشيكات، مخزون التجار، سيل أوت الساب، قايمة الأسعار وتاريخها، تاريخ المبيعات، والإعدادات. الاستعادة بترجّع الملف زي ما هو بالظبط (استبدال كامل، مش دمج)، ولو أي كتابة فشلت (المساحة ممتلئة) البيانات بترجع زي ما كانت ومفيش نص استعادة.</p>
   <div class="warnbox" style="margin-top:10px;">الاستعادة بتستبدل بيانات البرنامج كلها باللي في الملف. أول ما تدوس «استعادة من ملف» البرنامج بينزّل نسخة من وضعك الحالي تلقائياً، وبعدين بيسألك تأكيد قبل ما يمسح أي حاجة.</div>
@@ -41,7 +55,8 @@
 </div>
 
 <script type="module">
-import { initStorage, exportAllData, downloadBackup, importBackup, getDaysSinceLastBackup, fmtNum } from './erp-data-layer.js?v=rz2';
+import { initStorage, exportAllData, downloadBackup, importBackup, getDaysSinceLastBackup, fmtNum,
+  getDefaultWorkDay, setDefaultWorkDay, defaultWorkDayStatus } from './erp-data-layer.js?v=rz2';
 
 initStorage();
 const $ = (id) => document.getElementById(id);
@@ -107,6 +122,22 @@ $('file').addEventListener('change', (e) => {
   };
   reader.readAsText(f);
 });
+
+// ===== تاريخ بداية العمل الافتراضي =====
+function drawWorkDay(msg) {
+  const st = defaultWorkDayStatus();
+  $('workStartDay').value = st.set || '';
+  $('workDayNow').textContent = st.note + ` (النهاردة ${st.today.split('-').reverse().join('/')} — الفعّال دلوقتي ${st.effective.split('-').reverse().join('/')})`;
+  $('workDayMsg').textContent = msg || '';
+}
+$('btnSaveWorkDay').addEventListener('click', () => {
+  const v = $('workStartDay').value;
+  if (!v) { $('workDayMsg').textContent = 'اختار تاريخ الأول، أو استخدم «مسح».'; return; }
+  try { setDefaultWorkDay(v); drawWorkDay('اتحفظ.'); }
+  catch (e) { $('workDayMsg').textContent = e.message || 'مقدرتش أحفظ التاريخ.'; }
+});
+$('btnClearWorkDay').addEventListener('click', () => { setDefaultWorkDay(''); drawWorkDay('اتمسح — الفواتير الجديدة بقت بتاريخ النهاردة.'); });
+drawWorkDay();
 
 render();
 </script>
